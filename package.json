@@ -1,0 +1,19 @@
+{
+  "name": "hsr-sim",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Honkai: Star Rail battle simulator and damage-per-AV calculator (local web app)",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

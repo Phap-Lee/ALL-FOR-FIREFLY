@@ -1,0 +1,657 @@
+/**
+ * Shared contract between kit data (src/kits), the battle engine (src/engine)
+ * and the UI (src/ui).
+ *
+ * The big idea:
+ *   - A kit is mostly DATA (stats, multipliers, energy, toughness, text).
+ *   - Anything a kit does that is not "hit target for X% ATK" is a small SCRIPT
+ *     that subscribes to battle EVENTS through `ctx.on(...)` and calls the
+ *     `BattleApi` (deal damage, add a buff, advance an action, ...).
+ *   - The engine owns the timeline and the rules; kits never touch engine
+ *     internals, they only call BattleApi. That keeps every kit swappable,
+ *     including unreleased/beta kits you type in yourself.
+ *
+ * Owner: kit-format thread. Engine implements BattleApi + emits BattleEvents.
+ */
+
+// ───────────────────────────── Basic enums ─────────────────────────────
+
+export type Element =
+  | 'physical'
+  | 'fire'
+  | 'ice'
+  | 'lightning'
+  | 'wind'
+  | 'quantum'
+  | 'imaginary';
+
+export const ELEMENTS: readonly Element[] = [
+  'physical', 'fire', 'ice', 'lightning', 'wind', 'quantum', 'imaginary',
+];
+
+export type Path =
+  | 'destruction'
+  | 'hunt'
+  | 'erudition'
+  | 'harmony'
+  | 'nihility'
+  | 'preservation'
+  | 'abundance'
+  | 'remembrance'
+  | 'elation';
+
+/** Base taunt (aggro) per Path. Used when a kit does not override it. */
+export const PATH_TAUNT: Record<Path, number> = {
+  destruction: 125,
+  hunt: 75,
+  erudition: 75,
+  harmony: 100,
+  nihility: 100,
+  preservation: 150,
+  abundance: 100,
+  remembrance: 100,
+  elation: 100, // GUESS: verify when an Elation unit is added.
+};
+
+/** Where a piece of data came from, so beta/leak numbers are never mistaken for live ones. */
+export type DataStatus = 'live' | 'beta' | 'leak' | 'custom';
+
+export interface KitMeta {
+  /** Game version this data matches, e.g. "4.2". */
+  gameVersion: string;
+  status: DataStatus;
+  /** URLs the numbers were taken from. */
+  sources: string[];
+  /** Anything that is a guess or an interpretation of ambiguous text. Shown in the UI. */
+  guesses?: string[];
+  notes?: string[];
+}
+
+// ───────────────────────────── Stats ─────────────────────────────
+
+/**
+ * Every number that can be buffed. Conventions:
+ *   - percentages are fractions: 0.28 means 28%.
+ *   - *Pct stats multiply the BASE value (char + light cone base), *Flat add on top.
+ *   - Stats on an ENEMY like `vulnerability`, `defReduction`, `resReduction` are
+ *     debuffs read when that enemy is hit.
+ */
+export type ElementDmgKey = `${Element}DmgBoost`;
+export type ElementResPenKey = `${Element}ResPen`;
+export type ElementResKey = `${Element}Res`;
+
+export type StatKey =
+  // primary
+  | 'hpPct' | 'hpFlat'
+  | 'atkPct' | 'atkFlat'
+  | 'defPct' | 'defFlat'
+  | 'spdPct' | 'spdFlat'
+  // offence
+  | 'critRate' | 'critDmg'
+  | 'dmgBoost' | ElementDmgKey      // the "DMG Boost" multiplier bucket (all additive)
+  | 'resPen' | ElementResPenKey     // attacker RES PEN
+  | 'defIgnore'                      // attacker "ignores X% DEF"
+  | 'breakEffect' | 'breakEfficiency' // breakEfficiency = Weakness Break Efficiency
+  | 'breakDmgBoost' | 'superBreakDmgBoost'
+  | 'effectHitRate'
+  // support
+  | 'energyRegen' | 'healBoost' | 'shieldBoost'
+  // defence / received
+  | 'effectRes' | 'debuffRes'
+  | 'allRes' | ElementResKey         // the holder's own RES (mainly enemies)
+  | 'vulnerability'                  // holder takes X% more DMG
+  | 'defReduction'                   // holder's DEF reduced by X%
+  | 'resReduction'                   // holder's RES reduced by X% (all types)
+  | 'dmgReduction'                   // holder takes X% less DMG (multiplicative per source, see engine)
+  | 'tauntPct';
+
+/** Flat stats a unit starts with before any % bonuses (Lv80 for characters). */
+export interface BaseStats {
+  hp: number;
+  atk: number;
+  def: number;
+  spd: number;
+}
+
+/** A plain bag of stat bonuses, e.g. minor traces or a relic set 2-piece. */
+export type StatBlock = Partial<Record<StatKey, number>>;
+
+// ───────────────────────────── Damage tags & filters ─────────────────────────────
+
+/** What KIND of damage a hit is. A hit can have several tags (e.g. Feixiao A4: ult counts as followUp). */
+export type DamageTag =
+  | 'basic'
+  | 'skill'
+  | 'ult'
+  | 'talent'
+  | 'followUp'
+  | 'counter'
+  | 'additional'
+  | 'dot'
+  | 'break'
+  | 'superBreak'
+  | 'trueDmg'
+  | 'memosprite'
+  | 'technique';
+
+/** Optional condition limiting when a modifier counts, e.g. "Follow-up CRIT DMG +36%". */
+export interface HitFilter {
+  /** Hit must have at least one of these tags. */
+  tags?: DamageTag[];
+  elements?: Element[];
+  /** true = only vs broken targets, false = only vs unbroken. */
+  targetBroken?: boolean;
+  /** Anything else (HP thresholds etc.). */
+  custom?: (q: StatQuery) => boolean;
+}
+
+/** Context passed when a stat is resolved. `hit` is present only during damage calculation. */
+export interface StatQuery {
+  api: BattleApi;
+  holder: UnitState;
+  hit?: HitInfo;
+}
+
+export interface HitInfo {
+  attacker: UnitState;
+  target: UnitState;
+  tags: DamageTag[];
+  element: Element;
+  /** Ability slot that produced the hit, if any. */
+  slot?: AbilitySlot;
+}
+
+export interface StatModifier {
+  stat: StatKey;
+  /** Static number, or computed when read (for "for every 10 SPD over 100" style effects). */
+  value: number | ((q: StatQuery) => number);
+  when?: HitFilter;
+}
+
+// ───────────────────────────── Ability levels / scaling ─────────────────────────────
+
+/**
+ * How a number grows with ability level.
+ *   - 'basic' : Basic ATK curve, anchored at Lv6.
+ *   - 'skill' : common Skill/Talent curve, anchored at Lv10.
+ *   - 'ult'   : common Ultimate curve, anchored at Lv10.
+ *   - 'flat'  : same at every level.
+ *   - number[]: explicit table, index 0 = Lv1. Use this when the wiki gives the table.
+ * See src/core/scaling.ts.
+ */
+export type CurveName = 'basic' | 'skill' | 'ult' | 'flat';
+export interface Scaling {
+  /** Value at the anchor level (Lv6 basic, Lv10 others). Ignored if `table` is set. */
+  at: number;
+  curve: CurveName;
+  table?: number[];
+}
+
+// ───────────────────────────── Units at runtime ─────────────────────────────
+
+export type Side = 'ally' | 'enemy';
+export type UnitKind = 'character' | 'enemy' | 'summon' | 'memosprite';
+
+export interface UnitState {
+  readonly id: string;
+  readonly defId: string;           // CharacterKit.id / EnemyDef.id
+  readonly name: string;
+  readonly side: Side;
+  readonly kind: UnitKind;
+  readonly element?: Element;
+  readonly path?: Path;
+  readonly ownerId?: string;        // for summons / memosprites
+  /** Character level (80) or enemy level. Used by the DEF and Break formulas. */
+  readonly level?: number;
+
+  hp: number;
+  energy: number;
+  /** Custom ult resources like Feixiao's Flying Aureus. Keyed by CharacterKit.ultResource.key. */
+  resources: Record<string, number>;
+  toughness: number;
+  maxToughness: number;
+  broken: boolean;
+  weaknesses: Element[];
+  alive: boolean;
+
+  buffs: BuffInstance[];
+  /** Scratch space for kit scripts (counters, once-per-turn flags). Engine never reads it. */
+  data: Record<string, unknown>;
+}
+
+// ───────────────────────────── Buffs / debuffs ─────────────────────────────
+
+export type BuffKind = 'buff' | 'debuff' | 'neutral';
+
+export interface BuffDef {
+  /** Unique per effect, e.g. "seele.amplification". Re-applying the same id refreshes/stacks. */
+  id: string;
+  name: string;
+  kind: BuffKind;
+  /** Can be dispelled / cleansed. Default: true for buff/debuff, false for neutral. */
+  dispellable?: boolean;
+  /** Turns. undefined = permanent until removed. */
+  duration?: number;
+  /**
+   * When the duration counts down. Default 'holderTurnEnd' (most HSR buffs).
+   * 'sourceTurnStart' / 'sourceTurnEnd' exist for effects that count on the caster's turns.
+   */
+  tick?: 'holderTurnStart' | 'holderTurnEnd' | 'sourceTurnStart' | 'sourceTurnEnd';
+  maxStacks?: number;
+  /** Modifiers applied per stack. */
+  modifiers?: StatModifier[];
+  /** Free-form labels other kits can look for: 'amplification', 'dot', 'cc', 'shield', ... */
+  flags?: string[];
+  /** DoT payload; the engine triggers it at the holder's turn start. */
+  dot?: { element: Element; multiplier: number; scaling: ScalingStat };
+}
+
+export interface BuffInstance {
+  def: BuffDef;
+  sourceId: string;
+  holderId: string;
+  stacks: number;
+  remaining: number | undefined;
+  /** Snapshot values (e.g. Bronya's CRIT DMG at the time she cast her Ultimate). */
+  data: Record<string, number>;
+  /** Modifiers built at apply time. If set, used instead of def.modifiers. */
+  modifiers?: StatModifier[];
+}
+
+export interface AddBuffOptions {
+  source: UnitState;
+  stacks?: number;
+  /** Override def.duration. */
+  duration?: number;
+  /** Per-instance modifiers (for snapshot buffs). */
+  modifiers?: StatModifier[];
+  data?: Record<string, number>;
+}
+
+// ───────────────────────────── Damage ─────────────────────────────
+
+export type ScalingStat = 'atk' | 'hp' | 'def';
+
+export interface DamageRequest {
+  source: UnitState;
+  target: UnitState;
+  /** Shown in the log / UI, e.g. "Seele Ultimate". */
+  label: string;
+  slot?: AbilitySlot;
+  tags: DamageTag[];
+  element: Element;
+  scaling: ScalingStat;
+  multiplier: number;
+  /** Flat add to base damage. */
+  flat?: number;
+  /** Toughness reduced by this hit (before Weakness Break Efficiency). */
+  toughness?: number;
+  /** Feixiao-style "reduces Toughness regardless of Weakness". */
+  ignoreWeakness?: boolean;
+  /** One-off modifiers for this hit only, e.g. Bronya A2 "Basic ATK CRIT Rate 100%". */
+  extraModifiers?: StatModifier[];
+  /** For true DMG / fixed damage: skip the formula and deal exactly this. */
+  fixedDamage?: number;
+}
+
+export interface DamageBreakdown {
+  base: number;
+  dmgBoostMult: number;
+  critMult: number;
+  defMult: number;
+  resMult: number;
+  vulnMult: number;
+  dmgReductionMult: number;
+  brokenMult: number;
+}
+
+export interface DamageResult {
+  request: DamageRequest;
+  /** Expected (averaged) or rolled damage depending on engine crit mode. */
+  damage: number;
+  isCrit: boolean | 'expected';
+  toughnessDealt: number;
+  causedBreak: boolean;
+  killed: boolean;
+  breakdown?: DamageBreakdown;
+}
+
+// ───────────────────────────── Events ─────────────────────────────
+
+export type ActionKind = 'turn' | 'extraTurn' | 'followUp' | 'ult' | 'counter' | 'technique';
+
+export interface ActionInfo {
+  unit: UnitState;
+  kind: ActionKind;
+  slot?: AbilitySlot;
+  label: string;
+  targets: UnitState[];
+}
+
+export interface AttackInfo extends ActionInfo {
+  tags: DamageTag[];
+  hits: DamageResult[];
+}
+
+/** Event name -> payload. Kits subscribe with ctx.on(name, handler). */
+export interface BattleEvents {
+  battleStart: Record<string, never>;
+  waveStart: { wave: number };
+  turnStart: { unit: UnitState; extra: boolean };
+  turnEnd: { unit: UnitState; extra: boolean };
+  beforeAction: ActionInfo;
+  afterAction: ActionInfo;
+  beforeAttack: ActionInfo;
+  afterAttack: AttackInfo;
+  /** Handlers may push to req.extraModifiers to add per-hit bonuses. */
+  beforeHit: { req: DamageRequest };
+  afterHit: { result: DamageResult };
+  unitDefeated: { unit: UnitState; killer?: UnitState; tags: DamageTag[]; slot?: AbilitySlot };
+  weaknessBreak: { target: UnitState; breaker: UnitState };
+  buffApplied: { buff: BuffInstance };
+  buffRemoved: { buff: BuffInstance; reason: 'expired' | 'dispelled' | 'removed' };
+  actionAdvanced: { unit: UnitState; pct: number; source?: UnitState };
+  actionDelayed: { unit: UnitState; pct: number; source?: UnitState };
+  energyChanged: { unit: UnitState; delta: number };
+  spChanged: { delta: number; sp: number; by?: UnitState };
+  ultUsed: { unit: UnitState };
+}
+export type BattleEventName = keyof BattleEvents;
+export type EventHandler<E extends BattleEventName> = (ev: BattleEvents[E]) => void;
+
+// ───────────────────────────── Battle API (engine implements) ─────────────────────────────
+
+export interface QueuedAction {
+  label: string;
+  /** Tags used for the attack (e.g. ['followUp']). */
+  tags?: DamageTag[];
+  run: () => void;
+}
+
+export interface BattleApi {
+  /** Current position on the Action Value timeline. */
+  readonly av: number;
+  readonly sp: number;
+  readonly maxSp: number;
+
+  unit(id: string): UnitState | undefined;
+  /** Living units on the same side as `of` (includes `of`). */
+  allies(of: UnitState): UnitState[];
+  /** Living units on the opposing side. */
+  enemies(of: UnitState): UnitState[];
+  /** Units next to `target` on its side (for Blast). */
+  adjacent(target: UnitState): UnitState[];
+
+  /** Final resolved stat value (base + all modifiers). `hit` enables conditional modifiers. */
+  getStat(unit: UnitState, stat: StatKey, hit?: HitInfo): number;
+  /** Final ATK/HP/DEF/SPD (base * (1 + pct) + flat). */
+  total(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number;
+  maxHp(unit: UnitState): number;
+
+  dealDamage(req: DamageRequest): DamageResult;
+  heal(source: UnitState, target: UnitState, amount: number, label: string): void;
+
+  addBuff(target: UnitState, def: BuffDef, opts: AddBuffOptions): BuffInstance;
+  removeBuff(target: UnitState, buffId: string): void;
+  getBuff(target: UnitState, buffId: string): BuffInstance | undefined;
+  /** Remove up to `count` dispellable buffs/debuffs. */
+  dispel(target: UnitState, kind: 'buff' | 'debuff', count: number): void;
+  /** A modifier that applies while `source` is alive, e.g. Bronya A6 "+10% DMG for all allies". */
+  addAura(source: UnitState, id: string, appliesTo: (u: UnitState) => boolean, modifiers: StatModifier[]): void;
+
+  /** pct is a fraction: 1 = act immediately, 0.3 = 30% Action Advance. */
+  advanceAction(unit: UnitState, pct: number, source?: UnitState): void;
+  delayAction(unit: UnitState, pct: number, source?: UnitState): void;
+
+  /** Energy gain. Non-fixed amounts are multiplied by Energy Regeneration Rate. */
+  gainEnergy(unit: UnitState, amount: number, opts?: { fixed?: boolean }): void;
+  /** Custom resource (CharacterKit.ultResource). Clamped to its max. */
+  gainResource(unit: UnitState, key: string, amount: number): void;
+  gainSP(amount: number, by?: UnitState): void;
+
+  /** Insert a follow-up / extra attack that resolves after the current action. */
+  queueFollowUp(unit: UnitState, action: QueuedAction): void;
+  /** Grant an extra turn immediately after the current action (Seele Resurgence). */
+  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean }): void;
+
+  /** Deterministic RNG (0..1). Use for "50% chance" effects. */
+  rng(): number;
+  /** Free-form note in the battle log. */
+  note(unit: UnitState, text: string): void;
+}
+
+// ───────────────────────────── Kit definitions ─────────────────────────────
+
+export type AbilitySlot =
+  | 'basic'
+  | 'enhancedBasic'
+  | 'skill'
+  | 'enhancedSkill'
+  | 'ult'
+  | 'talent'
+  | 'technique'
+  | 'memoSkill'
+  | 'eidolon';
+
+export type TargetType =
+  | 'singleEnemy'
+  | 'blast'
+  | 'allEnemies'
+  | 'bounce'
+  | 'singleAlly'
+  | 'allAllies'
+  | 'self'
+  | 'none';
+
+/** Context available to every kit/light cone/relic script for one unit in one battle. */
+export interface KitContext {
+  api: BattleApi;
+  self: UnitState;
+  eidolon: number;
+  traces: { a2: boolean; a4: boolean; a6: boolean };
+  /** Subscribe to an engine event. Handlers are removed automatically when the battle ends. */
+  on<E extends BattleEventName>(event: E, handler: EventHandler<E>): void;
+  /** Look up an ability's number at the unit's current level (E3/E5 already applied). */
+  param(slot: AbilitySlot, key: string): number;
+  /** Current level of an ability slot. */
+  level(slot: AbilitySlot): number;
+}
+
+export interface AbilityContext extends KitContext {
+  /** The chosen target (for single/blast). For AoE, the first enemy. */
+  target: UnitState;
+  /** Convenience: deal damage from self with this ability's tags/element filled in. */
+  hit(target: UnitState, multiplier: number, opts?: Partial<DamageRequest>): DamageResult;
+}
+
+export interface AbilityDef {
+  name: string;
+  /** Human-readable text with the max-level numbers. Shown in the UI. */
+  text: string;
+  tags: DamageTag[];
+  target: TargetType;
+  /** Skill Point change when used by the player: basic +1, skill -1. Default by slot. */
+  sp?: number;
+  /** Energy gained on use (before ERR). */
+  energy?: number;
+  /** Toughness damage per target: main and (for Blast) adjacent. */
+  toughness?: { main: number; adjacent?: number; all?: number };
+  /** Level-scaled numbers: ctx.param('skill', 'dmg'). */
+  params: Record<string, Scaling>;
+  /** What happens when the ability is used. Omit for passive talents (use CharacterKit.setup). */
+  run?: (ctx: AbilityContext) => void;
+  /** Extra usability check (e.g. Feixiao's ult needs 6 Flying Aureus). */
+  canUse?: (ctx: KitContext) => boolean;
+}
+
+export interface TraceDef {
+  name: string;
+  text: string;
+}
+
+export interface EidolonDef {
+  name: string;
+  text: string;
+  /** E3/E5 style level boosts. */
+  levelBoosts?: Partial<Record<AbilitySlot, number>>;
+}
+
+export interface UltResource {
+  /** 'energy' is the normal case. A custom key is used for Feixiao-type kits. */
+  key: 'energy' | string;
+  label: string;
+  cost: number;
+  max: number;
+  /** Amount at battle start before kit effects. Energy defaults to 50% of max. */
+  start?: number;
+}
+
+/** What the unit chooses to do on its turn. Engine calls this; UI can let the user override. */
+export interface RotationPolicy {
+  chooseAction(ctx: KitContext): { slot: AbilitySlot; target?: UnitState };
+  /** Called after every action when the ult is ready. Return a target (or true) to cast. */
+  wantsUlt?(ctx: KitContext): boolean | UnitState;
+}
+
+export interface CharacterKit {
+  id: string;
+  name: string;
+  rarity: 4 | 5;
+  path: Path;
+  element: Element;
+  meta: KitMeta;
+  /** Lv80 base stats (character only, no light cone). */
+  baseStats: BaseStats;
+  /** Override PATH_TAUNT[path]. */
+  taunt?: number;
+  ultResource: UltResource;
+  /** Max ability levels before eidolons (basic 6, others 10 in the live game). */
+  maxLevels?: Partial<Record<AbilitySlot, number>>;
+  abilities: Partial<Record<AbilitySlot, AbilityDef>> & { basic: AbilityDef; skill: AbilityDef; ult: AbilityDef };
+  traces: {
+    /** Sum of all minor trace stat nodes. */
+    minor: StatBlock;
+    a2: TraceDef;
+    a4: TraceDef;
+    a6: TraceDef;
+  };
+  eidolons: Record<1 | 2 | 3 | 4 | 5 | 6, EidolonDef>;
+  /** Wire talents, traces, eidolons and technique to events. Runs once at battle start. */
+  setup?: (ctx: KitContext) => void;
+  /** Default AI. Engine falls back to "skill if SP else basic, ult when ready". */
+  policy?: RotationPolicy;
+}
+
+// ───────────────────────────── Light cones ─────────────────────────────
+
+/** Values for superimposition S1..S5 (index 0 = S1). */
+export type SuperimpositionValues = [number, number, number, number, number];
+
+export interface LightConeContext extends KitContext {
+  superimposition: 1 | 2 | 3 | 4 | 5;
+  /** Value of a passive param at the equipped superimposition. */
+  lc(key: string): number;
+}
+
+export interface LightConeDef {
+  id: string;
+  name: string;
+  rarity: 3 | 4 | 5;
+  path: Path;
+  meta: KitMeta;
+  /** Lv80 base stats. Added to the character's base before % bonuses. */
+  baseStats: { hp: number; atk: number; def: number };
+  passive: {
+    name: string;
+    text: string;
+    params: Record<string, SuperimpositionValues>;
+    /** Always-on stats. Only applied if the wearer's Path matches (engine checks). */
+    stats?: (lc: (key: string) => number) => StatModifier[];
+    setup?: (ctx: LightConeContext) => void;
+  };
+}
+
+// ───────────────────────────── Relics ─────────────────────────────
+
+export interface SetBonus {
+  text: string;
+  modifiers?: StatModifier[];
+  setup?: (ctx: KitContext) => void;
+}
+
+export interface RelicSetDef {
+  id: string;
+  name: string;
+  kind: 'relic' | 'planar';
+  meta: KitMeta;
+  /** relic sets use 2 and 4; planar ornaments use only 2. */
+  bonuses: { 2: SetBonus; 4?: SetBonus };
+}
+
+// ───────────────────────────── Enemies ─────────────────────────────
+
+export interface EnemyDef {
+  id: string;
+  name: string;
+  rank: 'normal' | 'elite' | 'boss';
+  meta: KitMeta;
+  level: number;
+  /** HP and ATK at this level, as shown in the target game mode. DEF defaults to 200 + 10 * level. */
+  baseStats: { hp: number; atk: number; spd: number; def?: number };
+  toughness: number;
+  weaknesses: Element[];
+  /** RES per element. Missing = 20%; weaknesses default to 0%. */
+  res?: Partial<Record<Element, number>>;
+  effectRes?: number;
+  abilities?: Record<string, AbilityDef>;
+  setup?: (ctx: KitContext) => void;
+  policy?: RotationPolicy;
+}
+
+// ───────────────────────────── Build (what the user equips) ─────────────────────────────
+
+export interface CharacterBuild {
+  characterId: string;
+  eidolon: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  /** Defaults: basic 6, skill/ult/talent 10, all major traces on. */
+  abilityLevels?: Partial<Record<AbilitySlot, number>>;
+  traces?: { a2: boolean; a4: boolean; a6: boolean };
+  lightCone?: { id: string; superimposition: 1 | 2 | 3 | 4 | 5 };
+  /** e.g. [{id:'genius-of-brilliant-stars', pieces:4}, {id:'rutilant-arena', pieces:2}] */
+  relicSets: { id: string; pieces: 2 | 4 }[];
+  /** Sum of relic main + sub stats (flat and %). */
+  relicStats: StatBlock;
+}
+
+// ───────────────────────────── Battle log (UI reads this) ─────────────────────────────
+
+export interface ActionLogEntry {
+  type: 'action';
+  av: number;
+  unitId: string;
+  kind: ActionKind;
+  slot?: AbilitySlot;
+  label: string;
+}
+
+export interface DamageLogEntry {
+  type: 'damage';
+  av: number;
+  sourceUnitId: string;
+  targetId: string;
+  damage: number;
+  tags: DamageTag[];
+  element: Element;
+  isCrit: boolean | 'expected';
+  label: string;
+  breakdown?: DamageBreakdown;
+}
+
+export interface NoteLogEntry {
+  type: 'note';
+  av: number;
+  unitId: string;
+  text: string;
+}
+
+export type BattleLogEntry = ActionLogEntry | DamageLogEntry | NoteLogEntry;
