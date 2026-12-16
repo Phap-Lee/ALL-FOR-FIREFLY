@@ -1,0 +1,99 @@
+/**
+ * contract.ts — the ONLY shapes the UI depends on.
+ *
+ * The UI never reaches into engine internals. It needs two things:
+ *   1. A catalog to fill the dropdowns (characters, light cones, relic sets).
+ *   2. A `simulate()` function that returns a flat list of timestamped events.
+ *
+ * Everything the charts show (DPAV, per-cycle damage, action counts...) is
+ * derived from that event list in metrics.ts. That keeps the UI independent of
+ * how the engine works inside: if the engine changes, only adapter.ts changes.
+ *
+ * Agreed with the engine thread: simulate(input) => SimResult with these fields.
+ * When src/core/types.ts lands, these can become re-exports of the shared types.
+ */
+
+export type ActionKind =
+  | "basic"
+  | "skill"
+  | "ult"
+  | "followup"
+  | "dot"
+  | "break"
+  | "superbreak"
+  | "additional"
+  | "enemy"
+  | "other";
+
+export interface SimEvent {
+  /** Action Value timestamp at which this happened (0 = battle start). */
+  av: number;
+  /** Unit that caused it. For damage, the attacker. */
+  actorId: string;
+  action: ActionKind;
+  targetIds: string[];
+  /** Total damage of this event, summed over all targets. 0 for non-damaging actions. */
+  damage: number;
+  /** Ability name, e.g. "Skill: Blast". Shown in the timeline. */
+  label?: string;
+}
+
+export interface SimUnit {
+  id: string;
+  name: string;
+  kind: "ally" | "enemy";
+}
+
+export interface SimResult {
+  /** The AV the fight was simulated up to (150 + 100 × (cycles − 1) under MoC rules). */
+  maxAv: number;
+  units: SimUnit[];
+  events: SimEvent[];
+}
+
+/* ---------- Catalog (what the dropdowns list) ---------- */
+
+export type Element = "Physical" | "Fire" | "Ice" | "Lightning" | "Wind" | "Quantum" | "Imaginary";
+/** Kept as a plain string so a new Path from a future patch doesn't break the UI. */
+export type Path = string;
+
+export interface BaseStats {
+  hp: number;
+  atk: number;
+  def: number;
+  spd: number;
+}
+
+export interface CatalogCharacter {
+  id: string;
+  name: string;
+  path: Path;
+  element: Element;
+  rarity: 4 | 5;
+  /** Level 80 base stats. */
+  base: BaseStats & { taunt: number };
+  /** True if the kit is from beta/leak data and may change. */
+  unreleased?: boolean;
+}
+
+export interface CatalogLightCone {
+  id: string;
+  name: string;
+  path: Path;
+  rarity: 3 | 4 | 5;
+  /** Level 80 base stats (no SPD on light cones). */
+  base: Omit<BaseStats, "spd">;
+}
+
+export interface CatalogSet {
+  id: string;
+  name: string;
+  kind: "relic" | "planar";
+}
+
+export interface Catalog {
+  characters: CatalogCharacter[];
+  lightCones: CatalogLightCone[];
+  relicSets: CatalogSet[];
+  planarSets: CatalogSet[];
+}
