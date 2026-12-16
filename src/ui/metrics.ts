@@ -1,0 +1,129 @@
+/**
+ * metrics.ts — turns the engine's event list into the numbers the charts show.
+ *
+ * Damage per Action Value (DPAV) = total damage ÷ AV elapsed.
+ * We divide by the AV the fight was simulated to (result.maxAv), not by the AV of
+ * the last hit, so a team that front-loads damage isn't rewarded for idle time.
+ *
+ * Memory of Chaos cycles: cycle 0 lasts 150 AV, every later cycle 100 AV.
+ * An event exactly on a boundary (e.g. AV 150) counts in the earlier cycle.
+ */
+import type { ActionKind, SimEvent, SimResult } from "./contract";
+
+export const FIRST_CYCLE_AV = 150;
+export const LATER_CYCLE_AV = 100;
+
+/** AV at which the fight ends after `cycles` full cycles. */
+export function avForCycles(cycles: number): number {
+  if (cycles <= 0) return 0;
+  return FIRST_CYCLE_AV + LATER_CYCLE_AV * (cycles - 1);
+}
+
+/** Which cycle an AV timestamp falls in (0-based). */
+export function cycleOf(av: number): number {
+  if (av <= FIRST_CYCLE_AV) return 0;
+  return Math.ceil((av - FIRST_CYCLE_AV) / LATER_CYCLE_AV);
+}
+
+/** Start AV of every cycle up to maxAv, e.g. [0, 150, 250, 350]. */
+export function cycleStarts(maxAv: number): number[] {
+  const starts = [0];
+  for (let av = FIRST_CYCLE_AV; av < maxAv; av += LATER_CYCLE_AV) starts.push(av);
+  return starts;
+}
+
+export interface UnitSummary {
+  id: string;
+  name: string;
+  totalDamage: number;
+  dpav: number;
+  /** Fraction of team damage, 0–1. */
+  share: number;
+  actions: number;
+  damageByKind: Partial<Record<ActionKind, number>>;
+  countByKind: Partial<Record<ActionKind, number>>;
+  /** Damage dealt in each cycle, index = cycle number. */
+  damageByCycle: number[];
+  /** Step series for the cumulative chart: [av, damage so far]. */
+  cumulative: [number, number][];
+}
+
+export interface FightSummary {
+  maxAv: number;
+  cycles: number;
+  teamDamage: number;
+  teamDpav: number;
+  allies: UnitSummary[];
+  /** Team damage per cycle. */
+  teamByCycle: number[];
+  /** Ally events in time order, for the timeline table. */
+  timeline: SimEvent[];
+}
+
+/** Kinds that are "a unit taking a turn" for the action counter. */
+const TURN_KINDS = new Set<ActionKind>(["basic", "skill", "ult", "followup"]);
+
+export function summarize(result: SimResult): FightSummary {
+  const maxAv = result.maxAv;
+  const cycles = cycleOf(maxAv) + 1;
+  const allies = result.units.filter((u) => u.kind === "ally");
+  const allyIds = new Set(allies.map((a) => a.id));
+  const events = result.events
+    .filter((e) => allyIds.has(e.actorId) && e.av <= maxAv)
+    .sort((a, b) => a.av - b.av);
+
+  const byId = new Map<string, UnitSummary>();
+  for (const a of allies) {
+    byId.set(a.id, {
+      id: a.id,
+      name: a.name,
+      totalDamage: 0,
+      dpav: 0,
+      share: 0,
+      actions: 0,
+      damageByKind: {},
+      countByKind: {},
+      damageByCycle: new Array(cycles).fill(0),
+      cumulative: [[0, 0]],
+    });
+  }
+
+  for (const e of events) {
+    const u = byId.get(e.actorId)!;
+    u.totalDamage += e.damage;
+    u.damageByKind[e.action] = (u.damageByKind[e.action] ?? 0) + e.damage;
+    u.countByKind[e.action] = (u.countByKind[e.action] ?? 0) + 1;
+    if (TURN_KINDS.has(e.action)) u.actions += 1;
+    const c = cycleOf(e.av);
+    u.damageByCycle[c] = (u.damageByCycle[c] ?? 0) + e.damage;
+    if (e.damage > 0) u.cumulative.push([e.av, u.totalDamage]);
+  }
+
+  const teamDamage = [...byId.values()].reduce((s, u) => s + u.totalDamage, 0);
+  for (const u of byId.values()) {
+    u.dpav = maxAv > 0 ? u.totalDamage / maxAv : 0;
+    u.share = teamDamage > 0 ? u.totalDamage / teamDamage : 0;
+    u.cumulative.push([maxAv, u.totalDamage]); // extend the line to the end of the fight
+  }
+
+  const teamByCycle = new Array(cycles).fill(0);
+  for (const u of byId.values()) u.damageByCycle.forEach((d, i) => (teamByCycle[i] = (teamByCycle[i] ?? 0) + d));
+
+  return {
+    maxAv,
+    cycles,
+    teamDamage,
+    teamDpav: maxAv > 0 ? teamDamage / maxAv : 0,
+    allies: allies.map((a) => byId.get(a.id)!),
+    teamByCycle,
+    timeline: events,
+  };
+}
+
+/** 1284 → "1,284"; 12_900 → "12.9K"; 4_200_000 → "4.2M". */
+export function compact(n: number): string {
+  const abs = Math.abs(n);
+  if (abs >= 1e6) return `${(n / 1e6).toFixed(abs >= 1e7 ? 1 : 2)}M`;
+  if (abs >= 1e4) return `${(n / 1e3).toFixed(1)}K`;
+  return Math.round(n).toLocaleString("en-US");
+}

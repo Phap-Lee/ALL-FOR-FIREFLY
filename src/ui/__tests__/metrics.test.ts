@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { avForCycles, cycleOf, cycleStarts, summarize } from "../metrics";
+import type { SimResult } from "../contract";
+
+describe("Memory of Chaos cycles", () => {
+  it("cycle 0 is 150 AV, later cycles 100 AV", () => {
+    expect(avForCycles(1)).toBe(150);
+    expect(avForCycles(5)).toBe(550);
+    expect(cycleStarts(550)).toEqual([0, 150, 250, 350, 450]);
+  });
+  it("an event on a boundary belongs to the earlier cycle", () => {
+    expect(cycleOf(0)).toBe(0);
+    expect(cycleOf(150)).toBe(0);
+    expect(cycleOf(150.01)).toBe(1);
+    expect(cycleOf(250)).toBe(1);
+    expect(cycleOf(251)).toBe(2);
+  });
+});
+
+describe("summarize", () => {
+  const result: SimResult = {
+    maxAv: 250,
+    units: [
+      { id: "a", name: "A", kind: "ally" },
+      { id: "b", name: "B", kind: "ally" },
+      { id: "e", name: "E", kind: "enemy" },
+    ],
+    events: [
+      { av: 50, actorId: "a", action: "skill", targetIds: ["e"], damage: 1000 },
+      { av: 60, actorId: "e", action: "enemy", targetIds: ["a"], damage: 9999 },
+      { av: 100, actorId: "b", action: "skill", targetIds: ["a"], damage: 0 },
+      { av: 200, actorId: "a", action: "ult", targetIds: ["e"], damage: 3000 },
+      { av: 200, actorId: "a", action: "followup", targetIds: ["e"], damage: 1000 },
+      { av: 300, actorId: "a", action: "basic", targetIds: ["e"], damage: 5000 }, // after the fight, ignored
+    ],
+  };
+  const s = summarize(result);
+
+  it("divides by the fight length, not by the last hit", () => {
+    expect(s.teamDamage).toBe(5000);
+    expect(s.teamDpav).toBe(20);
+    expect(s.allies[0]!.dpav).toBe(20);
+  });
+  it("ignores enemy damage and counts turns", () => {
+    expect(s.allies[0]!.actions).toBe(3);
+    expect(s.allies[1]!.actions).toBe(1);
+    expect(s.allies[1]!.totalDamage).toBe(0);
+  });
+  it("splits damage by cycle and by action", () => {
+    expect(s.allies[0]!.damageByCycle).toEqual([1000, 4000]);
+    expect(s.allies[0]!.damageByKind).toEqual({ skill: 1000, ult: 3000, followup: 1000 });
+    expect(s.allies[0]!.share).toBe(1);
+  });
+});

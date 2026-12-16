@@ -1,0 +1,89 @@
+# Damage per Action Value team view (src/ui)
+
+Pick four characters, set their gear, choose how many cycles to fight, and see
+damage per Action Value (DPAV) per character and for the team.
+
+## Run it
+
+```bash
+npm install
+npm run dev      # opens http://localhost:5173
+npm test         # unit tests for the DPAV math and the turn loop
+```
+
+## How the pieces fit
+
+```
+ App.tsx  (owns state: 4 slots + fight settings, saved in localStorage)
+   │
+   ├─ components/TeamSlot.tsx          one slot: character, light cone, relics, stats
+   ├─ components/FightSettingsPanel    cycles, enemy type and count, crit mode
+   │
+   ├─ adapter.ts   ── runFight() ──►  engine simulate()  ──►  SimResult (event list)
+   ├─ realData.ts  kit registries → dropdowns, CharacterBuild, stats, data notes
+   ├─ metrics.ts   ── summarize() ──►  FightSummary (DPAV, per cycle, per action...)
+   │
+   └─ components/Results.tsx
+        ├─ charts/BarChart.tsx        DPAV by character
+        ├─ charts/LineChart.tsx       cumulative damage by AV, cycle lines
+        ├─ charts/StackedColumns.tsx  damage per cycle
+        └─ tables                     breakdown + action timeline
+```
+
+Data only flows one way: inputs → simulate → summarize → render. Every time
+an input changes, React re-runs the fight (`useMemo` in App.tsx). A fight takes
+well under a millisecond, so there is no "Run" button.
+
+**contract.ts** is the only shape the UI depends on: a list of events, each
+with an AV timestamp, who acted, what kind of action, and how much damage.
+Anything the engine adds later (crit rolls, toughness, buffs) can be shown
+without changing how the existing charts work.
+
+## The math
+
+**Action Value.** Each unit needs `10000 / SPD` AV to reach its turn. The
+unit with the lowest remaining AV acts next. A 134 SPD unit acts at AV 74.6
+and 149.3, which is two turns in the first cycle. (The engine does this in
+`src/engine/timeline.ts`.)
+
+**Cycles (Memory of Chaos).** Cycle 0 lasts 150 AV, each later cycle 100 AV.
+So 5 cycles = 550 AV. An event exactly on a boundary counts in the earlier
+cycle. (`metrics.ts`: `avForCycles`, `cycleOf`.)
+
+**DPAV.** Total damage ÷ the AV the fight lasted (not the AV of the last hit),
+so idle time at the end of a fight counts against a team.
+
+**Stats** (`gear.ts`). Same formula the game uses:
+`ATK = (character base + light cone base) × (1 + ATK%) + flat ATK`.
+Characters start with 5% CRIT Rate and 50% CRIT DMG. Relic main stats are the
++15 five-star values. The panel shows out-of-combat stats; set effects and
+light cone passives belong to the engine.
+
+## Common tweaks
+
+- **Change a chart colour:** the `--series-1..4` variables in `styles.css`.
+  Slot 1 is always the first colour, whatever character is in it.
+- **Add a stat to a slot's summary line:** add a `<Stat>` in `TeamSlot.tsx`.
+- **Add a new number per character:** add a field to `UnitSummary` in
+  `metrics.ts`, fill it in the loop over events, then show it in `Results.tsx`.
+- **Add a substat input:** add the key to `SUBSTAT_KEYS` in `gear.ts`.
+
+## Where the numbers come from
+
+- Characters, light cones, relic sets and enemies: the registries in
+  `src/kits/index.ts`. Add a kit there and it appears in the dropdowns.
+- The fight: `simulate()` from `src/engine`. `adapter.ts` turns each slot into
+  the engine's `TeamMemberInput` (kit + `CharacterBuild` + light cone + sets).
+- `realData.ts` maps the UI's gear fields to the engine's stat keys (for example
+  the Elemental DMG% sphere becomes `quantumDmgBoost` for Seele) and works out
+  the out-of-combat stats with the same `buildStaticSheet()` the engine uses.
+- **Data notes** under the results lists each kit's status (live, beta, leak,
+  custom), its game version and every guess its author flagged. A banner at the
+  top warns when a fight uses beta or leaked data.
+- Enemy level, SPD, toughness and weaknesses come from the enemy definition in
+  `src/kits/enemies`. Edit that file to test a different target.
+- **Crits:** "Average" uses expected crit damage, so a run gives the same result
+  every time. "Rolled" rolls each crit (fixed seed), so you see one possible fight.
+
+If the engine throws (for example a bug in a new kit), the page shows the error
+message instead of the charts.

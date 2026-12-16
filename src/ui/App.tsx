@@ -1,0 +1,134 @@
+/**
+ * App.tsx — owns all state and wires the pieces together.
+ *
+ * Data flow (one direction only):
+ *   slots + settings (state)  →  runFight() (adapter)  →  SimResult
+ *   SimResult  →  summarize() (metrics)  →  FightSummary  →  <Results/>
+ *
+ * The fight re-runs automatically whenever an input changes (useMemo), since a
+ * simulation of a few cycles takes well under a millisecond.
+ * State is saved to localStorage so a page reload keeps your team.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { DEFAULT_SETTINGS, getCatalog, runFight, type FightSettings } from "./adapter";
+import { dataNotes } from "./realData";
+import { emptySlot, type SlotConfig } from "./gear";
+import { summarize } from "./metrics";
+import { SLOT_COLORS } from "./charts/common";
+import { TeamSlot } from "./components/TeamSlot";
+import { FightSettingsPanel } from "./components/FightSettingsPanel";
+import { Results, type Baseline } from "./components/Results";
+
+const STORAGE_KEY = "hsr-sim.team-view.v2";
+
+interface Saved {
+  slots: SlotConfig[];
+  settings: FightSettings;
+}
+
+function load(): Saved | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** First-run team. Ids must exist in src/kits; unknown ids just show as an empty slot. */
+function starterTeam(): SlotConfig[] {
+  return [
+    { ...emptySlot(), characterId: "seele", lightConeId: "in-the-night", relicSet: "genius-of-brilliant-stars", planarSet: "rutilant-arena" },
+    {
+      ...emptySlot(),
+      characterId: "bronya",
+      lightConeId: "but-the-battle-isnt-over",
+      relicSet: "messenger-traversing-hackerspace",
+      planarSet: "fleet-of-the-ageless",
+      mainStats: { body: "crit_dmg", feet: "spd", sphere: "hp_pct", rope: "energy_regen" },
+    },
+    { ...emptySlot(), characterId: "feixiao", lightConeId: "i-venture-forth-to-hunt", relicSet: "the-wind-soaring-valorous", planarSet: "duran-dynasty-of-running-wolves" },
+    emptySlot(),
+  ];
+}
+
+export function App() {
+  const catalog = useMemo(getCatalog, []);
+  const saved = useMemo(load, []);
+  const [slots, setSlots] = useState<SlotConfig[]>(saved?.slots ?? starterTeam());
+  const [settings, setSettings] = useState<FightSettings>({ ...DEFAULT_SETTINGS, ...saved?.settings });
+  const [baseline, setBaseline] = useState<Baseline | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ slots, settings }));
+  }, [slots, settings]);
+
+  // Re-run the fight whenever the team or settings change. If the engine throws
+  // (e.g. a kit bug), show the error instead of a blank page.
+  const run = useMemo(() => {
+    try {
+      return { ok: true as const, ...runFight(slots, settings) };
+    } catch (err) {
+      return { ok: false as const, error: err instanceof Error ? err.message : String(err) };
+    }
+  }, [slots, settings]);
+  const summary = useMemo(() => (run.ok ? summarize(run.result) : null), [run]);
+  const notes = useMemo(() => dataNotes(slots, settings.enemyId), [slots, settings.enemyId]);
+
+  // Colour follows the team slot, not the character.
+  const colorOf = (unitId: string): string =>
+    SLOT_COLORS[(run.ok ? run.slotOf[unitId] : 0) ?? 0] ?? "var(--series-1)";
+
+  const updateSlot = (i: number) => (next: SlotConfig) => setSlots(slots.map((s, j) => (j === i ? next : s)));
+
+  return (
+    <div className="viz-root app">
+      <header className="app-head">
+        <h1>Damage per Action Value</h1>
+        {notes.some((n) => n.status !== "live" && n.status !== "custom") && (
+          <p className="banner" role="status">
+            This fight uses beta or leaked data. See Data notes below the results.
+          </p>
+        )}
+      </header>
+
+      <main className="layout">
+        <aside className="inputs">
+          <h2>Team</h2>
+          {slots.map((slot, i) => (
+            <TeamSlot
+              key={i}
+              index={i}
+              color={SLOT_COLORS[i] ?? "var(--series-1)"}
+              slot={slot}
+              catalog={catalog}
+              onChange={updateSlot(i)}
+            />
+          ))}
+          <FightSettingsPanel settings={settings} onChange={setSettings} />
+          <div className="actions">
+            <button disabled={!summary} onClick={() => summary && setBaseline({ name: "baseline", summary })}>
+              Save as baseline
+            </button>
+            {baseline && (
+              <button className="secondary" onClick={() => setBaseline(null)}>
+                Clear baseline ({baseline.name})
+              </button>
+            )}
+          </div>
+          <p className="note">
+            Save a baseline, then change a character, gear or SPD: every number shows the difference.
+          </p>
+        </aside>
+
+        {summary ? (
+          <Results summary={summary} colorOf={colorOf} baseline={baseline} notes={notes} />
+        ) : (
+          <p className="banner error" role="alert">
+            The simulation failed: {run.ok ? "unknown error" : run.error}
+          </p>
+        )}
+      </main>
+    </div>
+  );
+}
