@@ -10,7 +10,8 @@
  * State is saved to localStorage so a page reload keeps your team.
  */
 import { useEffect, useMemo, useState } from "react";
-import { DEFAULT_SETTINGS, getCatalog, runFight, USING_PLACEHOLDER, type FightSettings } from "./adapter";
+import { DEFAULT_SETTINGS, getCatalog, runFight, type FightSettings } from "./adapter";
+import { dataNotes } from "./realData";
 import { emptySlot, type SlotConfig } from "./gear";
 import { summarize } from "./metrics";
 import { SLOT_COLORS } from "./charts/common";
@@ -18,7 +19,7 @@ import { TeamSlot } from "./components/TeamSlot";
 import { FightSettingsPanel } from "./components/FightSettingsPanel";
 import { Results, type Baseline } from "./components/Results";
 
-const STORAGE_KEY = "hsr-sim.team-view.v1";
+const STORAGE_KEY = "hsr-sim.team-view.v2";
 
 interface Saved {
   slots: SlotConfig[];
@@ -34,10 +35,21 @@ function load(): Saved | null {
   }
 }
 
+/** First-run team. Ids must exist in src/kits; unknown ids just show as an empty slot. */
 function starterTeam(): SlotConfig[] {
-  const ids = ["ph_hunt", "ph_harmony", "ph_nihility", "ph_abundance"];
-  const cones = ["ph_lc_dps", "ph_lc_support", "ph_lc_nihility", "ph_lc_sustain"];
-  return ids.map((id, i) => ({ ...emptySlot(), characterId: id, lightConeId: cones[i] ?? null }));
+  return [
+    { ...emptySlot(), characterId: "seele", lightConeId: "in-the-night", relicSet: "genius-of-brilliant-stars", planarSet: "rutilant-arena" },
+    {
+      ...emptySlot(),
+      characterId: "bronya",
+      lightConeId: "but-the-battle-isnt-over",
+      relicSet: "messenger-traversing-hackerspace",
+      planarSet: "fleet-of-the-ageless",
+      mainStats: { body: "crit_dmg", feet: "spd", sphere: "hp_pct", rope: "energy_regen" },
+    },
+    { ...emptySlot(), characterId: "feixiao", lightConeId: "i-venture-forth-to-hunt", relicSet: "the-wind-soaring-valorous", planarSet: "duran-dynasty-of-running-wolves" },
+    emptySlot(),
+  ];
 }
 
 export function App() {
@@ -51,12 +63,21 @@ export function App() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ slots, settings }));
   }, [slots, settings]);
 
-  const result = useMemo(() => runFight(catalog, slots, settings), [catalog, slots, settings]);
-  const summary = useMemo(() => summarize(result), [result]);
+  // Re-run the fight whenever the team or settings change. If the engine throws
+  // (e.g. a kit bug), show the error instead of a blank page.
+  const run = useMemo(() => {
+    try {
+      return { ok: true as const, ...runFight(slots, settings) };
+    } catch (err) {
+      return { ok: false as const, error: err instanceof Error ? err.message : String(err) };
+    }
+  }, [slots, settings]);
+  const summary = useMemo(() => (run.ok ? summarize(run.result) : null), [run]);
+  const notes = useMemo(() => dataNotes(slots, settings.enemyId), [slots, settings.enemyId]);
 
-  // Unit ids look like "slot2_<characterId>"; the slot number picks the colour.
+  // Colour follows the team slot, not the character.
   const colorOf = (unitId: string): string =>
-    SLOT_COLORS[(Number(unitId.match(/^slot(\d)/)?.[1]) || 1) - 1] ?? "var(--series-1)";
+    SLOT_COLORS[(run.ok ? run.slotOf[unitId] : 0) ?? 0] ?? "var(--series-1)";
 
   const updateSlot = (i: number) => (next: SlotConfig) => setSlots(slots.map((s, j) => (j === i ? next : s)));
 
@@ -64,9 +85,9 @@ export function App() {
     <div className="viz-root app">
       <header className="app-head">
         <h1>Damage per Action Value</h1>
-        {USING_PLACEHOLDER && (
+        {notes.some((n) => n.status !== "live" && n.status !== "custom") && (
           <p className="banner" role="status">
-            Placeholder mode: generic test characters and a simplified engine. Numbers are not game-accurate yet.
+            This fight uses beta or leaked data. See Data notes below the results.
           </p>
         )}
       </header>
@@ -86,9 +107,7 @@ export function App() {
           ))}
           <FightSettingsPanel settings={settings} onChange={setSettings} />
           <div className="actions">
-            <button
-              onClick={() => setBaseline({ name: "baseline", summary })}
-            >
+            <button disabled={!summary} onClick={() => summary && setBaseline({ name: "baseline", summary })}>
               Save as baseline
             </button>
             {baseline && (
@@ -102,7 +121,13 @@ export function App() {
           </p>
         </aside>
 
-        <Results summary={summary} colorOf={colorOf} baseline={baseline} />
+        {summary ? (
+          <Results summary={summary} colorOf={colorOf} baseline={baseline} notes={notes} />
+        ) : (
+          <p className="banner error" role="alert">
+            The simulation failed: {run.ok ? "unknown error" : run.error}
+          </p>
+        )}
       </main>
     </div>
   );

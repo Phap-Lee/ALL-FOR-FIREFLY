@@ -1,0 +1,161 @@
+/**
+ * realData.ts — reads the kit registries (src/kits) and turns them into what the UI needs:
+ *   - a Catalog for the dropdowns,
+ *   - a CharacterBuild for the engine (core/types.ts),
+ *   - out-of-combat stats for the slot summary (using core/stats.ts, so the UI
+ *     and the engine always agree on how stats are added up),
+ *   - the data notes (live/beta/leak status and guesses) shown under the results.
+ */
+import { CHARACTERS, ENEMIES, LIGHT_CONES, PLANAR_SETS, RELIC_SETS } from "../kits";
+import { buildStaticSheet, finalPrimary } from "../core/stats";
+import type { CharacterBuild, CharacterKit, KitMeta, StatBlock, StatKey as CoreStatKey } from "../core/types";
+import type { Catalog } from "./contract";
+import { relicBonuses, type FinalStats, type SlotConfig, type StatKey } from "./gear";
+
+const PATH_LABEL: Record<string, string> = {
+  destruction: "Destruction",
+  hunt: "The Hunt",
+  erudition: "Erudition",
+  harmony: "Harmony",
+  nihility: "Nihility",
+  preservation: "Preservation",
+  abundance: "Abundance",
+  remembrance: "Remembrance",
+  elation: "Elation",
+};
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export function realCatalog(): Catalog {
+  return {
+    characters: Object.values(CHARACTERS).map((k) => ({
+      id: k.id,
+      name: k.name,
+      path: PATH_LABEL[k.path] ?? k.path,
+      element: cap(k.element),
+      rarity: k.rarity,
+      base: { ...k.baseStats, taunt: k.taunt ?? 0 },
+      unreleased: k.meta.status === "beta" || k.meta.status === "leak",
+    })),
+    lightCones: Object.values(LIGHT_CONES).map((l) => ({
+      id: l.id,
+      name: l.name,
+      path: PATH_LABEL[l.path] ?? l.path,
+      rarity: l.rarity,
+      base: l.baseStats,
+    })),
+    relicSets: Object.values(RELIC_SETS).map((s) => ({ id: s.id, name: s.name, kind: "relic" as const })),
+    planarSets: Object.values(PLANAR_SETS).map((s) => ({ id: s.id, name: s.name, kind: "planar" as const })),
+  };
+}
+
+export function enemyOptions(): { id: string; name: string }[] {
+  return Object.values(ENEMIES).map((e) => ({ id: e.id, name: e.name }));
+}
+
+/** UI stat key → core stat key. Elemental DMG% depends on the character's element. */
+function coreKey(key: StatKey, kit: CharacterKit): CoreStatKey {
+  switch (key) {
+    case "hp_pct": return "hpPct";
+    case "atk_pct": return "atkPct";
+    case "def_pct": return "defPct";
+    case "hp": return "hpFlat";
+    case "atk": return "atkFlat";
+    case "def": return "defFlat";
+    case "spd": return "spdFlat";
+    case "crit_rate": return "critRate";
+    case "crit_dmg": return "critDmg";
+    case "dmg_bonus": return `${kit.element}DmgBoost`;
+    case "break_effect": return "breakEffect";
+    case "effect_hit": return "effectHitRate";
+    case "effect_res": return "effectRes";
+    case "energy_regen": return "energyRegen";
+    case "outgoing_heal": return "healBoost";
+  }
+}
+
+/** The slot's gear as the engine's CharacterBuild. */
+export function toBuild(slot: SlotConfig, kit: CharacterKit): CharacterBuild {
+  const relicStats: StatBlock = {};
+  for (const [k, v] of Object.entries(relicBonuses(slot)) as [StatKey, number][]) {
+    if (!v) continue;
+    const ck = coreKey(k, kit);
+    relicStats[ck] = (relicStats[ck] ?? 0) + v;
+  }
+  const relicSets: CharacterBuild["relicSets"] = [];
+  if (slot.relicSet) relicSets.push({ id: slot.relicSet, pieces: 4 });
+  if (slot.planarSet) relicSets.push({ id: slot.planarSet, pieces: 2 });
+  return {
+    characterId: kit.id,
+    eidolon: Math.max(0, Math.min(6, slot.eidolon)) as CharacterBuild["eidolon"],
+    lightCone: slot.lightConeId
+      ? { id: slot.lightConeId, superimposition: Math.max(1, Math.min(5, slot.superimposition)) as 1 | 2 | 3 | 4 | 5 }
+      : undefined,
+    relicSets,
+    relicStats,
+  };
+}
+
+/**
+ * Out-of-combat stats: base + minor traces + relics + light cone passive + set bonuses,
+ * counting only always-on, unconditional modifiers (like the in-game character screen).
+ */
+export function realStats(slot: SlotConfig): FinalStats | null {
+  const kit = slot.characterId ? CHARACTERS[slot.characterId] : undefined;
+  if (!kit) return null;
+  const build = toBuild(slot, kit);
+  const cone = build.lightCone ? LIGHT_CONES[build.lightCone.id] : undefined;
+  const sets = [...Object.values(RELIC_SETS), ...Object.values(PLANAR_SETS)];
+  const { base, sources } = buildStaticSheet(kit, build, cone, sets);
+  const sum = (stat: CoreStatKey) =>
+    sources
+      .flatMap((s) => s.modifiers)
+      .filter((m) => m.stat === stat && !m.when && typeof m.value === "number")
+      .reduce((t, m) => t + (m.value as number), 0);
+  return {
+    hp: finalPrimary(base.hp, sum("hpPct"), sum("hpFlat")),
+    atk: finalPrimary(base.atk, sum("atkPct"), sum("atkFlat")),
+    def: finalPrimary(base.def, sum("defPct"), sum("defFlat")),
+    spd: finalPrimary(base.spd, sum("spdPct"), sum("spdFlat")),
+    critRate: sum("critRate"),
+    critDmg: sum("critDmg"),
+    dmgBonus: sum("dmgBoost") + sum(`${kit.element}DmgBoost`),
+    breakEffect: sum("breakEffect"),
+    effectHit: sum("effectHitRate"),
+    effectRes: sum("effectRes"),
+    energyRegen: 1 + sum("energyRegen"),
+    outgoingHeal: sum("healBoost"),
+  };
+}
+
+export interface DataNote {
+  name: string;
+  status: KitMeta["status"];
+  gameVersion: string;
+  guesses: string[];
+  notes: string[];
+}
+
+/** Status and guesses for everything in the current fight, for the "Data notes" panel. */
+export function dataNotes(slots: SlotConfig[], enemyId: string): DataNote[] {
+  const seen = new Set<string>();
+  const out: DataNote[] = [];
+  const add = (def: { id: string; name: string; meta: KitMeta } | undefined) => {
+    if (!def || seen.has(def.id)) return;
+    seen.add(def.id);
+    out.push({
+      name: def.name,
+      status: def.meta.status,
+      gameVersion: def.meta.gameVersion,
+      guesses: def.meta.guesses ?? [],
+      notes: def.meta.notes ?? [],
+    });
+  };
+  for (const s of slots) {
+    add(s.characterId ? CHARACTERS[s.characterId] : undefined);
+    add(s.lightConeId ? LIGHT_CONES[s.lightConeId] : undefined);
+    add(s.relicSet ? RELIC_SETS[s.relicSet] : undefined);
+    add(s.planarSet ? PLANAR_SETS[s.planarSet] : undefined);
+  }
+  add(ENEMIES[enemyId]);
+  return out;
+}

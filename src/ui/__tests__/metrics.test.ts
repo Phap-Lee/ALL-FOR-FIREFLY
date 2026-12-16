@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { avForCycles, cycleOf, cycleStarts, summarize } from "../metrics";
-import { simulatePlaceholder } from "../placeholder/engine";
 import type { SimResult } from "../contract";
 
 describe("Memory of Chaos cycles", () => {
@@ -51,18 +50,5 @@ describe("summarize", () => {
     expect(s.allies[0]!.damageByCycle).toEqual([1000, 4000]);
     expect(s.allies[0]!.damageByKind).toEqual({ skill: 1000, ult: 3000, followup: 1000 });
     expect(s.allies[0]!.share).toBe(1);
-  });
-});
-
-describe("placeholder engine turn order", () => {
-  it("a 134 SPD unit acts twice in the 150 AV first cycle", () => {
-    const stats = { hp: 1, atk: 1000, def: 1, spd: 134, critRate: 0, critDmg: 0, dmgBonus: 0, breakEffect: 0, effectHit: 0, effectRes: 0, energyRegen: 1, outgoingHeal: 0 };
-    const r = simulatePlaceholder({
-      team: [{ id: "x", characterId: "ph_hunt", name: "X", stats }],
-      enemies: { count: 1, level: 95, weak: true, spd: 100 },
-      maxAv: 150,
-    });
-    const turns = r.events.filter((e) => e.actorId === "x" && (e.action === "basic" || e.action === "skill"));
-    expect(turns.map((t) => +t.av.toFixed(2))).toEqual([74.63, 149.25]);
   });
 });

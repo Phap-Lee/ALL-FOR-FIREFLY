@@ -17,10 +17,10 @@ npm test         # unit tests for the DPAV math and the turn loop
  App.tsx  (owns state: 4 slots + fight settings, saved in localStorage)
    │
    ├─ components/TeamSlot.tsx          one slot: character, light cone, relics, stats
-   ├─ components/FightSettingsPanel    cycles, enemy count/level/SPD, weakness
+   ├─ components/FightSettingsPanel    cycles, enemy type and count, crit mode
    │
    ├─ adapter.ts   ── runFight() ──►  engine simulate()  ──►  SimResult (event list)
-   │                                  (placeholder/engine.ts for now)
+   ├─ realData.ts  kit registries → dropdowns, CharacterBuild, stats, data notes
    ├─ metrics.ts   ── summarize() ──►  FightSummary (DPAV, per cycle, per action...)
    │
    └─ components/Results.tsx
@@ -43,8 +43,8 @@ without changing how the existing charts work.
 
 **Action Value.** Each unit needs `10000 / SPD` AV to reach its turn. The
 unit with the lowest remaining AV acts next. A 134 SPD unit acts at AV 74.6
-and 149.3, which is two turns in the first cycle. (See `placeholder/engine.ts`
-and the test in `__tests__/metrics.test.ts`.)
+and 149.3, which is two turns in the first cycle. (The engine does this in
+`src/engine/timeline.ts`.)
 
 **Cycles (Memory of Chaos).** Cycle 0 lasts 150 AV, each later cycle 100 AV.
 So 5 cycles = 550 AV. An event exactly on a boundary counts in the earlier
@@ -68,11 +68,22 @@ light cone passives belong to the engine.
   `metrics.ts`, fill it in the loop over events, then show it in `Results.tsx`.
 - **Add a substat input:** add the key to `SUBSTAT_KEYS` in `gear.ts`.
 
-## What is placeholder right now
+## Where the numbers come from
 
-Until the engine and kit data are ready, `adapter.ts` uses `placeholder/`:
-six invented test characters and a simple engine (expected-value crits, no
-toughness or break, no set effects or passives, buffs approximated by AV
-window, everyone starts at 50% energy). The banner at the top of the page says
-so. To switch to the real engine, only `adapter.ts` changes; then delete
-`placeholder/`.
+- Characters, light cones, relic sets and enemies: the registries in
+  `src/kits/index.ts`. Add a kit there and it appears in the dropdowns.
+- The fight: `simulate()` from `src/engine`. `adapter.ts` turns each slot into
+  the engine's `TeamMemberInput` (kit + `CharacterBuild` + light cone + sets).
+- `realData.ts` maps the UI's gear fields to the engine's stat keys (for example
+  the Elemental DMG% sphere becomes `quantumDmgBoost` for Seele) and works out
+  the out-of-combat stats with the same `buildStaticSheet()` the engine uses.
+- **Data notes** under the results lists each kit's status (live, beta, leak,
+  custom), its game version and every guess its author flagged. A banner at the
+  top warns when a fight uses beta or leaked data.
+- Enemy level, SPD, toughness and weaknesses come from the enemy definition in
+  `src/kits/enemies`. Edit that file to test a different target.
+- **Crits:** "Average" uses expected crit damage, so a run gives the same result
+  every time. "Rolled" rolls each crit (fixed seed), so you see one possible fight.
+
+If the engine throws (for example a bug in a new kit), the page shows the error
+message instead of the charts.

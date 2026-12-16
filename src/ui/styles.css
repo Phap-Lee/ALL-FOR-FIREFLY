@@ -142,3 +142,13 @@ tr.total td { font-weight: 600; border-bottom: none; }
 .viz-tip-sub { color: var(--text-secondary); }
 .viz-tip-row { display: grid; grid-template-columns: 10px 1fr auto; gap: 6px; align-items: center; }
 .viz-tip-num { font-variant-numeric: tabular-nums; }
+
+.banner.error { border-left-color: var(--bad); color: var(--text-primary); }
+button:disabled { opacity: 0.5; cursor: default; }
+.data-notes { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.data-notes ul { margin: 4px 0 0; padding-left: 18px; }
+.status {
+  font-size: 11px; padding: 1px 6px; border-radius: 10px;
+  border: 1px solid var(--axis); color: var(--text-secondary);
+}
+.status-beta, .status-leak { border-color: var(--bad); color: var(--text-primary); }

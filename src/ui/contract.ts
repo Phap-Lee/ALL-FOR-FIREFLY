@@ -53,7 +53,8 @@ export interface SimResult {
 
 /* ---------- Catalog (what the dropdowns list) ---------- */
 
-export type Element = "Physical" | "Fire" | "Ice" | "Lightning" | "Wind" | "Quantum" | "Imaginary";
+/** Display name, e.g. "Quantum". */
+export type Element = string;
 /** Kept as a plain string so a new Path from a future patch doesn't break the UI. */
 export type Path = string;
 

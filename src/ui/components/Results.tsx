@@ -8,6 +8,7 @@ import { compact, cycleOf, cycleStarts, type FightSummary } from "../metrics";
 import { BarChart } from "../charts/BarChart";
 import { LineChart } from "../charts/LineChart";
 import { StackedColumns } from "../charts/StackedColumns";
+import type { DataNote } from "../realData";
 
 const KIND_LABEL: Partial<Record<ActionKind, string>> = {
   basic: "Basic",
@@ -18,6 +19,7 @@ const KIND_LABEL: Partial<Record<ActionKind, string>> = {
   break: "Break",
   superbreak: "Super Break",
   additional: "Additional",
+  other: "Other",
 };
 const KIND_ORDER = Object.keys(KIND_LABEL) as ActionKind[];
 
@@ -30,10 +32,12 @@ export function Results({
   summary,
   colorOf,
   baseline,
+  notes,
 }: {
   summary: FightSummary;
   colorOf: (unitId: string) => string;
   baseline: Baseline | null;
+  notes: DataNote[];
 }) {
   const [showTimeline, setShowTimeline] = useState(false);
   const allies = summary.allies;
@@ -188,6 +192,30 @@ export function Results({
             </table>
           </div>
         )}
+      </section>
+
+      <section className="panel">
+        <h2>Data notes</h2>
+        <p className="note">Where each kit's numbers come from, and what in them is still a guess.</p>
+        <ul className="data-notes">
+          {notes.map((n) => (
+            <li key={n.name}>
+              <strong>{n.name}</strong>{" "}
+              <span className={`status status-${n.status}`}>{n.status}</span>{" "}
+              <span className="note">v{n.gameVersion}</span>
+              {n.guesses.length > 0 && (
+                <ul>
+                  {n.guesses.map((g) => <li key={g}>Guess: {g}</li>)}
+                </ul>
+              )}
+              {n.notes.length > 0 && (
+                <ul>
+                  {n.notes.map((g) => <li key={g} className="note">{g}</li>)}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   );

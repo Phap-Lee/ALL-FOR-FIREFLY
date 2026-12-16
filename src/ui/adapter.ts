@@ -1,66 +1,88 @@
 /**
  * adapter.ts — the single seam between the UI and the engine/kit data.
  *
- * Right now it uses the placeholder catalog and engine in ./placeholder.
- * When the real pieces land, only this file changes:
- *   - getCatalog() reads the registries from src/kits/index.ts
- *   - runFight() builds the engine's TeamMemberInput/EnemyInput from src/core/types.ts
- *     and calls simulate() from src/engine/index.ts
+ *   UI state (SlotConfig[], FightSettings)
+ *     → TeamMemberInput[] / EnemyInput[]   (engine/battle.ts, built from src/kits registries)
+ *     → simulate()                         (engine/index.ts)
+ *     → SimResult                          (the shape in contract.ts)
+ *
  * The components and charts never import the engine directly.
  */
+import { simulate, type EnemyInput, type TeamMemberInput } from "../engine";
+import { CHARACTERS, ENEMIES, LIGHT_CONES, PLANAR_SETS, RELIC_SETS } from "../kits";
 import type { Catalog, SimResult } from "./contract";
-import { finalStats, relicBonuses, type FinalStats, type SlotConfig } from "./gear";
-import { avForCycles } from "./metrics";
-import { PLACEHOLDER_CATALOG } from "./placeholder/catalog";
-import { simulatePlaceholder } from "./placeholder/engine";
-
-export const USING_PLACEHOLDER = true;
+import type { FinalStats, SlotConfig } from "./gear";
+import { realCatalog, realStats, toBuild } from "./realData";
 
 export interface FightSettings {
   cycles: number;
+  /** Enemy definition from src/kits/enemies. */
+  enemyId: string;
   enemyCount: number;
-  enemyLevel: number;
-  /** Enemies weak to the team's elements (0% RES) vs not (20% RES). */
-  weakToTeam: boolean;
-  enemySpd: number;
+  /** 'expected' averages crits (stable numbers); 'rolled' rolls them with a seed. */
+  critMode: "expected" | "rolled";
 }
 
 export const DEFAULT_SETTINGS: FightSettings = {
   cycles: 5,
+  enemyId: "training-dummy",
   enemyCount: 1,
-  enemyLevel: 95,
-  weakToTeam: true,
-  enemySpd: 132,
+  critMode: "expected",
 };
 
 export function getCatalog(): Catalog {
-  return PLACEHOLDER_CATALOG;
+  return realCatalog();
 }
 
 /** Out-of-combat stats for one slot, or null if no character is picked. */
-export function statsForSlot(catalog: Catalog, slot: SlotConfig): FinalStats | null {
-  const char = catalog.characters.find((c) => c.id === slot.characterId);
-  if (!char) return null;
-  const cone = catalog.lightCones.find((l) => l.id === slot.lightConeId);
-  return finalStats(char, cone, relicBonuses(slot));
+export function statsForSlot(_catalog: Catalog, slot: SlotConfig): FinalStats | null {
+  return realStats(slot);
 }
 
-export function runFight(catalog: Catalog, slots: SlotConfig[], settings: FightSettings): SimResult {
-  const team = slots.flatMap((slot, i) => {
-    const char = catalog.characters.find((c) => c.id === slot.characterId);
-    const stats = statsForSlot(catalog, slot);
-    if (!char || !stats) return [];
-    // Unit id includes the slot so two copies of a test character stay distinct.
-    return [{ id: `slot${i + 1}_${char.id}`, characterId: char.id, name: char.name, stats }];
+export interface FightRun {
+  result: SimResult;
+  /** Which team slot (0–3) each ally unit id came from, so colours follow the slot. */
+  slotOf: Record<string, number>;
+}
+
+export function runFight(slots: SlotConfig[], settings: FightSettings): FightRun {
+  const team: TeamMemberInput[] = [];
+  const slotIndices: number[] = [];
+  slots.forEach((slot, i) => {
+    const kit = slot.characterId ? CHARACTERS[slot.characterId] : undefined;
+    if (!kit) return;
+    const build = toBuild(slot, kit);
+    team.push({
+      kit,
+      build,
+      lightCone: build.lightCone ? LIGHT_CONES[build.lightCone.id] : undefined,
+      relicSets: build.relicSets.flatMap((s) => RELIC_SETS[s.id] ?? PLANAR_SETS[s.id] ?? []),
+    });
+    slotIndices.push(i);
   });
-  return simulatePlaceholder({
-    team,
-    enemies: {
-      count: settings.enemyCount,
-      level: settings.enemyLevel,
-      weak: settings.weakToTeam,
-      spd: settings.enemySpd,
-    },
-    maxAv: avForCycles(settings.cycles),
-  });
+
+  const def = ENEMIES[settings.enemyId] ?? Object.values(ENEMIES)[0];
+  const enemies: EnemyInput[] = def
+    ? Array.from({ length: settings.enemyCount }, (_, i) => ({ def, id: `${def.id}-${i + 1}` }))
+    : [];
+
+  if (team.length === 0) return { result: { maxAv: 0, units: [], events: [] }, slotOf: {} };
+
+  const result = simulate({ team, enemies, cycles: settings.cycles, critMode: settings.critMode, seed: 1 });
+
+  // The engine names each character's unit after its kit id ("seele", or "seele-2" for a
+  // second copy) and adds them in the order we passed. Match them up in that order.
+  // Anything else on the ally side (a summon, say) takes the colour of the slot it came after.
+  const slotOf: Record<string, number> = {};
+  let next = 0;
+  let lastSlot = 0;
+  for (const u of result.units.filter((x) => x.kind === "ally")) {
+    const member = team[next];
+    if (member && (u.id === member.kit.id || u.id.startsWith(`${member.kit.id}-`))) {
+      lastSlot = slotIndices[next] ?? 0;
+      next++;
+    }
+    slotOf[u.id] = lastSlot;
+  }
+  return { result, slotOf };
 }
