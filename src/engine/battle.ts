@@ -1,0 +1,1243 @@
+/**
+ * The battle engine. Implements BattleApi (src/core/types.ts) so kit scripts can act on the
+ * battle, and runs the turn loop on top of the AV Timeline.
+ *
+ * Reading order if you are new to this file:
+ *   1. constructor / addCharacter / addEnemy: how units are created
+ *   2. run(): the main loop (who acts next, move time, take the turn, resolve the queue)
+ *   3. characterTurn / enemyTurn: what happens inside one turn
+ *   4. dealDamage: one hit, including Toughness, Weakness Break and kills
+ *   5. triggerBreak / enemy turn start: Break effects (Bleed, Burn, Freeze, ...)
+ *
+ * Everything marked GUESS is an interpretation that still needs checking against the game.
+ */
+
+import {
+  BREAK_DEBUFF_BASE_CHANCE,
+  BREAK_DELAY,
+  BREAK_EFFECT_DURATION,
+  BREAK_EFFICIENCY_MULT_CAP,
+  ENEMY_BASE_RES,
+  ENERGY_BASIC,
+  ENERGY_KILL,
+  ENERGY_SKILL,
+  ENERGY_ULT,
+  ENTANGLEMENT_DELAY,
+  ENTANGLEMENT_MAX_STACKS,
+  FREEZE_THAW_ADVANCE,
+  IMPRISONMENT_DELAY,
+  IMPRISONMENT_SPD_DOWN,
+  SP_MAX_DEFAULT,
+  SP_START,
+  WIND_SHEAR_MAX_STACKS,
+  WIND_SHEAR_STACKS_ELITE,
+  WIND_SHEAR_STACKS_NORMAL,
+  cycleAt,
+} from '../core/constants';
+import {
+  breakDamage,
+  breakDotDamage,
+  computeHit,
+  superBreakDamage,
+  type CritMode,
+  type DefenderZones,
+} from '../core/damage';
+import { scaleModifiers, staticModifiers, sumStat } from '../core/stats';
+import type {
+  AbilityContext,
+  AbilityDef,
+  AbilitySlot,
+  ActionInfo,
+  ActionKind,
+  AddBuffOptions,
+  BaseStats,
+  BattleApi,
+  BattleEventName,
+  BattleEvents,
+  BattleLogEntry,
+  BuffDef,
+  BuffInstance,
+  CharacterBuild,
+  CharacterKit,
+  DamageRequest,
+  DamageResult,
+  DamageTag,
+  Element,
+  EnemyDef,
+  EventHandler,
+  HitInfo,
+  KitContext,
+  LightConeDef,
+  QueuedAction,
+  RelicSetDef,
+  RotationPolicy,
+  StatKey,
+  StatModifier,
+  StatQuery,
+  UnitState,
+} from '../core/types';
+import { PATH_TAUNT } from '../core/types';
+import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
+import { Timeline } from './timeline';
+import type { SimAction, SimEvent } from './sim-types';
+
+/** Base energy an ally gets when hit by an enemy attack. GUESS: real values vary per enemy skill. */
+export const ENEMY_HIT_ENERGY = 10;
+
+export interface BattleOptions {
+  /** 'expected' (average crits, deterministic) is best for comparing teams. */
+  critMode?: 'expected' | 'rolled';
+  seed?: number;
+  maxSp?: number;
+  /** Stop when time passes this AV. */
+  maxAv: number;
+}
+
+export interface TeamMemberInput {
+  kit: CharacterKit;
+  build: CharacterBuild;
+  lightCone?: LightConeDef;
+  /** Definitions of the relic sets in build.relicSets. */
+  relicSets?: RelicSetDef[];
+}
+
+export interface EnemyInput {
+  def: EnemyDef;
+  /** Needed when the same enemy appears twice. Defaults to def.id. */
+  id?: string;
+}
+
+/** Engine-only data about a unit that kits do not see. */
+interface Internal {
+  slot: number;
+  level: number;
+  base: BaseStats;
+  modifiers: StatModifier[];
+  taunt: number;
+  kit?: CharacterKit;
+  build?: CharacterBuild;
+  ctx?: KitContext;
+  policy?: RotationPolicy;
+  enemy?: EnemyDef;
+  /** Buff instance ids applied during this unit's current turn (they skip one countdown). */
+  freshBuffs: Set<BuffInstance>;
+}
+
+interface Aura {
+  sourceId: string;
+  id: string;
+  appliesTo: (u: UnitState) => boolean;
+  modifiers: StatModifier[];
+}
+
+/** The action currently being resolved, so hits know which SimEvent to add to. */
+interface ActionRecord {
+  event: SimEvent;
+  kit?: CharacterKit;
+  slot?: AbilitySlot;
+  mainTarget?: UnitState;
+  hits: DamageResult[];
+  hitTargets: Set<UnitState>;
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const BREAK_BUFF = {
+  physical: 'break.bleed',
+  fire: 'break.burn',
+  lightning: 'break.shock',
+  wind: 'break.windShear',
+  ice: 'break.freeze',
+  quantum: 'break.entanglement',
+  imaginary: 'break.imprisonment',
+} as const satisfies Record<Element, string>;
+
+export class Battle implements BattleApi {
+  readonly timeline = new Timeline();
+  readonly units: UnitState[] = [];
+  readonly events: SimEvent[] = [];
+  readonly log: BattleLogEntry[] = [];
+
+  private _sp = SP_START;
+  readonly maxSp: number;
+  private readonly internal = new Map<string, Internal>();
+  private readonly auras: Aura[] = [];
+  private readonly handlers = new Map<BattleEventName, EventHandler<BattleEventName>[]>();
+  private readonly followUps: { unit: UnitState; action: QueuedAction }[] = [];
+  private readonly extraTurns: { unit: UnitState; label?: string }[] = [];
+  private current: ActionRecord | undefined;
+  private actingUnit: UnitState | undefined;
+  private readonly random: () => number;
+  private readonly critMode: CritMode;
+  private readonly maxAv: number;
+  private started = false;
+
+  constructor(opts: BattleOptions) {
+    this.maxSp = opts.maxSp ?? SP_MAX_DEFAULT;
+    this.random = mulberry32(opts.seed ?? 1);
+    this.critMode = opts.critMode === 'rolled' ? 'crit' : 'expected';
+    this.maxAv = opts.maxAv;
+  }
+
+  // =====================================================================
+  // Setup
+  // =====================================================================
+
+  addCharacter(m: TeamMemberInput): UnitState {
+    const slot = this.units.filter((u) => u.side === 'ally').length;
+    const { base, modifiers } = staticModifiers(m.kit, m.build, m.lightCone, m.relicSets ?? []);
+    const id = this.uniqueId(m.kit.id);
+    const res = m.kit.ultResource;
+    const unit: UnitState = {
+      id,
+      defId: m.kit.id,
+      name: m.kit.name,
+      side: 'ally',
+      kind: 'character',
+      element: m.kit.element,
+      path: m.kit.path,
+      level: 80,
+      hp: 0,
+      energy: 0,
+      resources: {},
+      toughness: 0,
+      maxToughness: 0,
+      broken: false,
+      weaknesses: [],
+      alive: true,
+      buffs: [],
+      data: {},
+    };
+    this.internal.set(id, {
+      slot,
+      level: 80,
+      base,
+      modifiers,
+      taunt: m.kit.taunt ?? PATH_TAUNT[m.kit.path],
+      kit: m.kit,
+      build: m.build,
+      freshBuffs: new Set(),
+    });
+    this.units.push(unit);
+    unit.hp = this.maxHp(unit);
+    if (res.key === 'energy') unit.energy = res.start ?? res.max * 0.5;
+    else {
+      unit.energy = 0;
+      unit.resources[res.key] = res.start ?? 0;
+    }
+    const ctx = createKitContext(this, unit, m.kit, m.build, (e, h) => this.on(e, h));
+    const meta = this.internal.get(id)!;
+    meta.ctx = ctx;
+    meta.policy = m.kit.policy ?? defaultPolicy;
+    this.timeline.add(id, this.total(unit, 'spd'), slot);
+    // Scripts run after every unit exists, in start().
+    return unit;
+  }
+
+  addEnemy(e: EnemyInput): UnitState {
+    const slot = this.units.filter((u) => u.side === 'enemy').length;
+    const id = this.uniqueId(e.id ?? e.def.id);
+    const d = e.def;
+    const unit: UnitState = {
+      id,
+      defId: d.id,
+      name: d.name,
+      side: 'enemy',
+      kind: 'enemy',
+      level: d.level,
+      hp: d.baseStats.hp,
+      energy: 0,
+      resources: {},
+      toughness: d.toughness,
+      maxToughness: d.toughness,
+      broken: false,
+      weaknesses: [...d.weaknesses],
+      alive: true,
+      buffs: [],
+      data: {},
+    };
+    const modifiers: StatModifier[] = [];
+    if (d.effectRes) modifiers.push({ stat: 'effectRes', value: d.effectRes });
+    this.internal.set(id, {
+      slot,
+      level: d.level,
+      base: { hp: d.baseStats.hp, atk: d.baseStats.atk, def: d.baseStats.def ?? 200 + 10 * d.level, spd: d.baseStats.spd },
+      modifiers,
+      taunt: 0,
+      enemy: d,
+      freshBuffs: new Set(),
+    });
+    this.units.push(unit);
+    // Enemies sort after allies when tied. GUESS: exact in-game tie-break order is not confirmed.
+    this.timeline.add(id, this.total(unit, 'spd'), 100 + slot);
+    return unit;
+  }
+
+  private uniqueId(base: string): string {
+    let id = base;
+    let n = 2;
+    while (this.internal.has(id)) id = `${base}#${n++}`;
+    return id;
+  }
+
+  private meta(u: UnitState): Internal {
+    const m = this.internal.get(u.id);
+    if (!m) throw new Error(`Unknown unit ${u.id}`);
+    return m;
+  }
+
+  // =====================================================================
+  // Events
+  // =====================================================================
+
+  on<E extends BattleEventName>(event: E, handler: EventHandler<E>): void {
+    const list = this.handlers.get(event) ?? [];
+    list.push(handler as EventHandler<BattleEventName>);
+    this.handlers.set(event, list);
+  }
+
+  private emit<E extends BattleEventName>(event: E, payload: BattleEvents[E]): void {
+    for (const h of this.handlers.get(event) ?? []) (h as EventHandler<E>)(payload);
+  }
+
+  // =====================================================================
+  // Main loop
+  // =====================================================================
+
+  /** Run kit/LC/relic setup scripts, fire battleStart, and allow Ultimates before turn 1. */
+  start(members: TeamMemberInput[] = []): void {
+    if (this.started) return;
+    this.started = true;
+    for (const u of this.units) {
+      const m = this.meta(u);
+      if (m.kit && m.ctx) {
+        m.kit.setup?.(m.ctx);
+        const member = members.find((x) => x.kit === m.kit);
+        if (member?.lightCone && m.build?.lightCone && member.lightCone.path === m.kit.path) {
+          member.lightCone.passive.setup?.(createLightConeContext(m.ctx, member.lightCone, m.build.lightCone.superimposition));
+        }
+        for (const eq of m.build?.relicSets ?? []) {
+          const set = member?.relicSets?.find((s) => s.id === eq.id);
+          if (!set) continue;
+          set.bonuses[2].setup?.(m.ctx);
+          if (eq.pieces === 4) set.bonuses[4]?.setup?.(m.ctx);
+        }
+      }
+      if (m.enemy?.setup) {
+        m.enemy.setup(this.enemyContext(u));
+      }
+    }
+    this.emit('battleStart', {});
+    this.emit('waveStart', { wave: 1 });
+    this.resolveQueue();
+  }
+
+  /** Run until the AV limit or until every enemy is defeated. */
+  run(): void {
+    this.start();
+    for (let guard = 0; guard < 100_000; guard++) {
+      if (this.enemiesOf('ally').length === 0) return;
+      const next = this.timeline.peek();
+      if (!next) return;
+      if (this.timeline.av + next.inAv > this.maxAv + 1e-9) return;
+      this.timeline.elapse(next.inAv);
+      const unit = this.unit(next.id)!;
+      this.takeTurn(unit, false);
+      this.resolveQueue();
+    }
+    throw new Error('Battle loop guard hit: something keeps granting turns forever.');
+  }
+
+  /**
+   * After any action: queued follow-ups first, then Ultimates that are ready, then extra turns.
+   * Repeats until nothing is left. GUESS: the exact priority between these is not confirmed.
+   */
+  private resolveQueue(): void {
+    for (let guard = 0; guard < 1000; guard++) {
+      if (this.enemiesOf('ally').length === 0) return;
+      const f = this.followUps.shift();
+      if (f) {
+        if (f.unit.alive) this.runFollowUp(f.unit, f.action);
+        continue;
+      }
+      if (this.castReadyUlt()) continue;
+      const x = this.extraTurns.shift();
+      if (x) {
+        if (x.unit.alive) this.takeTurn(x.unit, true);
+        continue;
+      }
+      return;
+    }
+    throw new Error('Queue guard hit: follow-ups or ults keep triggering each other.');
+  }
+
+  private takeTurn(unit: UnitState, extra: boolean): void {
+    // The gauge resets when the turn begins, so "advance self after acting" lands on the new gauge.
+    if (!extra) this.timeline.resetGauge(unit.id);
+    this.actingUnit = unit;
+    this.meta(unit).freshBuffs.clear();
+    this.emit('turnStart', { unit, extra });
+    this.tickBuffs('sourceTurnStart', unit);
+
+    if (unit.side === 'enemy') this.enemyTurn(unit, extra);
+    else this.characterTurn(unit, extra);
+
+    if (unit.alive) {
+      this.emit('turnEnd', { unit, extra });
+      this.tickBuffs('holderTurnEnd', unit);
+      this.tickBuffs('sourceTurnEnd', unit);
+    }
+    this.actingUnit = undefined;
+  }
+
+  private characterTurn(unit: UnitState, extra: boolean): void {
+    this.triggerKitDots(unit);
+    if (!unit.alive) return;
+    // Durations that count at turn start tick AFTER the DoTs above have triggered.
+    this.tickBuffs('holderTurnStart', unit);
+    const m = this.meta(unit);
+    const ctx = m.ctx!;
+    let choice = (m.policy ?? defaultPolicy).chooseAction(ctx);
+    // Fall back to Basic ATK when the chosen ability needs SP we do not have.
+    const ability = m.kit!.abilities[choice.slot];
+    if (!ability || this.spCost(choice.slot, ability) > this._sp || (ability.canUse && !ability.canUse(ctx))) {
+      choice = { slot: 'basic', target: choice.target };
+    }
+    this.performAbility(unit, choice.slot, choice.target, extra ? 'extraTurn' : 'turn');
+  }
+
+  /** Default SP change: Basic +1, Skill -1, everything else 0, unless the ability says otherwise. */
+  private spDelta(slot: AbilitySlot, ability: AbilityDef): number {
+    if (ability.sp !== undefined) return ability.sp;
+    if (slot === 'basic') return 1;
+    if (slot === 'skill') return -1;
+    return 0;
+  }
+  private spCost(slot: AbilitySlot, ability: AbilityDef): number {
+    return Math.max(0, -this.spDelta(slot, ability));
+  }
+
+  private defaultEnergy(slot: AbilitySlot): number {
+    if (slot === 'basic' || slot === 'enhancedBasic') return ENERGY_BASIC;
+    if (slot === 'skill' || slot === 'enhancedSkill') return ENERGY_SKILL;
+    if (slot === 'ult') return ENERGY_ULT;
+    return 0;
+  }
+
+  private simActionFor(slot: AbilitySlot | undefined, kind: ActionKind): SimAction {
+    if (kind === 'followUp' || kind === 'counter') return 'followup';
+    if (slot === 'basic' || slot === 'enhancedBasic') return 'basic';
+    if (slot === 'skill' || slot === 'enhancedSkill') return 'skill';
+    if (slot === 'ult') return 'ult';
+    return 'other';
+  }
+
+  private pickTarget(unit: UnitState, ability: AbilityDef, wanted?: UnitState): UnitState {
+    if (wanted && wanted.alive) return wanted;
+    if (ability.target === 'self' || ability.target === 'none') return unit;
+    if (ability.target === 'singleAlly' || ability.target === 'allAllies') return unit;
+    const foes = this.enemies(unit);
+    // Default: the middle enemy, which gets the most value from Blast. GUESS for AI parity.
+    return foes[Math.floor((foes.length - 1) / 2)] ?? unit;
+  }
+
+  private targetsFor(unit: UnitState, ability: AbilityDef, main: UnitState): UnitState[] {
+    switch (ability.target) {
+      case 'blast':
+        return [main, ...this.adjacent(main)];
+      case 'allEnemies':
+        return this.enemies(unit);
+      case 'allAllies':
+        return this.allies(unit);
+      case 'none':
+        return [];
+      default:
+        return [main];
+    }
+  }
+
+  /** Use an ability: SP, run its script (or the default hit), energy, and log it. */
+  performAbility(unit: UnitState, slot: AbilitySlot, wanted: UnitState | undefined, kind: ActionKind): void {
+    const m = this.meta(unit);
+    const kit = m.kit!;
+    const ability = kit.abilities[slot];
+    if (!ability) throw new Error(`${kit.id} has no ability "${slot}"`);
+    const target = this.pickTarget(unit, ability, wanted);
+    const targets = this.targetsFor(unit, ability, target);
+    const info: ActionInfo = { unit, kind, slot, label: `${kit.name} ${ability.name}`, targets };
+
+    const prev = this.current;
+    this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target);
+    this.logAction(unit, kind, slot, info.label);
+
+    if (kind === 'turn' || kind === 'extraTurn') {
+      const d = this.spDelta(slot, ability);
+      if (d !== 0) this.gainSP(d, unit);
+    }
+
+    const isAttack = ability.tags.length > 0 && targets.some((t) => t.side !== unit.side);
+    this.emit('beforeAction', info);
+    if (isAttack) this.emit('beforeAttack', info);
+
+    const actx = createAbilityContext(m.ctx!, kit, slot, target);
+    if (ability.run) ability.run(actx);
+    else this.defaultAbility(actx, ability, slot, targets);
+
+    if (kind !== 'followUp') this.gainEnergy(unit, ability.energy ?? this.defaultEnergy(slot));
+
+    this.bumpEntanglement();
+    if (isAttack) {
+      // Tags of the whole attack = the ability's tags plus every tag its hits carried.
+      const tags = [...new Set([...ability.tags, ...this.current.hits.flatMap((h) => h.request.tags)])];
+      this.emit('afterAttack', { ...info, tags, hits: this.current.hits });
+    }
+    this.emit('afterAction', info);
+    this.finishRecord();
+    this.current = prev;
+  }
+
+  /** What an ability does when it has no script: hit using params.dmg (and params.adj for Blast). */
+  private defaultAbility(a: AbilityContext, ability: AbilityDef, slot: AbilitySlot, targets: UnitState[]): void {
+    if (!ability.params['dmg']) return;
+    const main = a.param(slot, 'dmg');
+    const adj = ability.params['adj'] ? a.param(slot, 'adj') : main;
+    const tough = ability.toughness;
+    for (const t of targets) {
+      if (t.side === a.self.side) continue;
+      const isMain = t === a.target || ability.target === 'allEnemies';
+      const toughness = ability.target === 'allEnemies' ? (tough?.all ?? tough?.main) : isMain ? tough?.main : tough?.adjacent;
+      a.hit(t, isMain ? main : adj, { toughness: toughness ?? 0 });
+    }
+  }
+
+  private runFollowUp(unit: UnitState, action: QueuedAction): void {
+    const prev = this.current;
+    const foes = this.enemies(unit);
+    const kind: ActionKind = 'followUp';
+    const info: ActionInfo = { unit, kind, label: action.label, targets: foes };
+    this.current = this.newRecord(unit, 'followup', action.label, [], this.meta(unit).kit, undefined, undefined);
+    this.logAction(unit, kind, undefined, action.label);
+    this.emit('beforeAction', info);
+    action.run();
+    this.bumpEntanglement();
+    this.emit('afterAction', info);
+    this.finishRecord();
+    this.current = prev;
+  }
+
+  // ---------------------------------------------------------------------
+  // Ultimates
+  // ---------------------------------------------------------------------
+
+  private ultReady(u: UnitState): boolean {
+    const m = this.meta(u);
+    if (!m.kit || !u.alive) return false;
+    const r = m.kit.ultResource;
+    const have = r.key === 'energy' ? u.energy : (u.resources[r.key] ?? 0);
+    if (have + 1e-9 < r.cost) return false;
+    const ult = m.kit.abilities.ult;
+    if (ult.canUse && !ult.canUse(m.ctx!)) return false;
+    return true;
+  }
+
+  /** Cast the first ready Ultimate, in team order. Returns true if one was cast. */
+  private castReadyUlt(): boolean {
+    for (const u of this.units) {
+      if (u.side !== 'ally' || !this.ultReady(u)) continue;
+      const m = this.meta(u);
+      const wants = (m.policy ?? defaultPolicy).wantsUlt?.(m.ctx!) ?? true;
+      if (wants === false) continue;
+      const r = m.kit!.ultResource;
+      if (r.key === 'energy') {
+        u.energy -= r.cost;
+        this.emit('energyChanged', { unit: u, delta: -r.cost });
+      } else {
+        u.resources[r.key] = (u.resources[r.key] ?? 0) - r.cost;
+      }
+      this.emit('ultUsed', { unit: u });
+      this.performAbility(u, 'ult', wants === true ? undefined : wants, 'ult');
+      return true;
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------------------
+  // Enemy turn: Break effects tick, Toughness comes back, then it acts
+  // ---------------------------------------------------------------------
+
+  private enemyTurn(unit: UnitState, extra: boolean): void {
+    let skip = false;
+
+    // 1) Break DoTs and other Break effects that resolve at turn start.
+    for (const b of [...unit.buffs]) {
+      if (!unit.alive) return;
+      const id = b.def.id;
+      if (id === BREAK_BUFF.physical || id === BREAK_BUFF.fire || id === BREAK_BUFF.lightning || id === BREAK_BUFF.wind) {
+        this.breakTick(unit, b, 'dot');
+      } else if (id === BREAK_BUFF.ice) {
+        // Freeze: take Ice DMG, lose this turn, then act again sooner (advanced 50%).
+        this.breakTick(unit, b, 'dot');
+        this.removeBuff(unit, id);
+        skip = true;
+      } else if (id === BREAK_BUFF.quantum) {
+        this.breakTick(unit, b, 'dot');
+        this.removeBuff(unit, id);
+      }
+    }
+    this.triggerKitDots(unit);
+    if (!unit.alive) return;
+    this.tickBuffs('holderTurnStart', unit);
+
+    // 2) Recover from Weakness Break: Toughness refills.
+    //    GUESS: this happens after the DoTs above, so they still get the Broken 1.0 multiplier.
+    if (unit.broken) {
+      unit.broken = false;
+      unit.toughness = unit.maxToughness;
+      this.note(unit, 'Recovered from Weakness Break');
+    }
+
+    if (skip) {
+      this.note(unit, 'Frozen: turn skipped');
+      this.advanceAction(unit, FREEZE_THAW_ADVANCE);
+      return;
+    }
+
+    // 3) Act. Without an enemy script, it attacks once and the team gains energy as if hit.
+    const m = this.meta(unit);
+    this.current = this.newRecord(unit, 'enemy', `${unit.name} attack`, [], undefined, undefined, undefined);
+    this.logAction(unit, extra ? 'extraTurn' : 'turn', undefined, `${unit.name} attack`);
+    if (m.enemy?.policy && m.enemy.abilities) {
+      const ctx = this.enemyContext(unit);
+      const { slot } = m.enemy.policy.chooseAction(ctx);
+      const ab = m.enemy.abilities[slot];
+      if (ab?.run) ab.run({ ...ctx, target: this.allies(unit)[0] ?? unit, hit: () => { throw new Error('Enemy hits on allies are not simulated yet'); } });
+    } else {
+      this.enemyDefaultAttack(unit);
+    }
+    this.finishRecord();
+    this.current = undefined;
+  }
+
+  /**
+   * Allies gain energy when hit. In 'expected' mode the energy is split by taunt share (the
+   * average over many fights); in 'rolled' mode one ally is picked by taunt-weighted chance.
+   */
+  private enemyDefaultAttack(enemy: UnitState): void {
+    const team = this.enemies(enemy);
+    if (team.length === 0) return;
+    const taunts = team.map((u) => this.meta(u).taunt * (1 + this.getStat(u, 'tauntPct')));
+    const total = taunts.reduce((a, b) => a + b, 0);
+    if (this.critMode === 'expected') {
+      team.forEach((u, i) => this.gainEnergy(u, (ENEMY_HIT_ENERGY * taunts[i]!) / total));
+      this.current!.event.targetIds = team.map((u) => u.id);
+    } else {
+      let roll = this.random() * total;
+      const idx = taunts.findIndex((t) => (roll -= t) < 0);
+      const hit = team[idx === -1 ? team.length - 1 : idx]!;
+      this.gainEnergy(hit, ENEMY_HIT_ENERGY);
+      this.current!.event.targetIds = [hit.id];
+    }
+  }
+
+  private enemyContext(unit: UnitState): KitContext {
+    return {
+      api: this,
+      self: unit,
+      eidolon: 0,
+      traces: { a2: false, a4: false, a6: false },
+      on: (e, h) => this.on(e, h),
+      level: () => 1,
+      param: (slot, key) => {
+        const s = this.meta(unit).enemy?.abilities?.[slot]?.params[key];
+        if (!s) throw new Error(`${unit.id}: no param ${key}`);
+        return s.at;
+      },
+    };
+  }
+
+  /** Kit DoTs (BuffDef.dot, e.g. Kafka's Shock) trigger at the holder's turn start. */
+  private triggerKitDots(holder: UnitState): void {
+    for (const b of [...holder.buffs]) {
+      if (!b.def.dot || !holder.alive) continue;
+      const src = this.unit(b.sourceId);
+      if (!src) continue;
+      const prev = this.current;
+      this.current = this.newRecord(src, 'dot', b.def.name, [holder], undefined, undefined, undefined);
+      this.dealDamage({
+        source: src,
+        target: holder,
+        label: b.def.name,
+        tags: ['dot'],
+        element: b.def.dot.element,
+        scaling: b.def.dot.scaling,
+        multiplier: b.def.dot.multiplier * b.stacks,
+      });
+      this.finishRecord();
+      this.current = prev;
+    }
+  }
+
+  // =====================================================================
+  // BattleApi: reading state
+  // =====================================================================
+
+  get av(): number {
+    return this.timeline.av;
+  }
+  get sp(): number {
+    return this._sp;
+  }
+
+  unit(id: string): UnitState | undefined {
+    return this.units.find((u) => u.id === id);
+  }
+
+  allies(of: UnitState): UnitState[] {
+    return this.units.filter((u) => u.alive && u.side === of.side);
+  }
+
+  enemies(of: UnitState): UnitState[] {
+    return this.units.filter((u) => u.alive && u.side !== of.side);
+  }
+
+  private enemiesOf(side: 'ally' | 'enemy'): UnitState[] {
+    return this.units.filter((u) => u.alive && u.side !== side);
+  }
+
+  adjacent(target: UnitState): UnitState[] {
+    const row = this.units.filter((u) => u.alive && u.side === target.side);
+    const i = row.indexOf(target);
+    if (i === -1) return [];
+    return [row[i - 1], row[i + 1]].filter((u): u is UnitState => u !== undefined);
+  }
+
+  private allModifiers(u: UnitState): StatModifier[] {
+    const m = this.meta(u);
+    const mods: StatModifier[] = [...m.modifiers];
+    for (const b of u.buffs) {
+      const list = b.modifiers ?? b.def.modifiers ?? [];
+      mods.push(...scaleModifiers(list, b.stacks));
+    }
+    for (const a of this.auras) {
+      const src = this.unit(a.sourceId);
+      if (src?.alive && a.appliesTo(u)) mods.push(...a.modifiers);
+    }
+    return mods;
+  }
+
+  getStat(unit: UnitState, stat: StatKey, hit?: HitInfo): number {
+    const q: StatQuery = { api: this, holder: unit, hit };
+    let mods = this.allModifiers(unit);
+    if (hit && this.currentRequest && hit.attacker === unit && this.currentRequest.extraModifiers) {
+      mods = mods.concat(this.currentRequest.extraModifiers);
+    }
+    return sumStat(mods, stat, q);
+  }
+
+  total(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
+    const base = this.meta(unit).base[stat];
+    const v = base * (1 + this.getStat(unit, `${stat}Pct`)) + this.getStat(unit, `${stat}Flat`);
+    return stat === 'spd' ? Math.max(1, v) : Math.max(0, v);
+  }
+
+  maxHp(unit: UnitState): number {
+    return this.total(unit, 'hp');
+  }
+
+  // =====================================================================
+  // BattleApi: damage
+  // =====================================================================
+
+  private currentRequest: DamageRequest | undefined;
+
+  /** Enemy RES to an element before RES PEN: weakness 0%, listed RES, else 20%, plus RES buffs/debuffs. */
+  private resistance(target: UnitState, element: Element, hit: HitInfo): number {
+    const def = this.meta(target).enemy;
+    const listed = def?.res?.[element];
+    const base = listed !== undefined ? listed : target.weaknesses.includes(element) ? 0 : target.side === 'enemy' ? ENEMY_BASE_RES : 0;
+    return (
+      base +
+      this.getStat(target, 'allRes', hit) +
+      this.getStat(target, `${element}Res`, hit) -
+      this.getStat(target, 'resReduction', hit)
+    );
+  }
+
+  private defenderZones(source: UnitState, target: UnitState, element: Element, hit: HitInfo): DefenderZones {
+    const reduction = this.getStat(target, 'dmgReduction', hit);
+    return {
+      attackerLevel: this.meta(source).level,
+      enemyLevel: this.meta(target).level,
+      defReduction: this.getStat(target, 'defReduction', hit),
+      defIgnore: this.getStat(source, 'defIgnore', hit),
+      defBonus: this.getStat(target, 'defPct', hit),
+      res: this.resistance(target, element, hit),
+      resPen: this.getStat(source, 'resPen', hit) + this.getStat(source, `${element}ResPen`, hit),
+      vulnerability: this.getStat(target, 'vulnerability', hit),
+      mitigation: reduction ? [reduction] : [],
+      isBroken: target.broken,
+    };
+  }
+
+  dealDamage(req: DamageRequest): DamageResult {
+    const { source, target } = req;
+    const result: DamageResult = {
+      request: req,
+      damage: 0,
+      isCrit: false,
+      toughnessDealt: 0,
+      causedBreak: false,
+      killed: false,
+    };
+    if (!target.alive) return result;
+
+    if (!this.current) {
+      // Damage from an event handler outside any action (e.g. a battle-start effect).
+      this.current = this.newRecord(source, 'other', req.label, [], undefined, undefined, undefined);
+      try {
+        return this.dealDamage(req);
+      } finally {
+        this.finishRecord();
+        this.current = undefined;
+      }
+    }
+    req.extraModifiers = req.extraModifiers ?? [];
+    this.emit('beforeHit', { req });
+    const prevReq = this.currentRequest;
+    this.currentRequest = req;
+
+    const hit: HitInfo = { attacker: source, target, tags: req.tags, element: req.element, slot: req.slot };
+    const zones = this.defenderZones(source, target, req.element, hit);
+    const be = this.getStat(source, 'breakEffect', hit);
+
+    if (req.fixedDamage !== undefined) {
+      result.damage = req.fixedDamage;
+    } else if (req.tags.includes('superBreak')) {
+      // multiplier = the Super Break multiplier; toughness = the Toughness the triggering hit carried.
+      result.damage = superBreakDamage({
+        ...zones,
+        breakEffect: be,
+        toughnessReduced: req.toughness ?? 0,
+        superBreakMultiplier: req.multiplier,
+        // GUESS: general "Break DMG +X%" bonuses also apply to Super Break.
+        breakDmgBonus: this.getStat(source, 'superBreakDmgBoost', hit) + this.getStat(source, 'breakDmgBoost', hit),
+      });
+    } else if (req.tags.includes('break')) {
+      // "X% of Break DMG" style hits (e.g. some talents). multiplier scales one full Break DMG.
+      result.damage =
+        req.multiplier *
+        breakDamage({
+          ...zones,
+          element: req.element,
+          breakEffect: be,
+          maxToughness: target.maxToughness,
+          breakDmgBonus: this.getStat(source, 'breakDmgBoost', hit),
+        });
+    } else {
+      const isDot = req.tags.includes('dot');
+      const critRate = this.getStat(source, 'critRate', hit);
+      const critDmg = this.getStat(source, 'critDmg', hit);
+      let critMode: CritMode = this.critMode;
+      if (isDot) critMode = 'noCrit';
+      else if (critMode === 'crit') critMode = this.random() < critRate ? 'crit' : 'noCrit';
+      const h = computeHit({
+        ...zones,
+        multiplier: req.multiplier,
+        scalingStat: this.total(source, req.scaling),
+        flatExtra: req.flat ?? 0,
+        critRate,
+        critDmg,
+        critMode,
+        dmgBonus: this.getStat(source, 'dmgBoost', hit) + this.getStat(source, `${req.element}DmgBoost`, hit),
+      });
+      result.damage = h.damage;
+      result.isCrit = isDot ? false : critMode === 'expected' ? 'expected' : critMode === 'crit';
+      result.breakdown = {
+        base: h.zones.base,
+        dmgBoostMult: h.zones.dmgBonus,
+        critMult: h.zones.crit,
+        defMult: h.zones.def,
+        resMult: h.zones.res,
+        vulnMult: h.zones.vulnerability,
+        dmgReductionMult: h.zones.mitigation,
+        brokenMult: h.zones.broken,
+      };
+    }
+
+    // Toughness. Only hits of an element the enemy is weak to (or "ignores Weakness") reduce it.
+    // Toughness comes only from the request: AbilityDef.toughness is display data (kits pass it per hit).
+    const toughness = req.toughness ?? 0;
+    const isBreakDamage = req.tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak');
+    if (!isBreakDamage && toughness > 0 && target.side === 'enemy' && (req.ignoreWeakness || target.weaknesses.includes(req.element))) {
+      const eff = Math.min(1 + this.getStat(source, 'breakEfficiency', hit), BREAK_EFFICIENCY_MULT_CAP);
+      const amount = toughness * eff;
+      if (!target.broken) {
+        result.toughnessDealt = Math.min(amount, target.toughness);
+        target.toughness = Math.max(0, target.toughness - amount);
+        if (target.toughness <= 1e-9) result.causedBreak = true;
+      } else {
+        // Already broken: report what the hit WOULD have reduced. Super Break scripts use this.
+        result.toughnessDealt = amount;
+      }
+    }
+
+    this.currentRequest = prevReq;
+    this.applyDamage(source, target, result.damage, req.tags, req.slot);
+    result.killed = !target.alive;
+
+    this.recordHit(result);
+    this.log.push({
+      type: 'damage',
+      av: this.av,
+      sourceUnitId: source.id,
+      targetId: target.id,
+      damage: result.damage,
+      tags: req.tags,
+      element: req.element,
+      isCrit: result.isCrit,
+      label: req.label,
+      breakdown: result.breakdown,
+    });
+
+    this.emit('afterHit', { result });
+    if (result.causedBreak && target.alive) this.triggerBreak(source, target, req.element);
+    return result;
+  }
+
+  private applyDamage(source: UnitState, target: UnitState, amount: number, tags: DamageTag[], slot?: AbilitySlot): void {
+    target.hp -= amount;
+    if (target.hp <= 0 && target.alive) {
+      target.hp = 0;
+      target.alive = false;
+      this.timeline.remove(target.id);
+      this.emit('unitDefeated', { unit: target, killer: source, tags, slot });
+      if (source.side === 'ally' && source.kind === 'character') this.gainEnergy(source, ENERGY_KILL);
+    }
+  }
+
+  // =====================================================================
+  // Weakness Break
+  // =====================================================================
+
+  private triggerBreak(breaker: UnitState, target: UnitState, element: Element): void {
+    target.broken = true;
+    target.toughness = 0;
+    const hit: HitInfo = { attacker: breaker, target, tags: ['break'], element };
+    const be = this.getStat(breaker, 'breakEffect', hit);
+
+    // 1) Break DMG, logged as its own event.
+    const prev = this.current;
+    this.current = this.newRecord(breaker, 'break', `${element} Weakness Break`, [target], undefined, undefined, undefined);
+    const dmg = breakDamage({
+      ...this.defenderZones(breaker, target, element, hit),
+      element,
+      breakEffect: be,
+      maxToughness: target.maxToughness,
+      breakDmgBonus: this.getStat(breaker, 'breakDmgBoost', hit),
+    });
+    this.applyDamage(breaker, target, dmg, ['break']);
+    this.recordHit({ request: { source: breaker, target, label: 'Break', tags: ['break'], element, scaling: 'atk', multiplier: 0 }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: true, killed: !target.alive });
+    this.current.event.brokeIds = [target.id];
+    this.finishRecord();
+    this.current = prev;
+
+    this.emit('weaknessBreak', { target, breaker });
+    if (!target.alive) return;
+
+    // 2) Action delay: 25% for every Break, plus extra for Quantum and Imaginary.
+    //    GUESS: the Quantum/Imaginary delays stack on top of the 25% rather than replacing it.
+    let delay = BREAK_DELAY;
+    if (element === 'quantum') delay += ENTANGLEMENT_DELAY * (1 + be);
+    if (element === 'imaginary') delay += IMPRISONMENT_DELAY * (1 + be);
+    this.delayAction(target, delay, breaker);
+
+    // 3) The element's Break debuff. GUESS: chance = 150% x (1 + EHR) x (1 - Effect RES).
+    const chance = BREAK_DEBUFF_BASE_CHANCE * (1 + this.getStat(breaker, 'effectHitRate')) * (1 - this.getStat(target, 'effectRes'));
+    if (chance < 1 && this.random() >= chance) return;
+    this.applyBreakDebuff(breaker, target, element);
+  }
+
+  private applyBreakDebuff(breaker: UnitState, target: UnitState, element: Element): void {
+    const rank = this.meta(target).enemy?.rank ?? 'normal';
+    const id = BREAK_BUFF[element];
+    const names: Record<Element, string> = {
+      physical: 'Bleed',
+      fire: 'Burn',
+      lightning: 'Shock',
+      wind: 'Wind Shear',
+      ice: 'Frozen',
+      quantum: 'Entanglement',
+      imaginary: 'Imprisonment',
+    };
+    const def: BuffDef = {
+      id,
+      name: names[element],
+      kind: 'debuff',
+      duration: BREAK_EFFECT_DURATION[element],
+      tick: element === 'imaginary' ? 'holderTurnEnd' : 'holderTurnStart',
+      flags: element === 'physical' || element === 'fire' || element === 'lightning' || element === 'wind' ? ['dot', 'breakDot'] : ['breakEffect'],
+      maxStacks: element === 'wind' ? WIND_SHEAR_MAX_STACKS : element === 'quantum' ? ENTANGLEMENT_MAX_STACKS : 1,
+      modifiers: element === 'imaginary' ? [{ stat: 'spdPct', value: -IMPRISONMENT_SPD_DOWN }] : undefined,
+    };
+    let stacks = 1;
+    if (element === 'wind') stacks = rank === 'normal' ? WIND_SHEAR_STACKS_NORMAL : WIND_SHEAR_STACKS_ELITE;
+    this.addBuff(target, def, { source: breaker, stacks });
+  }
+
+  /**
+   * One trigger of a Break effect at the enemy's turn start.
+   * GUESS: uses the breaker's Break Effect at tick time (not snapshotted when the Break happened).
+   */
+  private breakTick(target: UnitState, b: BuffInstance, action: SimAction): void {
+    const src = this.unit(b.sourceId);
+    if (!src) return;
+    const element = (Object.entries(BREAK_BUFF).find(([, v]) => v === b.def.id)?.[0] ?? 'physical') as Element;
+    const hit: HitInfo = { attacker: src, target, tags: ['dot', 'break'], element };
+    const dmg = breakDotDamage({
+      ...this.defenderZones(src, target, element, hit),
+      element,
+      breakEffect: this.getStat(src, 'breakEffect', hit),
+      maxToughness: target.maxToughness,
+      enemyMaxHp: this.maxHp(target),
+      enemyRank: this.meta(target).enemy?.rank ?? 'normal',
+      stacks: b.stacks,
+      breakDmgBonus: this.getStat(src, 'breakDmgBoost', hit),
+    });
+    const prev = this.current;
+    this.current = this.newRecord(src, action, b.def.name, [target], undefined, undefined, undefined);
+    this.applyDamage(src, target, dmg, ['dot', 'break']);
+    this.recordHit({ request: { source: src, target, label: b.def.name, tags: ['dot', 'break'], element, scaling: 'atk', multiplier: 0 }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: false, killed: !target.alive });
+    this.finishRecord();
+    this.current = prev;
+  }
+
+  /** Entanglement gains 1 stack per action that hits the target. GUESS: per action, not per hit. */
+  private bumpEntanglement(): void {
+    if (!this.current) return;
+    for (const t of this.current.hitTargets) {
+      const b = t.buffs.find((x) => x.def.id === BREAK_BUFF.quantum);
+      if (b) b.stacks = Math.min(ENTANGLEMENT_MAX_STACKS, b.stacks + 1);
+    }
+  }
+
+  // =====================================================================
+  // BattleApi: buffs
+  // =====================================================================
+
+  addBuff(target: UnitState, def: BuffDef, opts: AddBuffOptions): BuffInstance {
+    const existing = target.buffs.find((b) => b.def.id === def.id);
+    const add = opts.stacks ?? 1;
+    const duration = opts.duration ?? def.duration;
+    let inst: BuffInstance;
+    if (existing) {
+      existing.stacks = Math.min(def.maxStacks ?? 1, existing.stacks + add);
+      existing.remaining = duration;
+      existing.sourceId = opts.source.id;
+      if (opts.modifiers) existing.modifiers = opts.modifiers;
+      if (opts.data) existing.data = { ...existing.data, ...opts.data };
+      inst = existing;
+    } else {
+      inst = {
+        def,
+        sourceId: opts.source.id,
+        holderId: target.id,
+        stacks: Math.min(def.maxStacks ?? 1, add),
+        remaining: duration,
+        data: { ...(opts.data ?? {}) },
+        modifiers: opts.modifiers,
+      };
+      target.buffs.push(inst);
+    }
+    // GUESS (widely reported): a buff applied during the holder's own turn does not count down
+    // at the end of that same turn.
+    if (this.actingUnit === target) this.meta(target).freshBuffs.add(inst);
+    this.emit('buffApplied', { buff: inst });
+    this.refreshSpeeds();
+    return inst;
+  }
+
+  removeBuff(target: UnitState, buffId: string): void {
+    this.dropBuff(target, buffId, 'removed');
+  }
+
+  private dropBuff(target: UnitState, buffId: string, reason: 'expired' | 'dispelled' | 'removed'): void {
+    const i = target.buffs.findIndex((b) => b.def.id === buffId);
+    if (i === -1) return;
+    const [buff] = target.buffs.splice(i, 1);
+    this.emit('buffRemoved', { buff: buff!, reason });
+    this.refreshSpeeds();
+  }
+
+  getBuff(target: UnitState, buffId: string): BuffInstance | undefined {
+    return target.buffs.find((b) => b.def.id === buffId);
+  }
+
+  dispel(target: UnitState, kind: 'buff' | 'debuff', count: number): void {
+    const list = target.buffs.filter((b) => b.def.kind === kind && (b.def.dispellable ?? true)).slice(-count);
+    for (const b of list) this.dropBuff(target, b.def.id, 'dispelled');
+  }
+
+  addAura(source: UnitState, id: string, appliesTo: (u: UnitState) => boolean, modifiers: StatModifier[]): void {
+    const i = this.auras.findIndex((a) => a.id === id && a.sourceId === source.id);
+    if (i !== -1) this.auras.splice(i, 1);
+    this.auras.push({ sourceId: source.id, id, appliesTo, modifiers });
+    this.refreshSpeeds();
+  }
+
+  /** Count down buff durations for one timing point. */
+  private tickBuffs(when: NonNullable<BuffDef['tick']>, actor: UnitState): void {
+    const holderTiming = when === 'holderTurnStart' || when === 'holderTurnEnd';
+    const fresh = this.meta(actor).freshBuffs;
+    for (const holder of this.units) {
+      if (holderTiming && holder !== actor) continue;
+      for (const b of [...holder.buffs]) {
+        const tick = b.def.tick ?? 'holderTurnEnd';
+        if (tick !== when || b.remaining === undefined) continue;
+        if (!holderTiming && b.sourceId !== actor.id) continue;
+        if (when === 'holderTurnEnd' && fresh.has(b)) continue;
+        b.remaining -= 1;
+        if (b.remaining <= 0) this.dropBuff(holder, b.def.id, 'expired');
+      }
+    }
+  }
+
+  /** SPD can change whenever buffs change. The timeline keeps distance and uses the new SPD. */
+  private refreshSpeeds(): void {
+    for (const u of this.units) {
+      if (u.alive && this.timeline.has(u.id)) this.timeline.setSpeed(u.id, this.total(u, 'spd'));
+    }
+  }
+
+  // =====================================================================
+  // BattleApi: timeline, energy, SP, queue
+  // =====================================================================
+
+  advanceAction(unit: UnitState, pct: number, source?: UnitState): void {
+    if (!unit.alive || !this.timeline.has(unit.id)) return;
+    this.timeline.advance(unit.id, pct);
+    this.emit('actionAdvanced', { unit, pct, source });
+  }
+
+  delayAction(unit: UnitState, pct: number, source?: UnitState): void {
+    if (!unit.alive || !this.timeline.has(unit.id)) return;
+    this.timeline.delay(unit.id, pct);
+    this.emit('actionDelayed', { unit, pct, source });
+  }
+
+  gainEnergy(unit: UnitState, amount: number, opts?: { fixed?: boolean }): void {
+    const r = this.meta(unit).kit?.ultResource;
+    // Units without an Energy bar (enemies, Feixiao-style custom resources) ignore Energy.
+    if (!r || r.key !== 'energy') return;
+    const max = r.max;
+    const gain = opts?.fixed ? amount : amount * (1 + this.getStat(unit, 'energyRegen'));
+    const before = unit.energy;
+    unit.energy = Math.min(max, Math.max(0, unit.energy + gain));
+    const delta = unit.energy - before;
+    if (delta !== 0) this.emit('energyChanged', { unit, delta });
+  }
+
+  gainResource(unit: UnitState, key: string, amount: number): void {
+    const r = this.meta(unit).kit?.ultResource;
+    const max = r && r.key === key ? r.max : Infinity;
+    unit.resources[key] = Math.min(max, Math.max(0, (unit.resources[key] ?? 0) + amount));
+  }
+
+  gainSP(amount: number, by?: UnitState): void {
+    const before = this._sp;
+    this._sp = Math.min(this.maxSp, Math.max(0, this._sp + amount));
+    const delta = this._sp - before;
+    if (delta !== 0) this.emit('spChanged', { delta, sp: this._sp, by });
+  }
+
+  queueFollowUp(unit: UnitState, action: QueuedAction): void {
+    this.followUps.push({ unit, action });
+  }
+
+  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean }): void {
+    this.extraTurns.push({ unit, label: opts?.label });
+  }
+
+  rng(): number {
+    return this.random();
+  }
+
+  note(unit: UnitState, text: string): void {
+    this.log.push({ type: 'note', av: this.av, unitId: unit.id, text });
+  }
+
+  heal(_source: UnitState, target: UnitState, amount: number, label: string): void {
+    // Incoming enemy damage is not simulated yet, so healing only matters for logs.
+    target.hp = Math.min(this.maxHp(target), target.hp + amount);
+    this.note(target, `${label}: healed ${Math.round(amount)}`);
+  }
+
+  // =====================================================================
+  // Logging helpers
+  // =====================================================================
+
+  private newRecord(
+    actor: UnitState,
+    action: SimAction,
+    label: string,
+    targets: UnitState[],
+    kit: CharacterKit | undefined,
+    slot: AbilitySlot | undefined,
+    mainTarget: UnitState | undefined,
+  ): ActionRecord {
+    const event: SimEvent = {
+        av: this.av,
+        actorId: actor.id,
+        action,
+        targetIds: targets.map((t) => t.id),
+        damage: 0,
+        label,
+        cycle: cycleAt(this.av),
+    };
+    // Pushed now (not when finished) so the log stays in the order actions started.
+    this.events.push(event);
+    return {
+      event,
+      kit,
+      slot,
+      mainTarget,
+      hits: [],
+      hitTargets: new Set(),
+    };
+  }
+
+  private recordHit(r: DamageResult): void {
+    const rec = this.current;
+    if (!rec) return;
+    rec.hits.push(r);
+    rec.event.damage += r.damage;
+    if (r.request.target.side !== r.request.source.side) rec.hitTargets.add(r.request.target);
+    if (!rec.event.targetIds.includes(r.request.target.id)) rec.event.targetIds.push(r.request.target.id);
+  }
+
+  private finishRecord(): void {
+    const rec = this.current;
+    if (!rec) return;
+    const actor = this.unit(rec.event.actorId);
+    rec.event.sp = this._sp;
+    if (actor?.side === 'ally') rec.event.energyAfter = actor.energy;
+    const tough: Record<string, number> = {};
+    for (const id of rec.event.targetIds) {
+      const t = this.unit(id);
+      if (t?.side === 'enemy') tough[id] = t.toughness;
+    }
+    rec.event.toughnessAfter = tough;
+  }
+
+  private logAction(unit: UnitState, kind: ActionKind, slot: AbilitySlot | undefined, label: string): void {
+    this.log.push({ type: 'action', av: this.av, unitId: unit.id, kind, slot, label });
+  }
+}

@@ -1,0 +1,183 @@
+import { describe, expect, it } from 'vitest';
+import type { CharacterKit } from '../core/types';
+import { dummyEnemy, simpleBuild, simpleKit } from './fixtures';
+import { Battle, type TeamMemberInput } from './battle';
+import { simulate } from './index';
+
+const LV80 = 3767.5533;
+
+function member(kit: CharacterKit, stats = {}): TeamMemberInput {
+  return { kit, build: simpleBuild(kit.id, stats) };
+}
+
+describe('simulate(): turn order, SP, energy, ultimates', () => {
+  // One 100 SPD attacker vs an enemy too slow to act. Energy starts at 50% (60 / 120).
+  const result = simulate({
+    team: [member(simpleKit({ id: 'dps', spd: 100 }))],
+    enemies: [{ def: dummyEnemy({ id: 'dummy', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) }],
+    cycles: 2, // 150 + 100 = 250 AV
+  });
+  const ally = result.events.filter((e) => e.actorId === 'dps');
+
+  it('covers 250 AV for 2 cycles', () => {
+    expect(result.maxAv).toBe(250);
+  });
+
+  it('acts at 100 and 200 AV, using Skill while SP lasts', () => {
+    expect(ally.map((e) => [e.action, e.av])).toEqual([
+      ['skill', 100],
+      ['skill', 200],
+      ['ult', 200], // 60 + 30 + 30 = 120 Energy after the 2nd Skill
+    ]);
+    expect(ally.map((e) => e.sp)).toEqual([2, 1, 1]);
+  });
+
+  it('Energy is 5 after the Ultimate (it costs everything, then refunds 5)', () => {
+    expect(ally[2]!.energyAfter).toBeCloseTo(5);
+  });
+});
+
+describe('damage inside the engine', () => {
+  it('uses the 0.9 Toughness multiplier until the enemy is Broken', () => {
+    const b = new Battle({ maxAv: 100 });
+    b.addCharacter(member(simpleKit({ id: 'dps', spd: 100, element: 'fire' })));
+    b.addEnemy({ def: dummyEnemy({ id: 'e', weaknesses: ['fire'], baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+    b.run();
+    const skill = b.events.find((e) => e.action === 'skill')!;
+    // 200% of 1000 ATK x expected crit (1 + 5% x 50%) x DEF 0.5 x RES 1.0 x unbroken 0.9
+    expect(skill.damage).toBeCloseTo(2000 * 1.025 * 0.5 * 1 * 0.9, 6);
+  });
+
+  it('Energy Regeneration Rate multiplies energy from actions', () => {
+    const b = new Battle({ maxAv: 100 });
+    const u = b.addCharacter(member(simpleKit({ id: 'dps', spd: 100 }), { energyRegen: 0.194 }));
+    b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+    b.run();
+    expect(u.energy).toBeCloseTo(60 + 30 * 1.194, 6);
+  });
+});
+
+describe('Weakness Break', () => {
+  function breakBattle(element: 'physical' | 'ice' | 'quantum', extraStats = {}) {
+    const b = new Battle({ maxAv: 300 });
+    b.addCharacter(member(simpleKit({ id: 'breaker', spd: 200, element }), extraStats));
+    const enemy = b.addEnemy({
+      def: dummyEnemy({ id: 'e', toughness: 20, weaknesses: [element], baseStats: { hp: 1e12, atk: 1, spd: 100 } }),
+    });
+    return { b, enemy };
+  }
+
+  it('Physical: Break DMG, 25% delay, Bleed on the enemy turn, Toughness comes back', () => {
+    const { b } = breakBattle('physical');
+    b.run();
+    const brk = b.events.find((e) => e.action === 'break')!;
+    // LvMult x Physical 2 x (0.5 + 20/40) x (1 + 0 BE) x DEF 0.5 x RES 1
+    expect(brk.av).toBe(50);
+    expect(brk.damage).toBeCloseTo(LV80 * 2 * 1 * 0.5, 3);
+
+    // The enemy had 5000 of 10000 gauge left at AV 50; +25% delay = 7500 -> acts at AV 125.
+    const enemyTurn = b.events.find((e) => e.actorId === 'e' && e.action === 'enemy')!;
+    expect(enemyTurn.av).toBe(125);
+
+    // Bleed ticks at the start of that turn: capped at 2 x LvMult x ToughnessMult, DEF 0.5.
+    const bleed = b.events.find((e) => e.action === 'dot')!;
+    expect(bleed.av).toBe(125);
+    expect(bleed.damage).toBeCloseTo(2 * LV80 * 1 * 0.5, 3);
+  });
+
+  it('Toughness is full again after the enemy turn, so it can be broken again', () => {
+    const { b } = breakBattle('physical');
+    b.run();
+    const breaks = b.events.filter((e) => e.action === 'break').map((e) => e.av);
+    // Broken at 50; the enemy recovers at the start of its 125 AV turn; the 150 AV Skill breaks it again.
+    expect(breaks.slice(0, 2)).toEqual([50, 150]);
+  });
+
+  it('Weakness Break Efficiency multiplies Toughness damage', () => {
+    const b = new Battle({ maxAv: 50 });
+    b.addCharacter(member(simpleKit({ id: 'x', spd: 200, element: 'physical' }), { breakEfficiency: 0.5 }));
+    const e = b.addEnemy({ def: dummyEnemy({ id: 'e', toughness: 100, weaknesses: ['physical'], baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+    b.run();
+    expect(e.toughness).toBeCloseTo(100 - 20 * 1.5);
+  });
+
+  it('Toughness is not reduced without a matching Weakness', () => {
+    const b = new Battle({ maxAv: 50 });
+    b.addCharacter(member(simpleKit({ id: 'x', spd: 200, element: 'fire' })));
+    const e = b.addEnemy({ def: dummyEnemy({ id: 'e', toughness: 100, weaknesses: ['ice'], baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+    b.run();
+    expect(e.toughness).toBe(100);
+  });
+
+  it('Ice: the frozen enemy loses its turn, takes Freeze DMG, then is advanced 50%', () => {
+    const b = new Battle({ maxAv: 125 });
+    b.addCharacter(member(simpleKit({ id: 'breaker', spd: 200, element: 'ice' })));
+    b.addEnemy({ def: dummyEnemy({ id: 'e', toughness: 20, weaknesses: ['ice'], baseStats: { hp: 1e12, atk: 1, spd: 100 } }) });
+    b.run();
+    const freeze = b.events.find((e) => e.action === 'dot')!;
+    expect(freeze.av).toBe(125);
+    expect(freeze.damage).toBeCloseTo(LV80 * 1 * 0.5, 3);
+    // No attack at 125: the turn is lost.
+    expect(b.events.some((e) => e.actorId === 'e' && e.action === 'enemy')).toBe(false);
+    // Gauge reset at 125, then advanced 50%: the next turn is 50 AV away.
+    expect(b.timeline.avUntilTurn('e')).toBeCloseTo(50);
+  });
+
+  it('Quantum: extra delay of 20% x (1 + Break Effect)', () => {
+    const { b } = breakBattle('quantum', { breakEffect: 1 });
+    b.run();
+    // 5000 left at AV 50, +25% +40% = 11500 -> acts at AV 165.
+    const turn = b.events.find((e) => e.actorId === 'e')!;
+    expect(turn.av).toBeCloseTo(165);
+  });
+});
+
+describe('kit scripts through BattleApi', () => {
+  it('a kit can add Super Break on hits against Broken enemies', () => {
+    const kit = simpleKit({ id: 'sb', spd: 200, element: 'physical' });
+    kit.setup = (ctx) => {
+      ctx.on('afterHit', ({ result }) => {
+        const r = result;
+        if (r.request.source !== ctx.self || r.request.tags.includes('superBreak')) return;
+        if (!r.request.target.broken || r.causedBreak || r.toughnessDealt <= 0) return;
+        ctx.api.dealDamage({
+          source: ctx.self,
+          target: r.request.target,
+          label: 'Super Break',
+          tags: ['superBreak'],
+          element: r.request.element,
+          scaling: 'atk',
+          multiplier: 1,
+          toughness: r.toughnessDealt,
+        });
+      });
+    };
+    const b = new Battle({ maxAv: 100 });
+    b.addCharacter(member(kit));
+    b.addEnemy({ def: dummyEnemy({ id: 'e', toughness: 20, weaknesses: ['physical'], baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+    b.start();
+    b.run();
+    // AV 50 Skill breaks; AV 100 Skill (20 Toughness) on the Broken enemy adds Super Break:
+    // LvMult x (20 / 10) x (1 + 0) x 1 x DEF 0.5 x RES 1 x Broken 1
+    const skillAt100 = b.events.find((e) => e.action === 'skill' && e.av === 100)!;
+    const sb = LV80 * 2 * 0.5;
+    const skillHit = 2000 * 1.025 * 0.5;
+    expect(skillAt100.damage).toBeCloseTo(skillHit + sb, 3);
+  });
+
+  it('advanceAction from a kit moves the next turn earlier', () => {
+    const kit = simpleKit({ id: 'adv', spd: 100 });
+    kit.abilities.basic.run = (a) => {
+      a.hit(a.target, 1);
+      a.api.advanceAction(a.self, 0.2, a.self);
+    };
+    kit.abilities.skill.sp = -99; // costs 99 SP, never affordable -> always Basic
+    const b = new Battle({ maxAv: 300 });
+    b.addCharacter(member(kit));
+    b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+    b.run();
+    const avs = b.events.filter((e) => e.actorId === 'adv' && e.action === 'basic').map((e) => e.av);
+    // Each turn: gauge resets to 100 AV, then 20% advance -> next turn 80 AV later.
+    expect(avs).toEqual([100, 180, 260]);
+  });
+});
