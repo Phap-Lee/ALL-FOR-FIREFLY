@@ -1,5 +1,5 @@
 /**
- * One team slot: character, eidolon, light cone, relic sets, main stats, substats.
+ * One team slot: character, technique toggle, eidolon, light cone, relic sets, main stats, substats.
  * It is a "controlled" component: it gets the slot config as a prop and reports
  * every change through onChange; App.tsx owns the state.
  */
@@ -59,6 +59,15 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
             <Stat label="CD" value={pct(stats.critDmg)} />
             <Stat label="ER" value={pct(stats.energyRegen)} />
           </div>
+
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={slot.technique ?? true}
+              onChange={(e) => set("technique", e.target.checked)}
+            />
+            Technique used before the fight
+          </label>
 
           <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>
             {open ? "Hide gear" : "Edit gear"}

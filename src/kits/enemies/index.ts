@@ -24,6 +24,7 @@ export const trainingDummy: EnemyDef = {
   weaknesses: ['quantum', 'wind', 'fire'],
   res: {},
   effectRes: 0.3,
+  hitEnergy: 10, // Its attack always gives the hit ally 10 Energy.
   policy: {
     // Skips its turn. The engine treats slot 'basic' with no ability as a pass.
     chooseAction: () => ({ slot: 'basic' }),

@@ -90,6 +90,8 @@ export const SUBSTAT_KEYS: StatKey[] = [
 export interface SlotConfig {
   characterId: string | null;
   eidolon: number; // 0–6
+  /** Technique used before the fight. Optional so teams saved before this field still load; missing = true. */
+  technique?: boolean;
   lightConeId: string | null;
   superimposition: number; // 1–5
   relicSet: string | null; // 4-piece set
@@ -103,6 +105,7 @@ export function emptySlot(): SlotConfig {
   return {
     characterId: null,
     eidolon: 0,
+    technique: true,
     lightConeId: null,
     superimposition: 1,
     relicSet: null,

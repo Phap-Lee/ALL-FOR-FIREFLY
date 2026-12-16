@@ -57,16 +57,19 @@ export const feixiao: CharacterKit = {
   meta: {
     gameVersion: '4.2',
     status: 'live',
-    sources: ['https://www.prydwen.gg/star-rail/characters/feixiao'],
+    sources: ['https://hsr.nanoka.cc/character/1220', 'https://www.prydwen.gg/star-rail/characters/feixiao'],
+    notes: [
+      'Confirmed by lee: the Talent follow-up triggers on other allies\' attacks only; her Skill adds one that does not use up the once-per-turn Talent trigger.',
+      'Confirmed by lee: Ultimate Toughness is 5 per Blitz/Skyward hit (doubled to 10 by the +100% Break Efficiency while the target is not Broken), 0 on the final 160% hit.',
+      'Confirmed by lee: Heavenpath, if no ally triggered her Talent follow-up since her last turn, she gets 1 of the 2 attacks needed for a Flying Aureus at the start of her turn.',
+      'Checked on nanoka.cc (4.7): Lv80 base stats, traces, every ability level 1-15, Toughness per hit, E1 text.',
+    ],
     guesses: [
-      'Talent follow-up triggers on OTHER allies\' attacks only (Skill forces one); from memory of the in-game text, verify.',
-      'Skill\'s extra Talent follow-up does not use up the once-per-turn Talent trigger.',
-      'Ultimate Toughness: 5 per Blitz/Skyward hit (30 total), 0 on the final 160% hit.',
-      'Heavenpath: a turn with no Talent follow-up counts as 1 attack toward the next Flying Aureus.',
-      'E1 (extra Ult DMG per hit) not modelled yet.',
+      'E1: "after launching" read as the stack landing after each hit, so hit 1 gets +0%, hit 6 and the final hit +50%.',
     ],
   },
-  baseStats: { hp: 1047, atk: 601, def: 388, spd: 112 },
+  // Lv80 base stats with the game's hidden decimals (nanoka.cc).
+  baseStats: { hp: 1047.816, atk: 601.524, def: 388.08, spd: 112 },
   ultResource: { key: FA, label: 'Flying Aureus', cost: 6, max: 12, start: 0 },
 
   abilities: {
@@ -117,10 +120,14 @@ export const feixiao: CharacterKit = {
       run(a) {
         // Engine already deducted the 6 points (ultResource.cost).
         const tags = a.traces.a4 ? (['ult', 'followUp'] as const) : (['ult'] as const);
+        // E1: every Blitz/Skyward adds 10% of the original DMG to the rest of this Ult, up to 5 stacks.
+        // Damage grows linearly with the multiplier, so scaling the multiplier is the same as an
+        // extra x(1 + 10% x stacks) on the damage.
+        const e1 = (stacks: number) => (a.eidolon >= 1 ? 1 + 0.1 * Math.min(5, stacks) : 1);
         for (let i = 0; i < 6; i++) {
           const t = a.target.alive ? a.target : lowestHpEnemy(a);
           if (!t) return;
-          a.hit(t, a.param('ult', 'hit') + a.param('ult', 'bonus'), {
+          a.hit(t, (a.param('ult', 'hit') + a.param('ult', 'bonus')) * e1(i), {
             label: t.broken ? 'Feixiao Boltsunder Blitz' : 'Feixiao Waraxe Skyward',
             tags: [...tags],
             toughness: 5,
@@ -129,7 +136,7 @@ export const feixiao: CharacterKit = {
           });
         }
         const t = a.target.alive ? a.target : lowestHpEnemy(a);
-        if (t) a.hit(t, a.param('ult', 'final'), { tags: [...tags], toughness: 0, ignoreWeakness: true });
+        if (t) a.hit(t, a.param('ult', 'final') * e1(6), { tags: [...tags], toughness: 0, ignoreWeakness: true });
       },
     },
     talent: {
@@ -159,7 +166,10 @@ export const feixiao: CharacterKit = {
   },
 
   eidolons: {
-    1: { name: 'Skyward I Quell', text: 'Each Blitz/Skyward adds Ult DMG equal to 10% of its DMG, up to 5 stacks. (not modelled yet)' },
+    1: {
+      name: 'Skyward I Quell',
+      text: 'After each Boltsunder Blitz or Waraxe Skyward, the rest of this Ultimate deals extra DMG equal to 10% of the original DMG, stacking up to 5 times.',
+    },
     2: { name: 'Moonward I Wish', text: 'Each ally Follow-up gives 1 Flying Aureus, up to 6 per turn.' },
     3: { name: 'Starward I Bode', text: 'Ultimate +2, Basic ATK +1.', levelBoosts: { ult: 2, basic: 1 } },
     4: { name: 'Stormward I Hear', text: 'Talent follow-up Toughness +100%; SPD +8% for 2 turns when it launches.' },
@@ -182,12 +192,13 @@ export const feixiao: CharacterKit = {
 
     ctx.on('battleStart', () => {
       if (ctx.traces.a2) api.gainResource(self, FA, 3);
-      // GUESS: assumes technique was used before battle.
-      api.gainResource(self, FA, 1);
+      // Technique: +1 Flying Aureus, only if it was used before the fight.
+      if (ctx.techniqueUsed) api.gainResource(self, FA, 1);
     });
 
     ctx.on('waveStart', () => {
-      // Technique opener on every wave. GUESS: always used.
+      // Technique opener on every wave, only if it was used.
+      if (!ctx.techniqueUsed) return;
       for (const e of api.enemies(self)) {
         api.dealDamage({
           source: self,

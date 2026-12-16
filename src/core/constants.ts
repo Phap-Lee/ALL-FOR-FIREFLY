@@ -74,7 +74,7 @@ export const BREAK_DELAY = 0.25;
 
 /**
  * Weakness Break Efficiency cap. The wiki says "a cap of 300%" (raised from 200% in 2.7).
- * GUESS: we read this as the total toughness multiplier (1 + efficiency) capping at 3.0.
+ * Confirmed by lee (2026-12-16): the total toughness multiplier (1 + efficiency) caps at 3.0.
  */
 export const BREAK_EFFICIENCY_MULT_CAP = 3.0;
 
@@ -124,8 +124,11 @@ export const BREAK_EFFECT_DURATION: Record<Element, number> = {
   imaginary: 1, // Imprisonment
 };
 
-/** Base chance for the Break debuff to land (before Effect RES). */
-export const BREAK_DEBUFF_BASE_CHANCE = 1.5;
+/*
+ * The Break debuff (Bleed, Burn, Shock, Wind Shear, Freeze, Entanglement, Imprisonment) always
+ * lands when an enemy is broken by that element: no Effect Hit Rate roll, no Effect RES.
+ * Confirmed by lee (2026-12-16). There used to be a base-chance constant here.
+ */
 
 /** Bleed: % of enemy Max HP, capped by 2 x LevelMult x MaxToughnessMult. */
 export const BLEED_HP_RATIO_NORMAL = 0.16;

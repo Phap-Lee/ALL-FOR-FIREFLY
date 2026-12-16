@@ -19,9 +19,9 @@ export const inTheNight: LightConeDef = {
     gameVersion: '4.2',
     status: 'live',
     sources: ['https://honkai-star-rail.fandom.com/wiki/In_the_Night'],
-    guesses: ['S2-S4 values interpolated evenly between S1 and S5 (standard for light cones).'],
+    notes: ['S1-S5 values and Lv80 base stats checked on nanoka.cc (4.7).'],
   },
-  baseStats: { hp: 1058, atk: 582, def: 463 },
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {
     name: 'Flowers and Butterflies',
     text:
@@ -48,12 +48,12 @@ export const butTheBattleIsntOver: LightConeDef = {
     gameVersion: '4.2',
     status: 'live',
     sources: ['https://theriagames.com/honkai-star-rail/guides/but-the-battle-isnt-over'],
-    guesses: [
-      'S2-S4 interpolated.',
-      '"Next ally to act" counts any action (turn, extra turn), not follow-ups or Ultimates.',
+    notes: [
+      'S1-S5 values and Lv80 base stats checked on nanoka.cc (4.7).',
+      'Confirmed by lee: "next ally to act" counts any action (turn, extra turn), not follow-ups or Ultimates.',
     ],
   },
-  baseStats: { hp: 1164, atk: 529, def: 463 },
+  baseStats: { hp: 1164.24, atk: 529.2, def: 463.05 },
   passive: {
     name: 'Heir',
     text:
@@ -98,9 +98,9 @@ export const iVentureForthToHunt: LightConeDef = {
     gameVersion: '4.2',
     status: 'live',
     sources: ['https://theriagames.com/honkai-star-rail/guides/i-venture-forth-to-hunt'],
-    guesses: ['S2-S4 interpolated.'],
+    notes: ['S1-S5 values and Lv80 base stats checked on nanoka.cc (4.7).'],
   },
-  baseStats: { hp: 952, atk: 635, def: 463 },
+  baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
   passive: {
     name: 'Intimidation',
     text:

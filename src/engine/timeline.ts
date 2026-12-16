@@ -25,7 +25,10 @@ interface Entry {
   id: string;
   distance: number;
   speed: number;
-  /** Tie-break order. Lower acts first when two units reach 0 at the same AV. */
+  /**
+   * Fallback order, lower first, for an exact tie only. Ties are normally settled by the full
+   * decimals of SPD and AV, which this class never rounds (that is how the game does it).
+   */
   order: number;
 }
 

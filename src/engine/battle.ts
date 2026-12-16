@@ -13,7 +13,6 @@
  */
 
 import {
-  BREAK_DEBUFF_BASE_CHANCE,
   BREAK_DELAY,
   BREAK_EFFECT_DURATION,
   BREAK_EFFICIENCY_MULT_CAP,
@@ -74,6 +73,7 @@ import type {
   StatKey,
   StatModifier,
   StatQuery,
+  StatReadOptions,
   UnitState,
 } from '../core/types';
 import { PATH_TAUNT } from '../core/types';
@@ -81,7 +81,11 @@ import { createAbilityContext, createKitContext, createLightConeContext, default
 import { Timeline } from './timeline';
 import type { SimAction, SimEvent } from './sim-types';
 
-/** Base energy an ally gets when hit by an enemy attack. GUESS: real values vary per enemy skill. */
+/**
+ * Energy an ally gets when hit by an enemy attack, when the enemy does not set `hitEnergy`.
+ * In the game each enemy attack gives 5, 10, 15, 20 or 25 (confirmed by lee); 10 is the
+ * training dummy's value.
+ */
 export const ENEMY_HIT_ENERGY = 10;
 
 export interface BattleOptions {
@@ -277,7 +281,9 @@ export class Battle implements BattleApi {
       freshBuffs: new Set(),
     });
     this.units.push(unit);
-    // Enemies sort after allies when tied. GUESS: exact in-game tie-break order is not confirmed.
+    // Ties: the game breaks them with the hidden decimals of SPD and AV (confirmed by lee), and
+    // the timeline already keeps full precision (SPD is never rounded). Only an exact tie, which
+    // needs identical SPD and gauge, falls back to this order: allies first, then enemies.
     this.timeline.add(id, this.total(unit, 'spd'), 100 + slot);
     return unit;
   }
@@ -386,15 +392,15 @@ export class Battle implements BattleApi {
     this.actingUnit = unit;
     this.meta(unit).freshBuffs.clear();
     this.emit('turnStart', { unit, extra });
-    this.tickBuffs('sourceTurnStart', unit);
+    this.tickBuffs('sourceTurnStart', unit, extra);
 
     if (unit.side === 'enemy') this.enemyTurn(unit, extra);
     else this.characterTurn(unit, extra);
 
     if (unit.alive) {
       this.emit('turnEnd', { unit, extra });
-      this.tickBuffs('holderTurnEnd', unit);
-      this.tickBuffs('sourceTurnEnd', unit);
+      this.tickBuffs('holderTurnEnd', unit, extra);
+      this.tickBuffs('sourceTurnEnd', unit, extra);
     }
     this.actingUnit = undefined;
   }
@@ -403,7 +409,7 @@ export class Battle implements BattleApi {
     this.triggerKitDots(unit);
     if (!unit.alive) return;
     // Durations that count at turn start tick AFTER the DoTs above have triggered.
-    this.tickBuffs('holderTurnStart', unit);
+    this.tickBuffs('holderTurnStart', unit, extra);
     const m = this.meta(unit);
     const ctx = m.ctx!;
     let choice = (m.policy ?? defaultPolicy).chooseAction(ctx);
@@ -446,8 +452,37 @@ export class Battle implements BattleApi {
     if (ability.target === 'self' || ability.target === 'none') return unit;
     if (ability.target === 'singleAlly' || ability.target === 'allAllies') return unit;
     const foes = this.enemies(unit);
-    // Default: the middle enemy, which gets the most value from Blast. GUESS for AI parity.
-    return foes[Math.floor((foes.length - 1) / 2)] ?? unit;
+    if (foes.length === 0) return unit;
+    if (ability.target === 'blast') return this.blastTarget(foes);
+    // Single target and everything else: the enemy with the lowest HP %, first in line on a tie.
+    // GUESS: lee confirmed the Blast rule only; this keeps what the default policy always did.
+    return foes.reduce((best, u) => (u.hp / this.maxHp(u) < best.hp / this.maxHp(best) ? u : best));
+  }
+
+  /**
+   * Auto-battle choice for the centre of a Blast (rules confirmed by lee, 2026-12-16):
+   *  1) Aim at the biggest enemy: an Elite or Boss is picked over Normal enemies, even if it
+   *     sits at the edge (Elite left of two Normals: the Elite is the centre).
+   *  2) Among those, hit as many enemies as possible.
+   *  3) Still tied: the one nearest the middle of the line.
+   * GUESS: "biggest" is read from the enemy rank, not from raw HP numbers.
+   */
+  private blastTarget(foes: UnitState[]): UnitState {
+    const rankOrder = { normal: 0, elite: 1, boss: 2 } as const;
+    const rank = (u: UnitState) => rankOrder[this.meta(u).enemy?.rank ?? 'normal'];
+    const top = Math.max(...foes.map(rank));
+    const middle = (foes.length - 1) / 2;
+    let best: UnitState | undefined;
+    let bestScore = [-1, -Infinity];
+    foes.forEach((u, i) => {
+      if (rank(u) !== top) return;
+      const score = [1 + this.adjacent(u).length, -Math.abs(i - middle)];
+      if (score[0]! > bestScore[0]! || (score[0] === bestScore[0] && score[1]! > bestScore[1]!)) {
+        best = u;
+        bestScore = score;
+      }
+    });
+    return best ?? foes[0]!;
   }
 
   private targetsFor(unit: UnitState, ability: AbilityDef, main: UnitState): UnitState[] {
@@ -595,10 +630,10 @@ export class Battle implements BattleApi {
     }
     this.triggerKitDots(unit);
     if (!unit.alive) return;
-    this.tickBuffs('holderTurnStart', unit);
+    this.tickBuffs('holderTurnStart', unit, extra);
 
     // 2) Recover from Weakness Break: Toughness refills.
-    //    GUESS: this happens after the DoTs above, so they still get the Broken 1.0 multiplier.
+    //    This happens after the DoTs above, so they still get the Broken 1.0 multiplier (confirmed by lee).
     if (unit.broken) {
       unit.broken = false;
       unit.toughness = unit.maxToughness;
@@ -634,16 +669,17 @@ export class Battle implements BattleApi {
   private enemyDefaultAttack(enemy: UnitState): void {
     const team = this.enemies(enemy);
     if (team.length === 0) return;
+    const energy = this.meta(enemy).enemy?.hitEnergy ?? ENEMY_HIT_ENERGY;
     const taunts = team.map((u) => this.meta(u).taunt * (1 + this.getStat(u, 'tauntPct')));
     const total = taunts.reduce((a, b) => a + b, 0);
     if (this.critMode === 'expected') {
-      team.forEach((u, i) => this.gainEnergy(u, (ENEMY_HIT_ENERGY * taunts[i]!) / total));
+      team.forEach((u, i) => this.gainEnergy(u, (energy * taunts[i]!) / total));
       this.current!.event.targetIds = team.map((u) => u.id);
     } else {
       let roll = this.random() * total;
       const idx = taunts.findIndex((t) => (roll -= t) < 0);
       const hit = team[idx === -1 ? team.length - 1 : idx]!;
-      this.gainEnergy(hit, ENEMY_HIT_ENERGY);
+      this.gainEnergy(hit, energy);
       this.current!.event.targetIds = [hit.id];
     }
   }
@@ -654,6 +690,7 @@ export class Battle implements BattleApi {
       self: unit,
       eidolon: 0,
       traces: { a2: false, a4: false, a6: false },
+      techniqueUsed: false,
       on: (e, h) => this.on(e, h),
       level: () => 1,
       param: (slot, key) => {
@@ -734,9 +771,10 @@ export class Battle implements BattleApi {
     return mods;
   }
 
-  getStat(unit: UnitState, stat: StatKey, hit?: HitInfo): number {
+  getStat(unit: UnitState, stat: StatKey, hit?: HitInfo, opts?: StatReadOptions): number {
     const q: StatQuery = { api: this, holder: unit, hit };
     let mods = this.allModifiers(unit);
+    if (opts?.excludeConversion) mods = mods.filter((m) => !m.conversion);
     if (hit && this.currentRequest && hit.attacker === unit && this.currentRequest.extraModifiers) {
       mods = mods.concat(this.currentRequest.extraModifiers);
     }
@@ -828,7 +866,7 @@ export class Battle implements BattleApi {
         breakEffect: be,
         toughnessReduced: req.toughness ?? 0,
         superBreakMultiplier: req.multiplier,
-        // GUESS: general "Break DMG +X%" bonuses also apply to Super Break.
+        // General "Break DMG +X%" bonuses also apply to Super Break (confirmed by lee).
         breakDmgBonus: this.getStat(source, 'superBreakDmgBoost', hit) + this.getStat(source, 'breakDmgBoost', hit),
       });
     } else if (req.tags.includes('break')) {
@@ -953,16 +991,15 @@ export class Battle implements BattleApi {
     this.emit('weaknessBreak', { target, breaker });
     if (!target.alive) return;
 
-    // 2) Action delay: 25% for every Break, plus extra for Quantum and Imaginary.
-    //    GUESS: the Quantum/Imaginary delays stack on top of the 25% rather than replacing it.
+    // 2) Action delay: 25% for every Break, plus the extra delay of Entanglement (Quantum, 20%)
+    //    or Imprisonment (Imaginary, 30%) on top. Confirmed by lee (2026-12-16).
+    //    The extra part scales with Break Effect (x (1 + BE)), as the wiki describes it.
     let delay = BREAK_DELAY;
     if (element === 'quantum') delay += ENTANGLEMENT_DELAY * (1 + be);
     if (element === 'imaginary') delay += IMPRISONMENT_DELAY * (1 + be);
     this.delayAction(target, delay, breaker);
 
-    // 3) The element's Break debuff. GUESS: chance = 150% x (1 + EHR) x (1 - Effect RES).
-    const chance = BREAK_DEBUFF_BASE_CHANCE * (1 + this.getStat(breaker, 'effectHitRate')) * (1 - this.getStat(target, 'effectRes'));
-    if (chance < 1 && this.random() >= chance) return;
+    // 3) The element's Break debuff. It always lands: no enemy can resist it (confirmed by lee).
     this.applyBreakDebuff(breaker, target, element);
   }
 
@@ -995,7 +1032,8 @@ export class Battle implements BattleApi {
 
   /**
    * One trigger of a Break effect at the enemy's turn start.
-   * GUESS: uses the breaker's Break Effect at tick time (not snapshotted when the Break happened).
+   * Uses the breaker's Break Effect at tick time, not a snapshot from when the Break happened
+   * (confirmed by lee, 2026-12-16).
    */
   private breakTick(target: UnitState, b: BuffInstance, action: SimAction): void {
     const src = this.unit(b.sourceId);
@@ -1020,7 +1058,7 @@ export class Battle implements BattleApi {
     this.current = prev;
   }
 
-  /** Entanglement gains 1 stack per action that hits the target. GUESS: per action, not per hit. */
+  /** Entanglement gains 1 stack per action that hits the target, not per hit (confirmed by lee). */
   private bumpEntanglement(): void {
     if (!this.current) return;
     for (const t of this.current.hitTargets) {
@@ -1057,8 +1095,8 @@ export class Battle implements BattleApi {
       };
       target.buffs.push(inst);
     }
-    // GUESS (widely reported): a buff applied during the holder's own turn does not count down
-    // at the end of that same turn.
+    // A buff applied during the holder's own turn does not count down at the end of that same
+    // turn (confirmed by lee, 2026-12-16).
     if (this.actingUnit === target) this.meta(target).freshBuffs.add(inst);
     this.emit('buffApplied', { buff: inst });
     this.refreshSpeeds();
@@ -1093,8 +1131,8 @@ export class Battle implements BattleApi {
     this.refreshSpeeds();
   }
 
-  /** Count down buff durations for one timing point. */
-  private tickBuffs(when: NonNullable<BuffDef['tick']>, actor: UnitState): void {
+  /** Count down buff durations for one timing point. `extra` = the actor is in an extra turn. */
+  private tickBuffs(when: NonNullable<BuffDef['tick']>, actor: UnitState, extra = false): void {
     const holderTiming = when === 'holderTurnStart' || when === 'holderTurnEnd';
     const fresh = this.meta(actor).freshBuffs;
     for (const holder of this.units) {
@@ -1104,6 +1142,7 @@ export class Battle implements BattleApi {
         if (tick !== when || b.remaining === undefined) continue;
         if (!holderTiming && b.sourceId !== actor.id) continue;
         if (when === 'holderTurnEnd' && fresh.has(b)) continue;
+        if (extra && b.def.skipExtraTurns) continue;
         b.remaining -= 1;
         if (b.remaining <= 0) this.dropBuff(holder, b.def.id, 'expired');
       }

@@ -33,15 +33,21 @@ export const bronya: CharacterKit = {
   meta: {
     gameVersion: '4.2',
     status: 'live',
-    sources: ['https://www.prydwen.gg/star-rail/characters/bronya', 'https://honkai-star-rail.fandom.com/wiki/Bronya'],
-    guesses: [
-      'Ult CRIT DMG uses Bronya\'s CRIT DMG at the moment she casts (snapshot) and counts down on each ally\'s own turns.',
-      'Skill DMG buff lasts until the end of the target\'s next turn.',
-      'E4 follow-up deals 80% of Basic ATK multiplier with 10 Toughness (wiki shows no toughness value).',
-      'Bronya\'s Ultimate CRIT DMG table: values from Prydwen (16% + 20% at Lv10); other levels use the Ult curve.',
+    sources: [
+      'https://hsr.nanoka.cc/character/1101',
+      'https://www.prydwen.gg/star-rail/characters/bronya',
+      'https://honkai-star-rail.fandom.com/wiki/Bronya',
     ],
+    notes: [
+      'Confirmed by lee: Ult CRIT DMG is a snapshot of Bronya\'s CRIT DMG when she casts, not counting other stat-conversion buffs on her (e.g. Sunday\'s Ult). It counts down on each ally\'s own turns like any buff.',
+      'Confirmed by lee: the Skill DMG buff is applied before the target acts, so it lasts until the end of the target\'s next turn.',
+      'Confirmed by lee: the E4 follow-up deals 10 Toughness.',
+      'Checked on nanoka.cc (4.7): Lv80 base stats, every ability level 1-15 (Ult CRIT DMG share uses its own table), E4 = 80% of Basic ATK DMG.',
+    ],
+    guesses: [],
   },
-  baseStats: { hp: 1241, atk: 582, def: 533, spd: 99 },
+  // Lv80 base stats with the game's hidden decimals (nanoka.cc).
+  baseStats: { hp: 1241.856, atk: 582.12, def: 533.61, spd: 99 },
   ultResource: { key: 'energy', label: 'Energy', cost: 120, max: 120 },
 
   abilities: {
@@ -103,10 +109,19 @@ export const bronya: CharacterKit = {
       tags: [],
       target: 'allAllies',
       energy: 5,
-      params: { atk: ult(0.55), cdScale: ult(0.16), cdFlat: ult(0.2) },
+      params: {
+        atk: ult(0.55),
+        // The share of Bronya's CRIT DMG grows slower than the usual Ult curve, so it has its own
+        // table (Lv1-15, from nanoka.cc). The flat part follows the Ult curve.
+        cdScale: { at: 0.16, curve: 'ult', table: [0.12, 0.124, 0.128, 0.132, 0.136, 0.14, 0.145, 0.15, 0.155, 0.16, 0.164, 0.168, 0.172, 0.176, 0.18] },
+        cdFlat: ult(0.2),
+      },
       run(a) {
-        // Snapshot: computed once, now.
-        const cd = a.param('ult', 'cdScale') * a.api.getStat(a.self, 'critDmg') + a.param('ult', 'cdFlat');
+        // Snapshot: computed once, now. Bronya's CRIT DMG here leaves out other conversion buffs
+        // on her (e.g. Sunday's Ult, a % of his CRIT DMG), so those cannot pump it up beforehand.
+        // CRIT DMG starts at 50% for every character; 'critDmg' modifiers include that base.
+        const bronyaCd = a.api.getStat(a.self, 'critDmg', undefined, { excludeConversion: true });
+        const cd = a.param('ult', 'cdScale') * bronyaCd + a.param('ult', 'cdFlat');
         for (const ally of a.api.allies(a.self)) {
           a.api.addBuff(
             ally,
@@ -115,7 +130,8 @@ export const bronya: CharacterKit = {
               source: a.self,
               modifiers: [
                 { stat: 'atkPct', value: a.param('ult', 'atk') },
-                { stat: 'critDmg', value: cd },
+                // conversion: true, so other snapshot effects do not count this buff either.
+                { stat: 'critDmg', value: cd, conversion: true },
               ],
               data: { critDmgSnapshot: cd },
             },
@@ -175,8 +191,8 @@ export const bronya: CharacterKit = {
             { source: self },
           );
         }
-        // GUESS: assumes technique was used before battle; make this a build toggle later.
-        api.addBuff(
+        // Technique: only if it was used before the fight (the slot's Technique checkbox).
+        if (ctx.techniqueUsed) api.addBuff(
           ally,
           { id: 'bronya.banner', name: 'Banner of Command', kind: 'buff', duration: 2, modifiers: [{ stat: 'atkPct', value: 0.15 }] },
           { source: self },

@@ -26,8 +26,10 @@ function enterAmplification(ctx: KitContext): void {
     id: AMPLIFICATION_ID,
     name: 'Amplification',
     kind: 'buff',
-    dispellable: false, // GUESS
+    dispellable: false, // confirmed by lee
     duration: 3,
+    // Counts down at the end of Seele's normal turns only, not her extra turns (confirmed by lee).
+    skipExtraTurns: true,
     flags: ['amplification'],
   };
   ctx.api.addBuff(ctx.self, def, { source: ctx.self, modifiers: mods });
@@ -45,19 +47,23 @@ export const seele: CharacterKit = {
     gameVersion: '4.2',
     status: 'live',
     sources: [
+      'https://hsr.nanoka.cc/character/1102',
       'https://www.prydwen.gg/star-rail/characters/seele',
       'https://www.icy-veins.com/honkai-star-rail/seele-profile',
       'https://esports.gg/news/honkai-star-rail/seele-novaflare-honkai-star-rail-4-2',
     ],
-    guesses: [
-      'Auto-Skill counts as Skill DMG (not Follow-up), grants the Skill SPD buff, and its kills trigger Resurgence.',
-      'Ultimate can be used during the Resurgence extra turn; kills by it there do not trigger Resurgence.',
-      'Amplification counts down at the end of Seele\'s turns (extra turns included) and cannot be dispelled.',
-      'E6 True DMG uses the last Ultimate hit\'s damage and triggers on every attack on the marked enemy.',
+    guesses: [],
+    notes: [
+      'Confirmed by lee: Seele\'s own attacks trigger her auto-Skill.',
+      'Confirmed by lee: the auto-Skill counts as Skill DMG (not Follow-up), grants the Skill SPD buff, and its kills trigger Resurgence.',
+      'Confirmed by lee: an Ultimate kill always triggers Resurgence, even when cast during the Resurgence extra turn.',
+      'Confirmed by lee: Amplification counts down at the end of Seele\'s normal turns (not extra turns) and cannot be dispelled.',
+      'Confirmed by lee: E6 True DMG uses the last Ultimate hit\'s damage and triggers on every attack on the marked enemy.',
+      'Checked on nanoka.cc (4.7, enhanced kit): Lv80 base stats, traces, every ability level 1-15. Her Ultimate grows on the Skill curve (720% at Lv10, 792% at Lv12).',
     ],
-    notes: ['Confirmed by lee: Seele\'s own attacks trigger her auto-Skill.'],
   },
-  baseStats: { hp: 931, atk: 640, def: 363, spd: 115 },
+  // Lv80 base stats with the game's hidden decimals (nanoka.cc).
+  baseStats: { hp: 931.392, atk: 640.332, def: 363.825, spd: 115 },
   ultResource: { key: 'energy', label: 'Energy', cost: 120, max: 120 },
 
   abilities: {
@@ -109,7 +115,8 @@ export const seele: CharacterKit = {
       target: 'singleEnemy',
       energy: 5,
       toughness: { main: 30 },
-      params: { dmg: ult(7.2) },
+      // The enhanced Ult grows like a Skill (50% at Lv1 ... 110% at Lv12 of the Lv10 value), per nanoka.cc.
+      params: { dmg: skill(7.2) },
       run(a) {
         enterAmplification(a);
         const r = a.hit(a.target, a.param('ult', 'dmg'), { toughness: 30 });
@@ -126,7 +133,8 @@ export const seele: CharacterKit = {
       name: 'Resurgence',
       text:
         'Defeating an enemy with Basic ATK, Skill or Ultimate grants an extra turn and Amplification ' +
-        '(DMG +80% for 3 turns). Enemies defeated during the extra turn do not trigger Resurgence again.',
+        '(DMG +80% for 3 turns). Enemies defeated by Basic ATK or Skill during the extra turn do not trigger ' +
+        'Resurgence again; Ultimate kills always do.',
       tags: [],
       target: 'self',
       params: { ampDmg: skill(0.8) },
@@ -202,7 +210,9 @@ export const seele: CharacterKit = {
 
       const validSlot = slot === 'basic' || slot === 'skill' || slot === 'ult';
       const triggers = (killedBySeele && validSlot) || markedKill;
-      if (!triggers || self.data.inExtraTurn || self.data.resurgenceThisAction) return;
+      if (!triggers || self.data.resurgenceThisAction) return;
+      // Kills inside the extra turn do not chain, except Ultimate kills (confirmed by lee).
+      if (self.data.inExtraTurn && slot !== 'ult') return;
       self.data.resurgenceThisAction = true;
       enterAmplification(ctx);
       api.queueExtraTurn(self, { label: 'Resurgence', allowUlt: true });
@@ -263,9 +273,9 @@ export const seele: CharacterKit = {
       });
     }
 
-    // Technique: Amplification + one guaranteed CRIT hit at battle start.
-    // GUESS: assumes the user always opens with Seele's technique; make this a build toggle later.
+    // Technique: Amplification + one guaranteed CRIT hit at battle start, if it was used.
     ctx.on('battleStart', () => {
+      if (!ctx.techniqueUsed) return;
       enterAmplification(ctx);
       const enemies = api.enemies(self);
       const target = enemies[Math.floor(api.rng() * enemies.length)];

@@ -82,6 +82,10 @@ end of the holder's turn unless you set `tick`. For a snapshot buff (Bronya's
 Ultimate copies her CRIT DMG **at cast time**), compute the number in `run` and
 pass it as `modifiers` in the options.
 
+A modifier converted from another stat (Bronya's or Sunday's Ult giving a % of
+their CRIT DMG) gets `conversion: true`. Snapshots that such buffs cannot pump up
+read the stat with `api.getStat(unit, 'critDmg', undefined, { excludeConversion: true })`.
+
 ## 5. Level scaling
 
 The wiki shows the max level (Basic Lv6, others Lv10). Write that number with a
@@ -107,7 +111,8 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);
    the `toughness` field on the ability is display data only.
-4. Put talents, traces, eidolons and technique in `setup`.
+4. Put talents, traces, eidolons and technique in `setup`. Wrap the technique in
+   `if (ctx.techniqueUsed)` so the UI checkbox can turn it off.
 5. Fill `meta`: version, `status: 'beta'` for unreleased kits, sources, and
    every guess you made.
 6. Register it in `src/kits/index.ts`.
@@ -141,7 +146,11 @@ the live and beta versions in the same team view and compare.
   follow-ups get neither.
 - Custom ult resources: the engine checks `canUse` and pays `cost` before `run`.
 - A buff applied during the holder's own turn skips that turn's countdown
-  (GUESS, widely reported), so "3 turns" really means 3 later turns.
+  (confirmed by lee), so "3 turns" really means 3 later turns.
+- `skipExtraTurns: true` on a `BuffDef` stops extra turns from counting it down
+  (Seele's Amplification).
+- Technique effects go inside `if (ctx.techniqueUsed)`; the build's `technique`
+  flag (default true) controls it, and the UI has a checkbox per slot.
 - Break debuffs are normal buffs with ids `break.bleed`, `break.burn`,
   `break.shock`, `break.windShear`, `break.freeze`, `break.entanglement`,
   `break.imprisonment`; the four DoTs also carry flags `['dot', 'breakDot']`.
@@ -157,3 +166,25 @@ the live and beta versions in the same team view and compare.
 - If the in-game text is ambiguous, pick one reading, write it in
   `meta.guesses`, and if it matters, expose a constant (see
   `SEELE_AUTO_SKILL_FROM_SELF`).
+
+## 10. Getting numbers from nanoka.cc
+
+The site <https://hsr.nanoka.cc> is only the page shell. Its data is plain JSON on
+`static.nanoka.cc` (both hosts must be allowed in the environment's network settings):
+
+1. `https://static.nanoka.cc/manifest.json` → `hsr.live` is the live version (e.g. `4.7`),
+   `hsr.latest` the newest beta build (e.g. `4.7.55`), `hsr.new` the ids added in it.
+2. `https://static.nanoka.cc/hsr/<version>/character.json` (also `lightcone.json`,
+   `relicset.json`, `monster.json`) → id → name, Path, element. Seele is `1102`.
+3. `https://static.nanoka.cc/hsr/<version>/en/character/<id>.json` → the full kit:
+   - `skills.<id>.level.<1..15>.param_list`: the `#1`, `#2`, ... numbers in `desc`,
+     per level. Compare the Lv10 value and one level above 10 with the curve helper you
+     used; if they disagree, write the column into `Scaling.table`.
+   - `skills.<id>.show_stance_list[0]`: Toughness in the old units, divide by 3.
+   - `ranks` (eidolons), `skill_trees` (traces; minor traces in `status_add_list`).
+   - `stats["6"]`: Lv80 base = `*_base + *_add x 79`. Keep the decimals.
+   - `enhanced["1"]`: the reworked ("enhanced") version of a kit, same layout.
+4. Light cones: `.../en/lightcone/<id>.json` → `refinements.level.<1..5>.param_list` and
+   `stats[-1]` (`base_attack + base_attack_add x 79`, ...).
+
+Use the live version for `status: 'live'` kits and the newest beta build for beta kits.
