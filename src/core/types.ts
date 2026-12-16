@@ -50,7 +50,7 @@ export const PATH_TAUNT: Record<Path, number> = {
   preservation: 150,
   abundance: 100,
   remembrance: 100,
-  elation: 100, // Elation Path (Yao Guang, Sparxie, Aha, ...). GUESS: the base aggro value, check on nanoka.cc.
+  elation: 100, // Elation Path (Yao Guang, Sparxie, Aha, ...). Base aggro 100 checked on nanoka.cc.
 };
 
 /** Where a piece of data came from, so beta/leak numbers are never mistaken for live ones. */

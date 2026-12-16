@@ -34,7 +34,7 @@ describe('static stats', () => {
       relicStats: { critRate: 0.3 },
     };
     const { base, modifiers } = staticModifiers(seele, build, inTheNight, [geniusOfBrilliantStars]);
-    expect(base.atk).toBe(640 + 582);
+    expect(base.atk).toBeCloseTo(640.332 + 582.12);
     const api = new MockBattle();
     const holder = api.addCharacter(seele).unit;
     expect(sumStat(modifiers, 'critRate', { api, holder })).toBeCloseTo(0.05 + 0.18 + 0.3);
@@ -46,7 +46,7 @@ describe('static stats', () => {
   it('ignores a light cone passive on the wrong Path', () => {
     const build = { characterId: 'bronya', eidolon: 0 as const, lightCone: { id: inTheNight.id, superimposition: 1 as const }, relicSets: [], relicStats: {} };
     const { base, modifiers } = staticModifiers(bronya, build, inTheNight, []);
-    expect(base.atk).toBe(582 + 582); // base stats still count
+    expect(base.atk).toBeCloseTo(582.12 + 582.12); // base stats still count
     const api = new MockBattle();
     const holder = api.addCharacter(bronya).unit;
     expect(sumStat(modifiers, 'critRate', { api, holder })).toBeCloseTo(0.05);
@@ -211,6 +211,13 @@ describe('rules confirmed by lee (2026-12-16)', () => {
     api.use(bronya, b.ctx, 'ult', s.unit);
     const bronyaCd = 0.5 + 0.24; // the +50% conversion buff is left out
     expect(api.getStat(s.unit, 'critDmg') - seeleCdBefore).toBeCloseTo(0.16 * bronyaCd + 0.2);
+  });
+
+  it('levels above 10 match nanoka.cc: Bronya Ult CRIT DMG share, Seele Ult', () => {
+    expect(valueAt(bronya.abilities.ult.params.cdScale!, 12)).toBeCloseTo(0.168);
+    expect(valueAt(bronya.abilities.ult.params.cdFlat!, 12)).toBeCloseTo(0.216);
+    expect(valueAt(seele.abilities.ult.params.dmg!, 12)).toBeCloseTo(7.92);
+    expect(valueAt(seele.abilities.ult.params.dmg!, 1)).toBeCloseTo(3.6);
   });
 
   it('Feixiao E1: each Blitz/Skyward adds 10% to the rest of the Ult, up to 5 stacks', () => {

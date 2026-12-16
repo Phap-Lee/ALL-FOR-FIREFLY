@@ -47,6 +47,7 @@ export const seele: CharacterKit = {
     gameVersion: '4.2',
     status: 'live',
     sources: [
+      'https://hsr.nanoka.cc/character/1102',
       'https://www.prydwen.gg/star-rail/characters/seele',
       'https://www.icy-veins.com/honkai-star-rail/seele-profile',
       'https://esports.gg/news/honkai-star-rail/seele-novaflare-honkai-star-rail-4-2',
@@ -58,9 +59,11 @@ export const seele: CharacterKit = {
       'Confirmed by lee: an Ultimate kill always triggers Resurgence, even when cast during the Resurgence extra turn.',
       'Confirmed by lee: Amplification counts down at the end of Seele\'s normal turns (not extra turns) and cannot be dispelled.',
       'Confirmed by lee: E6 True DMG uses the last Ultimate hit\'s damage and triggers on every attack on the marked enemy.',
+      'Checked on nanoka.cc (4.7, enhanced kit): Lv80 base stats, traces, every ability level 1-15. Her Ultimate grows on the Skill curve (720% at Lv10, 792% at Lv12).',
     ],
   },
-  baseStats: { hp: 931, atk: 640, def: 363, spd: 115 },
+  // Lv80 base stats with the game's hidden decimals (nanoka.cc).
+  baseStats: { hp: 931.392, atk: 640.332, def: 363.825, spd: 115 },
   ultResource: { key: 'energy', label: 'Energy', cost: 120, max: 120 },
 
   abilities: {
@@ -112,7 +115,8 @@ export const seele: CharacterKit = {
       target: 'singleEnemy',
       energy: 5,
       toughness: { main: 30 },
-      params: { dmg: ult(7.2) },
+      // The enhanced Ult grows like a Skill (50% at Lv1 ... 110% at Lv12 of the Lv10 value), per nanoka.cc.
+      params: { dmg: skill(7.2) },
       run(a) {
         enterAmplification(a);
         const r = a.hit(a.target, a.param('ult', 'dmg'), { toughness: 30 });

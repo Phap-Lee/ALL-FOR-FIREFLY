@@ -166,3 +166,25 @@ the live and beta versions in the same team view and compare.
 - If the in-game text is ambiguous, pick one reading, write it in
   `meta.guesses`, and if it matters, expose a constant (see
   `SEELE_AUTO_SKILL_FROM_SELF`).
+
+## 10. Getting numbers from nanoka.cc
+
+The site <https://hsr.nanoka.cc> is only the page shell. Its data is plain JSON on
+`static.nanoka.cc` (both hosts must be allowed in the environment's network settings):
+
+1. `https://static.nanoka.cc/manifest.json` → `hsr.live` is the live version (e.g. `4.7`),
+   `hsr.latest` the newest beta build (e.g. `4.7.55`), `hsr.new` the ids added in it.
+2. `https://static.nanoka.cc/hsr/<version>/character.json` (also `lightcone.json`,
+   `relicset.json`, `monster.json`) → id → name, Path, element. Seele is `1102`.
+3. `https://static.nanoka.cc/hsr/<version>/en/character/<id>.json` → the full kit:
+   - `skills.<id>.level.<1..15>.param_list`: the `#1`, `#2`, ... numbers in `desc`,
+     per level. Compare the Lv10 value and one level above 10 with the curve helper you
+     used; if they disagree, write the column into `Scaling.table`.
+   - `skills.<id>.show_stance_list[0]`: Toughness in the old units, divide by 3.
+   - `ranks` (eidolons), `skill_trees` (traces; minor traces in `status_add_list`).
+   - `stats["6"]`: Lv80 base = `*_base + *_add x 79`. Keep the decimals.
+   - `enhanced["1"]`: the reworked ("enhanced") version of a kit, same layout.
+4. Light cones: `.../en/lightcone/<id>.json` → `refinements.level.<1..5>.param_list` and
+   `stats[-1]` (`base_attack + base_attack_add x 79`, ...).
+
+Use the live version for `status: 'live'` kits and the newest beta build for beta kits.

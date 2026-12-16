@@ -137,7 +137,7 @@ Still open:
 - Order after an action: follow-ups, then Ultimates, then extra turns (lee: keep as a guess).
 - Blast: "biggest enemy" is read from rank (Elite/Boss over Normal), not raw HP.
 - Single-target auto target: lowest HP % (only the Blast rule is confirmed).
-- Elation Path base aggro (100).
+- Relic main stat values in `src/ui/gear.ts` (not on nanoka.cc; the wiki page would not load here).
 
 Confirmed by lee on 2026-12-16 (no longer guesses):
 

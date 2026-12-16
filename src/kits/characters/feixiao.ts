@@ -57,17 +57,19 @@ export const feixiao: CharacterKit = {
   meta: {
     gameVersion: '4.2',
     status: 'live',
-    sources: ['https://www.prydwen.gg/star-rail/characters/feixiao'],
+    sources: ['https://hsr.nanoka.cc/character/1220', 'https://www.prydwen.gg/star-rail/characters/feixiao'],
     notes: [
       'Confirmed by lee: the Talent follow-up triggers on other allies\' attacks only; her Skill adds one that does not use up the once-per-turn Talent trigger.',
       'Confirmed by lee: Ultimate Toughness is 5 per Blitz/Skyward hit (doubled to 10 by the +100% Break Efficiency while the target is not Broken), 0 on the final 160% hit.',
       'Confirmed by lee: Heavenpath, if no ally triggered her Talent follow-up since her last turn, she gets 1 of the 2 attacks needed for a Flying Aureus at the start of her turn.',
+      'Checked on nanoka.cc (4.7): Lv80 base stats, traces, every ability level 1-15, Toughness per hit, E1 text.',
     ],
     guesses: [
-      'E1: each Blitz/Skyward adds its 10% stack after it hits, so hit 1 gets +0%, hit 6 and the final hit get +50%.',
+      'E1: "after launching" read as the stack landing after each hit, so hit 1 gets +0%, hit 6 and the final hit +50%.',
     ],
   },
-  baseStats: { hp: 1047, atk: 601, def: 388, spd: 112 },
+  // Lv80 base stats with the game's hidden decimals (nanoka.cc).
+  baseStats: { hp: 1047.816, atk: 601.524, def: 388.08, spd: 112 },
   ultResource: { key: FA, label: 'Flying Aureus', cost: 6, max: 12, start: 0 },
 
   abilities: {

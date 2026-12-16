@@ -33,18 +33,21 @@ export const bronya: CharacterKit = {
   meta: {
     gameVersion: '4.2',
     status: 'live',
-    sources: ['https://www.prydwen.gg/star-rail/characters/bronya', 'https://honkai-star-rail.fandom.com/wiki/Bronya'],
+    sources: [
+      'https://hsr.nanoka.cc/character/1101',
+      'https://www.prydwen.gg/star-rail/characters/bronya',
+      'https://honkai-star-rail.fandom.com/wiki/Bronya',
+    ],
     notes: [
       'Confirmed by lee: Ult CRIT DMG is a snapshot of Bronya\'s CRIT DMG when she casts, not counting other stat-conversion buffs on her (e.g. Sunday\'s Ult). It counts down on each ally\'s own turns like any buff.',
       'Confirmed by lee: the Skill DMG buff is applied before the target acts, so it lasts until the end of the target\'s next turn.',
       'Confirmed by lee: the E4 follow-up deals 10 Toughness.',
+      'Checked on nanoka.cc (4.7): Lv80 base stats, every ability level 1-15 (Ult CRIT DMG share uses its own table), E4 = 80% of Basic ATK DMG.',
     ],
-    guesses: [
-      'E4 follow-up deals 80% of the Basic ATK multiplier.',
-      'Bronya\'s Ultimate CRIT DMG table: values from Prydwen (16% + 20% at Lv10); other levels use the Ult curve.',
-    ],
+    guesses: [],
   },
-  baseStats: { hp: 1241, atk: 582, def: 533, spd: 99 },
+  // Lv80 base stats with the game's hidden decimals (nanoka.cc).
+  baseStats: { hp: 1241.856, atk: 582.12, def: 533.61, spd: 99 },
   ultResource: { key: 'energy', label: 'Energy', cost: 120, max: 120 },
 
   abilities: {
@@ -106,7 +109,13 @@ export const bronya: CharacterKit = {
       tags: [],
       target: 'allAllies',
       energy: 5,
-      params: { atk: ult(0.55), cdScale: ult(0.16), cdFlat: ult(0.2) },
+      params: {
+        atk: ult(0.55),
+        // The share of Bronya's CRIT DMG grows slower than the usual Ult curve, so it has its own
+        // table (Lv1-15, from nanoka.cc). The flat part follows the Ult curve.
+        cdScale: { at: 0.16, curve: 'ult', table: [0.12, 0.124, 0.128, 0.132, 0.136, 0.14, 0.145, 0.15, 0.155, 0.16, 0.164, 0.168, 0.172, 0.176, 0.18] },
+        cdFlat: ult(0.2),
+      },
       run(a) {
         // Snapshot: computed once, now. Bronya's CRIT DMG here leaves out other conversion buffs
         // on her (e.g. Sunday's Ult, a % of his CRIT DMG), so those cannot pump it up beforehand.
