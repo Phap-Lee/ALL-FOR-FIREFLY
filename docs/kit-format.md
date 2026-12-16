@@ -1,0 +1,159 @@
+# Kit data format: how to add a character, light cone, relic set or enemy
+
+`src/kits` holds everything the simulator knows about **content**. The engine
+(`src/engine`) knows the **rules** (Action Value, SP, Energy, Toughness, the
+damage formula). Kits never touch engine internals: they describe numbers as
+data and react to battle events through a small API. That split is what lets
+you type in an unreleased or beta kit without touching the engine.
+
+```
+src/core/types.ts      the contract: every type below lives here
+src/core/scaling.ts    ability level curves (Lv1..Lv15 from one number)
+src/core/stats.ts      pure stat math: base + gear + buffs -> final stat
+src/kits/runtime.ts    helpers every kit gets: ctx.param, ctx.hit, oncePerTurn, default AI
+src/kits/characters/   one file per character
+src/kits/lightcones/   light cones
+src/kits/relics/       relic sets and planar ornaments
+src/kits/enemies/      enemies and test targets
+src/kits/index.ts      registries the engine and UI read
+src/kits/__tests__/    a fake battle (mockBattle.ts) and tests for each kit
+```
+
+## 1. The mental model: data + hooks
+
+Every character is a `CharacterKit` object with two halves.
+
+**Data** (read by the engine and the UI without running any code):
+identity (`id`, `path`, `element`, `rarity`), Lv80 `baseStats`, `ultResource`
+(Energy 120, or a custom resource like Feixiao's Flying Aureus), each ability's
+text, tags, target type, Energy gain, Toughness and level-scaled `params`,
+minor trace stats, and eidolon text/level boosts. `meta` records the game
+version, whether the numbers are `live`, `beta`, `leak` or `custom`, the source
+URLs, and a list of **guesses** (anything interpreted from unclear text). The
+UI should show those guesses next to the results.
+
+**Hooks** (small scripts):
+- `abilities.<slot>.run(a)` runs when the ability is used. `a.hit(target, mult)`
+  deals damage with that ability's tags and element already filled in.
+- `setup(ctx)` runs once at battle start. Inside it you subscribe to events with
+  `ctx.on('afterAttack', ...)`. Talents, major traces, eidolons and techniques
+  all live here, gated with `ctx.traces.a2` or `ctx.eidolon >= 4`.
+
+## 2. Events you can listen to
+
+From `BattleEvents` in `types.ts`: `battleStart`, `waveStart`, `turnStart`,
+`turnEnd`, `beforeAction`, `afterAction`, `beforeAttack`, `afterAttack`,
+`beforeHit` (you may push extra modifiers onto `req.extraModifiers`),
+`afterHit`, `unitDefeated`, `weaknessBreak`, `buffApplied`, `buffRemoved`,
+`actionAdvanced`, `actionDelayed`, `energyChanged`, `spChanged`, `ultUsed`.
+
+Most kits only need four: `battleStart` (opening buffs), `afterAttack`
+("after an ally attacks..."), `unitDefeated` ("after defeating an enemy...")
+and `turnStart` (reset "once per turn" flags; `oncePerTurn()` does this for you).
+
+## 3. What a script can do (`ctx.api`, a `BattleApi`)
+
+`dealDamage`, `heal`, `addBuff`/`removeBuff`/`getBuff`/`dispel`, `addAura`
+(effects that last while the source is alive, like Bronya's A6),
+`advanceAction(unit, 0.3)` (fractions: 1 = act now), `delayAction`,
+`gainEnergy`, `gainResource`, `gainSP`, `queueFollowUp` (a follow-up attack that
+resolves after the current action), `queueExtraTurn`, `getStat`, `total`,
+`allies`, `enemies`, `adjacent`, `rng`.
+
+## 4. Stats and buffs
+
+All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
+`atkPct`, `atkFlat`, `critRate`, `critDmg`, `dmgBoost`, `quantumDmgBoost`,
+`resPen`, `windResPen`, `defIgnore`, `breakEffect`, `energyRegen`, and the
+debuffs read off a target: `vulnerability`, `defReduction`, `resReduction`.
+
+A `StatModifier` can be conditional with `when`:
+
+```ts
+// Feixiao A4: Follow-up CRIT DMG +36% (only on follow-up hits)
+{ stat: 'critDmg', value: 0.36, when: { tags: ['followUp'] } }
+// In the Night: value computed live from the holder's SPD
+{ stat: 'dmgBoost', value: (q) => spdStacks(q) * 0.06, when: { tags: ['basic', 'skill'] } }
+```
+
+A buff is a `BuffDef` (id, duration in turns, max stacks, modifiers per stack)
+applied with `api.addBuff(target, def, { source })`. Durations count down at the
+end of the holder's turn unless you set `tick`. For a snapshot buff (Bronya's
+Ultimate copies her CRIT DMG **at cast time**), compute the number in `run` and
+pass it as `modifiers` in the options.
+
+## 5. Level scaling
+
+The wiki shows the max level (Basic Lv6, others Lv10). Write that number with a
+curve helper and every other level comes for free, including E3/E5 levels:
+
+```ts
+params: { dmg: skill(3.6) }   // 360% at Lv10 -> 396% at Lv12 (E3)
+params: { dmg: basic(1.0) }   // 100% at Lv6  -> 110% at Lv7  (E5)
+params: { atk: ult(0.55) }    // 55%  at Lv10 -> 59.4% at Lv12
+params: { x: flat(0.25) }     // does not scale
+params: { x: table([...]) }   // explicit Lv1..Lv15 table when the curve is unusual
+```
+
+Read it in a script with `a.param('skill', 'dmg')`. Eidolon level boosts are
+declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
+
+## 6. Walkthrough: adding a new character
+
+1. Copy the closest sample: `seele.ts` (DPS, extra turns), `bronya.ts` (buffer,
+   ally-target skill, snapshot buff, aura), `feixiao.ts` (follow-ups, custom
+   ult resource).
+2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
+   `tags`, `target`, `energy`, `toughness` and `params`.
+3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);
+   the `toughness` field on the ability is display data only.
+4. Put talents, traces, eidolons and technique in `setup`.
+5. Fill `meta`: version, `status: 'beta'` for unreleased kits, sources, and
+   every guess you made.
+6. Register it in `src/kits/index.ts`.
+7. Add a test in `__tests__/` using `MockBattle` (see `kits.test.ts`) for the one
+   or two mechanics that matter most, then run `npm test`.
+
+For a beta kit that changes an existing character (like Seele's 4.2 rework),
+make a new file, e.g. `seele-beta.ts` with `id: 'seele-beta'`, so you can put
+the live and beta versions in the same team view and compare.
+
+## 7. Light cones, relics, enemies
+
+- **Light cone**: `baseStats`, `passive.params` as `[S1, S2, S3, S4, S5]`,
+  `passive.stats(lc)` for always-on stats (applied only on matching Path),
+  `passive.setup(ctx)` for conditional effects (`ctx.lc('dmg')` reads the
+  current superimposition).
+- **Relic set / planar**: `bonuses[2]` and `bonuses[4]`, each with static
+  `modifiers` and/or a `setup` script.
+- **Enemy**: level, HP, ATK, SPD, Toughness, weaknesses, RES (missing = 20%,
+  weakness = 0%). DEF defaults to 200 + 10 x level. `trainingDummy` never acts,
+  so damage per AV is pure team output; `fodderMob` dies fast, for kill triggers.
+
+## 8. Engine behaviour kits can rely on
+
+- `afterAttack.tags` is the union of the ability's tags and every hit's tags.
+- Toughness comes only from each hit's `toughness`. Exception: an ability with
+  no `run` uses the engine's default "hit with `params.dmg`" path, which reads
+  `AbilityDef.toughness`.
+- SP from `ability.sp` applies only on the unit's own turns; `ability.energy`
+  (default Basic 20 / Skill 30 / Ult 5) on own turns and Ultimates. Queued
+  follow-ups get neither.
+- Custom ult resources: the engine checks `canUse` and pays `cost` before `run`.
+- A buff applied during the holder's own turn skips that turn's countdown
+  (GUESS, widely reported), so "3 turns" really means 3 later turns.
+- Break debuffs are normal buffs with ids `break.bleed`, `break.burn`,
+  `break.shock`, `break.windShear`, `break.freeze`, `break.entanglement`,
+  `break.imprisonment`; the four DoTs also carry flags `['dot', 'breakDot']`.
+- Super Break: in `afterHit`, if `target.broken && !result.causedBreak`, deal
+  `{ tags: ['superBreak'], toughness: result.toughnessDealt, multiplier }`.
+  A `'break'`-tagged request deals `multiplier` x one full Break DMG.
+
+## 9. Rules of thumb
+
+- Never import from `src/engine` in a kit. Use only `ctx.api`.
+- Keep per-unit state in `ctx.self.data` (counters, flags), never in module variables,
+  so two copies of the same character in two simulations don't share state.
+- If the in-game text is ambiguous, pick one reading, write it in
+  `meta.guesses`, and if it matters, expose a constant (see
+  `SEELE_AUTO_SKILL_FROM_SELF`).
