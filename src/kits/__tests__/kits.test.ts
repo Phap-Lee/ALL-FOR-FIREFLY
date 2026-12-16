@@ -165,6 +165,68 @@ describe('Feixiao', () => {
   });
 });
 
+describe('rules confirmed by lee (2026-12-16)', () => {
+  it('Seele: an Ultimate kill during the extra turn still triggers Resurgence', () => {
+    const api = new MockBattle();
+    const s = api.addCharacter(seele);
+    const e = api.addEnemy('e1', 1);
+    api.addEnemy('e2', 1e9);
+    api.emit('turnStart', { unit: s.unit, extra: true });
+    api.use(seele, s.ctx, 'ult', e);
+    expect(api.called('queueExtraTurn')).toEqual([['seele', 'Resurgence']]);
+  });
+
+  it('Seele: Amplification is marked to skip extra turns and cannot be dispelled', () => {
+    const api = new MockBattle();
+    const s = api.addCharacter(seele);
+    api.emit('battleStart', {}); // technique on by default
+    const amp = api.getBuff(s.unit, 'seele.amplification')!;
+    expect(amp.def.skipExtraTurns).toBe(true);
+    expect(amp.def.dispellable).toBe(false);
+  });
+
+  it('Technique off: no Seele Amplification, no Bronya ATK buff, Feixiao starts with 3', () => {
+    const api = new MockBattle();
+    const s = api.addCharacter(seele, { technique: false });
+    const b = api.addCharacter(bronya, { technique: false });
+    const f = api.addCharacter(feixiao, { technique: false });
+    api.addEnemy('e1', 1e9);
+    api.emit('battleStart', {});
+    api.emit('waveStart', { wave: 1 });
+    expect(api.getBuff(s.unit, 'seele.amplification')).toBeUndefined();
+    expect(api.getBuff(b.unit, 'bronya.banner')).toBeUndefined();
+    expect(f.unit.resources.flyingAureus).toBe(3);
+    expect(api.called('dealDamage')).toEqual([]);
+  });
+
+  it('Bronya: her Ult snapshot ignores conversion buffs on her (like Sunday\'s Ult)', () => {
+    const api = new MockBattle();
+    const b = api.addCharacter(bronya);
+    const s = api.addCharacter(seele);
+    api.addBuff(b.unit, { id: 'sunday.ult', name: 'Sunday Ult', kind: 'buff', duration: 3 }, {
+      source: s.unit,
+      modifiers: [{ stat: 'critDmg', value: 0.5, conversion: true }],
+    });
+    const seeleCdBefore = api.getStat(s.unit, 'critDmg');
+    api.use(bronya, b.ctx, 'ult', s.unit);
+    const bronyaCd = 0.5 + 0.24; // the +50% conversion buff is left out
+    expect(api.getStat(s.unit, 'critDmg') - seeleCdBefore).toBeCloseTo(0.16 * bronyaCd + 0.2);
+  });
+
+  it('Feixiao E1: each Blitz/Skyward adds 10% to the rest of the Ult, up to 5 stacks', () => {
+    const api = new MockBattle();
+    const f = api.addCharacter(feixiao, { eidolon: 1 });
+    const e = api.addEnemy('e1', 1e15);
+    f.unit.resources.flyingAureus = 6;
+    api.use(feixiao, f.ctx, 'ult', e);
+    const mults = api.called('dealDamage').map((c) => (c[0] as { multiplier: number }).multiplier);
+    const hit = 0.6 + 0.3; // Lv10 Blitz/Skyward
+    expect(mults).toHaveLength(7);
+    [1, 1.1, 1.2, 1.3, 1.4, 1.5].forEach((m, i) => expect(mults[i]).toBeCloseTo(hit * m));
+    expect(mults[6]).toBeCloseTo(1.6 * 1.5);
+  });
+});
+
 describe('light cone dynamic stats', () => {
   it('In the Night: 6 stacks at 160 SPD', () => {
     const api = new MockBattle();

@@ -19,7 +19,7 @@ export const inTheNight: LightConeDef = {
     gameVersion: '4.2',
     status: 'live',
     sources: ['https://honkai-star-rail.fandom.com/wiki/In_the_Night'],
-    guesses: ['S2-S4 values interpolated evenly between S1 and S5 (standard for light cones).'],
+    guesses: ['S2-S4 values set evenly between S1 and S5 (the source only gives the S1~S5 range); check on nanoka.cc.'],
   },
   baseStats: { hp: 1058, atk: 582, def: 463 },
   passive: {
@@ -48,9 +48,9 @@ export const butTheBattleIsntOver: LightConeDef = {
     gameVersion: '4.2',
     status: 'live',
     sources: ['https://theriagames.com/honkai-star-rail/guides/but-the-battle-isnt-over'],
-    guesses: [
-      'S2-S4 interpolated.',
-      '"Next ally to act" counts any action (turn, extra turn), not follow-ups or Ultimates.',
+    notes: [
+      'S1-S5 values checked against the source\'s per-Superimposition table.',
+      'Confirmed by lee: "next ally to act" counts any action (turn, extra turn), not follow-ups or Ultimates.',
     ],
   },
   baseStats: { hp: 1164, atk: 529, def: 463 },
@@ -98,7 +98,7 @@ export const iVentureForthToHunt: LightConeDef = {
     gameVersion: '4.2',
     status: 'live',
     sources: ['https://theriagames.com/honkai-star-rail/guides/i-venture-forth-to-hunt'],
-    guesses: ['S2-S4 interpolated.'],
+    notes: ['S1-S5 values checked against the source\'s per-Superimposition table.'],
   },
   baseStats: { hp: 952, atk: 635, def: 463 },
   passive: {

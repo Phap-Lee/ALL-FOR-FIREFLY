@@ -181,3 +181,68 @@ describe('kit scripts through BattleApi', () => {
     expect(avs).toEqual([100, 180, 260]);
   });
 });
+
+describe('rules confirmed by lee (2026-12-16)', () => {
+  it('the Break debuff always lands, even against 100% Effect RES', () => {
+    const b = new Battle({ maxAv: 130 });
+    b.addCharacter(member(simpleKit({ id: 'breaker', spd: 200, element: 'physical' })));
+    b.addEnemy({
+      def: dummyEnemy({ id: 'e', toughness: 20, weaknesses: ['physical'], effectRes: 1, baseStats: { hp: 1e12, atk: 1, spd: 100 } }),
+    });
+    b.run();
+    expect(b.events.some((e) => e.action === 'dot')).toBe(true);
+  });
+
+  it('Imaginary: 25% + 30% delay, then Imprisonment slows the enemy by 10%', () => {
+    const b = new Battle({ maxAv: 300 });
+    b.addCharacter(member(simpleKit({ id: 'breaker', spd: 200, element: 'imaginary' })));
+    b.addEnemy({ def: dummyEnemy({ id: 'e', toughness: 20, weaknesses: ['imaginary'], baseStats: { hp: 1e12, atk: 1, spd: 100 } }) });
+    b.run();
+    // 5000 gauge left at AV 50, +2500 +3000 = 10500, covered at 90 SPD.
+    const turn = b.events.find((e) => e.actorId === 'e')!;
+    expect(turn.av).toBeCloseTo(50 + 10500 / 90);
+  });
+
+  it('Blast aims at an Elite on the edge over the middle of two Normals', () => {
+    const blast = simpleKit({ id: 'b', spd: 100, skill: { dmg: 1, target: 'blast', adj: 0.5 } });
+    const run = (ranks: ('normal' | 'elite')[]) => {
+      const b = new Battle({ maxAv: 100 });
+      b.addCharacter(member(blast));
+      ranks.forEach((rank, i) => b.addEnemy({ def: dummyEnemy({ id: `e${i}`, rank, baseStats: { hp: 1e12, atk: 1, spd: 1 } }) }));
+      b.run();
+      return b.events.find((e) => e.action === 'skill')!.targetIds[0];
+    };
+    expect(run(['normal', 'normal', 'normal'])).toBe('e1'); // all the same: middle, hits 3
+    expect(run(['elite', 'normal', 'normal'])).toBe('e0'); // the Elite, even though it hits 2
+    expect(run(['normal', 'elite', 'normal'])).toBe('e1');
+  });
+
+  it('enemy hitEnergy sets the Energy an ally gets when hit', () => {
+    const b = new Battle({ maxAv: 150 });
+    const ally = b.addCharacter(member(simpleKit({ id: 'a', spd: 50 })));
+    b.addEnemy({ def: dummyEnemy({ id: 'e', hitEnergy: 25, baseStats: { hp: 1e12, atk: 1, spd: 100 } }) });
+    b.run();
+    expect(ally.energy).toBeCloseTo(60 + 25); // starts at 50% of 120
+  });
+
+  it('a buff with skipExtraTurns does not count down on extra turns', () => {
+    const remainingAfterFirstTurn = (skipExtraTurns: boolean) => {
+      const kit = simpleKit({ id: 'x', spd: 100 });
+      kit.abilities.skill.run = (a) => {
+        a.hit(a.target, 1);
+        if (a.self.data.gotExtra) return;
+        a.self.data.gotExtra = true;
+        a.api.addBuff(a.self, { id: 'test.buff', name: 'Test', kind: 'buff', duration: 2, skipExtraTurns }, { source: a.self });
+        a.api.queueExtraTurn(a.self);
+      };
+      const b = new Battle({ maxAv: 100 });
+      const u = b.addCharacter(member(kit));
+      b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+      b.run();
+      return u.buffs.find((x) => x.def.id === 'test.buff')?.remaining;
+    };
+    // Applied in its own turn: no countdown that turn. The extra turn then counts it (1) or not (2).
+    expect(remainingAfterFirstTurn(false)).toBe(1);
+    expect(remainingAfterFirstTurn(true)).toBe(2);
+  });
+});

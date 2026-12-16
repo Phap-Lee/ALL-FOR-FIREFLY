@@ -87,6 +87,7 @@ export function toBuild(slot: SlotConfig, kit: CharacterKit): CharacterBuild {
   return {
     characterId: kit.id,
     eidolon: Math.max(0, Math.min(6, slot.eidolon)) as CharacterBuild["eidolon"],
+    technique: slot.technique ?? true,
     lightCone: slot.lightConeId
       ? { id: slot.lightConeId, superimposition: Math.max(1, Math.min(5, slot.superimposition)) as 1 | 2 | 3 | 4 | 5 }
       : undefined,

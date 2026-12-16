@@ -123,8 +123,14 @@ export class MockBattle implements BattleApi {
       ...this.auras.filter((a) => a.source.alive && a.applies(u)).flatMap((a) => a.mods),
     ];
   }
-  getStat(u: UnitState, stat: Parameters<BattleApi['getStat']>[1], hit?: Parameters<BattleApi['getStat']>[2]): number {
-    return sumStat(this.mods(u), stat, { api: this, holder: u, hit });
+  getStat(
+    u: UnitState,
+    stat: Parameters<BattleApi['getStat']>[1],
+    hit?: Parameters<BattleApi['getStat']>[2],
+    opts?: Parameters<BattleApi['getStat']>[3],
+  ): number {
+    const mods = opts?.excludeConversion ? this.mods(u).filter((m) => !m.conversion) : this.mods(u);
+    return sumStat(mods, stat, { api: this, holder: u, hit });
   }
   total(u: UnitState, s: 'hp' | 'atk' | 'def' | 'spd'): number {
     const base = this.static.get(u.id)?.base[s] ?? 100;

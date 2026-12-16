@@ -82,8 +82,10 @@ comparisons stable. Use `'rolled'` with a `seed` for single runs.
   1. **Break DMG** = `LvMult x ElementMult x (0.5 + MaxToughness/40) x (1 + BE) x DEF x RES x Vuln x Mitigation`
      (ElementMult: Physical/Fire 2, Wind 1.5, Ice/Lightning 1, Quantum/Imaginary 0.5;
      LvMult at level 80 = 3767.5533).
-  2. The enemy is **delayed 25%** (Quantum adds `20% x (1+BE)`, Imaginary `30% x (1+BE)`).
+  2. The enemy is **delayed 25%**, and on top of that Quantum adds `20% x (1+BE)` (Entanglement)
+     and Imaginary `30% x (1+BE)` (Imprisonment).
   3. The element's debuff is applied as a normal buff on the enemy (`break.bleed`, `break.burn`, ...).
+     It **always lands**: Effect Hit Rate and Effect RES play no part.
 - At the start of the enemy's next turn: DoTs tick, Freeze/Entanglement resolve, **then**
   Toughness refills and Broken ends. A Frozen enemy loses that turn and is then advanced 50%.
 
@@ -110,19 +112,46 @@ complete working example in `battle.test.ts` ("a kit can add Super Break").
 - Energy: Basic 20, Skill 30, Ult 5, kill 10, each times `(1 + energyRegen)`. Energy starts at 50%.
 - Ultimates are cast as soon as they are ready (after any action), unless the kit's
   `policy.wantsUlt` says no. The Ult cost is paid, then the Ult runs, then it refunds 5 Energy.
-- Enemies without a script just "attack": the team gains 10 Energy, split by taunt share.
+- Enemies without a script just "attack": the team gains the enemy's `hitEnergy` (5, 10, 15, 20
+  or 25 depending on the attack; default 10, which is the training dummy's value), split by taunt share.
+
+## 5b. Auto-battle targets
+
+When a policy does not name a target, `Battle.pickTarget` chooses one:
+
+- **Blast**: an Elite or Boss is the centre over Normal enemies, even at the edge of the line
+  (Elite left of two Normals: the Elite). Otherwise the enemy that hits the most targets,
+  then the one nearest the middle. With 3 equal enemies that is the middle one.
+- **Single target**: the enemy with the lowest HP %.
+
+## 5c. Techniques
+
+Every character build has `technique` (default `true`). Kits read it as `ctx.techniqueUsed`
+and skip their technique effects when it is `false`. In the UI it is the
+"Technique used before the fight" checkbox on each team slot.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-- Tie-break when an ally and an enemy reach 0 at the same AV (allies first, in slot order).
-- Order after an action: follow-ups, then Ultimates, then extra turns.
-- Break debuff chance: `150% x (1 + EHR) x (1 - Effect RES)`.
-- Break Efficiency cap read as a total multiplier of 3.
-- Quantum/Imaginary delays added on top of the 25%.
+Still open:
+
+- Order after an action: follow-ups, then Ultimates, then extra turns (lee: keep as a guess).
+- Blast: "biggest enemy" is read from rank (Elite/Boss over Normal), not raw HP.
+- Single-target auto target: lowest HP % (only the Blast rule is confirmed).
+- Elation Path base aggro (100).
+
+Confirmed by lee on 2026-12-16 (no longer guesses):
+
+- Ties are settled by the full decimals of SPD and AV. The timeline never rounds them; allies
+  first is only a fallback for an exact tie.
+- Break debuffs always land.
+- Break Efficiency cap is a total multiplier of 3.
+- Quantum/Imaginary delays (20% / 30%) are added on top of the 25%.
 - Break DoTs use the breaker's current Break Effect, not a snapshot.
+- DoTs tick before Toughness comes back, so they still get the Broken multiplier.
+- General Break DMG bonuses also boost Super Break.
 - Entanglement stacks per action, not per hit.
 - A buff applied during its holder's own turn skips that turn's countdown.
-- Enemy hit energy (flat 10) and the default target (middle enemy).
+- Enemy hit energy is set per enemy (5-25); the training dummy gives 10.
 
 If you find the real answer for one of these, change the constant or the commented line,
 then update the matching test.

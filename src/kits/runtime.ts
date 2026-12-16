@@ -50,6 +50,7 @@ export function createKitContext(
     self,
     eidolon: build.eidolon,
     traces,
+    techniqueUsed: build.technique ?? true,
     on,
     level: (slot) => levels[slot],
     param(slot, key) {
@@ -103,11 +104,14 @@ export function createLightConeContext(
   };
 }
 
-/** Fallback AI: Skill if there is SP, else Basic; Ult as soon as it is ready. */
+/**
+ * Fallback AI: Skill if there is SP, else Basic; Ult as soon as it is ready.
+ * No target is given, so the engine's auto-battle rule picks it (Battle.pickTarget):
+ * lowest HP % for single target, the Elite-first / most-hits rule for Blast.
+ */
 export const defaultPolicy: RotationPolicy = {
   chooseAction(ctx) {
-    const target = lowestHpEnemy(ctx);
-    return ctx.api.sp > 0 ? { slot: 'skill', target } : { slot: 'basic', target };
+    return ctx.api.sp > 0 ? { slot: 'skill' } : { slot: 'basic' };
   },
   wantsUlt: () => true,
 };

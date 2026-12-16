@@ -153,7 +153,8 @@ export const fleetOfTheAgeless: RelicSetDef = {
       modifiers: [{ stat: 'hpPct', value: 0.12 }],
       setup(ctx) {
         ctx.api.addAura(ctx.self, 'planar.fleet', (u) => u.side === ctx.self.side, [
-          // GUESS: "does not stack" between two wearers is not handled yet.
+          // Two wearers who both meet the SPD condition each add +8% (confirmed by lee), so no
+          // "does not stack" check here.
           { stat: 'atkPct', value: () => (ctx.api.total(ctx.self, 'spd') >= 120 ? 0.08 : 0) },
         ]);
       },

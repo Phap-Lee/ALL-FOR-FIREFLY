@@ -50,7 +50,7 @@ export const PATH_TAUNT: Record<Path, number> = {
   preservation: 150,
   abundance: 100,
   remembrance: 100,
-  elation: 100, // GUESS: verify when an Elation unit is added.
+  elation: 100, // Elation Path (Yao Guang, Sparxie, Aha, ...). GUESS: the base aggro value, check on nanoka.cc.
 };
 
 /** Where a piece of data came from, so beta/leak numbers are never mistaken for live ones. */
@@ -166,6 +166,18 @@ export interface StatModifier {
   /** Static number, or computed when read (for "for every 10 SPD over 100" style effects). */
   value: number | ((q: StatQuery) => number);
   when?: HitFilter;
+  /**
+   * True when the value is converted from another stat or another unit's stat, e.g. Bronya's
+   * Ult (a % of her CRIT DMG) or Sunday's Ult (a % of his CRIT DMG). Snapshot effects that are
+   * not boosted by such buffs read stats with { excludeConversion: true }.
+   */
+  conversion?: boolean;
+}
+
+/** Options for BattleApi.getStat. */
+export interface StatReadOptions {
+  /** Leave out modifiers marked `conversion` (see StatModifier). */
+  excludeConversion?: boolean;
 }
 
 // ───────────────────────────── Ability levels / scaling ─────────────────────────────
@@ -237,6 +249,8 @@ export interface BuffDef {
    * 'sourceTurnStart' / 'sourceTurnEnd' exist for effects that count on the caster's turns.
    */
   tick?: 'holderTurnStart' | 'holderTurnEnd' | 'sourceTurnStart' | 'sourceTurnEnd';
+  /** Extra turns do not count down this buff (e.g. Seele's Amplification). Default false. */
+  skipExtraTurns?: boolean;
   maxStacks?: number;
   /** Modifiers applied per stack. */
   modifiers?: StatModifier[];
@@ -383,7 +397,7 @@ export interface BattleApi {
   adjacent(target: UnitState): UnitState[];
 
   /** Final resolved stat value (base + all modifiers). `hit` enables conditional modifiers. */
-  getStat(unit: UnitState, stat: StatKey, hit?: HitInfo): number;
+  getStat(unit: UnitState, stat: StatKey, hit?: HitInfo, opts?: StatReadOptions): number;
   /** Final ATK/HP/DEF/SPD (base * (1 + pct) + flat). */
   total(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number;
   maxHp(unit: UnitState): number;
@@ -449,6 +463,11 @@ export interface KitContext {
   self: UnitState;
   eidolon: number;
   traces: { a2: boolean; a4: boolean; a6: boolean };
+  /**
+   * The unit's Technique was used before the fight (CharacterBuild.technique, default true).
+   * Kits wrap their technique effects in `if (ctx.techniqueUsed)`.
+   */
+  techniqueUsed: boolean;
   /** Subscribe to an engine event. Handlers are removed automatically when the battle ends. */
   on<E extends BattleEventName>(event: E, handler: EventHandler<E>): void;
   /** Look up an ability's number at the unit's current level (E3/E5 already applied). */
@@ -603,6 +622,11 @@ export interface EnemyDef {
   /** RES per element. Missing = 20%; weaknesses default to 0%. */
   res?: Partial<Record<Element, number>>;
   effectRes?: number;
+  /**
+   * Energy an ally gains when this enemy's attack hits them: 5, 10, 15, 20 or 25 depending on
+   * the attack. Default 10 (the engine's ENEMY_HIT_ENERGY).
+   */
+  hitEnergy?: 5 | 10 | 15 | 20 | 25;
   abilities?: Record<string, AbilityDef>;
   setup?: (ctx: KitContext) => void;
   policy?: RotationPolicy;
@@ -616,6 +640,8 @@ export interface CharacterBuild {
   /** Defaults: basic 6, skill/ult/talent 10, all major traces on. */
   abilityLevels?: Partial<Record<AbilitySlot, number>>;
   traces?: { a2: boolean; a4: boolean; a6: boolean };
+  /** Was the Technique used before the fight? Default true. The UI shows this as a checkbox. */
+  technique?: boolean;
   lightCone?: { id: string; superimposition: 1 | 2 | 3 | 4 | 5 };
   /** e.g. [{id:'genius-of-brilliant-stars', pieces:4}, {id:'rutilant-arena', pieces:2}] */
   relicSets: { id: string; pieces: 2 | 4 }[];

@@ -82,6 +82,10 @@ end of the holder's turn unless you set `tick`. For a snapshot buff (Bronya's
 Ultimate copies her CRIT DMG **at cast time**), compute the number in `run` and
 pass it as `modifiers` in the options.
 
+A modifier converted from another stat (Bronya's or Sunday's Ult giving a % of
+their CRIT DMG) gets `conversion: true`. Snapshots that such buffs cannot pump up
+read the stat with `api.getStat(unit, 'critDmg', undefined, { excludeConversion: true })`.
+
 ## 5. Level scaling
 
 The wiki shows the max level (Basic Lv6, others Lv10). Write that number with a
@@ -107,7 +111,8 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);
    the `toughness` field on the ability is display data only.
-4. Put talents, traces, eidolons and technique in `setup`.
+4. Put talents, traces, eidolons and technique in `setup`. Wrap the technique in
+   `if (ctx.techniqueUsed)` so the UI checkbox can turn it off.
 5. Fill `meta`: version, `status: 'beta'` for unreleased kits, sources, and
    every guess you made.
 6. Register it in `src/kits/index.ts`.
@@ -141,7 +146,11 @@ the live and beta versions in the same team view and compare.
   follow-ups get neither.
 - Custom ult resources: the engine checks `canUse` and pays `cost` before `run`.
 - A buff applied during the holder's own turn skips that turn's countdown
-  (GUESS, widely reported), so "3 turns" really means 3 later turns.
+  (confirmed by lee), so "3 turns" really means 3 later turns.
+- `skipExtraTurns: true` on a `BuffDef` stops extra turns from counting it down
+  (Seele's Amplification).
+- Technique effects go inside `if (ctx.techniqueUsed)`; the build's `technique`
+  flag (default true) controls it, and the UI has a checkbox per slot.
 - Break debuffs are normal buffs with ids `break.bleed`, `break.burn`,
   `break.shock`, `break.windShear`, `break.freeze`, `break.entanglement`,
   `break.imprisonment`; the four DoTs also carry flags `['dot', 'breakDot']`.
