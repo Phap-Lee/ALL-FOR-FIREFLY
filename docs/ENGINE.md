@@ -1,0 +1,148 @@
+# How the combat engine works
+
+This is a walkthrough of `src/core/constants.ts`, `src/core/damage.ts` and `src/engine/`.
+Read it top to bottom once; after that, use it as a map when you want to change something.
+
+## 1. The pieces and how they talk
+
+```
+ UI (src/ui)                      Kits (src/kits)
+   |  simulate(input)                |  setup(ctx), ability.run(ctx)
+   v                                 v
+ src/engine/index.ts  ----->  Battle (src/engine/battle.ts)  implements BattleApi
+                                 |        |            |
+                                 v        v            v
+                           Timeline   core/damage.ts   core/stats.ts
+                         (AV order)  (pure formulas)  (stat sums)
+```
+
+- **`core/damage.ts`** is pure math: numbers in, numbers out. No battle state.
+  You can test any formula on its own, like in `damage.test.ts`.
+- **`engine/timeline.ts`** only knows "who acts next and when".
+- **`engine/battle.ts`** glues it together: units, turns, SP, energy, buffs, Toughness and
+  Break, and the `BattleApi` that kit scripts call (`dealDamage`, `addBuff`, `advanceAction`, ...).
+- **`engine/index.ts`** exposes `simulate()`, the single function the UI calls.
+
+## 2. Action Value and Speed (`timeline.ts`)
+
+Each unit has an action gauge of **10,000**. It shrinks by **SPD per 1 AV**.
+So a 100 SPD unit acts after 10,000 / 100 = **100 AV**, a 160 SPD unit after **62.5 AV**.
+
+The loop in `Battle.run()`:
+
+1. `timeline.peek()` finds the unit with the smallest `remaining / SPD`.
+2. `timeline.elapse(dt)` moves time forward for everyone (every gauge shrinks by `dt x its SPD`).
+3. That unit takes its turn. Its gauge resets to 10,000 **at the start of the turn**, so
+   "advance this unit by 20% after attacking" lands on the new gauge (see the Seele-style
+   test in `battle.test.ts`).
+4. `resolveQueue()` runs queued follow-ups, then any ready Ultimates, then extra turns.
+
+Rules worth remembering:
+
+| Effect | What changes | Example |
+|---|---|---|
+| Action Advance 25% | remaining distance minus 2,500 (25% of the **full** gauge) | 100 SPD unit with 50 AV left now has 25 AV left |
+| Action Delay 25% | remaining distance plus 2,500 | |
+| SPD change | distance stays, only the speed changes | 5,000 left at 200 SPD = 25 AV |
+
+We store **distance**, not AV, because distance is what the game keeps fixed when SPD
+changes. Memory of Chaos cycles are 150 AV for the first and 100 AV after
+(`cycleEndAv()` in `constants.ts`).
+
+## 3. One hit (`Battle.dealDamage` -> `computeHit`)
+
+```
+DMG = Base x CRIT x DMG% x DEF x RES x Vulnerability x Mitigation x Broken
+```
+
+| Zone | Formula | Where the number comes from |
+|---|---|---|
+| Base | `multiplier x ATK/HP/DEF + flat` | `DamageRequest.multiplier`, `total(source, scaling)` |
+| CRIT | expected: `1 + min(CR,100%) x CD` | `critRate`, `critDmg` stats (5% / 50% base) |
+| DMG% | `1 + dmgBoost + <element>DmgBoost` (tag bonuses via HitFilter) | attacker stats |
+| DEF | `1 - DEF / (DEF + 200 + 10 x attacker level)`, enemy DEF = `(200 + 10 x level) x (1 + DEF% - reduction - ignore)` | `defReduction` on enemy, `defIgnore` on attacker |
+| RES | `1 - clamp(RES - PEN, -100%, 90%)` | enemy RES (0 if weak, 20% default), `resReduction`, `resPen` |
+| Vulnerability | `1 + vulnerability` | enemy `vulnerability` stat |
+| Mitigation | product of `(1 - dmgReduction)` | enemy `dmgReduction` |
+| Broken | 0.9 with Toughness up, 1.0 when Broken | `target.broken` |
+
+The engine averages crits by default (`critMode: 'expected'`), which keeps damage-per-AV
+comparisons stable. Use `'rolled'` with a `seed` for single runs.
+
+**Checked against the game:** Tingyun and Qingque Basic ATK numbers from the Prydwen guide
+(312 / 346 / 389 and 518 / 648) are reproduced exactly in `damage.test.ts`.
+
+## 4. Toughness and Weakness Break
+
+- A hit lowers Toughness only if it carries `toughness` **and** the enemy is weak to its
+  element (or `ignoreWeakness`). Amount = `toughness x min(1 + breakEfficiency, 3)`.
+- Toughness uses the in-game **display units** (Basic ATK usually 10). Old sheets use units
+  3x bigger, so divide those by 3.
+- When Toughness reaches 0 (`triggerBreak`):
+  1. **Break DMG** = `LvMult x ElementMult x (0.5 + MaxToughness/40) x (1 + BE) x DEF x RES x Vuln x Mitigation`
+     (ElementMult: Physical/Fire 2, Wind 1.5, Ice/Lightning 1, Quantum/Imaginary 0.5;
+     LvMult at level 80 = 3767.5533).
+  2. The enemy is **delayed 25%** (Quantum adds `20% x (1+BE)`, Imaginary `30% x (1+BE)`).
+  3. The element's debuff is applied as a normal buff on the enemy (`break.bleed`, `break.burn`, ...).
+- At the start of the enemy's next turn: DoTs tick, Freeze/Entanglement resolve, **then**
+  Toughness refills and Broken ends. A Frozen enemy loses that turn and is then advanced 50%.
+
+| Break | Effect per trigger (before `(1+BE)` and the DEF/RES/... zones) |
+|---|---|
+| Bleed (Physical, 2 turns) | `min(16% Max HP (7% elite/boss), 2 x LvMult x ToughMult)` |
+| Burn (Fire, 2 turns) | `1 x LvMult` |
+| Shock (Lightning, 2 turns) | `2 x LvMult` |
+| Wind Shear (2 turns) | `1 x LvMult x stacks` (1 stack, 3 for elite/boss, max 5) |
+| Freeze (Ice, 1 turn) | `1 x LvMult`, turn skipped, then advanced 50% |
+| Entanglement (Quantum, 1 turn) | `0.6 x stacks x LvMult x ToughMult`, +1 stack per action that hits it, max 5 |
+| Imprisonment (Imaginary, 1 turn) | no damage, SPD -10% |
+
+**Super Break** is not automatic: kits that grant it (Harmony Trailblazer, Firefly, ...)
+listen to `afterHit` and call `dealDamage` with `tags: ['superBreak']`. The formula is
+`LvMult x (Toughness / 10) x (1 + BE) x SuperBreakMult x DEF x RES x Vuln x Mitigation x Broken`.
+It reproduces the community Xueyi example (70,641.6) in `damage.test.ts`. There is a
+complete working example in `battle.test.ts` ("a kit can add Super Break").
+
+## 5. Energy, SP and Ultimates
+
+- SP starts at 3, max 5. Basic +1, Skill -1 (an ability's `sp` overrides). If the policy
+  picks a Skill without enough SP, the engine uses Basic ATK instead.
+- Energy: Basic 20, Skill 30, Ult 5, kill 10, each times `(1 + energyRegen)`. Energy starts at 50%.
+- Ultimates are cast as soon as they are ready (after any action), unless the kit's
+  `policy.wantsUlt` says no. The Ult cost is paid, then the Ult runs, then it refunds 5 Energy.
+- Enemies without a script just "attack": the team gains 10 Energy, split by taunt share.
+
+## 6. Things to verify (search the code for `GUESS`)
+
+- Tie-break when an ally and an enemy reach 0 at the same AV (allies first, in slot order).
+- Order after an action: follow-ups, then Ultimates, then extra turns.
+- Break debuff chance: `150% x (1 + EHR) x (1 - Effect RES)`.
+- Break Efficiency cap read as a total multiplier of 3.
+- Quantum/Imaginary delays added on top of the 25%.
+- Break DoTs use the breaker's current Break Effect, not a snapshot.
+- Entanglement stacks per action, not per hit.
+- A buff applied during its holder's own turn skips that turn's countdown.
+- Enemy hit energy (flat 10) and the default target (middle enemy).
+
+If you find the real answer for one of these, change the constant or the commented line,
+then update the matching test.
+
+## 7. How to make common changes
+
+- **A number is wrong** (e.g. energy per Skill): change it in `src/core/constants.ts`, run `npm test`.
+- **A new damage zone appears** in a future patch: add a pure function in `core/damage.ts`,
+  multiply it into `computeHit` (and `defenderMultipliers` if Break damage uses it too),
+  add a stat key in `core/types.ts`, read it in `Battle.defenderZones` or `dealDamage`,
+  and add a test with a hand-checked number.
+- **A kit needs something the engine cannot do**: add a method to `BattleApi` in
+  `core/types.ts`, implement it in `Battle`, and add a test in `battle.test.ts` that uses
+  a small `simpleKit(...)` from `engine/fixtures.ts`.
+- **Debugging a run**: `battle.log` has every action, hit (with the full zone breakdown)
+  and note; `battle.timeline.snapshot()` shows everyone's AV to their next turn.
+
+## Sources
+
+- Damage formula and in-game checks: <https://www.prydwen.gg/star-rail/guides/damage-formula>,
+  <https://srl.keqingmains.com/combat-mechanics/damage/damage-formula>
+- Toughness, Break effects, level multipliers, Break Efficiency cap: <https://honkai-star-rail.fandom.com/wiki/Toughness>
+- Super Break formula and display-unit change: r/HonkaiStarRail "Calculating & understanding Super Break" (May 2024)
