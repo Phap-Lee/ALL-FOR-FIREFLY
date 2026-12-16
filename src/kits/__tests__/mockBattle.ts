@@ -1,0 +1,178 @@
+/**
+ * A tiny fake BattleApi for unit-testing kit scripts without the real engine.
+ * Damage = multiplier * ATK (no formula), queued actions run when flush() is called.
+ * It records every call so tests can assert "Bronya advanced X by 100%".
+ */
+import { scaleModifiers, staticModifiers, sumStat } from '../../core/stats';
+import type {
+  AttackInfo,
+  BattleApi,
+  BattleEventName,
+  BattleEvents,
+  CharacterBuild,
+  CharacterKit,
+  DamageRequest,
+  DamageResult,
+  EventHandler,
+  KitContext,
+  QueuedAction,
+  StatModifier,
+  UnitState,
+} from '../../core/types';
+import { createAbilityContext, createKitContext } from '../runtime';
+
+export function makeUnit(p: Partial<UnitState> & { id: string; side: 'ally' | 'enemy' }): UnitState {
+  return {
+    defId: p.id,
+    name: p.id,
+    kind: p.side === 'ally' ? 'character' : 'enemy',
+    hp: 1000,
+    energy: 0,
+    resources: {},
+    toughness: 100,
+    maxToughness: 100,
+    broken: false,
+    weaknesses: [],
+    alive: true,
+    buffs: [],
+    data: {},
+    ...p,
+  };
+}
+
+export class MockBattle implements BattleApi {
+  av = 0;
+  sp = 3;
+  maxSp = 5;
+  units: UnitState[] = [];
+  maxHps = new Map<string, number>();
+  static = new Map<string, { base: { hp: number; atk: number; def: number; spd: number }; mods: StatModifier[] }>();
+  auras: { source: UnitState; applies: (u: UnitState) => boolean; mods: StatModifier[] }[] = [];
+  handlers: { [E in BattleEventName]?: EventHandler<E>[] } = {};
+  queue: { unit: UnitState; action: QueuedAction }[] = [];
+  calls: { fn: string; args: unknown[] }[] = [];
+  hits: DamageResult[] = [];
+  rngValue = 0.25;
+
+  // ── setup helpers ──
+  addCharacter(kit: CharacterKit, build: Partial<CharacterBuild> = {}): { unit: UnitState; ctx: KitContext } {
+    const full: CharacterBuild = { characterId: kit.id, eidolon: 0, relicSets: [], relicStats: {}, ...build };
+    const unit = makeUnit({ id: kit.id, side: 'ally', element: kit.element, path: kit.path });
+    const { base, modifiers } = staticModifiers(kit, full, undefined, []);
+    this.static.set(unit.id, { base, mods: modifiers });
+    this.units.push(unit);
+    const ctx = createKitContext(this, unit, kit, full, (e, h) => this.on(e, h));
+    kit.setup?.(ctx);
+    return { unit, ctx };
+  }
+  addEnemy(id: string, hp = 1000, extra: Partial<UnitState> = {}): UnitState {
+    const u = makeUnit({ id, side: 'enemy', hp, ...extra });
+    this.maxHps.set(id, hp);
+    this.units.push(u);
+    return u;
+  }
+  use(kit: CharacterKit, ctx: KitContext, slot: 'basic' | 'skill' | 'ult', target: UnitState): void {
+    const info = { unit: ctx.self, kind: 'turn' as const, slot, label: `${kit.name} ${slot}`, targets: [target] };
+    this.emit('beforeAction', info);
+    const before = this.hits.length;
+    kit.abilities[slot].run!(createAbilityContext(ctx, kit, slot, target));
+    this.finishAction(info, before);
+    this.flush();
+  }
+  on<E extends BattleEventName>(e: E, h: EventHandler<E>): void {
+    ((this.handlers[e] ??= []) as EventHandler<E>[]).push(h);
+  }
+  emit<E extends BattleEventName>(e: E, payload: BattleEvents[E]): void {
+    for (const h of (this.handlers[e] ?? []) as EventHandler<E>[]) h(payload);
+  }
+  /** Pretend `unit` attacked `targets` (for triggers that watch ally attacks). */
+  fakeAttack(unit: UnitState, targets: UnitState[], slot: 'basic' | 'skill' | 'ult' = 'basic', tags = [slot]): void {
+    const info: AttackInfo = { unit, kind: 'turn', slot, label: `${unit.id} ${slot}`, targets, tags: tags as AttackInfo['tags'], hits: [] };
+    this.emit('afterAttack', info);
+    this.flush();
+  }
+  flush(): void {
+    while (this.queue.length) {
+      const { unit, action } = this.queue.shift()!;
+      const info = { unit, kind: 'followUp' as const, label: action.label, targets: [] as UnitState[] };
+      this.emit('beforeAction', info);
+      const before = this.hits.length;
+      action.run();
+      this.finishAction(info, before, action.tags);
+    }
+  }
+  private finishAction(info: Omit<AttackInfo, 'tags' | 'hits'>, before: number, extraTags: AttackInfo['tags'] = []): void {
+    const hits = this.hits.slice(before);
+    const targets = info.targets.length ? info.targets : [...new Set(hits.map((h) => h.request.target))];
+    if (hits.length) {
+      const tags = [...new Set([...extraTags, ...hits.flatMap((h) => h.request.tags)])];
+      this.emit('afterAttack', { ...info, targets, tags, hits });
+    }
+    this.emit('afterAction', { ...info, targets });
+  }
+
+  // ── BattleApi ──
+  unit(id: string) { return this.units.find((u) => u.id === id); }
+  allies(of: UnitState) { return this.units.filter((u) => u.side === of.side && u.alive); }
+  enemies(of: UnitState) { return this.units.filter((u) => u.side !== of.side && u.alive); }
+  adjacent() { return []; }
+  private mods(u: UnitState): StatModifier[] {
+    return [
+      ...(this.static.get(u.id)?.mods ?? []),
+      ...u.buffs.flatMap((b) => scaleModifiers(b.modifiers ?? b.def.modifiers ?? [], b.stacks)),
+      ...this.auras.filter((a) => a.source.alive && a.applies(u)).flatMap((a) => a.mods),
+    ];
+  }
+  getStat(u: UnitState, stat: Parameters<BattleApi['getStat']>[1], hit?: Parameters<BattleApi['getStat']>[2]): number {
+    return sumStat(this.mods(u), stat, { api: this, holder: u, hit });
+  }
+  total(u: UnitState, s: 'hp' | 'atk' | 'def' | 'spd'): number {
+    const base = this.static.get(u.id)?.base[s] ?? 100;
+    return base * (1 + this.getStat(u, `${s}Pct`)) + this.getStat(u, `${s}Flat`);
+  }
+  maxHp(u: UnitState) { return this.maxHps.get(u.id) ?? this.total(u, 'hp'); }
+  dealDamage(req: DamageRequest): DamageResult {
+    this.calls.push({ fn: 'dealDamage', args: [req] });
+    this.emit('beforeHit', { req });
+    const damage = req.fixedDamage ?? req.multiplier * this.total(req.source, 'atk');
+    req.target.hp -= damage;
+    const killed = req.target.alive && req.target.hp <= 0;
+    const result: DamageResult = { request: req, damage, isCrit: 'expected', toughnessDealt: req.toughness ?? 0, causedBreak: false, killed };
+    this.hits.push(result);
+    this.emit('afterHit', { result });
+    if (killed) {
+      req.target.alive = false;
+      this.emit('unitDefeated', { unit: req.target, killer: req.source, tags: req.tags, slot: req.slot });
+    }
+    return result;
+  }
+  heal() {}
+  addBuff(target: UnitState, def: Parameters<BattleApi['addBuff']>[1], opts: Parameters<BattleApi['addBuff']>[2]) {
+    this.calls.push({ fn: 'addBuff', args: [target.id, def.id, opts] });
+    const existing = target.buffs.find((b) => b.def.id === def.id);
+    if (existing) {
+      existing.stacks = Math.min(def.maxStacks ?? 1, existing.stacks + (opts.stacks ?? 1));
+      existing.remaining = opts.duration ?? def.duration;
+      if (opts.modifiers) existing.modifiers = opts.modifiers;
+      return existing;
+    }
+    const b = { def, sourceId: opts.source.id, holderId: target.id, stacks: opts.stacks ?? 1, remaining: opts.duration ?? def.duration, data: opts.data ?? {}, modifiers: opts.modifiers };
+    target.buffs.push(b);
+    return b;
+  }
+  removeBuff(t: UnitState, id: string) { t.buffs = t.buffs.filter((b) => b.def.id !== id); }
+  getBuff(t: UnitState, id: string) { return t.buffs.find((b) => b.def.id === id); }
+  dispel(t: UnitState, kind: 'buff' | 'debuff', count: number) { this.calls.push({ fn: 'dispel', args: [t.id, kind, count] }); }
+  addAura(source: UnitState, _id: string, applies: (u: UnitState) => boolean, mods: StatModifier[]) { this.auras.push({ source, applies, mods }); }
+  advanceAction(u: UnitState, pct: number) { this.calls.push({ fn: 'advanceAction', args: [u.id, pct] }); }
+  delayAction(u: UnitState, pct: number) { this.calls.push({ fn: 'delayAction', args: [u.id, pct] }); }
+  gainEnergy(u: UnitState, n: number) { u.energy += n; this.calls.push({ fn: 'gainEnergy', args: [u.id, n] }); }
+  gainResource(u: UnitState, key: string, n: number) { u.resources[key] = Math.min(12, (u.resources[key] ?? 0) + n); }
+  gainSP(n: number) { this.sp = Math.min(this.maxSp, this.sp + n); this.calls.push({ fn: 'gainSP', args: [n] }); }
+  queueFollowUp(unit: UnitState, action: QueuedAction) { this.calls.push({ fn: 'queueFollowUp', args: [unit.id, action.label] }); this.queue.push({ unit, action }); }
+  queueExtraTurn(unit: UnitState, opts?: { label?: string }) { this.calls.push({ fn: 'queueExtraTurn', args: [unit.id, opts?.label] }); }
+  rng() { return this.rngValue; }
+  note() {}
+
+  called(fn: string) { return this.calls.filter((c) => c.fn === fn).map((c) => c.args); }
+}
