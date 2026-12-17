@@ -374,6 +374,52 @@ export const iVentureForthToHunt: LightConeDef = {
   },
 };
 
+// ───────────── Version 1.4 ─────────────
+
+export const worrisomeBlissful: LightConeDef = {
+  id: 'worrisome-blissful',
+  name: 'Worrisome, Blissful',
+  rarity: 5,
+  path: 'hunt',
+  meta: lcMeta(23016, '1.4', [
+    'Confirmed by lee 2026-12-17: Tame goes on every enemy hit by the wearer\'s Follow-Up ATK (Topaz\'s Skill, A2 Basic ATK and Numby count, as they are her Follow-Up ATKs), after that attack, so it helps the next hits.',
+    'Tame is a debuff with no duration that cannot be dispelled.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
+  passive: {
+    name: 'One At A Time',
+    text:
+      "Increases the wearer's CRIT Rate by 18% and Follow-Up ATK DMG by 30%. After the wearer uses a Follow-Up ATK, the target gets 1 stack of Tame (max 2). " +
+      'When allies hit an enemy with Tame, each stack increases the CRIT DMG dealt by 12%.',
+    params: {
+      cr: [0.18, 0.21, 0.24, 0.27, 0.3],
+      fua: [0.3, 0.35, 0.4, 0.45, 0.5],
+      cd: [0.12, 0.14, 0.16, 0.18, 0.2],
+      stacks: [2, 2, 2, 2, 2],
+    },
+    stats: (lc) => [
+      { stat: 'critRate', value: lc('cr') },
+      { stat: 'dmgBoost', value: lc('fua'), when: { tags: ['followUp'] } },
+    ],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAttack', ({ unit, tags, hits }) => {
+        if (unit.id !== self.id || !tags.includes('followUp')) return;
+        const foes = new Set(hits.filter((h) => h.request.tags.includes('followUp')).map((h) => h.request.target));
+        for (const e of foes) {
+          if (!e.alive || e.side === self.side) continue;
+          api.addBuff(e, { id: 'lc.tame', name: 'Tame', kind: 'debuff', dispellable: false, maxStacks: ctx.lc('stacks') }, { source: self, stacks: 1 });
+        }
+      });
+      ctx.on('beforeHit', ({ req }) => {
+        if (req.source.side !== self.side) return;
+        const t = req.target.buffs.find((b) => b.def.id === 'lc.tame' && b.sourceId === self.id);
+        if (t) (req.extraModifiers ??= []).push({ stat: 'critDmg', value: ctx.lc('cd') * t.stacks });
+      });
+    },
+  },
+};
+
 export const HUNT_LIGHT_CONES: LightConeDef[] = [
   arrows,
   dartingArrow,
@@ -387,4 +433,5 @@ export const HUNT_LIGHT_CONES: LightConeDef[] = [
   sleepLikeTheDead,
   cruisingInTheStellarSea,
   iVentureForthToHunt,
+  worrisomeBlissful,
 ];

@@ -1,5 +1,5 @@
 /** Destruction light cones. Layout explained at the top of hunt.ts. */
-import type { LightConeDef } from '../../core/types';
+import type { LightConeDef, UnitState } from '../../core/types';
 import { hasStatus, hpPct } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onAttacked, onKill } from './common';
 import { oncePerTurn } from '../runtime';
@@ -302,6 +302,59 @@ export const brighterThanTheSun: LightConeDef = {
   },
 };
 
+// ───────────── Version 1.4 ─────────────
+
+export const iShallBeMyOwnSword: LightConeDef = {
+  id: 'i-shall-be-my-own-sword',
+  name: 'I Shall Be My Own Sword',
+  rarity: 5,
+  path: 'destruction',
+  meta: lcMeta(23014, '1.4', [
+    '"An ally (excluding the wearer) gets attacked or loses HP": +1 Eclipse for each teammate hit by an enemy attack, and for each time a teammate loses HP another way (paying HP, e.g. Jingliu\'s drain, or DMG distributed to Fu Xuan). A hit that also takes HP counts once.',
+    'Eclipse gained during the wearer\'s own attack (Jingliu drains her teammates at its start) already helps that attack; all Eclipse is removed when the attack ends.',
+    'Follow-Up ATKs count as "uses an attack" and remove Eclipse too.',
+  ]),
+  baseStats: { hp: 1164.24, atk: 582.12, def: 396.9 },
+  passive: {
+    name: 'With This Evening Jade',
+    text:
+      "Increases the wearer's CRIT DMG by 20%. When an ally (excluding the wearer) gets attacked or loses HP, the wearer gains 1 stack of Eclipse, max 3. " +
+      "Each stack increases the DMG of the wearer's next attack by 14%. At 3 stacks that attack also ignores 12% of the enemy's DEF. Removed after the wearer uses an attack.",
+    params: {
+      cd: [0.2, 0.23, 0.26, 0.29, 0.32],
+      stacks: [3, 3, 3, 3, 3],
+      dmg: [0.14, 0.165, 0.19, 0.215, 0.24],
+      def: [0.12, 0.14, 0.16, 0.18, 0.2],
+    },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const teammate = (u: UnitState) => u.side === self.side && u.id !== self.id && u.kind === 'character';
+      const gain = () => {
+        const b = api.addBuff(
+          self,
+          { id: 'lc.eclipse', name: 'Eclipse', kind: 'buff', dispellable: false, maxStacks: ctx.lc('stacks'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] },
+          { source: self, stacks: 1 },
+        );
+        if (b.stacks >= ctx.lc('stacks') && !api.getBuff(self, 'lc.eclipseFull')) {
+          buffSelf(ctx, { id: 'lc.eclipseFull', name: 'Eclipse (3 stacks)', kind: 'buff', dispellable: false, modifiers: [{ stat: 'defIgnore', value: ctx.lc('def') }] });
+        }
+      };
+      ctx.on('attacked', ({ target }) => {
+        if (teammate(target)) gain();
+      });
+      ctx.on('hpReduced', ({ unit, cause }) => {
+        if (teammate(unit) && cause !== 'hit') gain();
+      });
+      ctx.on('afterAttack', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        api.removeBuff(self, 'lc.eclipse');
+        api.removeBuff(self, 'lc.eclipseFull');
+      });
+    },
+  },
+};
+
 export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   collapsingSky,
   shatteredHome,
@@ -315,4 +368,5 @@ export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   onTheFallOfAnAeon,
   theUnreachableSide,
   brighterThanTheSun,
+  iShallBeMyOwnSword,
 ];
