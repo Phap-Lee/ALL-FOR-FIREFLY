@@ -283,7 +283,7 @@ export const seele: CharacterKit = {
       api.dealDamage({
         source: self,
         target,
-        label: 'Seele Technique',
+        label: 'Seele Phantom Illusion',
         tags: ['technique'],
         element: 'quantum',
         scaling: 'atk',

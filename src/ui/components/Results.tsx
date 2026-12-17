@@ -4,6 +4,7 @@
  */
 import { useState } from "react";
 import type { ActionKind } from "../contract";
+import { timelineLabel } from "../actionType";
 import { compact, cycleOf, cycleStarts, type FightSummary } from "../metrics";
 import { BarChart } from "../charts/BarChart";
 import { LineChart } from "../charts/LineChart";
@@ -183,7 +184,7 @@ export function Results({
                       <span className="viz-swatch" style={{ background: colorOf(e.actorId) }} />{" "}
                       {allies.find((a) => a.id === e.actorId)?.name}
                     </td>
-                    <td>{e.label ?? e.action}</td>
+                    <td>{timelineLabel(e)}</td>
                     <td className="num">{e.targetIds.length || ""}</td>
                     <td className="num">{e.damage > 0 ? compact(e.damage) : ""}</td>
                   </tr>

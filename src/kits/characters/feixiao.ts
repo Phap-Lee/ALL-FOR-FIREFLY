@@ -103,7 +103,7 @@ export const feixiao: CharacterKit = {
           );
         }
         const target = a.target;
-        a.api.queueFollowUp(a.self, { label: 'Feixiao Thunderhunt (Skill)', tags: ['followUp'], run: () => talentFollowUp(a, target) });
+        a.api.queueFollowUp(a.self, { label: 'Feixiao Thunderhunt (from Skill)', tags: ['followUp'], run: () => talentFollowUp(a, target) });
       },
     },
     ult: {

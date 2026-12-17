@@ -28,6 +28,7 @@ npm test         # unit tests for the DPAV math and the turn loop
         ├─ charts/LineChart.tsx       cumulative damage by AV, cycle lines
         ├─ charts/StackedColumns.tsx  damage per cycle
         └─ tables                     breakdown + action timeline
+                                      (actionType.ts adds "(Skill)", "(Follow-up)"...)
 ```
 
 Data only flows one way: inputs → simulate → summarize → render. Every time
@@ -67,6 +68,14 @@ light cone passives belong to the engine.
 - **Add a new number per character:** add a field to `UnitSummary` in
   `metrics.ts`, fill it in the loop over events, then show it in `Results.tsx`.
 - **Add a substat input:** add the key to `SUBSTAT_KEYS` in `gear.ts`.
+- **Rename an action type in the timeline** (say "Basic ATK" to "Basic"): edit
+  the tables at the top of `actionType.ts`. The type comes from, in order, the
+  event's `tags` (a queued follow-up is "Follow-up", a Technique opener is
+  "Technique"), its ability `slot` (`basic`, `enhancedBasic`, `skill`, `ult`...),
+  then its coarse `action`. The engine fills `slot`, `tags` and `extraTurn` in
+  `newRecord()` in `src/engine/battle.ts`. If a kit label already ends in
+  brackets, like `Feixiao Thunderhunt (from Skill)`, the type is merged in:
+  `(Follow-up, from Skill)`.
 
 ## Where the numbers come from
 

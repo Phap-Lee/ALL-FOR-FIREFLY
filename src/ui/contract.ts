@@ -34,8 +34,14 @@ export interface SimEvent {
   targetIds: string[];
   /** Total damage of this event, summed over all targets. 0 for non-damaging actions. */
   damage: number;
-  /** Ability name, e.g. "Skill: Blast". Shown in the timeline. */
+  /** Ability name, e.g. "Seele Sheathed Blade". Shown in the timeline. */
   label?: string;
+  /** Ability slot used, e.g. "basic", "enhancedBasic", "skill", "ult", "talent", "technique". */
+  slot?: string;
+  /** Damage tags of the action, e.g. ["followUp"] or ["technique"]. */
+  tags?: string[];
+  /** True if this happened in an extra turn (Seele's Resurgence, for example). */
+  extraTurn?: boolean;
 }
 
 export interface SimUnit {
