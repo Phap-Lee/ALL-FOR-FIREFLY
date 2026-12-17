@@ -35,7 +35,7 @@ The loop in `Battle.run()`:
 3. That unit takes its turn. Its gauge resets to 10,000 **at the start of the turn**, so
    "advance this unit by 20% after attacking" lands on the new gauge (see the Seele-style
    test in `battle.test.ts`).
-4. `resolveQueue()` runs queued follow-ups, then any ready Ultimates, then extra turns.
+4. `resolveQueue()` plays everything that was queued during that turn, oldest first (see 5a).
 
 Rules worth remembering:
 
@@ -110,10 +110,34 @@ complete working example in `battle.test.ts` ("a kit can add Super Break").
 - SP starts at 3, max 5. Basic +1, Skill -1 (an ability's `sp` overrides). If the policy
   picks a Skill without enough SP, the engine uses Basic ATK instead.
 - Energy: Basic 20, Skill 30, Ult 5, kill 10, each times `(1 + energyRegen)`. Energy starts at 50%.
-- Ultimates are cast as soon as they are ready (after any action), unless the kit's
-  `policy.wantsUlt` says no. The Ult cost is paid, then the Ult runs, then it refunds 5 Energy.
+- Ultimates are "pressed" as soon as they are ready, unless the kit's `policy.wantsUlt` says
+  no. Pressing puts the Ult in the action queue (5a); it never interrupts an action. When its
+  turn in the queue comes, the cost is paid, then the Ult runs, then it refunds 5 Energy.
 - Enemies without a script just "attack": the team gains the enemy's `hitEnergy` (5, 10, 15, 20
   or 25 depending on the attack; default 10, which is the training dummy's value), split by taunt share.
+
+## 5a. The action queue (follow-ups, extra turns, Ultimates)
+
+Rule from lee (2026-12-17). Follow-ups, extra turns and Ultimates wait in **one** line,
+`Battle.actionQueue`, and are played first in, first out once the current action is over.
+A follow-up counts as an automatic attack in an extra turn.
+
+- `queueFollowUp` / `queueExtraTurn` first press every Ult that is already full
+  (`queueReadyUlts`), then add the new entry. So an Ult that filled before the trigger stands in
+  front of it, and one that fills after the trigger stands behind it.
+- At the end of every action (each loop of `resolveQueue`) Ults that filled during it are pressed.
+- So an Ult that fills during an extra turn or follow-up always waits for it to end, and
+  "extra turn 1 triggered, Ult pressed, extra turn 2 triggered" plays as
+  extra turn 1 -> Ult -> extra turn 2.
+- Anything triggered while a queued entry plays (a follow-up from an Ult, a second Resurgence)
+  joins the back of the line.
+- A unit has at most one Ult waiting. A queued Ult is checked again when its turn comes
+  (alive, still full, not locked, policy still wants it); if not, it is dropped and pressed again
+  later, at the back of the line.
+- `allowUlt: false` (Seele's Resurgence) locks the Ult from the moment the extra turn is queued
+  until it ends, even if the Ult was pressed just before; it is pressed again right after.
+
+Examples live in `src/engine/queue.test.ts`.
 
 ## 5b. Auto-battle targets
 
@@ -157,11 +181,10 @@ and skip their technique effects when it is `false`. In the UI it is the
 
 Still open:
 
-- Order after an action: follow-ups, then Ultimates, then extra turns (lee: keep as a guess).
 - Blast: "biggest enemy" is read from rank (Elite/Boss over Normal), not raw HP.
 - Single-target auto target: lowest HP % by default (only the Blast rule is confirmed).
-- Respawns enter after the action that killed them ends, before queued follow-ups, Ultimates
-  and extra turns, so a Resurgence extra turn can target the new copy.
+- Respawns enter after the action that killed them ends, before the next queued follow-up,
+  Ultimate or extra turn, so a Resurgence extra turn can target the new copy.
 - Relic main stat values in `src/ui/gear.ts` (not on nanoka.cc; the wiki page would not load here).
 
 Confirmed by lee on 2026-12-16 (no longer guesses):
@@ -179,6 +202,8 @@ Confirmed by lee on 2026-12-16 (no longer guesses):
 - Enemy hit energy is set per enemy (5-25); the training dummy gives 10.
 - (2026-12-17) Respawned enemies enter with a full Action Gauge and are not affected by
   Techniques or other battle-start effects.
+- (2026-12-17) Follow-ups, extra turns and Ultimates share one first-in, first-out queue
+  (section 5a). This replaced the old "follow-ups, then Ults, then extra turns" guess.
 - (2026-12-17) Seele cannot use her Ultimate during Resurgence (`queueExtraTurn` with
   `allowUlt: false` locks it from the kill until the extra turn ends); an Ult kill still
   triggers Resurgence.

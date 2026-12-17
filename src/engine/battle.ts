@@ -189,6 +189,12 @@ const BREAK_BUFF = {
   imaginary: 'break.imprisonment',
 } as const satisfies Record<Element, string>;
 
+/** One entry of Battle.actionQueue. */
+type QueuedEntry =
+  | { type: 'followUp'; unit: UnitState; action: QueuedAction }
+  | { type: 'extraTurn'; unit: UnitState; label?: string; allowUlt: boolean }
+  | { type: 'ult'; unit: UnitState };
+
 export class Battle implements BattleApi {
   readonly timeline = new Timeline();
   readonly units: UnitState[] = [];
@@ -200,8 +206,13 @@ export class Battle implements BattleApi {
   private readonly internal = new Map<string, Internal>();
   private readonly auras: Aura[] = [];
   private readonly handlers = new Map<BattleEventName, EventHandler<BattleEventName>[]>();
-  private readonly followUps: { unit: UnitState; action: QueuedAction }[] = [];
-  private readonly extraTurns: { unit: UnitState; label?: string; allowUlt: boolean }[] = [];
+  /**
+   * Everything waiting to act after the current action, in the order it was queued:
+   * follow-ups, extra turns and Ultimates share ONE first-in, first-out line.
+   */
+  private readonly actionQueue: QueuedEntry[] = [];
+  /** Unit whose extra turn (granted with allowUlt: false) is being played right now. */
+  private ultLockedBy: UnitState | undefined;
   private current: ActionRecord | undefined;
   private actingUnit: UnitState | undefined;
   private readonly random: () => number;
@@ -434,25 +445,34 @@ export class Battle implements BattleApi {
   }
 
   /**
-   * After any action: queued follow-ups first, then Ultimates that are ready, then extra turns.
-   * Repeats until nothing is left. GUESS: the exact priority between these is not confirmed.
+   * After any action, play the queue one entry at a time, oldest first, until it is empty.
+   * Follow-ups, extra turns and Ultimates all wait in the same line (confirmed by lee,
+   * 2026-12-17; a follow-up counts as an automatic attack in an extra turn):
+   *  - An Ultimate that becomes ready during an extra turn or follow-up waits for it to end.
+   *  - Two extra turns triggered with an Ultimate pressed in between play as
+   *    extra turn 1 -> Ultimate -> extra turn 2.
+   * Anything triggered while an entry plays joins the back of the line.
    */
   private resolveQueue(): void {
     for (let guard = 0; guard < 1000; guard++) {
       this.flushRespawns();
       if (this.enemiesOf('ally').length === 0) return;
-      const f = this.followUps.shift();
-      if (f) {
-        if (f.unit.alive) this.runFollowUp(f.unit, f.action);
-        continue;
+      // Ultimates that became ready during the action that just ended join the line now.
+      this.queueReadyUlts();
+      const next = this.actionQueue.shift();
+      if (!next) return;
+      if (next.type === 'followUp') {
+        if (next.unit.alive) this.runFollowUp(next.unit, next.action);
+      } else if (next.type === 'extraTurn') {
+        if (next.unit.alive) {
+          const prevLock = this.ultLockedBy;
+          if (!next.allowUlt) this.ultLockedBy = next.unit;
+          this.takeTurn(next.unit, true);
+          this.ultLockedBy = prevLock;
+        }
+      } else {
+        this.castQueuedUlt(next.unit);
       }
-      if (this.castReadyUlt()) continue;
-      const x = this.extraTurns.shift();
-      if (x) {
-        if (x.unit.alive) this.takeTurn(x.unit, true);
-        continue;
-      }
-      return;
     }
     throw new Error('Queue guard hit: follow-ups or ults keep triggering each other.');
   }
@@ -675,27 +695,55 @@ export class Battle implements BattleApi {
     return true;
   }
 
-  /** Cast the first ready Ultimate, in team order. Returns true if one was cast. */
-  private castReadyUlt(): boolean {
+  /**
+   * An extra turn granted with allowUlt: false locks the unit's Ultimate from the moment it is
+   * granted (still waiting in the queue) until that extra turn is over (Seele's Resurgence).
+   */
+  private ultLocked(u: UnitState): boolean {
+    if (this.ultLockedBy === u) return true;
+    return this.actionQueue.some((x) => x.type === 'extraTurn' && x.unit === u && !x.allowUlt);
+  }
+
+  /** The policy's answer: false = hold it, true = auto target, a unit = aim at that unit. */
+  private wantsUlt(u: UnitState): boolean | UnitState {
+    const m = this.meta(u);
+    return (m.policy ?? defaultPolicy).wantsUlt?.(m.ctx!) ?? true;
+  }
+
+  /**
+   * "Press" every Ultimate that is ready and wanted right now: each one joins the back of the
+   * action queue, in team order. A unit never has two Ultimates waiting at once.
+   * Called at the end of every action and right before a follow-up or extra turn is queued,
+   * so an Ultimate that filled up before that trigger stands in front of it.
+   */
+  private queueReadyUlts(): void {
     for (const u of this.units) {
-      if (u.side !== 'ally' || !this.ultReady(u)) continue;
-      // An extra turn granted with allowUlt: false locks the Ultimate until that turn is over.
-      if (this.extraTurns.some((x) => x.unit === u && !x.allowUlt)) continue;
-      const m = this.meta(u);
-      const wants = (m.policy ?? defaultPolicy).wantsUlt?.(m.ctx!) ?? true;
-      if (wants === false) continue;
-      const r = m.kit!.ultResource;
-      if (r.key === 'energy') {
-        u.energy -= r.cost;
-        this.emit('energyChanged', { unit: u, delta: -r.cost });
-      } else {
-        u.resources[r.key] = (u.resources[r.key] ?? 0) - r.cost;
-      }
-      this.emit('ultUsed', { unit: u });
-      this.performAbility(u, 'ult', wants === true ? undefined : wants, 'ult');
-      return true;
+      if (u.side !== 'ally' || !this.ultReady(u) || this.ultLocked(u)) continue;
+      if (this.actionQueue.some((x) => x.type === 'ult' && x.unit === u)) continue;
+      if (this.wantsUlt(u) === false) continue;
+      this.actionQueue.push({ type: 'ult', unit: u });
     }
-    return false;
+  }
+
+  /**
+   * Cast an Ultimate whose turn in the queue has come. It is checked again first: if the unit
+   * died, lost the Energy, got locked or no longer wants it, the entry is dropped (it is pressed
+   * again later, at the back of the line, once it is ready and wanted).
+   */
+  private castQueuedUlt(u: UnitState): void {
+    if (!this.ultReady(u) || this.ultLocked(u)) return;
+    const wants = this.wantsUlt(u);
+    if (wants === false) return;
+    const m = this.meta(u);
+    const r = m.kit!.ultResource;
+    if (r.key === 'energy') {
+      u.energy -= r.cost;
+      this.emit('energyChanged', { unit: u, delta: -r.cost });
+    } else {
+      u.resources[r.key] = (u.resources[r.key] ?? 0) - r.cost;
+    }
+    this.emit('ultUsed', { unit: u });
+    this.performAbility(u, 'ult', wants === true ? undefined : wants, 'ult');
   }
 
   // ---------------------------------------------------------------------
@@ -1298,11 +1346,14 @@ export class Battle implements BattleApi {
   }
 
   queueFollowUp(unit: UnitState, action: QueuedAction): void {
-    this.followUps.push({ unit, action });
+    // An Ultimate that was already ready before this trigger goes in front of it.
+    this.queueReadyUlts();
+    this.actionQueue.push({ type: 'followUp', unit, action });
   }
 
   queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean }): void {
-    this.extraTurns.push({ unit, label: opts?.label, allowUlt: opts?.allowUlt ?? true });
+    this.queueReadyUlts();
+    this.actionQueue.push({ type: 'extraTurn', unit, label: opts?.label, allowUlt: opts?.allowUlt ?? true });
   }
 
   rng(): number {

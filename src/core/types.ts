@@ -439,10 +439,14 @@ export interface BattleApi {
   gainResource(unit: UnitState, key: string, amount: number): void;
   gainSP(amount: number, by?: UnitState): void;
 
-  /** Insert a follow-up / extra attack that resolves after the current action. */
+  /**
+   * Insert a follow-up / extra attack. It joins the back of the action queue, which follow-ups,
+   * extra turns and Ultimates share (first in, first out), and plays after the current action.
+   */
   queueFollowUp(unit: UnitState, action: QueuedAction): void;
   /**
-   * Grant an extra turn immediately after the current action (Seele Resurgence).
+   * Grant an extra turn (Seele Resurgence). Like queueFollowUp, it joins the back of the shared
+   * action queue, so anything queued earlier (an Ult pressed before this trigger) goes first.
    * allowUlt: false = the unit cannot cast its Ultimate from the moment the extra turn is granted
    * until that extra turn is over (default true).
    */
