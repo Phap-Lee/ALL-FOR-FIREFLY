@@ -118,6 +118,8 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .tile-delta { font-size: 13px; margin-top: 2px; }
 .tile-delta.up { color: var(--good); }
 .tile-delta.down { color: var(--bad); }
+.section-head { font-size: 17px; margin: 12px 0 0; }
+.tiles.even { grid-template-columns: repeat(3, 1fr); }
 .empty { color: var(--text-secondary); }
 
 .table-wrap { overflow-x: auto; }

@@ -16,6 +16,7 @@ import { dataNotes } from "./realData";
 import { emptySlot, upgradeSlot, type SlotConfig } from "./gear";
 import { parseStore, PRESET_STORAGE_KEY, type PresetStore } from "./presets";
 import { summarize } from "./metrics";
+import { summarizeSurvival } from "./survival";
 import { SLOT_COLORS } from "./charts/common";
 import { TeamSlot } from "./components/TeamSlot";
 import { FightSettingsPanel } from "./components/FightSettingsPanel";
@@ -83,6 +84,7 @@ export function App() {
     }
   }, [slots, settings]);
   const summary = useMemo(() => (run.ok ? summarize(run.result) : null), [run]);
+  const survival = useMemo(() => (run.ok ? summarizeSurvival(run.result) : null), [run]);
   const notes = useMemo(() => dataNotes(slots, settings.enemies.map((e) => e.enemyId)), [slots, settings.enemies]);
 
   // Colour follows the team slot, not the character.
@@ -120,7 +122,7 @@ export function App() {
           <PresetFilePanel store={presets} onChange={setPresets} />
           <FightSettingsPanel settings={settings} onChange={setSettings} />
           <div className="actions">
-            <button disabled={!summary} onClick={() => summary && setBaseline({ name: "baseline", summary })}>
+            <button disabled={!summary || !survival} onClick={() => summary && survival && setBaseline({ name: "baseline", summary, survival })}>
               Save as baseline
             </button>
             {baseline && (
@@ -134,8 +136,8 @@ export function App() {
           </p>
         </aside>
 
-        {summary ? (
-          <Results summary={summary} colorOf={colorOf} baseline={baseline} notes={notes} />
+        {summary && survival ? (
+          <Results summary={summary} survival={survival} colorOf={colorOf} baseline={baseline} notes={notes} />
         ) : (
           <p className="banner error" role="alert">
             The simulation failed: {run.ok ? "unknown error" : run.error}
