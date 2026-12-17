@@ -17,6 +17,7 @@ import type {
   KitContext,
   QueuedAction,
   StatModifier,
+  SummonDef,
   UnitState,
 } from '../../core/types';
 import { createAbilityContext, createKitContext } from '../runtime';
@@ -113,8 +114,8 @@ export class MockBattle implements BattleApi {
 
   // ── BattleApi ──
   unit(id: string) { return this.units.find((u) => u.id === id); }
-  allies(of: UnitState) { return this.units.filter((u) => u.side === of.side && u.alive); }
-  enemies(of: UnitState) { return this.units.filter((u) => u.side !== of.side && u.alive); }
+  allies(of: UnitState) { return this.units.filter((u) => u.side === of.side && u.alive && u.kind !== 'summon'); }
+  enemies(of: UnitState) { return this.units.filter((u) => u.side !== of.side && u.alive && u.kind !== 'summon'); }
   autoTarget(of: UnitState) { return this.enemies(of)[0]; }
   adjacent() { return []; }
   private mods(u: UnitState): StatModifier[] {
@@ -190,6 +191,13 @@ export class MockBattle implements BattleApi {
   gainSP(n: number) { this.sp = Math.min(this.maxSp, this.sp + n); this.calls.push({ fn: 'gainSP', args: [n] }); }
   queueFollowUp(unit: UnitState, action: QueuedAction) { this.calls.push({ fn: 'queueFollowUp', args: [unit.id, action.label] }); this.queue.push({ unit, action }); }
   queueExtraTurn(unit: UnitState, opts?: { label?: string }) { this.calls.push({ fn: 'queueExtraTurn', args: [unit.id, opts?.label] }); }
+  addSummon(owner: UnitState, def: SummonDef): UnitState {
+    const u = makeUnit({ id: `${owner.id}.${def.id}`, side: owner.side, kind: 'summon', ownerId: owner.id });
+    this.static.set(u.id, { base: { hp: 1, atk: 0, def: 0, spd: def.spd }, mods: [] });
+    this.units.push(u);
+    this.calls.push({ fn: 'addSummon', args: [owner.id, def.id] });
+    return u;
+  }
   rng() { return this.rngValue; }
   note() {}
 

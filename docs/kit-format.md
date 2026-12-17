@@ -93,6 +93,19 @@ Two ability/buff switches the engine reads:
 - `AbilityDef.endsTurn: false`: using it does not end the turn (Qingque's Skill).
 - `BuffDef.flags: ['skipTurn']`: the holder loses its next real turn (March 7th's Freeze).
 
+## 3a. Summons and EX Eidolons (added with the 1.0 5★ batch)
+
+- **Summon** (`api.addSummon(owner, def)`): a unit with its own place on the timeline, e.g. Jing
+  Yuan's Lightning-Lord. `def.onTurn` runs on its turn; deal its hits with the OWNER as `source`
+  so the damage is the owner's. Change its SPD with a `spdFlat` buff on the summon. Listen to
+  `summonTurnStart` / `summonTurnEnd` (payload `{ unit, owner }`) for "after it acts" effects.
+  See `jingyuan.ts` and docs/ENGINE.md section 5e.
+- **EX Eidolon** (game name "Affinitive Eidolon"): fill `exEidolon: { name, text, releasedIn }` on the
+  kit and wrap its effects in `if (ctx.exEidolon)`. It works at any Eidolon level; the UI shows a
+  checkbox for it automatically.
+- **Reworked kits**: when nanoka has `enhanced["1"]` for a character, the live game uses that kit
+  (Seele, Welt). Read skills, ranks and traces from there; minor traces can change too.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -142,7 +155,10 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    ult resource). From the 1.0 batch: `tingyun.ts` (capped ATK buff, Additional DMG
    with an ally's stats), `serval.ts`/`hook.ts`/`sampo.ts` (DoTs), `qingque.ts`
    (turn that does not end, Enhanced Basic), `hook.ts` (Enhanced Skill), `herta.ts`
-   (HP-threshold follow-up), `march7th.ts` (Freeze), `arlan.ts` (HP cost).
+   (HP-threshold follow-up), `march7th.ts` (Freeze), `arlan.ts` (HP cost). From the 1.0 5★ batch:
+   `jingyuan.ts` (summon + EX Eidolon), `clara.ts` (Counters, Enhanced Counters), `welt.ts`
+   (bounce, Slow / Imprison delays), `himeko.ts` (charges from Weakness Break), `bailu.ts`
+   (heal-on-hit buff), `gepard.ts` (team Shield, DEF to ATK), `yanqing.ts` (buff lost on HP loss).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

@@ -77,6 +77,7 @@ import type {
   StatReadOptions,
   TargetPriority,
   UnitState,
+  SummonDef,
 } from '../core/types';
 import { PATH_TAUNT } from '../core/types';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
@@ -151,6 +152,8 @@ interface Internal {
   /** For enemies: the input it was made from (used to respawn it) and its place in the line. */
   enemyInput?: EnemyInput;
   spawn?: EnemySpawnInfo;
+  /** For summons (Lightning-Lord): what it does and who owns it. */
+  summon?: { def: SummonDef; owner: UnitState };
   /** Buff instance ids applied during this unit's current turn (they skip one countdown). */
   freshBuffs: Set<BuffInstance>;
 }
@@ -240,7 +243,7 @@ export class Battle implements BattleApi {
   // =====================================================================
 
   addCharacter(m: TeamMemberInput): UnitState {
-    const slot = this.units.filter((u) => u.side === 'ally').length;
+    const slot = this.units.filter((u) => u.side === 'ally' && u.kind !== 'summon').length;
     const { base, modifiers } = staticModifiers(m.kit, m.build, m.lightCone, m.relicSets ?? []);
     const id = this.uniqueId(m.kit.id);
     const res = m.kit.ultResource;
@@ -488,6 +491,10 @@ export class Battle implements BattleApi {
    * Toughness recovery). Kits that need to know about them listen to extraTurnStart/extraTurnEnd.
    */
   private takeTurn(unit: UnitState, extra: boolean): void {
+    if (unit.kind === 'summon') {
+      this.summonTurn(unit);
+      return;
+    }
     const prevActing = this.actingUnit;
     this.actingUnit = unit;
     if (extra) {
@@ -951,6 +958,7 @@ export class Battle implements BattleApi {
       eidolon: 0,
       traces: { a2: false, a4: false, a6: false },
       techniqueUsed: false,
+      exEidolon: false,
       on: (e, h) => this.on(e, h),
       level: () => 1,
       param: (slot, key) => {
@@ -998,20 +1006,21 @@ export class Battle implements BattleApi {
     return this.units.find((u) => u.id === id);
   }
 
+  // Summons (Lightning-Lord) are never in these lists: they cannot be targeted by anyone.
   allies(of: UnitState): UnitState[] {
-    return this.units.filter((u) => u.alive && u.side === of.side);
+    return this.units.filter((u) => u.alive && u.side === of.side && u.kind !== 'summon');
   }
 
   enemies(of: UnitState): UnitState[] {
-    return this.units.filter((u) => u.alive && u.side !== of.side);
+    return this.units.filter((u) => u.alive && u.side !== of.side && u.kind !== 'summon');
   }
 
   private enemiesOf(side: 'ally' | 'enemy'): UnitState[] {
-    return this.units.filter((u) => u.alive && u.side !== side);
+    return this.units.filter((u) => u.alive && u.side !== side && u.kind !== 'summon');
   }
 
   adjacent(target: UnitState): UnitState[] {
-    const row = this.units.filter((u) => u.alive && u.side === target.side);
+    const row = this.units.filter((u) => u.alive && u.side === target.side && u.kind !== 'summon');
     const i = row.indexOf(target);
     if (i === -1) return [];
     return [row[i - 1], row[i + 1]].filter((u): u is UnitState => u !== undefined);
@@ -1483,6 +1492,88 @@ export class Battle implements BattleApi {
   queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean }): void {
     this.queueReadyUlts();
     this.actionQueue.push({ type: 'extraTurn', unit, label: opts?.label, allowUlt: opts?.allowUlt ?? true });
+  }
+
+  addSummon(owner: UnitState, def: SummonDef): UnitState {
+    const id = this.uniqueId(`${owner.id}.${def.id.split('.').pop() ?? def.id}`);
+    const unit: UnitState = {
+      id,
+      defId: def.id,
+      name: def.name,
+      side: owner.side,
+      kind: 'summon',
+      element: owner.element,
+      ownerId: owner.id,
+      level: owner.level,
+      hp: 1,
+      energy: 0,
+      resources: {},
+      toughness: 0,
+      maxToughness: 0,
+      broken: false,
+      weaknesses: [],
+      alive: true,
+      buffs: [],
+      data: {},
+    };
+    const ownerMeta = this.meta(owner);
+    this.internal.set(id, {
+      slot: ownerMeta.slot,
+      level: owner.level ?? 80,
+      base: { hp: 1, atk: 0, def: 0, spd: def.spd },
+      modifiers: [],
+      taunt: 0,
+      summon: { def, owner },
+      freshBuffs: new Set(),
+    });
+    this.units.push(unit);
+    // Ties with its owner: the summon goes right after the owner (GUESS).
+    this.timeline.add(id, this.total(unit, 'spd'), ownerMeta.slot + 0.5);
+    this.note(owner, `${def.name} is summoned (SPD ${def.spd})`);
+    return unit;
+  }
+
+  /**
+   * A summon's turn (Lightning-Lord). Its gauge resets, summonTurnStart fires, it acts as a
+   * follow-up-style action LOGGED UNDER ITS OWNER (so the damage counts for the owner, and
+   * "after the wearer attacks" / Follow-Up ATK effects of the owner see it), then summonTurnEnd
+   * fires and buffs on the summon count down. It never fires turnStart / turnEnd.
+   */
+  private summonTurn(unit: UnitState): void {
+    const m = this.meta(unit);
+    const s = m.summon;
+    this.timeline.resetGauge(unit.id);
+    if (!s || !s.owner.alive) return;
+    const prevActing = this.actingUnit;
+    this.actingUnit = unit;
+    m.freshBuffs.clear();
+    this.emit('summonTurnStart', { unit, owner: s.owner });
+    if (s.def.canAct?.(unit) !== false && this.enemiesOf(unit.side).length > 0) {
+      const owner = s.owner;
+      const slot = s.def.slot ?? 'talent';
+      const tags = s.def.tags ?? ['followUp'];
+      const foes = this.enemies(owner);
+      const info: ActionInfo = { unit: owner, kind: 'followUp', slot, label: s.def.label, targets: foes };
+      const prev = this.current;
+      this.current = this.newRecord(owner, 'followup', s.def.label, [], this.meta(owner).kit, slot, undefined, { tags });
+      this.logAction(owner, 'followUp', slot, s.def.label);
+      this.emit('beforeAction', info);
+      this.emit('beforeAttack', info);
+      s.def.onTurn(unit);
+      this.bumpEntanglement();
+      const hits = this.current.hits;
+      const hitFoes = [...this.current.hitTargets];
+      if (hitFoes.length > 0) {
+        const allTags = [...new Set([...tags, ...hits.flatMap((h) => h.request.tags)])];
+        this.emit('afterAttack', { ...info, targets: hitFoes, tags: allTags, hits });
+      }
+      this.emit('afterAction', info);
+      this.finishRecord();
+      this.current = prev;
+    }
+    this.emit('summonTurnEnd', { unit, owner: s.owner });
+    this.tickBuffs('holderTurnEnd', unit);
+    this.actingUnit = prevActing;
   }
 
   rng(): number {

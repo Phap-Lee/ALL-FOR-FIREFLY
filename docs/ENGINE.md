@@ -222,6 +222,29 @@ Every character build has `technique` (default `true`). Kits read it as `ctx.tec
 and skip their technique effects when it is `false`. In the UI it is the
 "Technique used before the fight" checkbox on each team slot.
 
+## 5e. Summons (Jing Yuan's Lightning-Lord)
+
+A kit calls `api.addSummon(owner, def)` (usually at `battleStart`). The summon is a unit of
+kind `'summon'` with its own entry on the timeline (`def.spd`, changed by buffs on the summon like
+any SPD). How the engine treats it:
+
+- On its turn (`Battle.summonTurn`): its gauge resets, `summonTurnStart` fires, `def.onTurn` runs,
+  `summonTurnEnd` fires, then buffs on the summon count down. It never fires `turnStart` /
+  `turnEnd`, so nothing that counts character turns sees it.
+- Its action is logged **under its owner** as a follow-up (`actorId` = owner, label
+  `def.label`, tags `def.tags`), with `beforeAttack` / `afterAttack` for the owner. So its damage
+  counts toward the owner's damage per AV, and "after the wearer's Follow-Up ATK" gear sees it.
+- `allies()`, `enemies()` and `adjacent()` leave summons out: enemies never hit it, ally buffs and
+  Action Advance never pick it, and `simulate()` does not list it in `units`.
+- A tie with its owner goes to the owner first (GUESS).
+
+## 5f. EX Eidolons (Affinitive Eidolons)
+
+`CharacterKit.exEidolon` describes the extra Eidolon; `CharacterBuild.exEidolon` (default `false`)
+switches it on at any Eidolon level, and kits read `ctx.exEidolon`. In the UI it is the
+"EX Eidolon: <name>" checkbox, shown only for characters that have one. An EX Eidolon may also
+carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

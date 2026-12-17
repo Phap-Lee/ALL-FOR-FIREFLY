@@ -92,6 +92,8 @@ export interface SlotConfig {
   eidolon: number; // 0–6
   /** Technique used before the fight. Optional so teams saved before this field still load; missing = true. */
   technique?: boolean;
+  /** EX Eidolon (Affinitive Eidolon) switched on. Works at any Eidolon level. Missing = off. */
+  exEidolon?: boolean;
   lightConeId: string | null;
   superimposition: number; // 1–5
   relicSet: string | null; // 4-piece set

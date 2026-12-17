@@ -91,6 +91,8 @@ export interface CatalogCharacter {
   base: BaseStats & { taunt: number };
   /** True if the kit is from beta/leak data and may change. */
   unreleased?: boolean;
+  /** The character's EX Eidolon (Affinitive Eidolon), if it has one. The slot shows a toggle for it. */
+  exEidolon?: { name: string; text: string };
 }
 
 export interface CatalogLightCone {

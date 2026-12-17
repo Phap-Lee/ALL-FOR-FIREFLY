@@ -69,6 +69,18 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
             Technique used before the fight
           </label>
 
+          {/* Only characters with an EX Eidolon (Affinitive Eidolon) get this toggle. It works at any Eidolon level. */}
+          {char.exEidolon && (
+            <label className="check" title={char.exEidolon.text}>
+              <input
+                type="checkbox"
+                checked={slot.exEidolon ?? false}
+                onChange={(e) => set("exEidolon", e.target.checked)}
+              />
+              EX Eidolon: {char.exEidolon.name}
+            </label>
+          )}
+
           <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>
             {open ? "Hide gear" : "Edit gear"}
           </button>
