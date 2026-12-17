@@ -27,7 +27,7 @@ function lowestHpAlly(ctx: KitContext): UnitState {
   return ctx.api.allies(ctx.self).filter((u) => u.kind === 'character').reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
 }
 
-/** Gain Divine Provision for `turns` turns (stacks = turns left). Resets the 6 uses. */
+/** Gain Divine Provision for `turns` turns (stacks = turns left). Resets the 6 dispels. */
 function gainProvision(ctx: KitContext, turns: number): void {
   const { api, self } = ctx;
   const def: BuffDef = { id: PROVISION, name: 'Divine Provision', kind: 'buff', dispellable: false, maxStacks: 9 };
@@ -44,11 +44,14 @@ function shortenProvision(ctx: KitContext): void {
   else ctx.api.removeBuff(ctx.self, PROVISION);
 }
 
+/** Debuffs a dispel can remove. */
+const dispellable = (u: UnitState) => u.buffs.filter((b) => b.def.kind === 'debuff' && b.def.dispellable !== false).length;
+
 /**
- * Heal `target` for pct x Huohuo's Max HP + flat and dispel 1 debuff. E4 (Skill and Talent heals):
- * up to +80% Outgoing Healing, more the lower the target's HP.
+ * Heal `target` for pct x Huohuo's Max HP + flat. E4 (Skill and Talent heals): up to +80% Outgoing
+ * Healing, more the lower the target's HP. `cleanse`: also dispel 1 debuff first.
  */
-function hhHeal(ctx: KitContext, target: UnitState, pct: number, flatAmount: number, label: string): void {
+function hhHeal(ctx: KitContext, target: UnitState, pct: number, flatAmount: number, label: string, cleanse: () => void): void {
   const { api, self } = ctx;
   if (!target.alive) return;
   let amount = pct * api.maxHp(self) + flatAmount;
@@ -56,26 +59,36 @@ function hhHeal(ctx: KitContext, target: UnitState, pct: number, flatAmount: num
     const hb = api.getStat(self, 'healBoost');
     amount *= (1 + hb + 0.8 * (1 - hpPct(ctx, target))) / (1 + hb);
   }
-  api.dispel(target, 'debuff', 1);
+  cleanse();
   api.heal(self, target, amount, label);
 }
 
 /**
+ * Talent dispel: 1 debuff from a healed ally, 6 times per Divine Provision. The count only goes down
+ * when a debuff was really removed (lee 2026-12-17).
+ */
+function talentCleanse(ctx: KitContext, target: UnitState): void {
+  const left = Number(ctx.self.data.huohuoUses ?? 0);
+  if (left <= 0 || dispellable(target) === 0) return;
+  ctx.api.dispel(target, 'debuff', ctx.param('talent', 'dispel'));
+  ctx.self.data.huohuoUses = left - 1;
+}
+
+/**
  * Talent trigger (ally turn start or ally Ultimate while she has Divine Provision): heal that ally and
- * the lowest-HP ally, then every ally at 50% HP or lower. Up to 6 times per Divine Provision.
+ * the lowest-HP ally, then every ally at 50% HP or lower. No limit on the heals (lee 2026-12-17);
+ * only the dispels are limited.
  */
 function talentHeal(ctx: KitContext, ally: UnitState): void {
   const { api, self } = ctx;
   if (!self.alive || !provision(self) || ally.side !== self.side || ally.kind !== 'character') return;
-  const uses = Number(self.data.huohuoUses ?? 0);
-  if (uses <= 0) return;
-  self.data.huohuoUses = uses - 1;
   const pct = ctx.param('talent', 'heal');
   const add = ctx.param('talent', 'flat');
+  const label = 'Huohuo Possession: Ethereal Metaflow';
   const first = new Set([ally, lowestHpAlly(ctx)]);
-  for (const u of first) hhHeal(ctx, u, pct, add, 'Huohuo Possession: Ethereal Metaflow');
+  for (const u of first) hhHeal(ctx, u, pct, add, label, () => talentCleanse(ctx, u));
   for (const u of api.allies(self)) {
-    if (u.kind === 'character' && hpPct(ctx, u) <= ctx.param('talent', 'threshold') + 1e-9) hhHeal(ctx, u, pct, add, 'Huohuo Possession: Ethereal Metaflow');
+    if (u.kind === 'character' && hpPct(ctx, u) <= ctx.param('talent', 'threshold') + 1e-9) hhHeal(ctx, u, pct, add, label, () => talentCleanse(ctx, u));
   }
   if (ctx.traces.a6) api.gainEnergy(self, 1);
 }
@@ -102,14 +115,14 @@ export const huohuo: CharacterKit = {
       'Live kit is her rework (nanoka enhanced["1"], same in 4.7 live and 4.7.55 beta). No EX Eidolon.',
       'Wiki: Basic ATK in 4 hits, 20% + 20% + 20% + 40%. Allies next to the Skill target are not "targeted" by it.',
       'Wiki: an Ultimate used during an ally\'s turn does not lose a turn of its ATK buff at the end of that turn. The engine already does this for every buff.',
+      'Confirmed by lee 2026-12-17: the 6-time limit is for the Talent\'s DISPELS only and goes down only when a debuff is really removed. The Talent heals on every ally turn start and Ultimate while she has Divine Provision.',
+      'Confirmed by lee 2026-12-17: on her own turn start the Talent heals (and dispels) first, then Divine Provision loses 1 turn. Extra turns and summon turns do not trigger it.',
+      'Confirmed by lee 2026-12-17: A2\'s 30 Energy is fixed (Energy Regeneration Rate does not boost it).',
       'Talent heals only characters (not summons). The Ultimate\'s Energy is a share of each teammate\'s Max Energy and ignores Energy Regeneration Rate.',
     ],
     guesses: [
-      'The 6-use limit counts Talent triggers (one ally turn start or Ultimate = 1 use), not single heals.',
       'If the triggering ally is also the lowest-HP ally, they are healed once. Allies at 50% HP or lower are checked after those heals and get one more heal.',
-      'On her own turn start the Talent heals first, then Divine Provision loses 1 turn. Extra turns and summon turns do not trigger it.',
       'A6 gives 1 Energy per Talent trigger, not per ally healed.',
-      'A2 "gains 30 Energy" is a fixed amount (Energy Regeneration Rate does not boost it).',
       'E4: Outgoing Healing + 80% x (1 - target HP %), read before the heal.',
       'E2: with Divine Provision, a hit that would down an ally heals them for 50% of their Max HP right after (HP never drops below 1 in this sim). Twice per battle.',
       'E6: any heal from Huohuo (Skill, Talent, E2) gives that ally DMG +50% for 2 turns.',
@@ -152,9 +165,9 @@ export const huohuo: CharacterKit = {
       },
       run(a) {
         const t = a.target.side === a.self.side ? a.target : a.self;
-        hhHeal(a, t, a.param('skill', 'heal'), a.param('skill', 'flat'), 'Huohuo Talisman: Protection');
+        hhHeal(a, t, a.param('skill', 'heal'), a.param('skill', 'flat'), 'Huohuo Talisman: Protection', () => a.api.dispel(t, 'debuff', 1));
         for (const u of a.api.adjacent(t)) {
-          if (u.kind === 'character') hhHeal(a, u, a.param('skill', 'adjHeal'), a.param('skill', 'adjFlat'), 'Huohuo Talisman: Protection');
+          if (u.kind === 'character') hhHeal(a, u, a.param('skill', 'adjHeal'), a.param('skill', 'adjFlat'), 'Huohuo Talisman: Protection', () => undefined);
         }
         gainProvision(a, provisionTurns(a));
       },
@@ -186,7 +199,7 @@ export const huohuo: CharacterKit = {
       name: 'Possession: Ethereal Metaflow',
       text:
         'After her Skill or Ultimate, Huohuo has Divine Provision for 3 turns (counted down at the start of her turns). While she has it, at the start of an ally\'s turn or when an ally uses ' +
-        'their Ultimate, that ally and the lowest-HP ally heal for 4.5% of her Max HP + 120, then every ally at 50% HP or lower heals the same. Each heal dispels 1 debuff. 6 uses per Divine Provision.',
+        'their Ultimate, that ally and the lowest-HP ally heal for 4.5% of her Max HP + 120, then every ally at 50% HP or lower heals the same. Each heal dispels 1 debuff, 6 dispels per Divine Provision.',
       tags: [],
       target: 'none',
       params: {
@@ -194,6 +207,7 @@ export const huohuo: CharacterKit = {
         heal: table([0.03, 0.031875, 0.03375, 0.035625, 0.0375, 0.039, 0.0405, 0.042, 0.0435, 0.045, 0.0465, 0.048, 0.0495, 0.051, 0.0525]),
         flat: table([30, 48, 61.5, 75, 84, 93, 99.75, 106.5, 113.25, 120, 126.75, 133.5, 140.25, 147, 153.75]),
         threshold: flat(0.5),
+        dispel: flat(1),
         uses: flat(6),
       },
     },

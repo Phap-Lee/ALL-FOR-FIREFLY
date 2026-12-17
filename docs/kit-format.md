@@ -197,8 +197,9 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
   90 or more Energy is still left after the engine took 90, he was at 180: pay the rest with
   `api.gainEnergy(self, -90, { fixed: true })` and run the big version. The policy's `wantsUlt`
   decides when to press it (default: only at 180).
-- **"For every enemy hit"** (Argenti's Talent): in `afterAttack`, count `hits` whose target is an
-  enemy, then give Energy and stacks once for that number.
+- **"For every enemy hit"** (Argenti's Talent): in `afterAttack`, count the DIFFERENT enemies in
+  `hits` (`attackedEnemies(self, hits)` in helpers.ts), then give Energy and stacks once for that
+  number. Hitting the same enemy again (his bounces) adds nothing (lee 2026-12-17).
 - **"When an enemy enters the fight"** (Argenti A4): `battleStart` for the first enemies, plus the
   `unitSpawned` event for respawns.
 - **A debuff that counts the team's actions** (Hanya's Burden): keep the counts on the buff instance

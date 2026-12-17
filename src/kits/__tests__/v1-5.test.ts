@@ -100,14 +100,14 @@ describe('Argenti', () => {
     expect(b.getBuff(units[0]!, 'argenti.apotheosis')?.stacks).toBe(2);
   });
 
-  it('at 180 Energy uses the big Ultimate: all enemies + 6 bounces, pays 180, then 3 Energy and 1 Apotheosis per enemy hit', () => {
+  it('at 180 Energy uses the big Ultimate: all enemies + 6 bounces, pays 180, then 3 Energy and 1 Apotheosis per DIFFERENT enemy hit (bounces add nothing)', () => {
     const { b, units } = setup([{ kit: argenti, build: build('argenti', { traces: { a2: false, a4: false, a6: false } }) }], [{ def: sleepy() }]);
     const ar = units[0]!;
     ar.energy = 180;
     castUlt(b, ar);
     expect(hitsLabelled(b, 'Merit Bestowed')).toHaveLength(7);
-    expect(ar.energy).toBeCloseTo(5 + 3 * 7);
-    expect(b.getBuff(ar, 'argenti.apotheosis')?.stacks).toBe(7);
+    expect(ar.energy).toBeCloseTo(5 + 3 * 1);
+    expect(b.getBuff(ar, 'argenti.apotheosis')?.stacks).toBe(1);
   });
 
   it('with 90-179 Energy the default policy waits; when told to, he uses the 90 version and keeps the rest', () => {
@@ -127,7 +127,7 @@ describe('Argenti', () => {
     const ar = units[0]!;
     const cr = b.getStat(ar, 'critRate');
     const cd = b.getStat(ar, 'critDmg');
-    for (let i = 0; i < 4; i++) b.performAbility(ar, 'skill', foes[1], 'turn');
+    for (let i = 0; i < 4; i++) b.performAbility(ar, 'skill', foes[1], 'turn'); // 3 enemies each
     expect(b.getBuff(ar, 'argenti.apotheosis')?.stacks).toBe(10);
     expect(b.getStat(ar, 'critRate') - cr).toBeCloseTo(0.25);
     expect(b.getStat(ar, 'critDmg') - cd).toBeCloseTo(0.4);
@@ -229,7 +229,7 @@ describe('Huohuo (reworked kit)', () => {
     expect(b.getBuff(hh!, 'huohuo.divineProvision')?.stacks).toBe(3);
   });
 
-  it('Talent: an ally turn start heals that ally and the lowest-HP ally, up to 6 times; her turn start counts it down', () => {
+  it('Talent: an ally turn start heals that ally and the lowest-HP ally (then everyone at 50% or lower), with no limit; her turn start heals then counts down', () => {
     const { b, units } = setup([{ kit: huohuo, build: build('huohuo', { traces: { a2: false, a4: false, a6: true } }) }, filler('x', { hp: 1e6 }), filler('y', { hp: 1e6 })], [{ def: sleepy() }]);
     const [hh, x, y] = units;
     b.performAbility(hh!, 'skill', hh, 'turn');
@@ -241,10 +241,24 @@ describe('Huohuo (reworked kit)', () => {
     expect(x!.hp - 900_000).toBeCloseTo(heal);
     expect(y!.hp - 100_000).toBeCloseTo(2 * heal); // lowest HP, then again for being at 50% or lower
     expect(hh!.energy - en).toBeCloseTo(1);
-    for (let i = 0; i < 6; i++) emit(b, 'turnStart', { unit: x });
-    expect(x!.hp - 900_000).toBeCloseTo(6 * heal);
+    for (let i = 0; i < 9; i++) emit(b, 'turnStart', { unit: x });
+    expect(x!.hp - 900_000).toBeCloseTo(10 * heal);
     emit(b, 'turnStart', { unit: hh });
     expect(b.getBuff(hh!, 'huohuo.divineProvision')?.stacks).toBe(2);
+  });
+
+  it('Talent dispels: 6 per Divine Provision, used up only when a debuff is really removed', () => {
+    const { b, units, foes } = setup([{ kit: huohuo, build: build('huohuo', { traces: { a2: false, a4: false, a6: false } }) }, filler('x')], [{ def: sleepy() }]);
+    const [hh, x] = units;
+    b.performAbility(hh!, 'skill', hh, 'turn');
+    for (let i = 0; i < 3; i++) emit(b, 'turnStart', { unit: x }); // nothing to dispel
+    expect(hh!.data.huohuoUses).toBe(6);
+    for (let i = 0; i < 8; i++) {
+      b.addBuff(x!, { id: `d${i}`, name: 'debuff', kind: 'debuff', duration: 5 }, { source: foes[0]! });
+      emit(b, 'turnStart', { unit: x });
+    }
+    expect(hh!.data.huohuoUses).toBe(0);
+    expect(x!.buffs.filter((d) => d.def.kind === 'debuff')).toHaveLength(2);
   });
 
   it('Ultimate: teammates get 20% of their Max Energy and ATK +40% (+24% with 160+ Max Energy, A4); she gains Divine Provision', () => {
@@ -314,7 +328,7 @@ describe('1.5 relic sets', () => {
     expect(b.getStat(tz, 'dmgBoost', { attacker: tz, target: foes[0]!, tags: ['followUp'], element: 'fire' }) - b.getStat(tz, 'dmgBoost', { attacker: tz, target: foes[0]!, tags: ['basic'], element: 'fire' })).toBeCloseTo(0.2);
   });
 
-  it('The Ashblazing Grand Duke: a hit on 3 enemies at once counts once', () => {
+  it('The Ashblazing Grand Duke: a hit on 3 enemies gives 3 stacks', () => {
     const set = RELIC_SETS['the-ashblazing-grand-duke']!;
     const { b, units, foes } = setup([withSet(argenti, set)], three());
     const ar = units[0]!;
@@ -325,7 +339,7 @@ describe('1.5 relic sets', () => {
     };
     emit(b, 'beforeAction', { unit: ar, kind: 'followUp', label: 'FUA', targets: foes });
     fua();
-    expect(b.getBuff(ar, 'relic.ashblazing')?.stacks).toBe(2);
+    expect(b.getBuff(ar, 'relic.ashblazing')?.stacks).toBe(6);
   });
 
   it('Prisoner in Deep Confinement: ignores 6% DEF per DoT on the target, up to 3', () => {

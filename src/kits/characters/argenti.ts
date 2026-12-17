@@ -9,6 +9,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { AbilityContext, BuffDef, CharacterKit, KitContext, StatModifier } from '../../core/types';
+import { attackedEnemies } from '../helpers';
 import { autoTargetEnemy, hpPct, randomEnemy } from '../runtime';
 
 const APOTHEOSIS = 'argenti.apotheosis';
@@ -65,11 +66,11 @@ export const argenti: CharacterKit = {
       'No rework and no EX Eidolon (nanoka 4.7 live = 4.7.55 beta).',
       'Wiki: both Ultimates share one Energy bar (max 180). At 90-179 Energy the 90 version is used; at 180 the 180 version is always used.',
       'Energy starts at 50% of 180 = 90, like every character.',
+      'Confirmed by lee 2026-12-17: the Talent counts each DIFFERENT enemy hit once per Basic ATK / Skill / Ultimate. The 180 Ultimate\'s bounces give nothing more once the sweep hit every enemy.',
+      'Confirmed by lee 2026-12-17: Talent Energy and Apotheosis are added after the attack, so they help his next attack.',
       'No hit splits on the wiki ability pages: every hit is one hit. Toughness: Basic 10, Skill 10 each, Ultimate 20 each, bounces 5 each.',
     ],
     guesses: [
-      'Talent "for every enemy hit": every hit counts, so each of the 6 bounces of the 180 Ultimate gives 3 Energy and 1 Apotheosis too (the common reading of his Energy refund).',
-      'Talent Energy and Apotheosis are added after the attack, so the stacks gained by an attack help the next one, not its own later hits.',
       'A4 Generosity: 2 Energy for each enemy at the start of the fight and for each enemy that joins later (respawns). Energy Regeneration Rate boosts it.',
       'E2 ATK +40% is given before the Ultimate\'s hits, so it boosts that Ultimate.',
       'Technique: the fight starts on a Dazed enemy, so he deals 80% ATK Physical DMG to all enemies (no Toughness) and gains 15 Energy.',
@@ -168,10 +169,11 @@ export const argenti: CharacterKit = {
       ]);
     }
 
-    // Talent: after his Basic ATK / Skill / Ultimate, 3 Energy and 1 Apotheosis per enemy hit.
+    // Talent: after his Basic ATK / Skill / Ultimate, 3 Energy and 1 Apotheosis per DIFFERENT enemy hit
+    // (lee 2026-12-17: the 180 Ultimate's bounces add nothing once the sweep hit every enemy).
     ctx.on('afterAttack', ({ unit, slot, hits }) => {
       if (unit.id !== self.id || (slot !== 'basic' && slot !== 'skill' && slot !== 'ult')) return;
-      const n = hits.filter((h) => h.request.target.side !== self.side).length;
+      const n = attackedEnemies(self, hits).length;
       if (n === 0) return;
       api.gainEnergy(self, ctx.param('talent', 'energy') * n);
       gainApotheosis(ctx, n);

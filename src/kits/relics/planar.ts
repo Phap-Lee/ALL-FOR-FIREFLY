@@ -258,8 +258,8 @@ export const penaconyLandOfTheDreams: RelicSetDef = {
   id: 'penacony-land-of-the-dreams',
   name: 'Penacony, Land of the Dreams',
   kind: 'planar',
-  meta: relicMeta(312, '1.5', [
-    'Two wearers of the same Type each add +10% to their same-Type teammates (same as lee\'s ruling for Fleet of the Ageless). The wearer never buffs themself.',
+  meta: relicMeta(312, '1.5', undefined, [
+    'Confirmed by lee 2026-12-17: two wearers of the same Type each add +10% to their same-Type teammates. The wearer never buffs themself.',
   ]),
   bonuses: {
     2: {

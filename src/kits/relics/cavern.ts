@@ -336,9 +336,8 @@ export const ashblazingGrandDuke: RelicSetDef = {
   kind: 'relic',
   meta: relicMeta(115, '1.5', [
     'ATK stacks are gained hit by hit during the Follow-Up ATK, so each hit is boosted by the hits before it. The old stacks go away at the first hit of the next Follow-Up ATK.',
-    'A hit that lands on several enemies at the same time (Blast, AoE) counts once: a new hit starts when an enemy already hit is hit again. Random bounces on different enemies would count as one hit (no Follow-Up ATK in the sim does that yet).',
     'Any attack tagged as a Follow-Up ATK counts, e.g. Topaz\'s Skill and Numby\'s turns.',
-  ]),
+  ], ['Confirmed by lee 2026-12-17: every enemy damaged counts, so one hit on 3 enemies gives 3 stacks.']),
   bonuses: {
     2: { text: 'Increases the DMG dealt by Follow-Up ATK by 20%.', modifiers: [{ stat: 'dmgBoost', value: 0.2, when: { tags: ['followUp'] } }] },
     4: {
@@ -347,11 +346,10 @@ export const ashblazingGrandDuke: RelicSetDef = {
         const { api, self } = ctx;
         const id = 'relic.ashblazing';
         let fresh = true; // no Follow-Up hit yet in the current action
-        let wave = new Set<string>();
         ctx.on('beforeAction', () => {
           fresh = true;
-          wave = new Set();
         });
+        // Every enemy damaged counts: a hit on 3 enemies gives 3 stacks (lee 2026-12-17).
         ctx.on('afterHit', ({ result }) => {
           const q = result.request;
           if (q.source.id !== self.id || !q.tags.includes('followUp') || q.tags.includes('additional')) return;
@@ -359,10 +357,6 @@ export const ashblazingGrandDuke: RelicSetDef = {
             api.removeBuff(self, id);
             fresh = false;
           }
-          const newHit = wave.size === 0 || wave.has(q.target.id);
-          if (newHit) wave = new Set();
-          wave.add(q.target.id);
-          if (!newHit) return;
           api.addBuff(self, { id, name: 'The Ashblazing Grand Duke', kind: 'buff', duration: 3, maxStacks: 8, modifiers: [{ stat: 'atkPct', value: 0.06 }] }, { source: self, stacks: 1 });
         });
       },

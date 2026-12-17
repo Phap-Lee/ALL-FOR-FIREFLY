@@ -78,14 +78,14 @@ export const hanya: CharacterKit = {
     notes: [
       'No rework and no EX Eidolon (nanoka 4.7 live = 4.7.55 beta).',
       'Wiki: applying Burden with her Skill counts as the first of the 2 uses, so 1 more Basic ATK / Skill / Ultimate on it gives the first Skill Point.',
+      'Confirmed by lee 2026-12-17: the Talent DMG +30% is given when the action starts, so it boosts the attack that triggers it (it lasts 2 turns of that ally; the turn it is given in does not count, engine rule).',
+      'Confirmed by lee 2026-12-17: Ultimate SPD = 20% of Hanya\'s SPD when she casts it (snapshot).',
+      'Confirmed by lee 2026-12-17: a killing hit on the Burden enemy does not count as a use; A4 gives 1 more Skill Point when the Burden enemy dies after 1 or fewer refunds.',
       'Toughness: Basic 10, Skill 20. Single hits (no split on the wiki).',
     ],
     guesses: [
       'An attack "on" the Burden enemy = any Basic ATK, Skill or Ultimate that hits it, Blast and AoE included. Each attack counts once.',
-      'Talent DMG +30% is given when the action starts, so it boosts the attack that triggers it. It lasts 2 turns of that ally (the turn it is given in does not count, engine rule).',
       'Her own Skill on a new target does not get the Talent buff (Burden is put on after the hit); on the enemy that already has Burden it does, and the fresh Burden starts again at 1 use.',
-      'Ultimate SPD = 20% of Hanya\'s SPD when she casts it (snapshot), not updated later.',
-      'A killing hit on the Burden enemy does not count as a use (it is gone before the count); A4 makes up for it.',
       'E1 "once per turn" = once per Hanya turn. Kills by any attack of the buffed ally count, follow-ups included.',
       'Technique: Burden on a random enemy at the start, with 0 uses counted (no Skill was used). The technique hit itself is not simulated.',
       'Default policy: Skill when there is a Skill Point (on the Burden enemy if any), else Basic ATK; Ultimate on the highest-ATK teammate (or self.data.skillTargetId) when it does not already have it.',
