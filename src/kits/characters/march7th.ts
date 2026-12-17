@@ -8,35 +8,22 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { autoTargetEnemy, debuffChance, hpPct, randomEnemy } from '../runtime';
+import { applyDebuff, autoTargetEnemy, hpPct, randomEnemy } from '../runtime';
 
 const FREEZE = 'march7th.freeze';
 const SHIELD = 'march7th.shield';
 
-function freezeDef(sure: boolean): BuffDef {
-  // Lasts 1 of the enemy's turns: that turn is skipped (only if the Freeze is sure to land), then
-  // the Freeze ends at its turn end.
-  return { id: FREEZE, name: 'Frozen (March 7th)', kind: 'debuff', duration: 1, flags: sure ? ['cc', 'frozen', 'skipTurn'] : ['cc', 'frozen'] };
+function freezeDef(): BuffDef {
+  // Lasts 1 of the enemy's turns: that turn is skipped, then the Freeze ends at its turn end.
+  return { id: FREEZE, name: 'Frozen (March 7th)', kind: 'debuff', duration: 1, flags: ['cc', 'frozen', 'skipTurn'] };
 }
 
 /**
- * Freeze with a base chance. `dmg` = the Ice Additional DMG multiplier at the frozen enemy's turn
- * start. Chance effects are averaged (rule from lee): with a real chance p below 100%, nobody can
- * half-skip a turn, so the enemy is instead delayed by p of a full turn (the average time a skipped
- * turn costs) and takes p x the Freeze DMG. Returns that chance p.
+ * Freeze with a base chance, rolled against Effect Hit Rate and Effect RES (rule from lee).
+ * `dmg` = the Ice Additional DMG multiplier at the frozen enemy's turn start. True if it landed.
  */
-function tryFreeze(ctx: KitContext, target: UnitState, baseChance: number, dmg: number): number {
-  if (!target.alive) return 0;
-  const existing = ctx.api.getBuff(target, FREEZE);
-  if (existing && (existing.data.potency ?? 1) >= 1) return 0; // already surely frozen
-  const p = Math.min(1, Math.max(0, debuffChance(ctx, target, baseChance)));
-  if (p <= 0) return 0;
-  const oldP = existing?.data.potency ?? 0;
-  const newP = 1 - (1 - oldP) * (1 - p);
-  ctx.api.removeBuff(target, FREEZE);
-  ctx.api.addBuff(target, freezeDef(newP >= 1), { source: ctx.self, data: { dmg, potency: newP } });
-  if (newP < 1) ctx.api.delayAction(target, newP - oldP, ctx.self);
-  return p;
+function tryFreeze(ctx: KitContext, target: UnitState, baseChance: number, dmg: number): boolean {
+  return !!applyDebuff(ctx, target, freezeDef(), baseChance, { data: { dmg } });
 }
 
 /** Shield value: 57% of her DEF + 760 (A4 adds 1 turn). */
@@ -64,7 +51,7 @@ export const march7th: CharacterKit = {
     ],
     guesses: [
       'Freeze from her kit skips the enemy\'s turn with no Action Advance afterwards (only Break Freeze advances 50%).',
-      'Chance effects are averaged (lee, 2026-12-17). A Freeze with a real chance p below 100% delays the enemy by p of a turn and deals p x the Freeze DMG instead of skipping the turn; at 100% it really skips it.',
+      'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17): a Freeze either lands (turn skipped) or it does not.',
       'The frozen enemy takes the Ice Additional DMG at the start of its turn, right before the skipped action.',
       'Default policy: Skill (Shield) the ally with the lowest HP % when no ally has her Skill Shield, otherwise Basic ATK.',
     ],
@@ -116,9 +103,7 @@ export const march7th: CharacterKit = {
         const chance = a.param('ult', 'chance') + (a.traces.a6 ? 0.15 : 0);
         for (const e of a.api.enemies(a.self)) {
           a.hit(e, a.param('ult', 'dmg'), { toughness: 20 });
-          if (!e.alive) continue;
-          const p = tryFreeze(a, e, chance, a.param('ult', 'freezeDmg'));
-          if (a.eidolon >= 1 && p > 0) a.api.gainEnergy(a.self, 6 * p);
+          if (e.alive && tryFreeze(a, e, chance, a.param('ult', 'freezeDmg')) && a.eidolon >= 1) a.api.gainEnergy(a.self, 6);
         }
       },
     },
@@ -175,7 +160,7 @@ export const march7th: CharacterKit = {
       if (!f || !unit.alive) return;
       api.dealDamage({
         source: self, target: unit, label: 'March 7th Freeze', tags: ['additional'], element: 'ice',
-        scaling: 'atk', multiplier: (f.data.dmg ?? 0) * (f.data.potency ?? 1),
+        scaling: 'atk', multiplier: f.data.dmg ?? 0,
       });
     });
 

@@ -193,19 +193,29 @@ describe("lee's rulings (2026-12-17)", () => {
     }
   });
 
-  it('chance effects are averaged: a 70% debuff lands at 70% strength, repeats combine', () => {
-    const b = new Battle({ maxAv: 1 });
+  it('base-chance debuffs are rolled (EHR vs Effect RES) and land in full; fixed chances are averaged', () => {
+    const b = new Battle({ maxAv: 1, seed: 7 });
     const p = b.addCharacter({ kit: pela, build: build('pela', { technique: false, traces: { a2: false, a4: false, a6: false } }) });
     const e = b.addEnemy({ def: bigDummy({ effectRes: 0.3 }) });
     b.start();
     const ctx = createKitContext(b, p, pela, build('pela'), () => {});
     const def = { id: 'test.def', name: 'test', kind: 'debuff' as const, duration: 2, modifiers: [{ stat: 'defReduction' as const, value: 0.4 }] };
-    const ehr = b.getStat(p, 'effectHitRate');
-    const chance = (1 + ehr) * 0.7;
-    applyDebuff(ctx, e, def, 1);
-    expect(b.getStat(e, 'defReduction')).toBeCloseTo(0.4 * chance);
-    applyDebuff(ctx, e, def, 1);
-    expect(b.getStat(e, 'defReduction')).toBeCloseTo(0.4 * (1 - (1 - chance) ** 2));
+    // Rolled: over many tries it lands about (1 + EHR) x 70% of the time, always at full strength.
+    let landed = 0;
+    for (let i = 0; i < 400; i++) {
+      b.removeBuff(e, def.id);
+      if (applyDebuff(ctx, e, def, 1)) {
+        landed++;
+        expect(b.getStat(e, 'defReduction')).toBeCloseTo(0.4);
+      }
+    }
+    const chance = (1 + b.getStat(p, 'effectHitRate')) * 0.7;
+    expect(landed / 400).toBeGreaterThan(chance - 0.08);
+    expect(landed / 400).toBeLessThan(chance + 0.08);
+    // Fixed 50% chance: averaged, half strength.
+    b.removeBuff(e, def.id);
+    applyDebuff(ctx, e, def, 0.5, { fixed: true });
+    expect(b.getStat(e, 'defReduction')).toBeCloseTo(0.2);
   });
 
   it('Sushang: Sword Stance on an unbroken enemy deals 33% of its DMG every time (no dice)', () => {

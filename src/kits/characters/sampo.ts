@@ -43,7 +43,7 @@ export const sampo: CharacterKit = {
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'A6 (enemies with Wind Shear deal 15% less DMG to Sampo) is not modelled: enemy attacks do not deal damage yet.',
-      'Chance effects are averaged (lee, 2026-12-17): each hit adds (real chance) stacks of Wind Shear, e.g. 0.6 of a stack, up to 5. Skill bounce targets are still random.',
+      'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17): each hit rolls for 1 stack of Wind Shear. Skill bounce targets are random (seeded).',
     ],
     guesses: [
       'Wind Shear is tried once per hit (each Skill bounce), and a new stack refreshes the duration of all stacks.',

@@ -24,10 +24,10 @@ export const pela: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1106', 'https://honkai-star-rail.fandom.com/wiki/Pela'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Chance effects are averaged (lee, 2026-12-17): a debuff with a 70% real chance lands at 70% strength.',
+      'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
     ],
     guesses: [
-      'Talent Energy and E6 check every enemy the attack hit: if any is debuffed, she gets the Energy once (E6 adds its hit on each debuffed target). Averaged by the chance the debuffs really landed.',
+      'Talent Energy and E6 check every enemy the attack hit: if any is debuffed, she gets the Energy once (E6 adds its hit on each debuffed target). ',
       'The Technique\'s DEF -20% is a different debuff from the Ultimate\'s Exposed, so both can be up at once.',
       'A6 "next attack" DMG +20% is for the attack AFTER the Skill that dispelled (the Skill itself does not get it), and is used up by her next attack of any kind.',
     ],
@@ -135,7 +135,7 @@ export const pela: CharacterKit = {
     // A2: +20% DMG vs debuffed enemies. A4: all allies' Effect Hit Rate +10%.
     if (ctx.traces.a2) {
       api.addAura(self, 'pela.bash', (u) => u.id === self.id, [
-        // Averaged: +20% x the chance the target really has a debuff.
+        // +20% x the chance it is debuffed (1 for rolled debuffs; less only for averaged fixed-chance ones).
         { stat: 'dmgBoost', value: (q) => (q.hit ? 0.2 * debuffedChance(q.hit.target) : 0) },
       ]);
     }
@@ -155,8 +155,8 @@ export const pela: CharacterKit = {
     ctx.on('afterAttack', (info) => {
       if (info.unit.id !== self.id) return;
       const foes = info.targets.filter((t) => t.side !== self.side);
-      // Talent: once per attack, if any enemy is debuffed afterwards. Averaged: Energy x the chance
-      // that at least one of them really is.
+      // Talent: once per attack, if any enemy is debuffed afterwards (Energy x the chance
+      // that at least one of them really is: 1 with rolled debuffs).
       const none = foes.reduce((n, t) => n * (1 - debuffedChance(t)), 1);
       if (none < 1) api.gainEnergy(self, ctx.param('talent', 'energy') * (1 - none));
       // E6: Additional DMG on each debuffed target, x the chance it is debuffed.

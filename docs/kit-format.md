@@ -75,15 +75,17 @@ rather than hard-coding "lowest HP".
 `consumeHp(unit, amount, label)` pays HP as a cost (never below 1, not damage).
 
 Helpers in `runtime.ts` added with the 1.0 4-star batch:
-- `applyDebuff(ctx, target, def, baseChance, { fixed? })`: a "X% base chance" debuff. Chance
-  effects are AVERAGED (rule from lee, 2026-12-17), so every run of a scenario gives the same
-  number: the real chance p = base x (1 + Effect Hit Rate) x (1 - Effect RES) x (1 - Debuff RES)
-  scales the debuff (DEF -40% at p = 70% is DEF -28%, a DoT does 70% of its DMG), a stacking
-  debuff gains p stacks, and re-applying combines chances as 1 - (1 - old)(1 - p). The chance is
-  kept in `data.potency`; `debuffPotency`, `debuffedChance`, `frozenChance`, `slowedChance` and
-  `burnedChance` read it, so "+20% vs debuffed enemies" becomes "+20% x chance it is debuffed".
-  Other chance effects follow the same idea (Sushang's 33% Sword Stance deals 33% of its DMG).
-  Random targets and Qingque's tiles stay random (seeded), since they cannot be averaged.
+- `applyDebuff(ctx, target, def, baseChance, { fixed? })`: a debuff with a chance to land.
+  Rules from lee (2026-12-17):
+  - **Base chance** (uses Effect Hit Rate and Effect RES) is ROLLED with the seeded RNG:
+    real chance = base x (1 + EHR) x (1 - Effect RES) x (1 - Debuff RES). 100%+ never rolls.
+    If it lands it lands in full (replacing an older copy; a stacking debuff gains 1 stack).
+  - **Fixed / plain chances** (no EHR or RES involved: Sushang's 33% Sword Stance, Dan Heng's 50%
+    A4, Qingque's 24% E4, `fixed: true` debuffs) are AVERAGED so scenarios compare evenly: the
+    effect is scaled by the chance (an averaged debuff keeps it in `data.potency`).
+  - `debuffPotency`, `debuffedChance`, `frozenChance`, `slowedChance`, `burnedChance` read
+    `data.potency` (1 for rolled debuffs), so "+20% vs debuffed" also works with averaged ones.
+  - Random targets and Qingque's tiles stay random (seeded).
 - `additionalDamage(ctx, target, mult, label, { element?, source? })`: Additional DMG (tag
   `'additional'`, can CRIT, no Toughness). `source` lets Tingyun's Benediction use the ally's stats.
 - `randomEnemy`, `hpPct`.

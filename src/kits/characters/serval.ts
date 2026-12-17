@@ -22,7 +22,7 @@ function shockDef(multiplier: number, turns: number): BuffDef {
 }
 
 const isShocked = (u: UnitState) => u.buffs.some((b) => b.def.id === SHOCK);
-/** Chance her Shock is really on the enemy (chance effects are averaged). */
+/** 1 if her Shock is on the enemy (it is rolled), less only if a kit averaged a fixed-chance one. */
 const shockChance = (u: UnitState) => debuffPotency(u, (b) => b.def.id === SHOCK);
 
 /** The Skill's Shock (also used by E4). */
@@ -42,10 +42,10 @@ export const serval: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1103', 'https://honkai-star-rail.fandom.com/wiki/Serval'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Chance effects are averaged (lee, 2026-12-17): Shock at an 80% real chance does 80% of its DoT, and Talent/E6 bonuses vs Shocked enemies scale with that chance.',
+      'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
     ],
     guesses: [
-      'Skill and Technique Shock are the same status: a new one replaces the old one (its DoT is the average of the two by the new one\'s chance).',
+      'Skill and Technique Shock are the same status: a new one replaces the old one (with its own DoT multiplier and duration).',
       'E1 ("60% of Basic ATK DMG" to a random adjacent enemy) is modelled as a hit of 60% x the Basic ATK multiplier.',
       'E2 gives 4 Energy once per Talent trigger (one per attack), not once per Shocked enemy.',
     ],
@@ -176,7 +176,7 @@ export const serval: CharacterKit = {
     ctx.on('afterAttack', (info) => {
       if (info.unit.id !== self.id) return;
       const shocked = api.enemies(self).filter(isShocked);
-      // Averaged: each hit x the chance that enemy is really Shocked.
+      // Each hit x the chance that enemy is Shocked (1 for a rolled Shock).
       for (const e of shocked) additionalDamage(ctx, e, ctx.param('talent', 'dmg') * shockChance(e), 'Serval Galvanic Chords', { element: 'lightning' });
       const none = shocked.reduce((n, e) => n * (1 - shockChance(e)), 1);
       if (shocked.length && ctx.eidolon >= 2) api.gainEnergy(self, 4 * (1 - none));

@@ -89,7 +89,7 @@ export const herta: CharacterKit = {
       params: { dmg: ult(2.0) },
       run(a) {
         for (const e of a.api.enemies(a.self)) {
-          // A6, averaged: +20% x the chance the enemy is really Frozen.
+          // A6: +20% x the chance it is Frozen (1 for a landed Freeze; less only for averaged fixed-chance ones).
           const frozen = a.traces.a6 ? frozenChance(e) : 0;
           a.hit(e, a.param('ult', 'dmg'), { toughness: 20, extraModifiers: frozen > 0 ? [{ stat: 'dmgBoost', value: 0.2 * frozen }] : [] });
         }

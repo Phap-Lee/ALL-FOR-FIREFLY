@@ -78,7 +78,7 @@ export const sushang: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1206', 'https://honkai-star-rail.fandom.com/wiki/Sushang'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Chance effects are averaged (lee, 2026-12-17): Sword Stance on an unbroken enemy deals 33% of its DMG and adds 0.33 of an A4 stack; on a Broken enemy it is always full.',
+      'Plain (non-Effect-Hit-Rate) chances are averaged (lee, 2026-12-17): Sword Stance on an unbroken enemy deals 33% of its DMG and adds 0.33 of an A4 stack; on a Broken enemy it is always full.',
     ],
     guesses: [
       'Each of the Ultimate\'s 2 extra Sword Stance chances is its own 33% (guaranteed on a Broken target), at 50% DMG.',

@@ -1,7 +1,7 @@
 /**
  * Dan Heng — 4★ Hunt, Wind. Archetype: single-target attacker that Slows.
  *
- * Shows: an effect that needs a CRIT (with averaged crits it lands at CRIT Rate x its chance),
+ * Shows: an effect that needs a CRIT (with averaged crits it is rolled at CRIT Rate x its chance),
  * a Slow debuff other kits can recognise (flag 'slow'), an Ultimate that is stronger vs Slowed
  * enemies, a "next attack" buff with a cooldown, and an extra turn on an Ultimate kill (E4).
  */
@@ -31,7 +31,8 @@ export const danHeng: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1002', 'https://honkai-star-rail.fandom.com/wiki/Dan_Heng'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Chance effects are averaged (lee, 2026-12-17): the Slow lands at CRIT Rate x its real chance strength, the Ultimate and A6 bonuses vs Slowed enemies scale with the chance the Slow is there, and A4 (50% chance of SPD +20%) is SPD +10%.',
+      'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17). With averaged crits the Slow is rolled at CRIT Rate x its real chance.',
+      'Fixed chances are averaged (lee, 2026-12-17): A4 (50% fixed chance of SPD +20%) is a flat SPD +10%.',
     ],
     guesses: [
       'Talent triggers when an ally\'s ability targets him, including all-ally abilities (Asta\'s Ultimate). Its cooldown counts 2 of his real turns from the turn after it triggers.',

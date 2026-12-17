@@ -39,7 +39,7 @@ export const asta: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1009', 'https://honkai-star-rail.fandom.com/wiki/Asta'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Chance effects are averaged (lee, 2026-12-17): A2 Burn at a 70% real chance does 70% of its DoT. Skill bounce targets are still picked at random.',
+      'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17). Skill bounce targets are picked at random (seeded).',
     ],
     guesses: [
       'Her Technique damage counts as hitting enemies, so it gives Charging stacks at battle start.',

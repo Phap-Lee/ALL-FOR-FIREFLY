@@ -35,7 +35,7 @@ export const hook: CharacterKit = {
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Burn from the Technique (50% ATK) and from the Skill (65% ATK) are the same status: the newer one replaces the older.',
-      'Chance effects are averaged (lee, 2026-12-17): Burn at a 70% real chance does 70% of its DoT, and the Talent/E6 vs Burned enemies scale with that chance.',
+      'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
       'Confirmed by lee: the Talent checks only the main target, before the hit lands.',
     ],
     guesses: [
@@ -171,7 +171,7 @@ export const hook: CharacterKit = {
       const main = api.unit(self.data.talentTarget as string);
       self.data.talentTarget = undefined;
       if (!main) return;
-      // Averaged: everything x the chance the target really was Burned.
+      // x the chance it is Burned: 1 for rolled Burns, less only for averaged fixed-chance ones.
       const c = (self.data.talentChance as number) ?? 1;
       if (main.alive) additionalDamage(ctx, main, ctx.param('talent', 'dmg') * c, 'Hook Oil to the Flames', { element: 'fire' });
       api.gainEnergy(self, ctx.param('talent', 'energy') * c);

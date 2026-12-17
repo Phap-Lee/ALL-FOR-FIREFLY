@@ -77,7 +77,7 @@ export const qingque: CharacterKit = {
       'Default policy: Cherry on Top! when in Hidden Hand, otherwise Skill while there is SP, otherwise Basic. Set data.keepSp to keep some SP for teammates.',
     ],
     guesses: [
-      'Chance effects are averaged (lee, 2026-12-17): E4 Self-Sufficer\'s follow-up deals (chance of having it) x the attack. Tile draws stay random (seeded), since tiles cannot be averaged.',
+      'Fixed chances are averaged (lee, 2026-12-17): E4 Self-Sufficer\'s follow-up deals (chance of having it) x the attack. Tile draws stay random (seeded), since tiles cannot be averaged.',
       'Confirmed by lee: Hidden Hand also starts right after a Skill draws the 4th matching tile (as in game, the Basic turns into Cherry on Top! at once), not only at turn start.',
       'Confirmed by lee: drawing with a full hand, the new tile replaces one from the suit with the fewest tiles (never its own suit).',
       'The Ultimate\'s 4 tiles make Hidden Hand start at her next turn start (or her next Skill).',

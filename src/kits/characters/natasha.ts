@@ -35,7 +35,7 @@ export const natasha: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1105', 'https://honkai-star-rail.fandom.com/wiki/Natasha'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Chance effects are averaged (lee, 2026-12-17).',
+      'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
       'Not modelled until enemies deal damage: E1 and E4 (after being attacked), the Technique\'s Weaken effect on enemy damage (the debuff is applied so debuff-counting kits see it).',
     ],
     guesses: [

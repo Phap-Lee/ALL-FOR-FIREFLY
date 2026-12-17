@@ -166,19 +166,24 @@ export interface ApplyDebuffOptions extends Partial<AddBuffOptions> {
   fixed?: boolean;
 }
 
-/** How likely a debuff instance is to really be on its holder (1 = surely). See applyDebuff. */
+/** How likely a debuff instance is to really be on its holder: 1 unless it is an averaged fixed-chance one. */
 export function potencyOf(b: BuffInstance): number {
   return b.data.potency ?? 1;
 }
 
 /**
- * Apply a "X% base chance to inflict ..." debuff as an AVERAGE (rule from lee, 2026-12-17: chance
- * effects are averaged so scenarios compare evenly). With a real chance p below 100%:
- *  - a single-stack debuff lands with its effect scaled by p (DEF -40% at 70% chance = DEF -28%,
- *    a DoT does 70% of its damage), and data.potency = p records how likely it is to be there.
- *    Applying it again combines the chances: 1 - (1 - old)(1 - p).
- *  - a stacking debuff (Wind Shear) gains p stacks instead of 1 (stacks may be fractions).
- * At 100% or more it lands normally. Returns the buff, or undefined if the chance is 0.
+ * Apply a debuff that has a chance to land.
+ *
+ * "Base chance" (the default) uses the attacker's Effect Hit Rate and the target's Effect RES, and
+ * is ROLLED with the battle's seeded RNG (rule from lee, 2026-12-17): real chance =
+ * base x (1 + EHR) x (1 - Effect RES) x (1 - Debuff RES). 100% or more never rolls. If it lands it
+ * lands in full, replacing an older copy (so a new DoT multiplier applies); a stacking debuff
+ * (Wind Shear) gains 1 stack.
+ *
+ * "Fixed chance" (`fixed: true`) ignores EHR and RES and is AVERAGED instead, like every other
+ * plain chance effect (lee, 2026-12-17): the debuff lands scaled by the chance, data.potency
+ * records it, and re-applying combines chances as 1 - (1 - old)(1 - p). A stacking debuff gains
+ * p stacks. Returns the buff, or undefined if nothing landed.
  */
 export function applyDebuff(
   ctx: KitContext,
@@ -188,12 +193,21 @@ export function applyDebuff(
   opts: ApplyDebuffOptions = {},
 ): BuffInstance | undefined {
   if (!target.alive) return undefined;
-  const p = Math.min(1, Math.max(0, opts.fixed ? baseChance : debuffChance(ctx, target, baseChance)));
-  if (p <= 0) return undefined;
-  const { fixed: _f, ...rest } = opts;
+  const { fixed, ...rest } = opts;
   const addOpts: AddBuffOptions = { source: ctx.self, ...rest };
-  if ((def.maxStacks ?? 1) > 1) return ctx.api.addBuff(target, def, { ...addOpts, stacks: (opts.stacks ?? 1) * p });
+  const stacking = (def.maxStacks ?? 1) > 1;
 
+  if (!fixed) {
+    const chance = debuffChance(ctx, target, baseChance);
+    if (chance <= 0 || (chance < 1 && ctx.api.rng() >= chance)) return undefined;
+    if (stacking) return ctx.api.addBuff(target, def, addOpts);
+    ctx.api.removeBuff(target, def.id);
+    return ctx.api.addBuff(target, def, addOpts);
+  }
+
+  const p = Math.min(1, Math.max(0, baseChance));
+  if (p <= 0) return undefined;
+  if (stacking) return ctx.api.addBuff(target, def, { ...addOpts, stacks: (opts.stacks ?? 1) * p });
   const existing = ctx.api.getBuff(target, def.id);
   const oldP = existing ? potencyOf(existing) : 0;
   const newP = 1 - (1 - oldP) * (1 - p);
