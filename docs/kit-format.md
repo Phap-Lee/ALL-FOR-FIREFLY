@@ -217,6 +217,30 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
 - **Counting DoTs on a target** (Prisoner in Deep Confinement): `countDots(u)` in `helpers.ts` counts
   kit DoTs and Break DoTs (Bleed, Burn, Shock, Wind Shear); Wind Shear counts once.
 
+## 3g. Break support, debuff counting and Toughness counters (added with the 1.6 batch)
+
+- **A state that counts down at the start of the caster's turn** (Ruan Mei's Overtone and Zone): put
+  the buff on her with `tick: 'holderTurnStart'`, then give the team its effect with
+  `api.addAura(self, id, isTeam, [{ stat, value: () => (api.getBuff(self, ID) ? x : 0) }])`. The aura
+  reads the state live, so it switches off the moment the buff expires.
+- **"Break DMG equal to X% of her Ice Break DMG"** (Ruan Mei's Talent and Rebloom): `api.dealDamage`
+  with `tags: ['break']`, `element: 'ice'` and `multiplier: X`. The engine uses the source's Break
+  Effect and the target's Max Toughness; it cannot CRIT and reduces no Toughness.
+- **Stopping a Weakness Break recovery** (Thanatoplum Rebloom): listen to `breakRecover` and set
+  `outcome.prevent = true`. The enemy stays Broken and loses that turn. `frozenTurn` says the turn
+  is already lost to a Break Freeze.
+- **"ATK +X% against Broken enemies"** (Ruan Mei E2): a modifier with `when: { targetBroken: true }`.
+  Since 1.6 the engine reads the hit's ATK/HP/DEF with the hit, so conditional ATK % works.
+- **Counting debuffs** (Dr. Ratio, Baptism of Pure Thought): `countDebuffs(u)` in `helpers.ts`. Marks
+  that are neither buff nor debuff (Wiseman's Folly) use `kind: 'neutral'` so they are not counted.
+- **A FIXED chance** (Dr. Ratio's Talent): `rolls(ctx, chance)` from runtime.ts (no Effect Hit Rate).
+- **Toughness really removed** (Xueyi's Karma): in `afterHit`, `result.toughnessDealt` is the amount;
+  ignore it when the target was already Broken (`!causedBreak && target.broken`), because the engine
+  reports what the hit WOULD have removed there. Add the hits up and convert in `afterAttack`.
+- **"More DMG the more Toughness this hit removes"** (Xueyi's Ultimate): work out the Toughness before
+  the hit (`min(current, base x min(1 + breakEfficiency, 3))`, 0 if Broken) and pass the bonus in
+  `extraModifiers`.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:

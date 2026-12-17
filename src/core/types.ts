@@ -458,6 +458,14 @@ export interface BattleEvents {
    * Break DoTs fire no afterHit, so listen here rather than to afterHit for DoT effects.
    */
   dotDamage: { holder: UnitState; buff: BuffInstance; result: DamageResult };
+  /**
+   * A Weakness Broken enemy is about to recover at its turn start (Toughness refills), after its
+   * Break DoTs ticked (1.6). A handler may set `outcome.prevent = true` to keep it Broken: it then
+   * also loses this turn (like a Freeze, no 50% advance). For Ruan Mei's Thanatoplum Rebloom.
+   * `frozenTurn`: the turn is already lost to a Break Freeze; the wiki says Rebloom waits for the
+   * next turn then, so Ruan Mei only keeps the enemy Broken and triggers nothing.
+   */
+  breakRecover: { unit: UnitState; frozenTurn: boolean; outcome: { prevent: boolean } };
 }
 export type BattleEventName = keyof BattleEvents;
 export type EventHandler<E extends BattleEventName> = (ev: BattleEvents[E]) => void;

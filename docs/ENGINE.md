@@ -275,6 +275,17 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
   and Entanglement damage are not DoTs and do not fire it). Break DoTs never went through
   `dealDamage`, so they fire no `afterHit`; "after a Burn deals DMG" (Guinaifen's Firekiss) listens here.
 
+## 5j. Break recovery hook and hit-aware ATK (1.6 batch)
+
+- New event `breakRecover { unit, frozenTurn, outcome }` at a Broken enemy's turn start, after its
+  Break DoTs and buff countdowns, right before Toughness refills. A handler that sets
+  `outcome.prevent = true` keeps it Broken, and the enemy loses that turn (logged "Still Weakness
+  Broken: turn skipped", no 50% advance). On a Break Freeze turn (`frozenTurn: true`) the Freeze
+  rules still apply; preventing only keeps it Broken. Used by Ruan Mei's Thanatoplum Rebloom.
+- `dealDamage` reads the attacker's ATK / HP / DEF with the hit (`totalForHit`), so `atkPct` etc.
+  modifiers with a `when` filter count for that hit (Ruan Mei E2: ATK +40% vs Broken enemies).
+  `api.total()` without a hit is unchanged.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

@@ -13,9 +13,10 @@ import { V1_2_CHARACTERS } from './characters/v1-2';
 import { V1_3_CHARACTERS } from './characters/v1-3';
 import { V1_4_CHARACTERS } from './characters/v1-4';
 import { V1_5_CHARACTERS } from './characters/v1-5';
+import { V1_6_CHARACTERS } from './characters/v1-6';
 
 export const CHARACTERS: Record<string, CharacterKit> = Object.fromEntries(
-  [seele, bronya, feixiao, ...V1_0_FOUR_STARS, ...V1_0_FIVE_STARS, ...V1_1_CHARACTERS, ...V1_2_CHARACTERS, ...V1_3_CHARACTERS, ...V1_4_CHARACTERS, ...V1_5_CHARACTERS].map((k) => [k.id, k]),
+  [seele, bronya, feixiao, ...V1_0_FOUR_STARS, ...V1_0_FIVE_STARS, ...V1_1_CHARACTERS, ...V1_2_CHARACTERS, ...V1_3_CHARACTERS, ...V1_4_CHARACTERS, ...V1_5_CHARACTERS, ...V1_6_CHARACTERS].map((k) => [k.id, k]),
 );
 
 export { LIGHT_CONES } from './lightcones';

@@ -1,5 +1,5 @@
 /** Harmony light cones. Layout explained at the top of hunt.ts. */
-import type { LightConeContext, LightConeDef, StatModifier } from '../../core/types';
+import type { BattleApi, LightConeContext, LightConeDef, StatModifier } from '../../core/types';
 import { SKILL_SLOTS, lcMeta, onAttacked } from './common';
 import { oncePerTurn } from '../runtime';
 
@@ -267,6 +267,61 @@ export const butTheBattleIsntOver: LightConeDef = {
   },
 };
 
+/** Waves that already got Past Self in Mirror's Energy ("abilities of the same type cannot stack"). */
+const mirrorWaves = new WeakMap<BattleApi, Set<number>>();
+
+export const pastSelfInMirror: LightConeDef = {
+  id: 'past-self-in-mirror',
+  name: 'Past Self in Mirror',
+  rarity: 5,
+  path: 'harmony',
+  meta: lcMeta(
+    23019,
+    '1.6',
+    [
+      'The Skill Point is given when the Ultimate is used, if the wearer\'s Break Effect is 150% or more at that moment.',
+      'With two wearers, each one\'s Ultimate gives its own DMG buff (same id, so the newest refreshes it); the wave Energy is given once.',
+    ],
+    [
+      'Wiki: the wave Energy is NOT boosted by Energy Regeneration Rate.',
+      'Wiki: the DMG buff counts down on each ally\'s own turns; given during an ally\'s turn, that turn does not count (engine rule).',
+    ],
+  ),
+  baseStats: { hp: 1058.4, atk: 529.2, def: 529.2 },
+  passive: {
+    name: 'The Plum Fragrance In My Bones',
+    text:
+      "Increases the wearer's Break Effect by 60%. When the wearer uses their Ultimate, all allies deal 24% more DMG for 3 turns; if the wearer's Break Effect is 150% or more, " +
+      '1 Skill Point is recovered. At the start of each wave, all allies regenerate 10 Energy. Abilities of the same type cannot stack.',
+    params: {
+      be: [0.6, 0.7, 0.8, 0.9, 1.0],
+      dmg: [0.24, 0.28, 0.32, 0.36, 0.4],
+      turns: [3, 3, 3, 3, 3],
+      beNeeded: [1.5, 1.5, 1.5, 1.5, 1.5],
+      energy: [10, 12.5, 15, 17.5, 20],
+    },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        for (const ally of api.allies(self)) {
+          if (ally.kind !== 'character') continue;
+          api.addBuff(ally, { id: 'lc.pastSelfInMirror', name: 'The Plum Fragrance In My Bones', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] }, { source: self });
+        }
+        if (api.getStat(self, 'breakEffect') >= ctx.lc('beNeeded') - 1e-9) api.gainSP(1, self);
+      });
+      ctx.on('waveStart', ({ wave }) => {
+        const done = mirrorWaves.get(api) ?? new Set<number>();
+        mirrorWaves.set(api, done);
+        if (done.has(wave)) return;
+        done.add(wave);
+        for (const ally of api.allies(self)) if (ally.kind === 'character') api.gainEnergy(ally, ctx.lc('energy'), { fixed: true });
+      });
+    },
+  },
+};
+
 export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   chorus,
   meshingCogs,
@@ -277,4 +332,5 @@ export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   pastAndFuture,
   carveTheMoonWeaveTheClouds,
   butTheBattleIsntOver,
+  pastSelfInMirror,
 ];
