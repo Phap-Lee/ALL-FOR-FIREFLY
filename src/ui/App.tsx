@@ -8,15 +8,18 @@
  * The fight re-runs automatically whenever an input changes (useMemo), since a
  * simulation of a few cycles takes well under a millisecond.
  * State is saved to localStorage so a page reload keeps your team.
+ * Build presets (presets.ts) are saved separately, so clearing the team keeps them.
  */
 import { useEffect, useMemo, useState } from "react";
 import { getCatalog, normalizeSettings, runFight, type FightSettings } from "./adapter";
 import { dataNotes } from "./realData";
 import { emptySlot, type SlotConfig } from "./gear";
+import { parseStore, PRESET_STORAGE_KEY, type PresetStore } from "./presets";
 import { summarize } from "./metrics";
 import { SLOT_COLORS } from "./charts/common";
 import { TeamSlot } from "./components/TeamSlot";
 import { FightSettingsPanel } from "./components/FightSettingsPanel";
+import { PresetFilePanel } from "./components/PresetFilePanel";
 import { Results, type Baseline } from "./components/Results";
 
 const STORAGE_KEY = "hsr-sim.team-view.v2";
@@ -58,10 +61,14 @@ export function App() {
   const [slots, setSlots] = useState<SlotConfig[]>(saved?.slots ?? starterTeam());
   const [settings, setSettings] = useState<FightSettings>(() => normalizeSettings(saved?.settings));
   const [baseline, setBaseline] = useState<Baseline | null>(null);
+  const [presets, setPresets] = useState<PresetStore>(() => parseStore(localStorage.getItem(PRESET_STORAGE_KEY)));
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ slots, settings }));
   }, [slots, settings]);
+  useEffect(() => {
+    localStorage.setItem(PRESET_STORAGE_KEY, JSON.stringify(presets));
+  }, [presets]);
 
   // Re-run the fight whenever the team or settings change. If the engine throws
   // (e.g. a kit bug), show the error instead of a blank page.
@@ -103,8 +110,11 @@ export function App() {
               slot={slot}
               catalog={catalog}
               onChange={updateSlot(i)}
+              presets={presets}
+              onPresetsChange={setPresets}
             />
           ))}
+          <PresetFilePanel store={presets} onChange={setPresets} />
           <FightSettingsPanel settings={settings} onChange={setSettings} />
           <div className="actions">
             <button disabled={!summary} onClick={() => summary && setBaseline({ name: "baseline", summary })}>

@@ -17,6 +17,7 @@ npm test         # unit tests for the DPAV math and the turn loop
  App.tsx  (owns state: 4 slots + fight settings, saved in localStorage)
    │
    ├─ components/TeamSlot.tsx          one slot: character, light cone, relics, stats
+   │     └─ PresetBar.tsx              save / load build presets (rules in presets.ts)
    ├─ components/FightSettingsPanel    cycles, enemy type and count, crit mode
    │
    ├─ adapter.ts   ── runFight() ──►  engine simulate()  ──►  SimResult (event list)
@@ -111,6 +112,38 @@ optional `detail`, `badge`, `group`) and render
 `<Picker value={...} options={...} onChange={...} emptyLabel="(none)" ariaLabel="..." />`.
 Do not wrap it in a `<label>`: a label re-clicks the button inside it when you
 pick an option, which reopens the list. Use `<div className="field">` instead.
+
+## Build presets (save a character's gear)
+
+Each slot has a **Build preset** row under the character's picture.
+
+- **Save as new** stores everything in the slot except the character: Eidolon,
+  Technique and EX Eidolon toggles, light cone + Superimposition, the 4-piece
+  relic set, the planar set, the four main stats and the substat totals.
+- A character's **first** preset becomes its **default**. Whenever you pick that
+  character in any slot (switching or filling an empty slot), the default loads
+  straight away. A character with no preset keeps whatever gear the slot had.
+- Pick another preset in the dropdown to load it. **Make default** changes which
+  one loads on pick.
+- Edit any gear after loading and a **Changed** tag appears. **Save** overwrites
+  the loaded preset; **Save as new** keeps the old one and adds a copy.
+- Presets live in this browser's localStorage (key `hsr-sim.presets.v1`),
+  separate from the team. **Export** / **Import** in the "Build presets" box
+  save them to a `.json` file and load them back (import adds to what you have;
+  a preset that is already here is replaced by the file's copy).
+
+How it is built:
+
+- `presets.ts` holds every rule as plain functions with no React
+  (`addPreset`, `switchCharacter`, `slotMatchesPreset`, `deletePreset`...), so they
+  are unit tested in `__tests__/presets.test.ts`.
+- `SlotConfig.presetId` (in `gear.ts`) remembers which preset a slot was loaded
+  from, so the dropdown and the Changed tag know what to compare against.
+- `components/PresetBar.tsx` is the row in each slot; `components/PresetFilePanel.tsx`
+  is the Export/Import box. `App.tsx` owns the store and saves it on every change.
+- **Add a new gear field to presets** (say, trace levels): add it to `SlotConfig`
+  in `gear.ts`, copy it in `buildFromSlot()` and compare it in `sameBuild()` in
+  `presets.ts`. The TypeScript check fails until `buildFromSlot()` has it.
 
 ## Common tweaks
 

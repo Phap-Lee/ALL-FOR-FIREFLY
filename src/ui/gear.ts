@@ -101,6 +101,8 @@ export interface SlotConfig {
   mainStats: Record<MainSlot, StatKey>;
   /** Substat totals across all relics. Percent stats as fractions. */
   substats: Partial<Record<StatKey, number>>;
+  /** Id of the build preset this slot was loaded from (see presets.ts). Missing = none. */
+  presetId?: string;
 }
 
 export function emptySlot(): SlotConfig {

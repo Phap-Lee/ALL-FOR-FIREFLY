@@ -1,5 +1,5 @@
 /**
- * One team slot: character, technique toggle, eidolon, light cone, relic sets, main stats, substats.
+ * One team slot: character, build preset, technique toggle, eidolon, light cone, relic sets, main stats, substats.
  * It is a "controlled" component: it gets the slot config as a prop and reports
  * every change through onChange; App.tsx owns the state.
  */
@@ -9,6 +9,8 @@ import { statsForSlot } from "../adapter";
 import { CharacterPicker } from "./CharacterPicker";
 import { Picker, type PickerOption } from "./Picker";
 import { ElementTag, PathTag, Stars, Thumb } from "./Badges";
+import { PresetBar } from "./PresetBar";
+import { switchCharacter, type PresetStore } from "../presets";
 import {
   MAIN_STAT_OPTIONS,
   PERCENT_STATS,
@@ -25,9 +27,12 @@ interface Props {
   slot: SlotConfig;
   catalog: Catalog;
   onChange: (next: SlotConfig) => void;
+  /** Saved build presets (shared by all slots) and how to change them. */
+  presets: PresetStore;
+  onPresetsChange: (next: PresetStore) => void;
 }
 
-export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
+export function TeamSlot({ index, color, slot, catalog, onChange, presets, onPresetsChange }: Props) {
   const [open, setOpen] = useState(false);
   const char = catalog.characters.find((c) => c.id === slot.characterId);
   const stats = statsForSlot(catalog, slot);
@@ -41,7 +46,8 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
         <CharacterPicker
           value={slot.characterId}
           characters={catalog.characters}
-          onChange={(id) => set("characterId", id)}
+          // Picking a character loads its default preset, if it has one (presets.ts).
+          onChange={(id) => onChange(switchCharacter(slot, id, presets))}
           ariaLabel={`Character in slot ${index + 1}`}
         />
       </header>
@@ -65,6 +71,15 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
               </div>
             </div>
           </div>
+
+          <PresetBar
+            index={index}
+            slot={{ ...slot, characterId: char.id }}
+            characterName={char.name}
+            store={presets}
+            onSlotChange={onChange}
+            onStoreChange={onPresetsChange}
+          />
 
           <label className="check">
             <input
