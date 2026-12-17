@@ -268,6 +268,69 @@ export const echoesOfTheCoffin: LightConeDef = {
   },
 };
 
+// ───────────── 1.5 ─────────────
+
+export const heyOverHere: LightConeDef = {
+  id: 'hey-over-here',
+  name: 'Hey, Over Here',
+  rarity: 4,
+  path: 'abundance',
+  meta: lcMeta(22001, '1.5', [
+    'The Outgoing Healing buff is given when the Skill starts, so it boosts that Skill\'s own heal. It lasts 2 of the wearer\'s turns after that one (engine rule).',
+  ]),
+  baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
+  passive: {
+    name: "I'm Not Afraid!",
+    text: "Increases the wearer's Max HP by 8%. When the wearer uses their Skill, their Outgoing Healing increases by 16% for 2 turns.",
+    params: { hp: [0.08, 0.09, 0.1, 0.11, 0.12], heal: [0.16, 0.19, 0.22, 0.25, 0.28], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'hpPct', value: lc('hp') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('beforeAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || !slot || !SKILL_SLOTS.includes(slot)) return;
+        api.addBuff(self, { id: 'lc.heyOverHere', name: "I'm Not Afraid!", kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'healBoost', value: ctx.lc('heal') }] }, { source: self });
+      });
+    },
+  },
+};
+
+export const nightOfFright: LightConeDef = {
+  id: 'night-of-fright',
+  name: 'Night of Fright',
+  rarity: 5,
+  path: 'abundance',
+  meta: lcMeta(23017, '1.5', [
+    'The heal after an Ultimate goes to the lowest-HP % character when the Ultimate is pressed (before its effects), for 10% of THAT ally\'s Max HP, boosted by the wearer\'s Outgoing Healing.',
+    'ATK stacks: +1 for each heal the wearer gives an ally (any heal, this cone\'s included), max 5; each new stack refreshes the 2 turns.',
+  ]),
+  baseStats: { hp: 1164.24, atk: 476.28, def: 529.2 },
+  passive: {
+    name: 'Deep, Deep Breaths',
+    text:
+      "Increases the wearer's Energy Regeneration Rate by 12%. When any ally uses their Ultimate, the wearer heals the ally with the lowest HP % for 10% of that ally's Max HP. " +
+      "When the wearer heals an ally, that ally's ATK +2.4% for 2 turns, stacking up to 5 times.",
+    params: { err: [0.12, 0.14, 0.16, 0.18, 0.2], heal: [0.1, 0.11, 0.12, 0.13, 0.14], atk: [0.024, 0.028, 0.032, 0.036, 0.04], stacks: [5, 5, 5, 5, 5], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'energyRegen', value: lc('err') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.side !== self.side || !self.alive) return;
+        const team = api.allies(self).filter((u) => u.kind === 'character');
+        const low = team.reduce((b, u) => (u.hp / api.maxHp(u) < b.hp / api.maxHp(b) ? u : b), team[0] ?? self);
+        api.heal(self, low, ctx.lc('heal') * api.maxHp(low), 'Night of Fright');
+      });
+      ctx.on('healed', ({ source, target }) => {
+        if (source.id !== self.id || target.side !== self.side) return;
+        api.addBuff(
+          target,
+          { id: 'lc.nightOfFright', name: 'Deep, Deep Breaths', kind: 'buff', duration: ctx.lc('turns'), maxStacks: ctx.lc('stacks'), modifiers: [{ stat: 'atkPct', value: ctx.lc('atk') }] },
+          { source: self, stacks: 1 },
+        );
+      });
+    },
+  },
+};
+
 export const ABUNDANCE_LIGHT_CONES: LightConeDef[] = [
   cornucopia,
   fineFruit,
@@ -279,4 +342,6 @@ export const ABUNDANCE_LIGHT_CONES: LightConeDef[] = [
   warmthShortensColdNights,
   timeWaitsForNoOne,
   echoesOfTheCoffin,
+  heyOverHere,
+  nightOfFright,
 ];

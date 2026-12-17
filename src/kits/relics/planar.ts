@@ -236,6 +236,43 @@ export const duranDynasty: RelicSetDef = {
   },
 };
 
+// ───────────── Version 1.5 ─────────────
+
+export const firmamentFrontlineGlamoth: RelicSetDef = {
+  id: 'firmament-frontline-glamoth',
+  name: 'Firmament Frontline: Glamoth',
+  kind: 'planar',
+  meta: relicMeta(311, '1.5'),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's ATK by 12%. When the wearer's SPD is 135/160 or higher, the wearer deals 12%/18% more DMG.",
+      modifiers: [
+        { stat: 'atkPct', value: 0.12 },
+        { stat: 'dmgBoost', value: (q) => (spdAtLeast(q, 160) ? 0.18 : spdAtLeast(q, 135) ? 0.12 : 0) },
+      ],
+    },
+  },
+};
+
+export const penaconyLandOfTheDreams: RelicSetDef = {
+  id: 'penacony-land-of-the-dreams',
+  name: 'Penacony, Land of the Dreams',
+  kind: 'planar',
+  meta: relicMeta(312, '1.5', [
+    'Two wearers of the same Type each add +10% to their same-Type teammates (same as lee\'s ruling for Fleet of the Ageless). The wearer never buffs themself.',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's Energy Regeneration Rate by 5%. All other allies of the same Type as the wearer deal 10% more DMG.",
+      modifiers: [{ stat: 'energyRegen', value: 0.05 }],
+      setup(ctx) {
+        const { self } = ctx;
+        ctx.api.addAura(self, 'planar.penacony', (u) => u.side === self.side && u.id !== self.id && u.element === self.element, [{ stat: 'dmgBoost', value: 0.1 }]);
+      },
+    },
+  },
+};
+
 export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   spaceSealingStation,
   fleetOfTheAgeless,
@@ -248,4 +285,6 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   rutilantArena,
   brokenKeel,
   duranDynasty,
+  firmamentFrontlineGlamoth,
+  penaconyLandOfTheDreams,
 ];
