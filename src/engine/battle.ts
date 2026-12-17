@@ -1037,6 +1037,7 @@ export class Battle implements BattleApi {
     });
     this.finishRecord();
     this.current = prev;
+    this.emit('dotDamage', { holder, buff: b, result: r });
     return r.damage;
   }
 
@@ -1405,9 +1406,11 @@ export class Battle implements BattleApi {
     const prev = this.current;
     this.current = this.newRecord(src, action, label, [target], undefined, undefined, undefined);
     this.applyDamage(src, target, dmg, ['dot', 'break']);
-    this.recordHit({ request: { source: src, target, label, tags: ['dot', 'break'], element, scaling: 'atk', multiplier: 0, dotId: b.def.id }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: false, killed: !target.alive });
+    const result: DamageResult = { request: { source: src, target, label, tags: ['dot', 'break'], element, scaling: 'atk', multiplier: 0, dotId: b.def.id }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: false, killed: !target.alive };
+    this.recordHit(result);
     this.finishRecord();
     this.current = prev;
+    if (b.def.flags?.includes('dot')) this.emit('dotDamage', { holder: target, buff: b, result });
     return dmg;
   }
 

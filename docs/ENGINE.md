@@ -268,6 +268,13 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
 - New event `hpReduced { unit, amount, cause, by, wouldKill }` from enemy hits, distributed damage
   and `consumeHp`. Only fires when HP really went down.
 
+## 5i. DoT damage event (1.4 batch)
+
+- New event `dotDamage { holder, buff, result }` after every DoT trigger: a kit DoT (`kitDotOnce`,
+  turn start or detonation) and a Break DoT (`breakTick` for Bleed, Burn, Shock, Wind Shear; Freeze
+  and Entanglement damage are not DoTs and do not fire it). Break DoTs never went through
+  `dealDamage`, so they fire no `afterHit`; "after a Burn deals DMG" (Guinaifen's Firekiss) listens here.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

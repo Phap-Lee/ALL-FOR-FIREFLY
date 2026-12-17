@@ -451,6 +451,13 @@ export interface BattleEvents {
    * at 1 (a "killing blow"). For "when the wearer's HP is reduced" and "tally of HP lost".
    */
   hpReduced: { unit: UnitState; amount: number; cause: 'hit' | 'distributed' | 'cost'; by?: UnitState; wouldKill: boolean };
+  /**
+   * A DoT on `holder` just dealt damage (1.4): a normal turn-start tick or a detonation, for
+   * Break DoTs (Break Burn, Bleed, Shock, Wind Shear) and kit DoTs (BuffDef.dot) alike. `buff` is the
+   * DoT debuff, so "after their Burn causes DMG" (Guinaifen's Firekiss) reads its id / flags.
+   * Break DoTs fire no afterHit, so listen here rather than to afterHit for DoT effects.
+   */
+  dotDamage: { holder: UnitState; buff: BuffInstance; result: DamageResult };
 }
 export type BattleEventName = keyof BattleEvents;
 export type EventHandler<E extends BattleEventName> = (ev: BattleEvents[E]) => void;

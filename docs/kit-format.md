@@ -51,7 +51,8 @@ From `BattleEvents` in `types.ts`: `battleStart`, `waveStart`, `turnStart`,
 `unitSpawned` (a respawned enemy joined; `replaces` is the one it took the place of),
 `attacked` (an enemy attack landed on an ally: "when the wearer is hit"), `healed` (someone was
 healed; the amount already includes Outgoing Healing and overheal), `hpConsumed` (a unit paid HP
-as a cost; `by` is who made it pay, `amount` can be 0 at 1 HP).
+as a cost; `by` is who made it pay, `amount` can be 0 at 1 HP), `hpReduced` (an ally's HP went down:
+hit, distributed DMG or cost), `dotDamage` (a DoT dealt damage, Break DoTs and detonations included).
 
 Most kits only need four: `battleStart` (opening buffs), `afterAttack`
 ("after an ally attacks..."), `unitDefeated` ("after defeating an enemy...")
@@ -166,6 +167,29 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
   wiki (`hitsplit` in the infobox, or "DMG distribution across hits" in Gameplay Notes).
 - `helpers.hasDotFrom(enemy, unitId)`: the enemy has a DoT from that unit (kit DoT or Break DoT).
 
+## 3e. Stances, summons pushed by the team, and DoT reactions (added with the 1.4 batch)
+
+- **A stance entered by stacks** (Jingliu's Spectral Transmigration): keep the count in `self.data`
+  and mirror it on a neutral buff with `stacks` so the UI shows it. Lock the normal Basic ATK and
+  Skill with `canUse: (ctx) => !inState(ctx.self)` and give the Enhanced Skill `sp: 0`. "Ends when
+  stacks hit 0" waits for her `turnEnd` (wiki note), so an Ultimate in between keeps her in.
+- **Draining teammates** (Jingliu): `api.consumeHp(ally, amount, label, self)` with herself as `by`.
+  "When allies receive DMG or consume HP" = the `attacked` event plus `hpConsumed` (amount > 0),
+  plus `hpReduced` with cause `'distributed'` for Fu Xuan. Count each ally once per enemy attack
+  with a key like `av|attacker|target`.
+- **An ability that counts as two damage types** (Topaz's Skill = Skill DMG and Follow-Up ATK DMG):
+  `tags: ['skill', 'followUp']` on the ability and on its hits. A trace that makes the Basic ATK
+  count as a Follow-Up ATK passes `tags: ['basic', 'followUp']` on the hit.
+- **A summon pushed forward by the team** (Numby): `api.advanceAction(summonUnit, 0.5, self)` from an
+  `afterAttack` listener that looks at `hits` on the marked enemy. "Not during its own turn" = a flag
+  set at `summonTurnStart` and cleared at the next `turnStart` / `extraTurnStart`.
+- **A debuff only one enemy can hold** (Proof of Debt): remove it from the others before adding it.
+- **CRIT DMG that depends on a debuff on the TARGET** (Topaz E1 Debtor, Worrisome, Blissful's Tame):
+  in `beforeHit`, push `{ stat: 'critDmg', value }` onto `req.extraModifiers` when the target has it.
+- **"After a Burn deals DMG"** (Guinaifen's Firekiss): the `dotDamage` event `{ holder, buff, result }`
+  fires for every DoT trigger, Break DoTs and detonations included. Check `buff.def.id === 'break.burn'`
+  or `buff.def.flags` for `'burn'`. Burn-only detonation: `detonateDots(e, 0.92, { by, filter })`.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -225,6 +249,10 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    From the 1.2 batch: `kafka.ts` (DoT detonation, Follow-Up on teammates' attacks with limited uses),
    `blade.ts` (Max HP scaling, HP costs, tally spent as flat damage, Follow-Up charged by HP loss),
    `luka.ts` (character Bleed, stack resource for an Enhanced Basic, random extra hits).
+   From the 1.3 batch: `fuxuan.ts` (damage distribution), `imbibitorlunae.ts` (one Enhanced Basic slot
+   with three versions), `lynx.ts` (heal-over-time). From the 1.4 batch: `jingliu.ts` (stance entered
+   by stacks, team HP drain), `topaz.ts` (summon pushed by the team's Follow-Up ATKs, one-target
+   debuff), `guinaifen.ts` (Burn, Burn-only detonation, reacting to any Burn's damage).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);
