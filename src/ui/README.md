@@ -75,7 +75,36 @@ Results: `summarize()` fills `kills` per character (a column that only shows whe
 something died) and `enemies` per line position ("Enemies" panel: how many copies
 appeared, how many died, and who killed them).
 
+## Searchable pickers (characters, light cones, relic and planar sets)
+
+These are not plain `<select>`s any more. `components/Picker.tsx` is a dropdown
+with a search box: click it, type, and the list shrinks. ArrowUp/ArrowDown move,
+Enter picks, Escape or a click outside closes.
+
+- **Search rules** live in `search.ts` (no React, so they are unit tested in
+  `__tests__/search.test.ts`). Case, accents and punctuation are ignored, and
+  every typed word must appear in the name, in any order: `lunae dan` finds
+  "Dan Heng • Imbibitor Lunae", `march 7` finds "March 7th".
+- **Character chips** (`components/CharacterPicker.tsx`): Rarity, Path and
+  Element. Chips in one row are OR (Fire + Ice = either), rows are AND
+  (Fire + The Hunt = both). The chips are built from the characters in the
+  catalog, so a new Path or Element shows up on its own; its place in the row
+  comes from `PATH_ORDER` / `ELEMENT_ORDER` in `search.ts` (unknown values go last).
+  Each slot remembers its own chips until the page reloads.
+- **Light cones** keep the old grouping: same Path first ("passive on"), then
+  the rest, each part 5★ first. The group heading is the option's `group` field.
+
+To make any other dropdown searchable, build a `PickerOption[]` (`id`, `label`,
+optional `detail`, `badge`, `group`) and render
+`<Picker value={...} options={...} onChange={...} emptyLabel="(none)" ariaLabel="..." />`.
+Do not wrap it in a `<label>`: a label re-clicks the button inside it when you
+pick an option, which reopens the list. Use `<div className="field">` instead.
+
 ## Common tweaks
+
+- **Add a filter row to the character picker** (say, "unreleased only"): add
+  the field to `CharacterFilters` and the check to `filterCharacters()` in
+  `search.ts`, then add a `<ChipRow>` in `CharacterPicker.tsx`.
 
 - **New kind of enemy** (a Boss dummy, a fast mob...): copy `fodderMob` in
   `src/kits/enemies/index.ts`, change `id`, `name`, `rank` and stats, and add it to
