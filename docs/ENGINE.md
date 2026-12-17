@@ -167,12 +167,6 @@ A follow-up counts as an automatic attack in an extra turn.
 
 Examples live in `src/engine/queue.test.ts`.
 
-**Follow-ups are attacks** (added with the 1.0 4-star batch, 2026-12-17). After a queued
-follow-up runs, the engine fires `afterAttack` for it if it hit an enemy with something other
-than Additional DMG, DoT or Break DMG. Before this, follow-ups never fired `afterAttack`, so
-"after a follow-up" effects (Wind-Soaring Valorous 4pc, Duran, Feixiao E2) and "when an ally
-attacks" effects (Tingyun's Benediction) silently missed them.
-
 **Turns with more than one action.** An ability with `endsTurn: false` (Qingque's Skill) does not
 end the turn: `characterTurn` asks the policy again, in the same turn, until it picks a normal
 ability (guard: 20 actions). Ultimates are still pressed only after the whole turn.

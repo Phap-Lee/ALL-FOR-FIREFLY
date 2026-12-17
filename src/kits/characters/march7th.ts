@@ -3,11 +3,11 @@
  *
  * Shows: crowd control from a kit (Freeze = a debuff flagged 'skipTurn', so the engine skips the
  * enemy's turn), Additional DMG at the start of the frozen enemy's turn, and a Shield stored as a
- * buff (flag 'shield', amount in data.shield). Enemy attacks do not deal damage yet, so the Shield
- * and her Counter (Talent) do nothing in the damage numbers for now.
+ * buff (flag 'shield', amount in data.shield, which the engine drains when enemies hit), a taunt
+ * stored as a live tauntPct modifier, and a Counter: a Follow-Up ATK queued from the `attacked` event.
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
-import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
+import type { BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
 import { applyDebuff, autoTargetEnemy, hpPct, randomEnemy } from '../runtime';
 
 const FREEZE = 'march7th.freeze';
@@ -31,8 +31,31 @@ function shieldAmount(ctx: KitContext, pct: number, flatAmount: number): number 
   return (pct * ctx.api.total(ctx.self, 'def') + flatAmount) * (1 + ctx.api.getStat(ctx.self, 'shieldBoost'));
 }
 
-function giveShield(ctx: KitContext, target: UnitState, amount: number, turns: number, id = SHIELD, name = 'The Power of Cuteness'): void {
-  ctx.api.addBuff(target, { id, name, kind: 'buff', duration: turns, flags: ['shield'] }, { source: ctx.self, data: { shield: amount } });
+function giveShield(
+  ctx: KitContext, target: UnitState, amount: number, turns: number,
+  id = SHIELD, name = 'The Power of Cuteness', modifiers: StatModifier[] = [],
+): void {
+  ctx.api.addBuff(target, { id, name, kind: 'buff', duration: turns, flags: ['shield'], modifiers }, { source: ctx.self, data: { shield: amount } });
+}
+
+/**
+ * Skill taunt: while the holder has 30% HP or more, +500% aggro (tauntPct 5). Enemies pick their
+ * target with weight Path aggro x (1 + tauntPct), so a Shielded Hunt ally (aggro 75) goes from
+ * 75 to 450. Read live, so dropping under 30% HP turns it off.
+ */
+function tauntModifier(threshold: number, aggro: number): StatModifier {
+  return { stat: 'tauntPct', value: (q) => (q.api.maxHp(q.holder) > 0 && q.holder.hp / q.api.maxHp(q.holder) >= threshold ? aggro : 0) };
+}
+
+/** Counter: Ice DMG of her ATK x Talent multiplier (E4: + 30% of her DEF), 10 Toughness, 10 Energy. */
+function counter(ctx: KitContext, attacker: UnitState): void {
+  if (!attacker.alive || !ctx.self.alive) return;
+  const flatDef = ctx.eidolon >= 4 ? 0.3 * ctx.api.total(ctx.self, 'def') : 0;
+  ctx.api.dealDamage({
+    source: ctx.self, target: attacker, label: 'March 7th Counter', slot: 'talent', tags: ['followUp', 'counter', 'talent'],
+    element: 'ice', scaling: 'atk', multiplier: ctx.param('talent', 'dmg'), flat: flatDef, toughness: 10,
+  });
+  ctx.api.gainEnergy(ctx.self, 10);
 }
 
 export const march7th: CharacterKit = {
@@ -47,12 +70,15 @@ export const march7th: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1001', 'https://honkai-star-rail.fandom.com/wiki/March_7th'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Not modelled until enemies deal damage: Shield absorbing DMG, the Skill\'s taunt, her Talent Counter, E4 and E6 healing.',
+      'Enemy hits drain the Shield first (engine). The Skill taunt is +500% aggro on the holder while at 30% HP or more (nanoka param 5).',
+      'Counter: after any Shielded ally (any Shield, not only hers) is attacked, she Counters the attacker. It is a Follow-Up ATK (game text), joins the action queue and plays right after the enemy\'s attack.',
     ],
     guesses: [
       'Freeze from her kit skips the enemy\'s turn with no Action Advance afterwards (only Break Freeze advances 50%).',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17): a Freeze either lands (turn skipped) or it does not.',
       'The frozen enemy takes the Ice Additional DMG at the start of its turn, right before the skipped action.',
+      'Counter limit (2, E4: 3) resets at the start of March 7th\'s own real turn. An AoE hitting two Shielded allies uses two Counters.',
+      'Counter gives 10 Energy (nanoka sp_base) and deals 10 Toughness to the attacker.',
       'Default policy: Skill (Shield) the ally with the lowest HP % when no ally has her Skill Shield, otherwise Basic ATK.',
     ],
   },
@@ -82,11 +108,14 @@ export const march7th: CharacterKit = {
         def: table([0.38, 0.40375, 0.4275, 0.45125, 0.475, 0.494, 0.513, 0.532, 0.551, 0.57, 0.589, 0.608, 0.627, 0.646, 0.665]),
         turns: flat(3),
         flat: table([190, 304, 389.5, 475, 532, 589, 631.75, 674.5, 717.25, 760, 802.75, 845.5, 888.25, 931, 973.75]),
+        threshold: flat(0.3),
+        aggro: flat(5),
       },
       run(a) {
         if (a.traces.a2) a.api.dispel(a.target, 'debuff', 1);
         const turns = a.param('skill', 'turns') + (a.traces.a4 ? 1 : 0);
-        giveShield(a, a.target, shieldAmount(a, a.param('skill', 'def'), a.param('skill', 'flat')), turns);
+        giveShield(a, a.target, shieldAmount(a, a.param('skill', 'def'), a.param('skill', 'flat')), turns, SHIELD, 'The Power of Cuteness',
+          [tauntModifier(a.param('skill', 'threshold'), a.param('skill', 'aggro'))]);
       },
     },
     ult: {
@@ -109,8 +138,9 @@ export const march7th: CharacterKit = {
     },
     talent: {
       name: 'Girl Power',
-      text: 'After a Shielded ally is attacked, March 7th Counters for Ice DMG equal to 100% of her ATK. Twice per turn. (Not simulated yet: enemies do not attack.)',
-      tags: ['counter'],
+      text: 'After a Shielded ally is attacked by an enemy, March 7th immediately Counters, dealing Ice DMG equal to 100% of her ATK. Twice per turn. Counter is a Follow-Up ATK.',
+      tags: ['counter', 'followUp'],
+      energy: 10,
       target: 'singleEnemy',
       toughness: { main: 10 },
       params: { dmg: skill(1.0), times: flat(2) },
@@ -162,6 +192,29 @@ export const march7th: CharacterKit = {
         source: self, target: unit, label: 'March 7th Freeze', tags: ['additional'], element: 'ice',
         scaling: 'atk', multiplier: f.data.dmg ?? 0,
       });
+    });
+
+    // Talent: Counter after a Shielded ally is attacked. Uses reset at the start of her own real turn.
+    // The hit that triggers the Counter can break the Shield, so "Shielded" is read when the enemy's
+    // turn starts (nothing gives Shields between that and the attack).
+    const hasShield = (u: UnitState) => u.buffs.some((b) => b.def.flags?.includes('shield'));
+    let shieldedAtEnemyTurn = new Set<string>();
+    const snapshot = ({ unit }: { unit: UnitState }) => {
+      if (unit.side !== self.side) shieldedAtEnemyTurn = new Set(api.allies(self).filter(hasShield).map((u) => u.id));
+    };
+    ctx.on('turnStart', snapshot);
+    ctx.on('extraTurnStart', snapshot);
+    ctx.on('turnStart', ({ unit }) => {
+      if (unit.id === self.id) self.data.countersUsed = 0;
+    });
+    ctx.on('attacked', ({ attacker, target }) => {
+      if (!self.alive || target.side !== self.side || attacker.side === self.side) return;
+      if (!hasShield(target) && !shieldedAtEnemyTurn.has(target.id)) return;
+      const used = Number(self.data.countersUsed ?? 0);
+      const limit = ctx.param('talent', 'times') + (ctx.eidolon >= 4 ? 1 : 0);
+      if (used >= limit) return;
+      self.data.countersUsed = used + 1;
+      api.queueFollowUp(self, { label: 'March 7th Counter', tags: ['followUp', 'counter'], run: () => counter(ctx, attacker) });
     });
 
     // E6: Skill Shield holders heal at the start of their turn.

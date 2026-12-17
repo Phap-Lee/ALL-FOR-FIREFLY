@@ -8,6 +8,7 @@ import { asta } from '../characters/asta';
 import { arlan } from '../characters/arlan';
 import { danHeng } from '../characters/danheng';
 import { herta } from '../characters/herta';
+import { natasha } from '../characters/natasha';
 import { hook } from '../characters/hook';
 import { march7th } from '../characters/march7th';
 import { pela } from '../characters/pela';
@@ -234,5 +235,94 @@ describe("lee's rulings (2026-12-17)", () => {
     expect(run(true)).toBe(1);
     expect(run(false)).toBeGreaterThan(0.2);
     expect(run(false)).toBeLessThan(0.46);
+  });
+});
+
+describe('enemy attacks: shields, Counter and "when attacked" (after PR 8)', () => {
+  it('March 7th: Counters after a Shielded ally is attacked, twice per her turn (E4: 3)', async () => {
+    const { MockBattle } = await import('./mockBattle');
+    for (const [eidolon, limit] of [[0, 2], [4, 3]] as const) {
+      const m = new MockBattle();
+      const { unit: march, ctx } = m.addCharacter(march7th, { eidolon });
+      const { unit: ally } = m.addCharacter(herta);
+      const enemy = m.addEnemy('e1', 1e6);
+      m.use(march7th, ctx, 'skill', ally);
+      expect(ally.buffs.some((b) => b.def.flags?.includes('shield'))).toBe(true);
+
+      m.fakeAttacked(enemy, march); // March has no Shield: no Counter
+      for (let i = 0; i < 4; i++) m.fakeAttacked(enemy, ally);
+      const counters = () => m.hits.filter((h) => h.request.label === 'March 7th Counter');
+      expect(counters()).toHaveLength(limit);
+      expect(counters()[0]!.request.tags).toEqual(expect.arrayContaining(['followUp', 'counter']));
+      expect(counters()[0]!.request.target).toBe(enemy);
+
+      m.emit('turnStart', { unit: march }); // her own turn resets the count
+      m.fakeAttacked(enemy, ally);
+      expect(counters()).toHaveLength(limit + 1);
+    }
+  });
+
+  it('March 7th: her Skill Shield taunts (+500% aggro) only while the holder has 30% HP or more', async () => {
+    const { MockBattle } = await import('./mockBattle');
+    const m = new MockBattle();
+    const { ctx } = m.addCharacter(march7th);
+    const { unit: ally } = m.addCharacter(herta);
+    m.use(march7th, ctx, 'skill', ally);
+    expect(m.getStat(ally, 'tauntPct')).toBeCloseTo(5);
+    ally.hp = 0.2 * m.maxHp(ally);
+    expect(m.getStat(ally, 'tauntPct')).toBeCloseTo(0);
+  });
+
+  it('March 7th in a real fight: the Shield soaks hits and Counters land on the attacker', () => {
+    const { b } = fight([march7th], [{ def: bigDummy({ baseStats: { hp: 1e9, atk: 800, spd: 120 } }) }], 400);
+    const counters = b.log.filter((l) => l.type === 'damage' && l.label === 'March 7th Counter');
+    expect(counters.length).toBeGreaterThan(0);
+  });
+
+  it('Natasha: heals get Outgoing Healing once (engine), plus her +50% Talent on allies at 30% HP or lower', async () => {
+    const { MockBattle } = await import('./mockBattle');
+    const m = new MockBattle();
+    const { unit: nat, ctx } = m.addCharacter(natasha); // A4 trace: +10% Outgoing Healing
+    const { unit: ally } = m.addCharacter(herta);
+    const boost = m.getStat(nat, 'healBoost');
+    expect(boost).toBeCloseTo(0.1);
+    const base = ctx.param('skill', 'pct') * m.maxHp(nat) + ctx.param('skill', 'flat');
+
+    ally.hp = 0.5 * m.maxHp(ally);
+    m.use(natasha, ctx, 'skill', ally);
+    expect(m.called('heal')[0]![2]).toBeCloseTo(base * (1 + boost));
+
+    ally.hp = 0.2 * m.maxHp(ally);
+    m.use(natasha, ctx, 'skill', ally);
+    expect(m.called('heal')[1]![2]).toBeCloseTo(base * (1 + boost + 0.5));
+  });
+
+  it('Natasha: E4 gives 5 Energy when attacked; E1 heals her once per battle at 30% HP or lower', async () => {
+    const { MockBattle } = await import('./mockBattle');
+    const m = new MockBattle();
+    const { unit: nat } = m.addCharacter(natasha, { eidolon: 4 });
+    const enemy = m.addEnemy('e1');
+    m.fakeAttacked(enemy, nat);
+    expect(nat.energy).toBe(5);
+    nat.hp = 0.25 * m.maxHp(nat);
+    m.fakeAttacked(enemy, nat);
+    m.fakeAttacked(enemy, nat);
+    expect(m.called('heal').filter((c) => c[1] === nat.id)).toHaveLength(1);
+  });
+
+  it('Sampo A6: enemies with Wind Shear deal 15% less DMG to him; Dan Heng A2 cuts aggro at 50% HP', async () => {
+    const { MockBattle } = await import('./mockBattle');
+    const m = new MockBattle();
+    const { unit: s } = m.addCharacter(sampo);
+    const { unit: dh } = m.addCharacter(danHeng);
+    const enemy = m.addEnemy('e1');
+    const hit = { attacker: enemy, target: s, tags: [], element: 'physical' as const };
+    expect(m.getStat(s, 'dmgReduction', hit)).toBeCloseTo(0);
+    enemy.buffs.push({ def: { id: 'sampo.windShear', name: 'Wind Shear', kind: 'debuff', flags: ['dot', 'windShear'] }, sourceId: s.id, holderId: enemy.id, stacks: 1, remaining: 3, data: {} });
+    expect(m.getStat(s, 'dmgReduction', hit)).toBeCloseTo(0.15);
+
+    expect(m.getStat(dh, 'tauntPct')).toBeCloseTo(0);
+    dh.hp = 0.4 * m.maxHp(dh);
+    expect(m.getStat(dh, 'tauntPct')).toBeCloseTo(-0.5);
   });
 });

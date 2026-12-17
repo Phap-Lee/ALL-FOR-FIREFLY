@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { CharacterKit, DamageResult, KitContext, UnitState } from '../../core/types';
-import { applyDebuff, autoTargetEnemy, hpPct, isSlowed, rolls } from '../runtime';
+import { applyDebuff, autoTargetEnemy, hpPct, isSlowed, lowHpAggroCut, rolls } from '../runtime';
 
 const TALENT = 'danheng.superiorityOfReach';
 
@@ -127,6 +127,8 @@ export const danHeng: CharacterKit = {
   setup(ctx) {
     const { api, self } = ctx;
     self.data.talentCooldown = 0;
+    // A2: at 50% HP or lower, 50% less aggro (nanoka params 0.5, 0.5).
+    if (ctx.traces.a2) lowHpAggroCut(ctx, 'danheng.a2', 0.5, 0.5);
 
     if (ctx.eidolon >= 1) {
       api.addAura(self, 'danheng.e1', (u) => u.id === self.id, [

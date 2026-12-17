@@ -42,7 +42,7 @@ export const sampo: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1108', 'https://honkai-star-rail.fandom.com/wiki/Sampo'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'A6 (enemies with Wind Shear deal 15% less DMG to Sampo) is not modelled: enemy attacks do not deal damage yet.',
+      'A6: Sampo takes 15% less DMG from enemies that carry Wind Shear (a dmgReduction on Sampo that checks the attacker, from any source of Wind Shear).',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17): each hit rolls for 1 stack of Wind Shear. Skill bounce targets are random (seeded).',
     ],
     guesses: [
@@ -162,6 +162,13 @@ export const sampo: CharacterKit = {
 
   setup(ctx) {
     const { api, self } = ctx;
+
+    // A6: read when an enemy hits him. Any Wind Shear counts (the game text does not say "his").
+    if (ctx.traces.a6) {
+      api.addAura(self, 'sampo.a6', (u) => u.id === self.id, [
+        { stat: 'dmgReduction', value: 0.15, when: { custom: (q) => !!q.hit?.attacker.buffs.some((b) => b.def.flags?.includes('windShear')) } },
+      ]);
+    }
 
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;

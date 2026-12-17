@@ -253,3 +253,11 @@ export function hpPct(ctx: KitContext, u: UnitState): number {
   const max = ctx.api.maxHp(u);
   return max > 0 ? u.hp / max : 0;
 }
+
+/**
+ * "At X% HP or lower, enemies are less likely to attack this unit" (Dan Heng / Sushang A2):
+ * tauntPct -cut while the unit's HP % is at or under the threshold, read live on every target pick.
+ */
+export function lowHpAggroCut(ctx: KitContext, id: string, threshold: number, cut: number): void {
+  ctx.api.addAura(ctx.self, id, (u) => u.id === ctx.self.id, [{ stat: 'tauntPct', value: () => (hpPct(ctx, ctx.self) <= threshold ? -cut : 0) }]);
+}

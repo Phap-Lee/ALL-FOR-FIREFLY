@@ -22,7 +22,7 @@ export const arlan: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1008', 'https://honkai-star-rail.fandom.com/wiki/Arlan'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Enemy attacks do not deal damage yet, so his HP only drops from his own Skill and he soon sits at 1 HP (max Talent bonus). A4, A6 and E4 are defensive and are not modelled.',
+      'Enemy hits take HP but never below 1, and his Skill cannot go below 1 either, so he soon sits at 1 HP (max Talent bonus). A6 is modelled (nullify all DMG until attacked, if he starts at 50% HP or lower: rare, fights start at full HP). A4 (DoT resist) has nothing to resist yet. E4 never triggers: allies are never knocked down.',
     ],
     guesses: [
       'The Skill pays its HP before the hit, so the hit already gets the bigger Talent bonus.',
@@ -118,6 +118,15 @@ export const arlan: CharacterKit = {
     api.addAura(self, 'arlan.painAndAnger', (u) => u.id === self.id, [
       { stat: 'dmgBoost', value: () => Math.max(0, 1 - hpPct(ctx, self)) * ctx.param('talent', 'dmg') },
     ]);
+
+    // A6: entering battle at 50% HP or lower, nullify all DMG (except DoTs) until he is attacked.
+    ctx.on('battleStart', () => {
+      if (!ctx.traces.a6 || hpPct(ctx, self) > 0.5) return;
+      api.addBuff(self, { id: 'arlan.a6', name: 'Repel', kind: 'buff', modifiers: [{ stat: 'dmgReduction', value: 1 }] }, { source: self });
+    });
+    ctx.on('attacked', ({ target }) => {
+      if (target.id === self.id && api.getBuff(self, 'arlan.a6')) api.removeBuff(self, 'arlan.a6');
+    });
 
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;

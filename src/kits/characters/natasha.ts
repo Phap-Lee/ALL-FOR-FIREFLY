@@ -3,7 +3,7 @@
  *
  * Shows: heals computed from Max HP with Outgoing Healing bonuses, a heal-over-time buff that
  * heals at the start of the holder's turns, and an eidolon that adds HP-scaling damage (E6).
- * Enemy attacks do not deal damage yet, so her heals mostly matter for Arlan or later content.
+ * Enemy attacks take HP (never below 1), so her heals refill the team between hits.
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
@@ -12,11 +12,18 @@ import { autoTargetEnemy, hpPct, randomEnemy, applyDebuff } from '../runtime';
 const HOT = 'natasha.hot';
 const E2_HOT = 'natasha.e2';
 
-/** (pct x Natasha's Max HP + flat) x (1 + Outgoing Healing), +50% Talent bonus on targets at 30% HP or lower. */
+/**
+ * Amount to pass to api.heal: pct x Natasha's Max HP + flat. The engine multiplies every heal by
+ * (1 + the healer's Outgoing Healing). Her Talent adds +50% Outgoing Healing on targets at 30% HP
+ * or lower, which stacks additively with the rest, so the heal here is scaled by
+ * (1 + boost + 50%) / (1 + boost): after the engine's multiplier that gives (1 + boost + 50%).
+ */
 function healAmount(ctx: KitContext, target: UnitState, pct: number, flatAmount: number): number {
+  const base = pct * ctx.api.maxHp(ctx.self) + flatAmount;
   const talent = hpPct(ctx, target) <= ctx.param('talent', 'threshold') ? ctx.param('talent', 'heal') : 0;
-  const boost = ctx.api.getStat(ctx.self, 'healBoost') + talent;
-  return (pct * ctx.api.maxHp(ctx.self) + flatAmount) * (1 + boost);
+  if (talent === 0) return base;
+  const boost = ctx.api.getStat(ctx.self, 'healBoost');
+  return (base * (1 + boost + talent)) / Math.max(1e-9, 1 + boost);
 }
 
 function lowestHpAlly(ctx: KitContext): UnitState {
@@ -36,11 +43,13 @@ export const natasha: CharacterKit = {
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
-      'Not modelled until enemies deal damage: E1 and E4 (after being attacked), the Technique\'s Weaken effect on enemy damage (the debuff is applied so debuff-counting kits see it).',
+      'E1 and E4 react to enemy attacks (the attacked event). The Technique\'s Weaken lowers the enemy\'s DMG by 30% (a dmgBoost -30% on the debuff).',
     ],
     guesses: [
       'Default policy: Skill the lowest-HP ally when someone is below 60% HP and has no heal-over-time, otherwise Basic ATK; Ultimate whenever ready.',
       'Heal-over-time heals at the start of the holder\'s real turns (extra turns are not turns).',
+      'Weaken is modelled as -30% DMG Boost on the enemy (added to its other DMG Boosts), not as its own multiplier.',
+      'E1 heal gets her Outgoing Healing and her Talent bonus (she is at 30% HP or lower when it fires).',
     ],
   },
   baseStats: { hp: 1164.24, atk: 476.28, def: 507.15, spd: 98 },
@@ -145,7 +154,22 @@ export const natasha: CharacterKit = {
       const t = randomEnemy(ctx);
       if (t) api.dealDamage({ source: self, target: t, label: 'Natasha Hypnosis Research', tags: ['technique'], element: 'physical', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });
       for (const e of api.enemies(self)) {
-        applyDebuff(ctx, e, { id: 'natasha.weaken', name: 'Weaken', kind: 'debuff', duration: ctx.param('technique', 'turns'), flags: ['weaken'] }, ctx.param('technique', 'chance'));
+        applyDebuff(
+          ctx, e,
+          { id: 'natasha.weaken', name: 'Weaken', kind: 'debuff', duration: ctx.param('technique', 'turns'), flags: ['weaken'], modifiers: [{ stat: 'dmgBoost', value: -ctx.param('technique', 'weaken') }] },
+          ctx.param('technique', 'chance'),
+        );
+      }
+    });
+
+    // E1: once per battle, after being attacked at 30% HP or lower, heal herself 15% Max HP + 400.
+    // E4: 5 extra Energy every time she is attacked.
+    ctx.on('attacked', ({ target }) => {
+      if (target.id !== self.id || !self.alive) return;
+      if (ctx.eidolon >= 4) api.gainEnergy(self, 5);
+      if (ctx.eidolon >= 1 && !self.data.e1Used && hpPct(ctx, self) <= 0.3) {
+        self.data.e1Used = true;
+        api.heal(self, self, healAmount(ctx, self, 0.15, 400), 'Natasha E1');
       }
     });
 

@@ -226,12 +226,22 @@ characters are added, so these light cones and relics see them. Shields are buff
   `{ tags: ['superBreak'], toughness: result.toughnessDealt, multiplier }`.
   A `'break'`-tagged request deals `multiplier` x one full Break DMG.
 
-## 8a. Things kits cannot model yet
+## 8a. Shields, taunt, Counters and "when attacked"
 
-Enemies do not deal damage to allies yet. Shields (stored as a buff flagged `'shield'` with the
-amount in `data.shield`), Counters ("after a Shielded ally is attacked"), taunt changes, and
-"when attacked" effects are written down in the kit text and `meta.notes` but do nothing in the
-numbers. Heals work (Arlan's missing HP uses them) but nothing else hurts allies.
+Enemies hit allies (HP never drops below 1), so defensive kit text now does something:
+
+- **Shield**: a buff flagged `'shield'` with the amount in `data.shield`. The engine drains the
+  biggest Shield first and removes it at 0 (March 7th's Skill).
+- **Taunt / aggro**: enemies pick a target with weight Path aggro x (1 + `tauntPct`). March 7th's
+  Skill puts a live `tauntPct` +5 (+500%) on the Shielded ally while their HP is 30% or more;
+  `lowHpAggroCut` in `runtime.ts` gives -50% at 50% HP or lower (Dan Heng, Sushang A2).
+- **"After being attacked"**: listen to the `attacked` event `{ attacker, target, damage, hpLost }`
+  (Natasha E1/E4, Arlan A6). It fires after the hit, so a Shield the hit broke is already gone:
+  March 7th reads "Shielded" when the enemy's turn starts instead.
+- **Counter**: a Follow-Up ATK. Queue it from `attacked` with `api.queueFollowUp`, tags
+  `['followUp', 'counter']`; it plays right after the enemy's attack ends.
+- **Heals**: `api.heal` adds the healer's Outgoing Healing itself. Only pass extra bonuses that
+  depend on the target (Natasha's Talent) by scaling the amount.
 
 ## 9. Rules of thumb
 

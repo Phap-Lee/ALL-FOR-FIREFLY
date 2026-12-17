@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { rolls } from '../runtime';
+import { lowHpAggroCut, rolls } from '../runtime';
 
 const ULT_BUFF = 'sushang.dawnHerald';
 const RIPOSTE = 'sushang.riposte';
@@ -186,6 +186,8 @@ export const sushang: CharacterKit = {
 
   setup(ctx) {
     const { api, self } = ctx;
+    // A2: at 50% HP or lower, 50% less aggro (nanoka params 0.5, 0.5).
+    if (ctx.traces.a2) lowHpAggroCut(ctx, 'sushang.a2', 0.5, 0.5);
     if (ctx.eidolon >= 4) api.addAura(self, 'sushang.e4', (u) => u.id === self.id, [{ stat: 'breakEffect', value: 0.4 }]);
 
     ctx.on('battleStart', () => {
