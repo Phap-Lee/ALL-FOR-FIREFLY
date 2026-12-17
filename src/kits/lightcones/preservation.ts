@@ -266,6 +266,54 @@ export const textureOfMemories: LightConeDef = {
   },
 };
 
+// ───────────── Version 1.3 ─────────────
+
+export const sheAlreadyShutHerEyes: LightConeDef = {
+  id: 'she-already-shut-her-eyes',
+  name: 'She Already Shut Her Eyes',
+  rarity: 5,
+  path: 'preservation',
+  meta: lcMeta(23011, '1.3', [
+    '"The wearer\'s HP is reduced" = any HP loss (the hpReduced event): enemy hits, DMG distributed to the wearer (Fu Xuan) and paying HP. A hit fully absorbed by a Shield does not count.',
+    'The DMG bonus is a buff on each ally that lasts 2 of THAT ally\'s turns, refreshed by every new HP loss.',
+    'The wave-start heal uses the wearer\'s Outgoing Healing. Only wave 1 exists in the simulator and everyone starts at full HP, so it does nothing yet.',
+  ]),
+  baseStats: { hp: 1270.08, atk: 423.36, def: 529.2 },
+  passive: {
+    name: 'Visioscape',
+    text:
+      "Increases the wearer's Max HP by 24% and Energy Regeneration Rate by 12%. When the wearer's HP is reduced, all allies' DMG dealt increases by 9% for 2 turns. " +
+      'At the start of every wave, restores HP to all allies by 80% of their lost HP.',
+    params: {
+      hp: [0.24, 0.28, 0.32, 0.36, 0.4],
+      dmg: [0.09, 0.105, 0.12, 0.135, 0.15],
+      heal: [0.8, 0.85, 0.9, 0.95, 1],
+      err: [0.12, 0.14, 0.16, 0.18, 0.2],
+      turns: [2, 2, 2, 2, 2],
+    },
+    stats: (lc) => [
+      { stat: 'hpPct', value: lc('hp') },
+      { stat: 'energyRegen', value: lc('err') },
+    ],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('hpReduced', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        for (const u of api.allies(self)) {
+          if (u.kind !== 'character') continue;
+          api.addBuff(u, { id: 'lc.sheAlreadyShutHerEyes', name: 'Visioscape', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] }, { source: self });
+        }
+      });
+      ctx.on('waveStart', () => {
+        for (const u of api.allies(self)) {
+          const lost = api.maxHp(u) - u.hp;
+          if (u.kind === 'character' && lost > 0) api.heal(self, u, ctx.lc('heal') * lost, 'She Already Shut Her Eyes');
+        }
+      });
+    },
+  },
+};
+
 export const PRESERVATION_LIGHT_CONES: LightConeDef[] = [
   amber,
   defense,
@@ -277,4 +325,5 @@ export const PRESERVATION_LIGHT_CONES: LightConeDef[] = [
   thisIsMe,
   momentOfVictory,
   textureOfMemories,
+  sheAlreadyShutHerEyes,
 ];

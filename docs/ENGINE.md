@@ -258,6 +258,16 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
 - `BuffDef.countsApplyTurn`: the turn-end countdown is not skipped for a buff applied during the
   holder's own turn.
 
+## 5h. Damage distribution and HP loss (1.3 batch)
+
+- `enemyHitAlly` first computes the raw hit (ATK x multiplier x (1 + enemy DMG Boost)). If the
+  target has a buff with `distribute` from another living unit, that fraction goes to the buff's
+  source; each part then goes through `takeEnemyDamage` (DEF, RES, Vulnerability, DMG reduction,
+  shields, HP floor of 1) for its own receiver. The receiver of the shared part gets no Energy and
+  no `attacked`; the turn's `damageTaken` record lists both.
+- New event `hpReduced { unit, amount, cause, by, wouldKill }` from enemy hits, distributed damage
+  and `consumeHp`. Only fires when HP really went down.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:
