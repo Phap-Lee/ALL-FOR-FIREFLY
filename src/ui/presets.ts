@@ -14,6 +14,7 @@
  * React state and writes it to localStorage under PRESET_STORAGE_KEY.
  */
 import { upgradeSlot, type MainSlot, type SlotConfig, type SubstatKey } from "./gear";
+import { defaultEidolon, defaultSuperimposition } from "./rarityDefaults";
 
 export const PRESET_STORAGE_KEY = "hsr-sim.presets.v1";
 
@@ -82,13 +83,22 @@ export function defaultPresetFor(store: PresetStore, characterId: string): Build
 /**
  * What happens when you pick a character in a slot.
  * - It has a default preset: the slot gets that build.
- * - No preset yet: the slot keeps the gear it had (same as before presets existed).
+ * - No preset yet: the slot keeps the gear it had (same as before presets existed),
+ *   except the Eidolon, which starts at the rarity default when `rarity` is given
+ *   (4★ = E6, 5★ = E0, see rarityDefaults.ts).
  */
-export function switchCharacter(slot: SlotConfig, characterId: string | null, store: PresetStore): SlotConfig {
+export function switchCharacter(slot: SlotConfig, characterId: string | null, store: PresetStore, rarity?: number): SlotConfig {
   const base: SlotConfig = { ...slot, characterId, presetId: undefined };
   if (!characterId) return base;
   const preset = defaultPresetFor(store, characterId);
-  return preset ? applyPreset(base, preset) : base;
+  if (preset) return applyPreset(base, preset);
+  return rarity === undefined ? base : { ...base, eidolon: defaultEidolon(rarity) };
+}
+
+/** Picking a light cone: it starts at the rarity default (3★/4★ = S5, 5★ = S1). */
+export function switchLightCone(slot: SlotConfig, lightConeId: string | null, rarity?: number): SlotConfig {
+  const next: SlotConfig = { ...slot, lightConeId };
+  return lightConeId && rarity !== undefined ? { ...next, superimposition: defaultSuperimposition(rarity) } : next;
 }
 
 /** True when the slot's gear is exactly what the preset holds (used for the "changed" hint). */
