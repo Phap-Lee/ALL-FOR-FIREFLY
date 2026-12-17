@@ -13,22 +13,75 @@ import { CHARACTERS, ENEMIES, LIGHT_CONES, PLANAR_SETS, RELIC_SETS } from "../ki
 import type { Catalog, SimResult } from "./contract";
 import type { FinalStats, SlotConfig } from "./gear";
 import { realCatalog, realStats, toBuild } from "./realData";
+import type { TargetPriority } from "../core/types";
+
+/** One position in the enemy line (the game allows up to 5). */
+export interface EnemySlotConfig {
+  /** Enemy definition from src/kits/enemies (e.g. "training-dummy", "fodder-mob"). */
+  enemyId: string;
+  /** Comes back (fresh, full HP and Toughness) every time it dies, in the same position. */
+  respawn: boolean;
+  /** Max HP override. Leave out to use the HP written in the enemy definition. */
+  hp?: number;
+}
 
 export interface FightSettings {
   cycles: number;
-  /** Enemy definition from src/kits/enemies. */
-  enemyId: string;
-  enemyCount: number;
+  /** The enemy line from left to right, 1 to MAX_ENEMIES entries. */
+  enemies: EnemySlotConfig[];
   /** 'expected' averages crits (stable numbers); 'rolled' rolls them with a seed. */
   critMode: "expected" | "rolled";
+  /**
+   * Who single-target attacks go for: lowest HP % (default), least HP left (kills fodder
+   * first, for on-kill testing) or the biggest enemy (Boss/Elite first).
+   */
+  targeting: TargetPriority;
 }
+
+export const MAX_ENEMIES = 5;
 
 export const DEFAULT_SETTINGS: FightSettings = {
   cycles: 5,
-  enemyId: "training-dummy",
-  enemyCount: 1,
+  enemies: [{ enemyId: "training-dummy", respawn: false }],
   critMode: "expected",
+  targeting: "lowestHpPct",
 };
+
+/** What a newly added enemy slot starts as: a respawning fodder mob, for on-kill testing. */
+export function newEnemySlot(): EnemySlotConfig {
+  return { enemyId: "fodder-mob", respawn: true };
+}
+
+/**
+ * Makes settings loaded from localStorage safe to use. Saves from before the enemy-line
+ * editor had `enemyId` + `enemyCount` (N copies of one enemy); those become N slots.
+ */
+export function normalizeSettings(saved: unknown): FightSettings {
+  const s = (saved ?? {}) as Partial<FightSettings> & { enemyId?: string; enemyCount?: number };
+  let enemies = Array.isArray(s.enemies) ? s.enemies.filter((e) => e && typeof e.enemyId === "string") : [];
+  if (enemies.length === 0 && typeof s.enemyId === "string") {
+    const n = Math.max(1, Math.min(MAX_ENEMIES, s.enemyCount ?? 1));
+    enemies = Array.from({ length: n }, () => ({ enemyId: s.enemyId!, respawn: false }));
+  }
+  if (enemies.length === 0) enemies = DEFAULT_SETTINGS.enemies;
+  return {
+    cycles: typeof s.cycles === "number" ? s.cycles : DEFAULT_SETTINGS.cycles,
+    critMode: s.critMode === "rolled" ? "rolled" : "expected",
+    targeting: s.targeting === "lowestHp" || s.targeting === "highestRank" ? s.targeting : "lowestHpPct",
+    enemies: enemies.slice(0, MAX_ENEMIES).map((e) => ({ enemyId: e.enemyId, respawn: !!e.respawn, hp: e.hp })),
+  };
+}
+
+/** The enemy line as engine input. Each slot gets its own id ("fodder-mob-2" = slot 2). */
+export function toEnemyInputs(slots: EnemySlotConfig[]): EnemyInput[] {
+  const fallback = Object.values(ENEMIES)[0];
+  return slots.flatMap((slot, i) => {
+    const base = ENEMIES[slot.enemyId] ?? fallback;
+    if (!base) return [];
+    const def = slot.hp && slot.hp > 0 ? { ...base, baseStats: { ...base.baseStats, hp: slot.hp } } : base;
+    return [{ def, id: `${base.id}-${i + 1}`, respawn: slot.respawn }];
+  });
+}
 
 export function getCatalog(): Catalog {
   return realCatalog();
@@ -61,14 +114,11 @@ export function runFight(slots: SlotConfig[], settings: FightSettings): FightRun
     slotIndices.push(i);
   });
 
-  const def = ENEMIES[settings.enemyId] ?? Object.values(ENEMIES)[0];
-  const enemies: EnemyInput[] = def
-    ? Array.from({ length: settings.enemyCount }, (_, i) => ({ def, id: `${def.id}-${i + 1}` }))
-    : [];
+  const enemies = toEnemyInputs(settings.enemies);
 
   if (team.length === 0) return { result: { maxAv: 0, units: [], events: [] }, slotOf: {} };
 
-  const result = simulate({ team, enemies, cycles: settings.cycles, critMode: settings.critMode, seed: 1 });
+  const result = simulate({ team, enemies, cycles: settings.cycles, critMode: settings.critMode, targeting: settings.targeting, seed: 1 });
 
   // The engine names each character's unit after its kit id ("seele", or "seele-2" for a
   // second copy) and adds them in the order we passed. Match them up in that order.

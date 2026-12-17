@@ -4,23 +4,35 @@
 
 import { cycleEndAv } from '../core/constants';
 import { Battle } from './battle';
-import type { SimInput, SimResult } from './sim-types';
+import type { SimInput, SimResult, SimUnitInfo } from './sim-types';
 
 export { Battle } from './battle';
-export type { BattleOptions, EnemyInput, TeamMemberInput } from './battle';
+export type { BattleOptions, EnemyInput, EnemySpawnInfo, TeamMemberInput } from './battle';
 export type { SimAction, SimEvent, SimInput, SimResult, SimUnitInfo } from './sim-types';
 export { Timeline } from './timeline';
 
 export function simulate(input: SimInput): SimResult {
   const maxAv = cycleEndAv(Math.max(1, input.cycles) - 1);
-  const battle = new Battle({ maxAv, critMode: input.critMode, seed: input.seed });
+  const battle = new Battle({ maxAv, critMode: input.critMode, seed: input.seed, targeting: input.targeting });
   for (const m of input.team) battle.addCharacter(m);
   for (const e of input.enemies) battle.addEnemy(e);
   battle.start(input.team);
   battle.run();
   return {
     maxAv,
-    units: battle.units.map((u) => ({ id: u.id, name: u.name, kind: u.side })),
+    units: battle.units.map((u) => {
+      const info: SimUnitInfo = { id: u.id, name: u.name, kind: u.side };
+      const spawn = battle.spawnInfo(u);
+      if (spawn) {
+        info.line = spawn.line;
+        info.generation = spawn.generation;
+        info.rank = battle.enemyRank(u);
+        info.spawnedAt = spawn.spawnedAt;
+        if (spawn.defeatedAt !== undefined) info.defeatedAt = spawn.defeatedAt;
+        if (spawn.killerId !== undefined) info.killerId = spawn.killerId;
+      }
+      return info;
+    }),
     events: battle.events,
   };
 }

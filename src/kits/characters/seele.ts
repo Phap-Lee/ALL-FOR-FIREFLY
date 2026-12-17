@@ -8,7 +8,7 @@
  */
 import { basic, skill, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { createAbilityContext, lowestHpEnemy, oncePerTurn } from '../runtime';
+import { autoTargetEnemy, createAbilityContext, oncePerTurn } from '../runtime';
 
 /**
  * Seele's own attacks also trigger her automatic Skill (confirmed by lee, 2026-12-16).
@@ -230,7 +230,7 @@ export const seele: CharacterKit = {
         label: 'Seele Auto-Skill',
         tags: ['skill'],
         run: () => {
-          const target = lowTarget?.alive ? lowTarget : lowestHpEnemy(ctx);
+          const target = lowTarget?.alive ? lowTarget : autoTargetEnemy(ctx);
           if (!target) return;
           const a = createAbilityContext(ctx, seele, 'skill', target);
           // Same effect as the Skill, without SP or Energy (the engine skips both for queued actions).

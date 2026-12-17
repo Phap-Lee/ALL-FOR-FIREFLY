@@ -8,13 +8,13 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { lowestHpEnemy, oncePerTurn } from '../runtime';
+import { autoTargetEnemy, oncePerTurn } from '../runtime';
 
 const FA = 'flyingAureus';
 
 /** Talent follow-up: 110% ATK Wind, then +60% DMG for 2 turns. */
 function talentFollowUp(ctx: KitContext, target: UnitState): void {
-  const t = target.alive ? target : lowestHpEnemy(ctx);
+  const t = target.alive ? target : autoTargetEnemy(ctx);
   if (!t) return;
   ctx.api.addBuff(
     ctx.self,
@@ -125,7 +125,7 @@ export const feixiao: CharacterKit = {
         // extra x(1 + 10% x stacks) on the damage.
         const e1 = (stacks: number) => (a.eidolon >= 1 ? 1 + 0.1 * Math.min(5, stacks) : 1);
         for (let i = 0; i < 6; i++) {
-          const t = a.target.alive ? a.target : lowestHpEnemy(a);
+          const t = a.target.alive ? a.target : autoTargetEnemy(a);
           if (!t) return;
           a.hit(t, (a.param('ult', 'hit') + a.param('ult', 'bonus')) * e1(i), {
             label: t.broken ? 'Feixiao Boltsunder Blitz' : 'Feixiao Waraxe Skyward',
@@ -135,7 +135,7 @@ export const feixiao: CharacterKit = {
             extraModifiers: t.broken ? [] : [{ stat: 'breakEfficiency', value: 1 }],
           });
         }
-        const t = a.target.alive ? a.target : lowestHpEnemy(a);
+        const t = a.target.alive ? a.target : autoTargetEnemy(a);
         if (t) a.hit(t, a.param('ult', 'final') * e1(6), { tags: [...tags], toughness: 0, ignoreWeakness: true });
       },
     },
@@ -252,7 +252,7 @@ export const feixiao: CharacterKit = {
 
   policy: {
     chooseAction(ctx) {
-      const target = lowestHpEnemy(ctx);
+      const target = autoTargetEnemy(ctx);
       return ctx.api.sp > 0 ? { slot: 'skill', target } : { slot: 'basic', target };
     },
     wantsUlt: () => true,

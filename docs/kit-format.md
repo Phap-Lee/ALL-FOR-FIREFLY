@@ -45,7 +45,8 @@ From `BattleEvents` in `types.ts`: `battleStart`, `waveStart`, `turnStart`,
 `turnEnd`, `beforeAction`, `afterAction`, `beforeAttack`, `afterAttack`,
 `beforeHit` (you may push extra modifiers onto `req.extraModifiers`),
 `afterHit`, `unitDefeated`, `weaknessBreak`, `buffApplied`, `buffRemoved`,
-`actionAdvanced`, `actionDelayed`, `energyChanged`, `spChanged`, `ultUsed`.
+`actionAdvanced`, `actionDelayed`, `energyChanged`, `spChanged`, `ultUsed`,
+`unitSpawned` (a respawned enemy joined; `replaces` is the one it took the place of).
 
 Most kits only need four: `battleStart` (opening buffs), `afterAttack`
 ("after an ally attacks..."), `unitDefeated` ("after defeating an enemy...")
@@ -58,7 +59,10 @@ and `turnStart` (reset "once per turn" flags; `oncePerTurn()` does this for you)
 `advanceAction(unit, 0.3)` (fractions: 1 = act now), `delayAction`,
 `gainEnergy`, `gainResource`, `gainSP`, `queueFollowUp` (a follow-up attack that
 resolves after the current action), `queueExtraTurn`, `getStat`, `total`,
-`allies`, `enemies`, `adjacent`, `rng`.
+`allies`, `enemies`, `adjacent`, `autoTarget` (who auto-battle would hit with a
+single-target attack, following the fight's "Single-target focus"), `rng`.
+When a kit has to pick a target itself, use `autoTargetEnemy(ctx)` from `runtime.ts`
+rather than hard-coding "lowest HP".
 
 ## 4. Stats and buffs
 
@@ -134,6 +138,8 @@ the live and beta versions in the same team view and compare.
 - **Enemy**: level, HP, ATK, SPD, Toughness, weaknesses, RES (missing = 20%,
   weakness = 0%). DEF defaults to 200 + 10 x level. `trainingDummy` never acts,
   so damage per AV is pure team output; `fodderMob` dies fast, for kill triggers.
+  `rank` (`normal` = fodder, `elite`, `boss`) drives Blast targeting, Wind Shear stacks and the
+  "Biggest enemy" focus. Anything added to `ENEMIES` shows up in the UI's enemy-line dropdowns.
 
 ## 8. Engine behaviour kits can rely on
 

@@ -46,6 +46,20 @@ export interface UnitSummary {
   damageByCycle: number[];
   /** Step series for the cumulative chart: [av, damage so far]. */
   cumulative: [number, number][];
+  /** Enemies this unit landed the killing blow on. */
+  kills: number;
+}
+
+/** One position in the enemy line, counting every copy that stood there (respawns). */
+export interface EnemyLineSummary {
+  line: number;
+  name: string;
+  rank?: "normal" | "elite" | "boss";
+  /** How many copies appeared there: 1 + respawns. */
+  appeared: number;
+  defeated: number;
+  /** Kills by unit id. */
+  killsBy: Record<string, number>;
 }
 
 export interface FightSummary {
@@ -58,6 +72,10 @@ export interface FightSummary {
   teamByCycle: number[];
   /** Ally events in time order, for the timeline table. */
   timeline: SimEvent[];
+  /** Enemy line, left to right. */
+  enemies: EnemyLineSummary[];
+  /** Total enemies defeated. */
+  kills: number;
 }
 
 /** Kinds that are "a unit taking a turn" for the action counter. */
@@ -85,8 +103,27 @@ export function summarize(result: SimResult): FightSummary {
       countByKind: {},
       damageByCycle: new Array(cycles).fill(0),
       cumulative: [[0, 0]],
+      kills: 0,
     });
   }
+
+  const lines = new Map<number, EnemyLineSummary>();
+  result.units.forEach((u, i) => {
+    if (u.kind !== "enemy") return;
+    const line = u.line ?? i;
+    const s = lines.get(line) ?? { line, name: u.name, rank: u.rank, appeared: 0, defeated: 0, killsBy: {} };
+    s.appeared += 1;
+    if (u.defeatedAt !== undefined && u.defeatedAt <= maxAv) {
+      s.defeated += 1;
+      if (u.killerId) {
+        s.killsBy[u.killerId] = (s.killsBy[u.killerId] ?? 0) + 1;
+        const killer = byId.get(u.killerId);
+        if (killer) killer.kills += 1;
+      }
+    }
+    lines.set(line, s);
+  });
+  const enemies = [...lines.values()].sort((a, b) => a.line - b.line);
 
   for (const e of events) {
     const u = byId.get(e.actorId)!;
@@ -117,6 +154,8 @@ export function summarize(result: SimResult): FightSummary {
     allies: allies.map((a) => byId.get(a.id)!),
     teamByCycle,
     timeline: events,
+    enemies,
+    kills: enemies.reduce((t, e) => t + e.defeated, 0),
   };
 }
 

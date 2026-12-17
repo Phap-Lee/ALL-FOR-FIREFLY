@@ -27,6 +27,6 @@ describe("real kit data in the UI", () => {
   it("collects data notes once per item", () => {
     const kit = Object.values(CHARACTERS)[0]!;
     const slot = { ...emptySlot(), characterId: kit.id };
-    expect(dataNotes([slot, slot], "training-dummy").map((n) => n.name)).toEqual([kit.name, "Training Dummy (Lv95 elite)"]);
+    expect(dataNotes([slot, slot], ["training-dummy", "training-dummy"]).map((n) => n.name)).toEqual([kit.name, "Training Dummy (Lv95 elite)"]);
   });
 });
