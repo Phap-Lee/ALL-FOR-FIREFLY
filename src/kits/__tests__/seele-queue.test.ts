@@ -8,10 +8,12 @@ import { seele } from '../characters/seele';
  * Seele's Resurgence in the real engine, with the shared first-in, first-out action queue
  * (rules from lee, 2026-12-17). The enemy is 1 HP fodder that respawns, so every hit kills.
  */
-function seeleOrder(opts: { fillBeforeSkillKill?: boolean; fillDuringExtraTurn?: boolean }): string[] {
+function seeleOrder(opts: { fillBeforeSkillKill?: boolean; fillAfterSkillKill?: boolean; fillDuringExtraTurn?: boolean }): string[] {
   const skill = seele.abilities.skill;
   const kit: CharacterKit = {
     ...seele,
+    // Start at 0 Energy so only the test's own "fill" makes the Ult ready in the first actions.
+    ultResource: { ...seele.ultResource, start: 0 },
     abilities: {
       ...seele.abilities,
       skill: {
@@ -24,6 +26,11 @@ function seeleOrder(opts: { fillBeforeSkillKill?: boolean; fillDuringExtraTurn?:
             a.api.gainEnergy(a.self, 1000, { fixed: true }); // the Ult is full BEFORE the kill
           }
           skill.run!(a);
+          // Filled by the Skill itself (after the kill), like Skill + kill Energy would do.
+          if (opts.fillAfterSkillKill && !extra && !a.self.data.filled) {
+            a.self.data.filled = true;
+            a.api.gainEnergy(a.self, 1000, { fixed: true });
+          }
         },
       },
     },
@@ -32,34 +39,44 @@ function seeleOrder(opts: { fillBeforeSkillKill?: boolean; fillDuringExtraTurn?:
   b.addCharacter({ kit, build: simpleBuild('seele') });
   b.addEnemy({ def: dummyEnemy({ id: 'fodder', baseStats: { hp: 1, atk: 1, spd: 1 } }), respawn: true });
   b.run();
-  // skill* = action in an extra turn (Resurgence), FUA = her automatic Skill (a follow-up).
+  // R = an action in a Resurgence extra turn (Skill or Basic, depending on SP),
+  // FUA = her automatic Skill (a follow-up).
   return b.events
     .filter((e) => e.actorId === 'seele' && e.action !== 'other') // drop the Technique at AV 0
-    .map((e) => (e.action === 'followup' ? 'FUA' : e.extraTurn ? `${e.action}*` : e.action));
+    .map((e) => (e.action === 'followup' ? 'FUA' : e.extraTurn ? 'R' : e.action));
 }
 
 describe('Seele Resurgence uses the shared action queue', () => {
-  // Every kill is +10 Energy and her auto-Skill fires after almost every hit here, so the
-  // chain runs long. The comments list the queue (oldest first) after each step.
-  it('Ult full before the Skill kill: Ult plays first, its kill queues a 2nd Resurgence behind the 1st', () => {
-    expect(seeleOrder({ fillBeforeSkillKill: true }).slice(0, 5)).toEqual([
-      'skill', // Ult filled, then the kill: [Ult, Resurgence 1, FUA 1]
-      'ult', // the Ult kill queues Resurgence 2 at the back: [Resurgence 1, FUA 1, Resurgence 2]
-      'skill*', // Resurgence 1 (its kill does not chain): [FUA 1, Resurgence 2, FUA 2]
-      'FUA',
-      'skill*', // Resurgence 2, granted by the Ult kill
+  // Each kill marks a Resurgence that joins the queue when the action that made the kill ends.
+  // Her auto-Skill (FUA) is triggered by the hit, during the action, so it stands in front of
+  // that action's Resurgence. Comments list the queue, oldest first, after each step.
+
+  it("lee's chain: Skill kill -> Ult kill -> auto-Skill kill, then their three Resurgences in order", () => {
+    // The Ult fills during the Skill (after the kill), like Skill + kill Energy would do.
+    expect(seeleOrder({ fillAfterSkillKill: true }).slice(0, 6)).toEqual([
+      'skill', // [Ult, FUA, R from Skill]
+      'ult', // kill: [FUA, R from Skill, R from Ult]
+      'FUA', // kill: [R from Skill, R from Ult, R from FUA]
+      'R', // Resurgence from the Skill
+      'R', // Resurgence from the Ult
+      'R', // Resurgence from the auto-Skill
     ]);
   });
 
+  it('same chain when the Ult was already full before the Skill kill', () => {
+    expect(seeleOrder({ fillBeforeSkillKill: true }).slice(0, 6)).toEqual(['skill', 'ult', 'FUA', 'R', 'R', 'R']);
+  });
+
   it('Ult pressed during Resurgence waits until the extra turn is over', () => {
-    expect(seeleOrder({ fillDuringExtraTurn: true })).toEqual([
-      'skill', // kill: [Resurgence 1, FUA 1]
-      'skill*', // Ult filled here, before FUA 2 was triggered: [FUA 1, Ult, FUA 2]
+    expect(seeleOrder({ fillDuringExtraTurn: true }).slice(0, 8)).toEqual([
+      'skill', // [FUA 1, R from Skill]
+      'FUA', // kill: [R from Skill, R from FUA 1]
+      'R', // Ult filled here, then FUA 2 triggered: [R from FUA 1, Ult, FUA 2]
+      'R', // its auto-Skill: [Ult, FUA 2, FUA 3]
+      'ult', // kill: [FUA 2, FUA 3, R from Ult]
       'FUA',
-      'ult', // the Ult kill grants another Resurgence: [FUA 2, Resurgence 2]
       'FUA',
-      'skill*',
-      'FUA',
+      'R', // Resurgence from the Ult
     ]);
   });
 });

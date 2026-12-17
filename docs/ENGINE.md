@@ -134,9 +134,12 @@ A follow-up counts as an automatic attack in an extra turn.
 - A unit has at most one Ult waiting. A queued Ult is checked again when its turn comes
   (alive, still full, not locked, policy still wants it); if not, it is dropped and pressed again
   later, at the back of the line.
-- Seele's Resurgence follows these same rules: an Ult pressed during Resurgence waits for it to
-  end; an Ult pressed before the kill plays first, and if it kills, its Resurgence queues behind
-  the first one (see `src/kits/__tests__/seele-queue.test.ts`).
+- Seele's Resurgence follows these same rules. Her kit queues the extra turn when the action
+  that made the kill **ends** (not at the kill), so an Ult pressed or an auto-Skill triggered
+  during that action goes first. Skill kill -> Ult kill -> auto-Skill kill plays as Skill, Ult,
+  auto-Skill, then the Resurgences from the Skill, the Ult and the auto-Skill, in that order.
+  An Ult pressed during a Resurgence turn waits for it to end
+  (see `src/kits/__tests__/seele-queue.test.ts`).
 - Optional, not used by any kit now: `queueExtraTurn(unit, { allowUlt: false })` locks that
   unit's Ult from the moment the extra turn is queued until it ends, even if the Ult was pressed
   just before; it is pressed again right after.
@@ -209,8 +212,9 @@ Confirmed by lee on 2026-12-16 (no longer guesses):
 - (2026-12-17) Follow-ups, extra turns and Ultimates share one first-in, first-out queue
   (section 5a). This replaced the old "follow-ups, then Ults, then extra turns" guess.
 - (2026-12-17) Seele's Resurgence uses the shared queue (no special Ult lock any more): an Ult
-  pressed during Resurgence waits until it ends, one pressed before the kill plays first. An Ult
-  kill always triggers Resurgence, which queues behind any Resurgence already waiting.
+  pressed during Resurgence waits until it ends. Resurgence joins the queue when the action that
+  earned it ends, so an Ult or auto-Skill from that action goes first. An Ult kill always
+  triggers Resurgence, which queues behind any Resurgence already waiting.
 
 If you find the real answer for one of these, change the constant or the commented line,
 then update the matching test.
