@@ -361,6 +361,8 @@ export interface BattleEvents {
   beforeHit: { req: DamageRequest };
   afterHit: { result: DamageResult };
   unitDefeated: { unit: UnitState; killer?: UnitState; tags: DamageTag[]; slot?: AbilitySlot };
+  /** A new enemy joined mid-fight, e.g. a respawned fodder mob taking the place of `replaces`. */
+  unitSpawned: { unit: UnitState; replaces?: UnitState };
   weaknessBreak: { target: UnitState; breaker: UnitState };
   buffApplied: { buff: BuffInstance };
   buffRemoved: { buff: BuffInstance; reason: 'expired' | 'dispelled' | 'removed' };
@@ -374,6 +376,15 @@ export type BattleEventName = keyof BattleEvents;
 export type EventHandler<E extends BattleEventName> = (ev: BattleEvents[E]) => void;
 
 // ───────────────────────────── Battle API (engine implements) ─────────────────────────────
+
+/**
+ * How auto-battle picks single-target attacks (a fight setting):
+ *  - 'lowestHpPct': the enemy with the lowest HP %, first in line on a tie (default).
+ *  - 'lowestHp': the enemy with the least HP left. Goes for fodder and near-dead enemies first,
+ *    which is what you want when testing on-kill effects.
+ *  - 'highestRank': Boss, then Elite, then fodder; lowest HP % among equals.
+ */
+export type TargetPriority = 'lowestHpPct' | 'lowestHp' | 'highestRank';
 
 export interface QueuedAction {
   label: string;
@@ -395,6 +406,11 @@ export interface BattleApi {
   enemies(of: UnitState): UnitState[];
   /** Units next to `target` on its side (for Blast). */
   adjacent(target: UnitState): UnitState[];
+  /**
+   * The enemy that auto-battle would hit with a single-target attack, following the fight's
+   * target priority (see TargetPriority). Kits use it when they need to pick a target themselves.
+   */
+  autoTarget(of: UnitState): UnitState | undefined;
 
   /** Final resolved stat value (base + all modifiers). `hit` enables conditional modifiers. */
   getStat(unit: UnitState, stat: StatKey, hit?: HitInfo, opts?: StatReadOptions): number;
@@ -425,7 +441,11 @@ export interface BattleApi {
 
   /** Insert a follow-up / extra attack that resolves after the current action. */
   queueFollowUp(unit: UnitState, action: QueuedAction): void;
-  /** Grant an extra turn immediately after the current action (Seele Resurgence). */
+  /**
+   * Grant an extra turn immediately after the current action (Seele Resurgence).
+   * allowUlt: false = the unit cannot cast its Ultimate from the moment the extra turn is granted
+   * until that extra turn is over (default true).
+   */
   queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean }): void;
 
   /** Deterministic RNG (0..1). Use for "50% chance" effects. */

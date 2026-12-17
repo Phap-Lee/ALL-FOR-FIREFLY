@@ -3,7 +3,7 @@
  * do not rename or remove fields; adding optional fields is fine.
  */
 
-import type { AbilitySlot, DamageTag } from '../core/types';
+import type { AbilitySlot, DamageTag, TargetPriority } from '../core/types';
 import type { EnemyInput, TeamMemberInput } from './battle';
 
 export interface SimInput {
@@ -14,6 +14,8 @@ export interface SimInput {
   /** 'expected' (default) averages crits so results are stable; 'rolled' rolls them. */
   critMode?: 'expected' | 'rolled';
   seed?: number;
+  /** How auto-battle picks single-target attacks. Default 'lowestHpPct'. */
+  targeting?: TargetPriority;
 }
 
 export type SimAction = 'basic' | 'skill' | 'ult' | 'followup' | 'dot' | 'break' | 'superbreak' | 'enemy' | 'other';
@@ -43,6 +45,17 @@ export interface SimUnitInfo {
   id: string;
   name: string;
   kind: 'ally' | 'enemy';
+  // Enemies only (optional extras):
+  /** Position in the enemy line, 0 = leftmost. Respawns keep the position they replace. */
+  line?: number;
+  /** 0 = there from the start, 1 = first respawn, ... */
+  generation?: number;
+  /** Enemy rank, so the UI can tell fodder from elites. */
+  rank?: 'normal' | 'elite' | 'boss';
+  spawnedAt?: number;
+  defeatedAt?: number;
+  /** Unit that landed the killing blow. */
+  killerId?: string;
 }
 
 export interface SimResult {

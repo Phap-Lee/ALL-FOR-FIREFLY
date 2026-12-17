@@ -46,6 +46,8 @@ export function Results({
 
   // Only show action-type columns that actually dealt damage in this fight.
   const kinds = KIND_ORDER.filter((k) => allies.some((a) => (a.damageByKind[k] ?? 0) > 0));
+  const showKills = summary.kills > 0;
+  const nameOf = (id: string) => allies.find((a) => a.id === id)?.name ?? id;
   const delta = baseline ? summary.teamDpav - baseline.summary.teamDpav : null;
 
   return (
@@ -120,6 +122,7 @@ export function Results({
                 <th className="num">Damage</th>
                 <th className="num">Share</th>
                 <th className="num">Actions</th>
+                {showKills && <th className="num">Kills</th>}
                 {kinds.map((k) => <th key={k} className="num">{KIND_LABEL[k]}</th>)}
               </tr>
             </thead>
@@ -138,6 +141,7 @@ export function Results({
                     <td className="num">{compact(a.totalDamage)}</td>
                     <td className="num">{(a.share * 100).toFixed(1)}%</td>
                     <td className="num">{a.actions}</td>
+                    {showKills && <td className="num">{a.kills}</td>}
                     {kinds.map((k) => <td key={k} className="num">{compact(a.damageByKind[k] ?? 0)}</td>)}
                   </tr>
                 );
@@ -149,6 +153,7 @@ export function Results({
                 <td className="num">{compact(summary.teamDamage)}</td>
                 <td className="num">100%</td>
                 <td className="num">{allies.reduce((s, a) => s + a.actions, 0)}</td>
+                {showKills && <td className="num">{summary.kills}</td>}
                 {kinds.map((k) => (
                   <td key={k} className="num">{compact(allies.reduce((s, a) => s + (a.damageByKind[k] ?? 0), 0))}</td>
                 ))}
@@ -156,6 +161,41 @@ export function Results({
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="panel">
+        <h2>Enemies</h2>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th className="num">#</th>
+                <th>Enemy</th>
+                <th className="num">Appeared</th>
+                <th className="num">Defeated</th>
+                <th>Killed by</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.enemies.map((e) => (
+                <tr key={e.line}>
+                  <td className="num">{e.line + 1}</td>
+                  <td>{e.name}</td>
+                  <td className="num">{e.appeared}</td>
+                  <td className="num">{e.defeated}</td>
+                  <td>
+                    {Object.entries(e.killsBy)
+                      .map(([id, n]) => `${nameOf(id)} ${n}`)
+                      .join(", ") || "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="note">
+          "Appeared" counts respawns: a fodder mob killed 8 times that keeps respawning appeared 9 times.
+        </p>
       </section>
 
       <section className="panel">

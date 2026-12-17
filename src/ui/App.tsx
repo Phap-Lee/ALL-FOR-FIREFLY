@@ -10,7 +10,7 @@
  * State is saved to localStorage so a page reload keeps your team.
  */
 import { useEffect, useMemo, useState } from "react";
-import { DEFAULT_SETTINGS, getCatalog, runFight, type FightSettings } from "./adapter";
+import { getCatalog, normalizeSettings, runFight, type FightSettings } from "./adapter";
 import { dataNotes } from "./realData";
 import { emptySlot, type SlotConfig } from "./gear";
 import { summarize } from "./metrics";
@@ -56,7 +56,7 @@ export function App() {
   const catalog = useMemo(getCatalog, []);
   const saved = useMemo(load, []);
   const [slots, setSlots] = useState<SlotConfig[]>(saved?.slots ?? starterTeam());
-  const [settings, setSettings] = useState<FightSettings>({ ...DEFAULT_SETTINGS, ...saved?.settings });
+  const [settings, setSettings] = useState<FightSettings>(() => normalizeSettings(saved?.settings));
   const [baseline, setBaseline] = useState<Baseline | null>(null);
 
   useEffect(() => {
@@ -73,7 +73,7 @@ export function App() {
     }
   }, [slots, settings]);
   const summary = useMemo(() => (run.ok ? summarize(run.result) : null), [run]);
-  const notes = useMemo(() => dataNotes(slots, settings.enemyId), [slots, settings.enemyId]);
+  const notes = useMemo(() => dataNotes(slots, settings.enemies.map((e) => e.enemyId)), [slots, settings.enemies]);
 
   // Colour follows the team slot, not the character.
   const colorOf = (unitId: string): string =>

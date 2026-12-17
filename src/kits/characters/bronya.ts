@@ -8,7 +8,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { CharacterKit, RotationPolicy, UnitState } from '../../core/types';
-import { lowestHpEnemy, oncePerTurn } from '../runtime';
+import { autoTargetEnemy, oncePerTurn } from '../runtime';
 
 /** Bronya's policy: Skill the strongest other ally (by ATK), Ult whenever ready. */
 const bronyaPolicy: RotationPolicy = {
@@ -19,7 +19,7 @@ const bronyaPolicy: RotationPolicy = {
       others.find((u) => u.id === preferred) ??
       others.reduce<UnitState | undefined>((b, u) => (!b || ctx.api.total(u, 'atk') > ctx.api.total(b, 'atk') ? u : b), undefined);
     if (ctx.api.sp > 0 && target) return { slot: 'skill', target };
-    return { slot: 'basic', target: lowestHpEnemy(ctx) };
+    return { slot: 'basic', target: autoTargetEnemy(ctx) };
   },
   wantsUlt: () => true,
 };

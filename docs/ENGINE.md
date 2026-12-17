@@ -122,7 +122,30 @@ When a policy does not name a target, `Battle.pickTarget` chooses one:
 - **Blast**: an Elite or Boss is the centre over Normal enemies, even at the edge of the line
   (Elite left of two Normals: the Elite). Otherwise the enemy that hits the most targets,
   then the one nearest the middle. With 3 equal enemies that is the middle one.
-- **Single target**: the enemy with the lowest HP %.
+- **Single target**: set per fight with `BattleOptions.targeting` / `SimInput.targeting`
+  (`Battle.autoTarget`). Ties go to the leftmost enemy.
+  - `'lowestHpPct'` (default): lowest HP %. Once a big Elite is scratched it keeps hitting it.
+  - `'lowestHp'`: least HP left. Goes for fodder first, which is what on-kill tests need.
+  - `'highestRank'`: Boss, then Elite, then fodder.
+  Kits that pick a target themselves call `api.autoTarget(self)` (`autoTargetEnemy(ctx)` in
+  `kits/runtime.ts`), so their follow-ups follow the same setting.
+
+## 5d. Enemy line and respawns
+
+`addEnemy` puts enemies left to right in the order you add them; that order is the line that
+`adjacent()` and Blast use. An `EnemyInput` with `respawn: true` comes back every time it dies
+(`maxRespawns` limits how often; leave it out for no limit), like Pure Fiction reinforcements:
+
+1. `applyDamage` kills it and queues it in `pendingRespawns`. `unitDefeated` fires as usual,
+   so Seele's Resurgence, kill Energy (+10) and every other on-kill effect trigger.
+2. At the top of every `resolveQueue` loop, `flushRespawns()` creates a fresh copy (full HP and
+   Toughness, no buffs) with id `<id>#2`, `#3`, ... It is inserted right after the dead one in
+   `units`, so it stands in the same place in the line, and fires `unitSpawned`.
+3. It joins the timeline with a full Action Gauge: its first turn is 10000 / SPD AV later.
+
+The fight ends early only when every enemy is dead and none of them respawn.
+`simulate()` reports each enemy's `line`, `generation` (0 = original, 1 = first respawn),
+`rank`, `spawnedAt`, `defeatedAt` and `killerId` in `units`, which the UI uses for kill counts.
 
 ## 5c. Techniques
 
@@ -136,7 +159,9 @@ Still open:
 
 - Order after an action: follow-ups, then Ultimates, then extra turns (lee: keep as a guess).
 - Blast: "biggest enemy" is read from rank (Elite/Boss over Normal), not raw HP.
-- Single-target auto target: lowest HP % (only the Blast rule is confirmed).
+- Single-target auto target: lowest HP % by default (only the Blast rule is confirmed).
+- Respawns enter after the action that killed them ends, before queued follow-ups, Ultimates
+  and extra turns, so a Resurgence extra turn can target the new copy.
 - Relic main stat values in `src/ui/gear.ts` (not on nanoka.cc; the wiki page would not load here).
 
 Confirmed by lee on 2026-12-16 (no longer guesses):
@@ -152,6 +177,11 @@ Confirmed by lee on 2026-12-16 (no longer guesses):
 - Entanglement stacks per action, not per hit.
 - A buff applied during its holder's own turn skips that turn's countdown.
 - Enemy hit energy is set per enemy (5-25); the training dummy gives 10.
+- (2026-12-17) Respawned enemies enter with a full Action Gauge and are not affected by
+  Techniques or other battle-start effects.
+- (2026-12-17) Seele cannot use her Ultimate during Resurgence (`queueExtraTurn` with
+  `allowUlt: false` locks it from the kill until the extra turn ends); an Ult kill still
+  triggers Resurgence.
 
 If you find the real answer for one of these, change the constant or the commented line,
 then update the matching test.

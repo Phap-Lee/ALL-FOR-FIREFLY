@@ -48,8 +48,8 @@ export function realCatalog(): Catalog {
   };
 }
 
-export function enemyOptions(): { id: string; name: string }[] {
-  return Object.values(ENEMIES).map((e) => ({ id: e.id, name: e.name }));
+export function enemyOptions(): { id: string; name: string; rank: string; hp: number }[] {
+  return Object.values(ENEMIES).map((e) => ({ id: e.id, name: e.name, rank: e.rank, hp: e.baseStats.hp }));
 }
 
 /** UI stat key → core stat key. Elemental DMG% depends on the character's element. */
@@ -137,7 +137,7 @@ export interface DataNote {
 }
 
 /** Status and guesses for everything in the current fight, for the "Data notes" panel. */
-export function dataNotes(slots: SlotConfig[], enemyId: string): DataNote[] {
+export function dataNotes(slots: SlotConfig[], enemyIds: string[]): DataNote[] {
   const seen = new Set<string>();
   const out: DataNote[] = [];
   const add = (def: { id: string; name: string; meta: KitMeta } | undefined) => {
@@ -157,6 +157,6 @@ export function dataNotes(slots: SlotConfig[], enemyId: string): DataNote[] {
     add(s.relicSet ? RELIC_SETS[s.relicSet] : undefined);
     add(s.planarSet ? PLANAR_SETS[s.planarSet] : undefined);
   }
-  add(ENEMIES[enemyId]);
+  for (const id of enemyIds) add(ENEMIES[id]);
   return out;
 }

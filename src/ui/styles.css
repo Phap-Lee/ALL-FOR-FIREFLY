@@ -85,6 +85,13 @@ select, input[type="number"] {
 input[type="number"] { width: 80px; }
 fieldset { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px 10px; margin: 0; }
 legend { font-size: 12px; color: var(--text-secondary); padding: 0 4px; }
+.enemy-line { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.enemy-slot { display: flex; align-items: center; gap: 8px; }
+.enemy-slot select { width: 100%; min-width: 0; }
+.enemy-slot .grow { min-width: 0; }
+.enemy-slot input.hp { width: 84px; }
+.enemy-slot label.check { white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; }
 .subs input { width: 100%; }
 .note { color: var(--text-secondary); font-size: 12px; margin: 6px 0 0; }

@@ -60,7 +60,27 @@ Characters start with 5% CRIT Rate and 50% CRIT DMG. Relic main stats are the
 +15 five-star values. The panel shows out-of-combat stats; set effects and
 light cone passives belong to the engine.
 
+## Enemy line (Fight panel)
+
+`FightSettings.enemies` is the enemy line from left to right (1 to 5 slots). Each
+`EnemySlotConfig` has `enemyId` (any id in `src/kits/enemies`), `respawn`, and an
+optional `hp` override. `toEnemyInputs()` in `adapter.ts` turns them into engine
+`EnemyInput`s (id `<enemy>-<slot>`, e.g. `fodder-mob-3`). Old saves with
+`enemyId` + `enemyCount` are converted by `normalizeSettings()`.
+
+`FightSettings.targeting` is the "Single-target focus" dropdown, passed straight
+to the engine (see docs/ENGINE.md 5b). Use "Least HP left" to farm fodder kills.
+
+Results: `summarize()` fills `kills` per character (a column that only shows when
+something died) and `enemies` per line position ("Enemies" panel: how many copies
+appeared, how many died, and who killed them).
+
 ## Common tweaks
+
+- **New kind of enemy** (a Boss dummy, a fast mob...): copy `fodderMob` in
+  `src/kits/enemies/index.ts`, change `id`, `name`, `rank` and stats, and add it to
+  the list in `ENEMIES`. It appears in every enemy slot dropdown.
+- **More than 5 enemies:** `MAX_ENEMIES` in `adapter.ts`.
 
 - **Change a chart colour:** the `--series-1..4` variables in `styles.css`.
   Slot 1 is always the first colour, whatever character is in it.

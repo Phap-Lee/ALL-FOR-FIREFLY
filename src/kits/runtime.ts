@@ -116,6 +116,12 @@ export const defaultPolicy: RotationPolicy = {
   wantsUlt: () => true,
 };
 
+/** The enemy auto-battle would hit with a single-target attack (follows the fight's target priority). */
+export function autoTargetEnemy(ctx: KitContext): UnitState | undefined {
+  return ctx.api.autoTarget(ctx.self);
+}
+
+/** The enemy with the lowest HP %, ignoring the fight's target priority. */
 export function lowestHpEnemy(ctx: KitContext): UnitState | undefined {
   const enemies = ctx.api.enemies(ctx.self);
   return enemies.reduce<UnitState | undefined>(

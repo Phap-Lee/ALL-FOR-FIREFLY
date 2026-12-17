@@ -115,6 +115,7 @@ export class MockBattle implements BattleApi {
   unit(id: string) { return this.units.find((u) => u.id === id); }
   allies(of: UnitState) { return this.units.filter((u) => u.side === of.side && u.alive); }
   enemies(of: UnitState) { return this.units.filter((u) => u.side !== of.side && u.alive); }
+  autoTarget(of: UnitState) { return this.enemies(of)[0]; }
   adjacent() { return []; }
   private mods(u: UnitState): StatModifier[] {
     return [

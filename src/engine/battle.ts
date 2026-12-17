@@ -74,6 +74,7 @@ import type {
   StatModifier,
   StatQuery,
   StatReadOptions,
+  TargetPriority,
   UnitState,
 } from '../core/types';
 import { PATH_TAUNT } from '../core/types';
@@ -95,6 +96,8 @@ export interface BattleOptions {
   maxSp?: number;
   /** Stop when time passes this AV. */
   maxAv: number;
+  /** How auto-battle picks single-target attacks. Default 'lowestHpPct'. */
+  targeting?: TargetPriority;
 }
 
 export interface TeamMemberInput {
@@ -109,6 +112,24 @@ export interface EnemyInput {
   def: EnemyDef;
   /** Needed when the same enemy appears twice. Defaults to def.id. */
   id?: string;
+  /**
+   * When this enemy dies, a fresh copy of it takes its place in the line (like the endless
+   * reinforcements in Pure Fiction). Used to test on-kill effects such as Seele's Resurgence.
+   */
+  respawn?: boolean;
+  /** How many times it may come back. Leave out for no limit. */
+  maxRespawns?: number;
+}
+
+/** Where an enemy stands and where it came from, kept for the results. */
+export interface EnemySpawnInfo {
+  /** Position in the enemy line, 0 = leftmost. A respawn takes the position of the one it replaces. */
+  line: number;
+  /** 0 for the enemy present at the start, 1 for its first respawn, and so on. */
+  generation: number;
+  spawnedAt: number;
+  defeatedAt?: number;
+  killerId?: string;
 }
 
 /** Engine-only data about a unit that kits do not see. */
@@ -123,6 +144,9 @@ interface Internal {
   ctx?: KitContext;
   policy?: RotationPolicy;
   enemy?: EnemyDef;
+  /** For enemies: the input it was made from (used to respawn it) and its place in the line. */
+  enemyInput?: EnemyInput;
+  spawn?: EnemySpawnInfo;
   /** Buff instance ids applied during this unit's current turn (they skip one countdown). */
   freshBuffs: Set<BuffInstance>;
 }
@@ -177,19 +201,23 @@ export class Battle implements BattleApi {
   private readonly auras: Aura[] = [];
   private readonly handlers = new Map<BattleEventName, EventHandler<BattleEventName>[]>();
   private readonly followUps: { unit: UnitState; action: QueuedAction }[] = [];
-  private readonly extraTurns: { unit: UnitState; label?: string }[] = [];
+  private readonly extraTurns: { unit: UnitState; label?: string; allowUlt: boolean }[] = [];
   private current: ActionRecord | undefined;
   private actingUnit: UnitState | undefined;
   private readonly random: () => number;
   private readonly critMode: CritMode;
   private readonly maxAv: number;
+  private readonly targeting: TargetPriority;
   private started = false;
+  /** Enemies that died and will come back once the current action has finished. */
+  private readonly pendingRespawns: UnitState[] = [];
 
   constructor(opts: BattleOptions) {
     this.maxSp = opts.maxSp ?? SP_MAX_DEFAULT;
     this.random = mulberry32(opts.seed ?? 1);
     this.critMode = opts.critMode === 'rolled' ? 'crit' : 'expected';
     this.maxAv = opts.maxAv;
+    this.targeting = opts.targeting ?? 'lowestHpPct';
   }
 
   // =====================================================================
@@ -248,7 +276,16 @@ export class Battle implements BattleApi {
   }
 
   addEnemy(e: EnemyInput): UnitState {
-    const slot = this.units.filter((u) => u.side === 'enemy').length;
+    const line = this.units.filter((u) => u.side === 'enemy').length;
+    return this.createEnemy(e, line, 0, this.units.length);
+  }
+
+  /**
+   * Builds one enemy unit and puts it on the timeline with a full Action Gauge, so its first turn
+   * comes 10000 / SPD AV after it appears. `insertAt` is its index in this.units, which decides
+   * who stands next to whom (adjacent() and Blast read the enemy line in that order).
+   */
+  private createEnemy(e: EnemyInput, line: number, generation: number, insertAt: number): UnitState {
     const id = this.uniqueId(e.id ?? e.def.id);
     const d = e.def;
     const unit: UnitState = {
@@ -272,20 +309,53 @@ export class Battle implements BattleApi {
     const modifiers: StatModifier[] = [];
     if (d.effectRes) modifiers.push({ stat: 'effectRes', value: d.effectRes });
     this.internal.set(id, {
-      slot,
+      slot: line,
       level: d.level,
       base: { hp: d.baseStats.hp, atk: d.baseStats.atk, def: d.baseStats.def ?? 200 + 10 * d.level, spd: d.baseStats.spd },
       modifiers,
       taunt: 0,
       enemy: d,
+      enemyInput: e,
+      spawn: { line, generation, spawnedAt: this.timeline.av },
       freshBuffs: new Set(),
     });
-    this.units.push(unit);
+    this.units.splice(insertAt, 0, unit);
     // Ties: the game breaks them with the hidden decimals of SPD and AV (confirmed by lee), and
     // the timeline already keeps full precision (SPD is never rounded). Only an exact tie, which
     // needs identical SPD and gauge, falls back to this order: allies first, then enemies.
-    this.timeline.add(id, this.total(unit, 'spd'), 100 + slot);
+    this.timeline.add(id, this.total(unit, 'spd'), 100 + line);
     return unit;
+  }
+
+  /** Rank of an enemy unit ('normal' = fodder), or undefined for allies. */
+  enemyRank(u: UnitState): EnemyDef['rank'] | undefined {
+    return this.internal.get(u.id)?.enemy?.rank;
+  }
+
+  /** Line position, respawn count and death time of an enemy, or undefined for allies. */
+  spawnInfo(u: UnitState): EnemySpawnInfo | undefined {
+    return this.internal.get(u.id)?.spawn;
+  }
+
+  /**
+   * Brings back the enemies queued in pendingRespawns. Each new copy stands right after the
+   * dead one in this.units, so it takes the same place in the line.
+   * GUESS: reinforcements enter once the action that killed them has finished, before any
+   * queued follow-up, Ultimate or extra turn (so Seele's Resurgence turn can target them).
+   * Confirmed by lee (2026-12-17): they enter with a full Action Gauge and are not affected by
+   * Techniques or other battle-start effects that the first enemies got.
+   */
+  private flushRespawns(): void {
+    while (this.pendingRespawns.length > 0) {
+      const dead = this.pendingRespawns.shift()!;
+      const m = this.meta(dead);
+      if (!m.enemyInput || !m.spawn) continue;
+      const unit = this.createEnemy(m.enemyInput, m.spawn.line, m.spawn.generation + 1, this.units.indexOf(dead) + 1);
+      const created = this.meta(unit);
+      if (created.enemy?.setup && this.started) created.enemy.setup(this.enemyContext(unit));
+      this.log.push({ type: 'note', av: this.av, unitId: unit.id, text: `${unit.name} enters the battle (respawn ${created.spawn!.generation})` });
+      this.emit('unitSpawned', { unit, replaces: dead });
+    }
   }
 
   private uniqueId(base: string): string {
@@ -369,6 +439,7 @@ export class Battle implements BattleApi {
    */
   private resolveQueue(): void {
     for (let guard = 0; guard < 1000; guard++) {
+      this.flushRespawns();
       if (this.enemiesOf('ally').length === 0) return;
       const f = this.followUps.shift();
       if (f) {
@@ -454,9 +525,26 @@ export class Battle implements BattleApi {
     const foes = this.enemies(unit);
     if (foes.length === 0) return unit;
     if (ability.target === 'blast') return this.blastTarget(foes);
-    // Single target and everything else: the enemy with the lowest HP %, first in line on a tie.
-    // GUESS: lee confirmed the Blast rule only; this keeps what the default policy always did.
-    return foes.reduce((best, u) => (u.hp / this.maxHp(u) < best.hp / this.maxHp(best) ? u : best));
+    return this.autoTarget(unit) ?? unit;
+  }
+
+  /**
+   * Single-target auto-battle choice, set per fight with BattleOptions.targeting.
+   * Ties always go to the enemy first in line (leftmost).
+   * GUESS: lee confirmed the Blast rule only; 'lowestHpPct' keeps what the default policy always did.
+   */
+  autoTarget(of: UnitState): UnitState | undefined {
+    const foes = this.enemies(of);
+    const pct = (u: UnitState) => u.hp / this.maxHp(u);
+    const rankOrder = { normal: 0, elite: 1, boss: 2 } as const;
+    const rank = (u: UnitState) => rankOrder[this.meta(u).enemy?.rank ?? 'normal'];
+    const better: (a: UnitState, b: UnitState) => boolean =
+      this.targeting === 'lowestHp'
+        ? (a, b) => a.hp < b.hp
+        : this.targeting === 'highestRank'
+          ? (a, b) => rank(a) > rank(b) || (rank(a) === rank(b) && pct(a) < pct(b))
+          : (a, b) => pct(a) < pct(b);
+    return foes.reduce<UnitState | undefined>((best, u) => (!best || better(u, best) ? u : best), undefined);
   }
 
   /**
@@ -591,6 +679,8 @@ export class Battle implements BattleApi {
   private castReadyUlt(): boolean {
     for (const u of this.units) {
       if (u.side !== 'ally' || !this.ultReady(u)) continue;
+      // An extra turn granted with allowUlt: false locks the Ultimate until that turn is over.
+      if (this.extraTurns.some((x) => x.unit === u && !x.allowUlt)) continue;
       const m = this.meta(u);
       const wants = (m.policy ?? defaultPolicy).wantsUlt?.(m.ctx!) ?? true;
       if (wants === false) continue;
@@ -960,6 +1050,13 @@ export class Battle implements BattleApi {
       target.hp = 0;
       target.alive = false;
       this.timeline.remove(target.id);
+      const m = this.meta(target);
+      if (m.spawn) {
+        m.spawn.defeatedAt = this.av;
+        m.spawn.killerId = source.id;
+        const limit = m.enemyInput?.maxRespawns ?? Infinity;
+        if (m.enemyInput?.respawn && m.spawn.generation < limit) this.pendingRespawns.push(target);
+      }
       this.emit('unitDefeated', { unit: target, killer: source, tags, slot });
       if (source.side === 'ally' && source.kind === 'character') this.gainEnergy(source, ENERGY_KILL);
     }
@@ -1205,7 +1302,7 @@ export class Battle implements BattleApi {
   }
 
   queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean }): void {
-    this.extraTurns.push({ unit, label: opts?.label });
+    this.extraTurns.push({ unit, label: opts?.label, allowUlt: opts?.allowUlt ?? true });
   }
 
   rng(): number {

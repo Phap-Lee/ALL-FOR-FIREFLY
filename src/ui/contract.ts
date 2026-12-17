@@ -48,6 +48,16 @@ export interface SimUnit {
   id: string;
   name: string;
   kind: "ally" | "enemy";
+  // Enemies only, all optional:
+  /** Position in the enemy line (0 = leftmost). A respawn keeps the position it replaced. */
+  line?: number;
+  /** 0 = there from the start, 1 = first respawn, ... */
+  generation?: number;
+  rank?: "normal" | "elite" | "boss";
+  spawnedAt?: number;
+  defeatedAt?: number;
+  /** Unit that landed the killing blow. */
+  killerId?: string;
 }
 
 export interface SimResult {
