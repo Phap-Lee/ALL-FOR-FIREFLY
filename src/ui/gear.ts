@@ -81,11 +81,104 @@ export const MAIN_STAT_OPTIONS = {
 
 export type MainSlot = keyof typeof MAIN_STAT_OPTIONS;
 
-/** Substats the user types as totals across all six relics. */
-export const SUBSTAT_KEYS: StatKey[] = [
+/** Substats, in the order the slot shows them. You enter how many ROLLS each one has. */
+export const SUBSTAT_KEYS = [
   "crit_rate", "crit_dmg", "atk_pct", "atk", "spd", "hp_pct", "hp",
   "def_pct", "def", "break_effect", "effect_hit", "effect_res",
-];
+] as const satisfies readonly StatKey[];
+
+export type SubstatKey = (typeof SUBSTAT_KEYS)[number];
+
+/**
+ * How big one 5★ substat roll is (the first value a substat gets, and every
+ * upgrade after). Each roll is Low (80% of High), Mid (90%) or High (100%).
+ * Source: fandom wiki "Relic/Stats", Subsidiary Stat Values, 5-Star tab
+ * (checked 2026-12-17; same numbers as lee's chart).
+ */
+export type RollQuality = "low" | "mid" | "high";
+
+export const SUBSTAT_ROLL: Record<SubstatKey, Record<RollQuality, number>> = {
+  crit_rate: { low: 0.02592, mid: 0.02916, high: 0.0324 },
+  crit_dmg: { low: 0.05184, mid: 0.05832, high: 0.0648 },
+  atk_pct: { low: 0.03456, mid: 0.03888, high: 0.0432 },
+  hp_pct: { low: 0.03456, mid: 0.03888, high: 0.0432 },
+  def_pct: { low: 0.0432, mid: 0.0486, high: 0.054 },
+  break_effect: { low: 0.05184, mid: 0.05832, high: 0.0648 },
+  effect_hit: { low: 0.03456, mid: 0.03888, high: 0.0432 },
+  effect_res: { low: 0.03456, mid: 0.03888, high: 0.0432 },
+  spd: { low: 2.0, mid: 2.3, high: 2.6 },
+  atk: { low: 16.935, mid: 19.051877, high: 21.168754 },
+  def: { low: 16.935, mid: 19.051877, high: 21.168754 },
+  hp: { low: 33.87004, mid: 38.103795, high: 42.33751 },
+};
+
+/** Every roll counts as this quality for now (lee 2026-12-17: Avg/Mid for all substats). */
+export const ROLL_QUALITY: RollQuality = "mid";
+
+/** Value of `rolls` rolls of a substat, e.g. 5 CRIT Rate rolls at Mid = 0.1458 (14.58%). */
+export function substatValue(key: SubstatKey, rolls: number, quality: RollQuality = ROLL_QUALITY): number {
+  return SUBSTAT_ROLL[key][quality] * rolls;
+}
+
+/**
+ * Roll limits of a +15 5★ relic: 4 substats, each with 1 starting roll, then 5
+ * upgrades that each add a roll to one of them. So one substat holds at most
+ * 1 + 5 = 6 rolls on one relic, and one relic holds at most 4 + 5 = 9 rolls.
+ */
+export const MAX_ROLLS_PER_RELIC_STAT = 6;
+export const MAX_TOTAL_ROLLS = 6 * 9; // 54 across the six relics
+
+/** Main stat of the two fixed pieces. A relic never has a substat equal to its main stat. */
+const FIXED_MAIN: StatKey[] = ["hp", "atk"]; // head, hands
+
+/**
+ * Most rolls a substat can have across all six relics: 6 per relic it can
+ * appear on. It can't appear on a relic whose main stat is the same stat
+ * (CRIT Rate body → CRIT Rate fits on only 5 relics → 30).
+ */
+export function maxRollsFor(key: SubstatKey, mainStats: Record<MainSlot, StatKey>): number {
+  const blocked = [...FIXED_MAIN, ...Object.values(mainStats)].filter((m) => m === key).length;
+  return MAX_ROLLS_PER_RELIC_STAT * (6 - blocked);
+}
+
+export function totalRolls(rolls: Partial<Record<SubstatKey, number>>): number {
+  return Object.values(rolls).reduce<number>((sum, n) => sum + (n ?? 0), 0);
+}
+
+/** Substat totals (fractions for % stats) from roll counts. */
+export function substatTotals(rolls: Partial<Record<SubstatKey, number>>, quality: RollQuality = ROLL_QUALITY): Partial<Record<SubstatKey, number>> {
+  const out: Partial<Record<SubstatKey, number>> = {};
+  for (const key of SUBSTAT_KEYS) {
+    const n = rolls[key] ?? 0;
+    if (n) out[key] = substatValue(key, n, quality);
+  }
+  return out;
+}
+
+/**
+ * Old saves stored substat TOTALS (e.g. crit_rate 0.15). Turn them into the
+ * nearest whole number of Mid rolls (0.15 / 0.02916 = 5.1 → 5 rolls).
+ */
+export function rollsFromTotals(totals: Partial<Record<string, number>>): Partial<Record<SubstatKey, number>> {
+  const out: Partial<Record<SubstatKey, number>> = {};
+  for (const key of SUBSTAT_KEYS) {
+    const v = totals[key];
+    if (v && v > 0) out[key] = Math.round(v / SUBSTAT_ROLL[key].mid);
+  }
+  return out;
+}
+
+/** Saved by an older version: `substats` totals instead of `substatRolls`. */
+export interface OldSubstats {
+  substatRolls?: Partial<Record<SubstatKey, number>>;
+  substats?: Partial<Record<string, number>>;
+}
+
+/** Bring a saved slot (or preset build) up to date: old substat totals → roll counts. */
+export function upgradeSlot<T extends OldSubstats>(slot: T): Omit<T, "substats" | "substatRolls"> & { substatRolls: Partial<Record<SubstatKey, number>> } {
+  const { substats, substatRolls, ...rest } = slot;
+  return { ...rest, substatRolls: substatRolls ?? rollsFromTotals(substats ?? {}) };
+}
 
 export interface SlotConfig {
   characterId: string | null;
@@ -99,8 +192,8 @@ export interface SlotConfig {
   relicSet: string | null; // 4-piece set
   planarSet: string | null;
   mainStats: Record<MainSlot, StatKey>;
-  /** Substat totals across all relics. Percent stats as fractions. */
-  substats: Partial<Record<StatKey, number>>;
+  /** How many rolls each substat has across all six relics (see SUBSTAT_ROLL for the size of a roll). */
+  substatRolls: Partial<Record<SubstatKey, number>>;
   /** Id of the build preset this slot was loaded from (see presets.ts). Missing = none. */
   presetId?: string;
 }
@@ -115,7 +208,8 @@ export function emptySlot(): SlotConfig {
     relicSet: null,
     planarSet: null,
     mainStats: { body: "crit_rate", feet: "spd", sphere: "dmg_bonus", rope: "atk_pct" },
-    substats: { crit_rate: 0.15, crit_dmg: 0.3, atk_pct: 0.1, spd: 6 },
+    // 5 CR + 5 CD + 3 ATK% + 3 SPD rolls ≈ 14.6% / 29.2% / 11.7% / 6.9 at Mid rolls.
+    substatRolls: { crit_rate: 5, crit_dmg: 5, atk_pct: 3, spd: 3 },
   };
 }
 
@@ -131,7 +225,7 @@ export function relicBonuses(slot: SlotConfig): StatBlock {
   b.hp += MAIN_STAT_VALUES.hp;
   b.atk += MAIN_STAT_VALUES.atk;
   for (const key of Object.values(slot.mainStats)) b[key] += MAIN_STAT_VALUES[key];
-  for (const [k, v] of Object.entries(slot.substats)) b[k as StatKey] += v ?? 0;
+  for (const [k, v] of Object.entries(substatTotals(slot.substatRolls))) b[k as StatKey] += v ?? 0;
   return b;
 }
 

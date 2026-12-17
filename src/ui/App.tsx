@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getCatalog, normalizeSettings, runFight, type FightSettings } from "./adapter";
 import { dataNotes } from "./realData";
-import { emptySlot, type SlotConfig } from "./gear";
+import { emptySlot, upgradeSlot, type SlotConfig } from "./gear";
 import { parseStore, PRESET_STORAGE_KEY, type PresetStore } from "./presets";
 import { summarize } from "./metrics";
 import { SLOT_COLORS } from "./charts/common";
@@ -32,7 +32,10 @@ interface Saved {
 function load(): Saved | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Saved) : null;
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as Saved;
+    // Teams saved before substat roll counts hold totals; convert them.
+    return { ...saved, slots: saved.slots.map((s) => upgradeSlot(s)) };
   } catch {
     return null;
   }

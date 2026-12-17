@@ -13,7 +13,7 @@
  * so it is unit tested in __tests__/presets.test.ts. App.tsx keeps the store in
  * React state and writes it to localStorage under PRESET_STORAGE_KEY.
  */
-import type { MainSlot, SlotConfig, StatKey } from "./gear";
+import { upgradeSlot, type MainSlot, type SlotConfig, type SubstatKey } from "./gear";
 
 export const PRESET_STORAGE_KEY = "hsr-sim.presets.v1";
 
@@ -54,7 +54,7 @@ export function buildFromSlot(slot: PresetBuild): PresetBuild {
     relicSet: slot.relicSet,
     planarSet: slot.planarSet,
     mainStats: { ...slot.mainStats },
-    substats: { ...slot.substats },
+    substatRolls: { ...slot.substatRolls },
   };
 }
 
@@ -101,9 +101,9 @@ function sameBuild(a: PresetBuild, b: PresetBuild): boolean {
   if (scalar.some((k) => a[k] !== b[k])) return false;
   const mains = Object.keys({ ...a.mainStats, ...b.mainStats }) as MainSlot[];
   if (mains.some((k) => a.mainStats[k] !== b.mainStats[k])) return false;
-  // A missing substat and a 0 substat are the same thing.
-  const subs = Object.keys({ ...a.substats, ...b.substats }) as StatKey[];
-  return subs.every((k) => Math.abs((a.substats[k] ?? 0) - (b.substats[k] ?? 0)) < 1e-9);
+  // A missing substat and 0 rolls are the same thing.
+  const subs = Object.keys({ ...a.substatRolls, ...b.substatRolls }) as SubstatKey[];
+  return subs.every((k) => (a.substatRolls[k] ?? 0) === (b.substatRolls[k] ?? 0));
 }
 
 /** "Seele build", or "Seele build 2" if that name is taken. */
@@ -167,11 +167,14 @@ export function parseStore(raw: string | null): PresetStore {
   if (!raw) return emptyStore();
   try {
     const data = JSON.parse(raw) as Partial<PresetStore>;
-    const presets = (Array.isArray(data.presets) ? data.presets : []).filter(
-      (p): p is BuildPreset =>
-        !!p && typeof p.id === "string" && typeof p.name === "string" && typeof p.characterId === "string" &&
-        !!p.build && typeof p.build === "object" && !!p.build.mainStats && !!p.build.substats,
-    );
+    const presets = (Array.isArray(data.presets) ? data.presets : [])
+      .filter(
+        (p): p is BuildPreset =>
+          !!p && typeof p.id === "string" && typeof p.name === "string" && typeof p.characterId === "string" &&
+          !!p.build && typeof p.build === "object" && !!p.build.mainStats,
+      )
+      // A file from before roll counts holds substat totals; upgradeSlot turns them into rolls.
+      .map((p) => ({ ...p, build: upgradeSlot(p.build) }));
     const ids = new Set(presets.map((p) => p.id));
     const defaults: Record<string, string> = {};
     for (const [charId, presetId] of Object.entries(data.defaults ?? {})) {

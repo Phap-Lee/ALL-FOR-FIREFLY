@@ -26,7 +26,7 @@ const seeleGear: SlotConfig = {
   relicSet: "genius-of-brilliant-stars",
   planarSet: "rutilant-arena",
   mainStats: { body: "crit_dmg", feet: "spd", sphere: "dmg_bonus", rope: "atk_pct" },
-  substats: { crit_rate: 0.3, crit_dmg: 0.6, spd: 10 },
+  substatRolls: { crit_rate: 10, crit_dmg: 10, spd: 4 },
 };
 
 describe("build presets", () => {
@@ -35,7 +35,7 @@ describe("build presets", () => {
     expect(preset.name).toBe("Crit Seele");
     expect(preset.characterId).toBe("seele");
     expect(preset.build.lightConeId).toBe("in-the-night");
-    expect(preset.build.substats).toEqual({ crit_rate: 0.3, crit_dmg: 0.6, spd: 10 });
+    expect(preset.build.substatRolls).toEqual({ crit_rate: 10, crit_dmg: 10, spd: 4 });
     expect(defaultPresetFor(store, "seele")?.id).toBe(preset.id);
 
     const second = addPreset(store, seeleGear, "Second");
@@ -43,11 +43,11 @@ describe("build presets", () => {
   });
 
   it("is a copy: editing the slot afterwards does not change the preset", () => {
-    const slot = { ...seeleGear, mainStats: { ...seeleGear.mainStats }, substats: { ...seeleGear.substats } };
+    const slot = { ...seeleGear, mainStats: { ...seeleGear.mainStats }, substatRolls: { ...seeleGear.substatRolls } };
     const { preset } = addPreset(emptyStore(), slot, "A");
-    slot.substats.crit_rate = 0.9;
+    slot.substatRolls.crit_rate = 20;
     slot.mainStats.body = "atk_pct";
-    expect(preset.build.substats.crit_rate).toBe(0.3);
+    expect(preset.build.substatRolls.crit_rate).toBe(10);
     expect(preset.build.mainStats.body).toBe("crit_dmg");
   });
 
@@ -64,7 +64,7 @@ describe("build presets", () => {
     expect(next.relicSet).toBe("genius-of-brilliant-stars");
     expect(next.planarSet).toBe("rutilant-arena");
     expect(next.mainStats.body).toBe("crit_dmg");
-    expect(next.substats).toEqual({ crit_rate: 0.3, crit_dmg: 0.6, spd: 10 });
+    expect(next.substatRolls).toEqual({ crit_rate: 10, crit_dmg: 10, spd: 4 });
   });
 
   it("picking a character with no preset keeps the slot's gear and clears the preset marker", () => {
@@ -81,20 +81,20 @@ describe("build presets", () => {
     const loaded = applyPreset(emptySlot(), preset);
     expect(slotMatchesPreset(loaded, preset)).toBe(true);
 
-    const edited = { ...loaded, substats: { ...loaded.substats, spd: 15 } };
+    const edited = { ...loaded, substatRolls: { ...loaded.substatRolls, spd: 6 } };
     expect(slotMatchesPreset(edited, preset)).toBe(false);
 
     store = updatePreset(store, preset.id, edited);
     const updated = presetsFor(store, "seele")[0]!;
-    expect(updated.build.substats.spd).toBe(15);
+    expect(updated.build.substatRolls.spd).toBe(6);
     expect(updated.name).toBe("Crit Seele");
     expect(slotMatchesPreset(edited, updated)).toBe(true);
   });
 
-  it("treats a missing substat as 0 when comparing", () => {
+  it("treats a missing substat as 0 rolls when comparing", () => {
     const { preset } = addPreset(emptyStore(), seeleGear, "A");
     const slot = applyPreset(emptySlot(), preset);
-    expect(slotMatchesPreset({ ...slot, substats: { ...slot.substats, hp: 0 } }, preset)).toBe(true);
+    expect(slotMatchesPreset({ ...slot, substatRolls: { ...slot.substatRolls, hp: 0 } }, preset)).toBe(true);
   });
 
   it("lists the default first, then A to Z", () => {
@@ -146,6 +146,13 @@ describe("build presets", () => {
     const parsed = parseStore(broken);
     expect(parsed.presets).toHaveLength(1);
     expect(parsed.defaults).toEqual({ seele: preset.id });
+  });
+
+  it("turns an old preset file's substat totals into roll counts", () => {
+    const { preset } = addPreset(emptyStore(), seeleGear, "A");
+    const { substatRolls: _, ...oldBuild } = preset.build;
+    const oldFile = JSON.stringify({ presets: [{ ...preset, build: { ...oldBuild, substats: { crit_rate: 0.15, spd: 6 } } }], defaults: {} });
+    expect(parseStore(oldFile).presets[0]!.build.substatRolls).toEqual({ crit_rate: 5, spd: 3 });
   });
 
   it("import merges: same id is replaced, existing defaults win", () => {
