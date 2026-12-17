@@ -176,9 +176,13 @@ export const seele: CharacterKit = {
     const { api, self } = ctx;
     const autoSkillAvailable = oncePerTurn(ctx, 'seele.autoSkill');
 
-    // Track whether we are inside the Resurgence extra turn.
-    ctx.on('turnStart', ({ unit, extra }) => {
-      if (unit.id === self.id) self.data.inExtraTurn = extra;
+    // Track whether we are inside the Resurgence extra turn. Extra turns are not real turns, so
+    // her once-per-turn auto-Skill does not reset in them (only at her next real turn start).
+    ctx.on('extraTurnStart', ({ unit }) => {
+      if (unit.id === self.id) self.data.inExtraTurn = true;
+    });
+    ctx.on('extraTurnEnd', ({ unit }) => {
+      if (unit.id === self.id) self.data.inExtraTurn = false;
     });
     ctx.on('beforeAction', ({ unit }) => {
       if (unit.id === self.id) self.data.resurgenceThisAction = false;

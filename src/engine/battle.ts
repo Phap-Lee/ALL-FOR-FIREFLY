@@ -478,30 +478,48 @@ export class Battle implements BattleApi {
     throw new Error('Queue guard hit: follow-ups or ults keep triggering each other.');
   }
 
+  /**
+   * One turn. Extra turns are NOT real turns (rule from lee, 2026-12-17, for every kit unless a
+   * kit says otherwise): no Action Gauge reset, no turnStart/turnEnd events (so "once per turn"
+   * effects do not reset), no buff countdowns, and no turn-start effects (DoTs, Break effects,
+   * Toughness recovery). Kits that need to know about them listen to extraTurnStart/extraTurnEnd.
+   */
   private takeTurn(unit: UnitState, extra: boolean): void {
-    // The gauge resets when the turn begins, so "advance self after acting" lands on the new gauge.
-    if (!extra) this.timeline.resetGauge(unit.id);
+    const prevActing = this.actingUnit;
     this.actingUnit = unit;
-    this.meta(unit).freshBuffs.clear();
-    this.emit('turnStart', { unit, extra });
-    this.tickBuffs('sourceTurnStart', unit, extra);
+    if (extra) {
+      this.emit('extraTurnStart', { unit });
+      if (unit.side === 'enemy') this.enemyTurn(unit, true);
+      else this.characterTurn(unit, true);
+      if (unit.alive) this.emit('extraTurnEnd', { unit });
+      this.actingUnit = prevActing;
+      return;
+    }
 
-    if (unit.side === 'enemy') this.enemyTurn(unit, extra);
-    else this.characterTurn(unit, extra);
+    // The gauge resets when the turn begins, so "advance self after acting" lands on the new gauge.
+    this.timeline.resetGauge(unit.id);
+    this.meta(unit).freshBuffs.clear();
+    this.emit('turnStart', { unit });
+    this.tickBuffs('sourceTurnStart', unit);
+
+    if (unit.side === 'enemy') this.enemyTurn(unit, false);
+    else this.characterTurn(unit, false);
 
     if (unit.alive) {
-      this.emit('turnEnd', { unit, extra });
-      this.tickBuffs('holderTurnEnd', unit, extra);
-      this.tickBuffs('sourceTurnEnd', unit, extra);
+      this.emit('turnEnd', { unit });
+      this.tickBuffs('holderTurnEnd', unit);
+      this.tickBuffs('sourceTurnEnd', unit);
     }
-    this.actingUnit = undefined;
+    this.actingUnit = prevActing;
   }
 
   private characterTurn(unit: UnitState, extra: boolean): void {
-    this.triggerKitDots(unit);
-    if (!unit.alive) return;
-    // Durations that count at turn start tick AFTER the DoTs above have triggered.
-    this.tickBuffs('holderTurnStart', unit, extra);
+    if (!extra) {
+      this.triggerKitDots(unit);
+      if (!unit.alive) return;
+      // Durations that count at turn start tick AFTER the DoTs above have triggered.
+      this.tickBuffs('holderTurnStart', unit);
+    }
     const m = this.meta(unit);
     const ctx = m.ctx!;
     let choice = (m.policy ?? defaultPolicy).chooseAction(ctx);
@@ -754,8 +772,8 @@ export class Battle implements BattleApi {
   private enemyTurn(unit: UnitState, extra: boolean): void {
     let skip = false;
 
-    // 1) Break DoTs and other Break effects that resolve at turn start.
-    for (const b of [...unit.buffs]) {
+    // 1) Break DoTs and other Break effects that resolve at turn start (not in extra turns).
+    for (const b of extra ? [] : [...unit.buffs]) {
       if (!unit.alive) return;
       const id = b.def.id;
       if (id === BREAK_BUFF.physical || id === BREAK_BUFF.fire || id === BREAK_BUFF.lightning || id === BREAK_BUFF.wind) {
@@ -770,13 +788,15 @@ export class Battle implements BattleApi {
         this.removeBuff(unit, id);
       }
     }
-    this.triggerKitDots(unit);
-    if (!unit.alive) return;
-    this.tickBuffs('holderTurnStart', unit, extra);
+    if (!extra) {
+      this.triggerKitDots(unit);
+      if (!unit.alive) return;
+      this.tickBuffs('holderTurnStart', unit);
+    }
 
-    // 2) Recover from Weakness Break: Toughness refills.
+    // 2) Recover from Weakness Break: Toughness refills (a turn-start effect, so not in extra turns).
     //    This happens after the DoTs above, so they still get the Broken 1.0 multiplier (confirmed by lee).
-    if (unit.broken) {
+    if (unit.broken && !extra) {
       unit.broken = false;
       unit.toughness = unit.maxToughness;
       this.note(unit, 'Recovered from Weakness Break');
@@ -1280,8 +1300,8 @@ export class Battle implements BattleApi {
     this.refreshSpeeds();
   }
 
-  /** Count down buff durations for one timing point. `extra` = the actor is in an extra turn. */
-  private tickBuffs(when: NonNullable<BuffDef['tick']>, actor: UnitState, extra = false): void {
+  /** Count down buff durations for one timing point. Only real turns call this, never extra turns. */
+  private tickBuffs(when: NonNullable<BuffDef['tick']>, actor: UnitState): void {
     const holderTiming = when === 'holderTurnStart' || when === 'holderTurnEnd';
     const fresh = this.meta(actor).freshBuffs;
     for (const holder of this.units) {
@@ -1291,7 +1311,6 @@ export class Battle implements BattleApi {
         if (tick !== when || b.remaining === undefined) continue;
         if (!holderTiming && b.sourceId !== actor.id) continue;
         if (when === 'holderTurnEnd' && fresh.has(b)) continue;
-        if (extra && b.def.skipExtraTurns) continue;
         b.remaining -= 1;
         if (b.remaining <= 0) this.dropBuff(holder, b.def.id, 'expired');
       }

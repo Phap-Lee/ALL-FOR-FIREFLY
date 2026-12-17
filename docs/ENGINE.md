@@ -140,13 +140,19 @@ A follow-up counts as an automatic attack in an extra turn.
 - Seele's Resurgence: a kill queues it at the back of the line at the moment of the kill; her
   auto-Skill cuts in front of any waiting Resurgence, and its kill queues another Resurgence.
   Skill kill -> Ult kill -> auto-Skill kill plays as Skill, Ult, auto-Skill, then the
-  Resurgences from the Skill, the Ult and the auto-Skill, in that order (each Resurgence's own
-  hit triggers a new auto-Skill in between). See `src/kits/__tests__/seele-queue.test.ts`.
+  Resurgences from the Skill, the Ult and the auto-Skill, in that order. No auto-Skill inside a
+  Resurgence turn (not a real turn). See `src/kits/__tests__/seele-queue.test.ts`.
 - Optional, not used by any kit now: `queueExtraTurn(unit, { allowUlt: false })` locks that
   unit's Ult from the moment the extra turn is queued until it ends, even if the Ult was pressed
   just before; it is pressed again right after.
 
 Examples live in `src/engine/queue.test.ts`.
+
+**Extra turns are not real turns** (rule from lee, 2026-12-17, for every kit unless a kit says
+otherwise). `takeTurn(unit, true)` does not reset the Action Gauge, does not fire
+`turnStart`/`turnEnd` (it fires `extraTurnStart`/`extraTurnEnd`), does not count down any buff,
+and skips turn-start effects: DoTs, Break effects and Toughness recovery. So "once per turn"
+effects (Seele's auto-Skill, Feixiao's Talent) only reset at the unit's next real turn.
 
 ## 5b. Auto-battle targets
 
@@ -211,6 +217,8 @@ Confirmed by lee on 2026-12-16 (no longer guesses):
 - Enemy hit energy is set per enemy (5-25); the training dummy gives 10.
 - (2026-12-17) Respawned enemies enter with a full Action Gauge and are not affected by
   Techniques or other battle-start effects.
+- (2026-12-17) Extra turns are not real turns: no turnStart/turnEnd, no buff countdowns, no
+  turn-start effects (section 5a). Applies to every kit unless a kit says otherwise.
 - (2026-12-17) Follow-ups, extra turns and Ultimates share one first-in, first-out queue
   (section 5a). This replaced the old "follow-ups, then Ults, then extra turns" guess.
 - (2026-12-17) Seele's Resurgence uses the shared queue (no special Ult lock any more): an Ult

@@ -51,41 +51,48 @@ describe('Seele Resurgence uses the shared action queue', () => {
   //  - A kill queues Resurgence at the back of the line at the moment of the kill.
   //  - Her auto-Skill (FUA) cuts in front of any Resurgence still waiting; its kill queues
   //    another Resurgence at the back.
-  //  - Every Resurgence is a turn, so its own hit triggers a new auto-Skill, which then cuts in
-  //    front of the next Resurgence. (A kill by that auto-Skill does not chain: Seele still
-  //    counts as inside Resurgence until her next normal turn.)
+  //  - Extra turns are not real turns: her once-per-turn auto-Skill does not reset in a
+  //    Resurgence turn, only at the start of her next real turn.
   // Comments list the queue, oldest first, after each step.
 
   it("lee's chain: Skill kill -> Ult kill -> auto-Skill kill, then their three Resurgences in order", () => {
-    expect(seeleOrder({ fillBeforeSkillKill: true }).slice(0, 8)).toEqual([
+    expect(seeleOrder({ fillBeforeSkillKill: true }).slice(0, 6)).toEqual([
       'skill', // Ult pressed, kill: [Ult, R from Skill]; FUA cuts in: [Ult, FUA, R from Skill]
       'ult', // kill: [FUA, R from Skill, R from Ult]
       'FUA', // kill: [R from Skill, R from Ult, R from FUA]
-      'R', // Resurgence from the Skill; its hit: [FUA, R from Ult, R from FUA]
-      'FUA',
-      'R', // Resurgence from the Ult; its hit: [FUA, R from FUA]
-      'FUA',
+      'R', // Resurgence from the Skill (no auto-Skill: not a real turn)
+      'R', // Resurgence from the Ult
       'R', // Resurgence from the auto-Skill
     ]);
   });
 
   it('an Ult that fills after the kill waits behind the Resurgence that kill queued', () => {
-    expect(seeleOrder({ fillAfterSkillKill: true }).slice(0, 4)).toEqual([
+    expect(seeleOrder({ fillAfterSkillKill: true }).slice(0, 6)).toEqual([
       'skill', // kill: [R from Skill]; Ult pressed: [R, Ult]; FUA cuts in: [FUA, R, Ult]
       'FUA', // kill: [R from Skill, Ult, R from FUA]
-      'R', // its hit: [Ult, FUA, R from FUA]
-      'ult',
+      'R',
+      'ult', // kill: [R from FUA, R from Ult]
+      'R',
+      'R',
     ]);
   });
 
-  it('Ult pressed during Resurgence waits until the extra turn is over', () => {
+  it('Ult pressed during Resurgence waits until the extra turns queued before it are over', () => {
     expect(seeleOrder({ fillDuringExtraTurn: true }).slice(0, 6)).toEqual([
       'skill', // kill: [R from Skill]; FUA cuts in: [FUA, R from Skill]
       'FUA', // kill: [R from Skill, R from FUA]
-      'R', // Ult filled here, then its hit: [FUA, R from FUA, Ult]
-      'FUA',
-      'R', // Resurgence from the auto-Skill
-      'ult', // only now
+      'R', // Ult filled here, pressed when it ends: [R from FUA, Ult]
+      'R',
+      'ult', // kill: [R from Ult]
+      'R',
     ]);
+  });
+
+  it('no auto-Skill inside Resurgence turns: it resets only at her next real turn', () => {
+    const order = seeleOrder({});
+    const firstR = order.indexOf('R');
+    expect(firstR).toBeGreaterThan(0);
+    // After the first Resurgence, no FUA appears again in this single real turn.
+    expect(order.slice(firstR).includes('FUA')).toBe(false);
   });
 });

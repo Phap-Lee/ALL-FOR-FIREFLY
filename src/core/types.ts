@@ -249,7 +249,10 @@ export interface BuffDef {
    * 'sourceTurnStart' / 'sourceTurnEnd' exist for effects that count on the caster's turns.
    */
   tick?: 'holderTurnStart' | 'holderTurnEnd' | 'sourceTurnStart' | 'sourceTurnEnd';
-  /** Extra turns do not count down this buff (e.g. Seele's Amplification). Default false. */
+  /**
+   * No effect any more: extra turns never count down any buff (rule from lee, 2026-12-17).
+   * Kept so older kit files still type-check and to document intent.
+   */
   skipExtraTurns?: boolean;
   maxStacks?: number;
   /** Modifiers applied per stack. */
@@ -351,8 +354,16 @@ export interface AttackInfo extends ActionInfo {
 export interface BattleEvents {
   battleStart: Record<string, never>;
   waveStart: { wave: number };
-  turnStart: { unit: UnitState; extra: boolean };
-  turnEnd: { unit: UnitState; extra: boolean };
+  /**
+   * Start / end of a REAL turn only. Extra turns do not count as turns (rule from lee,
+   * 2026-12-17): they fire extraTurnStart / extraTurnEnd instead, so "once per turn" resets,
+   * turn-start/turn-end conditions and buff countdowns skip them.
+   */
+  turnStart: { unit: UnitState };
+  turnEnd: { unit: UnitState };
+  /** An extra turn (Seele's Resurgence) begins / ends. Not a real turn: see turnStart. */
+  extraTurnStart: { unit: UnitState };
+  extraTurnEnd: { unit: UnitState };
   beforeAction: ActionInfo;
   afterAction: ActionInfo;
   beforeAttack: ActionInfo;

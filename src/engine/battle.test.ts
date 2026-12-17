@@ -225,7 +225,7 @@ describe('rules confirmed by lee (2026-12-16)', () => {
     expect(ally.energy).toBeCloseTo(60 + 25); // starts at 50% of 120
   });
 
-  it('a buff with skipExtraTurns does not count down on extra turns', () => {
+  it('extra turns never count down a buff (they are not real turns, rule from lee)', () => {
     const remainingAfterFirstTurn = (skipExtraTurns: boolean) => {
       const kit = simpleKit({ id: 'x', spd: 100 });
       kit.abilities.skill.run = (a) => {
@@ -241,8 +241,9 @@ describe('rules confirmed by lee (2026-12-16)', () => {
       b.run();
       return u.buffs.find((x) => x.def.id === 'test.buff')?.remaining;
     };
-    // Applied in its own turn: no countdown that turn. The extra turn then counts it (1) or not (2).
-    expect(remainingAfterFirstTurn(false)).toBe(1);
+    // Applied in its own turn: no countdown that turn. The extra turn does not count either,
+    // with or without the (now unused) skipExtraTurns flag.
+    expect(remainingAfterFirstTurn(false)).toBe(2);
     expect(remainingAfterFirstTurn(true)).toBe(2);
   });
 });
