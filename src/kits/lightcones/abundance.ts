@@ -2,8 +2,7 @@
  * Abundance light cones. Layout explained at the top of hunt.ts.
  *
  * Healing: api.heal(source, target, amount) adds the source's Outgoing Healing (healBoost) and
- * emits a `healed` event. Enemy attacks do not deal damage yet, so heals mostly overheal today;
- * Time Waits for No One counts the full heal, overheal included.
+ * emits a `healed` event. Time Waits for No One counts the full heal, overheal included.
  */
 import type { LightConeDef } from '../../core/types';
 import { attackedEnemies, duringOwnAction, pickRandom } from '../helpers';

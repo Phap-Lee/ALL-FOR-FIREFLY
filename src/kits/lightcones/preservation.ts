@@ -1,9 +1,9 @@
 /**
  * Preservation light cones. Layout explained at the top of hunt.ts.
  *
- * Enemy attacks do not deal damage to allies yet, so DMG reduction, shields and low-HP
- * conditions here have no effect on the numbers today. They are written out in full so they
- * start working the day incoming damage is simulated.
+ * Enemy hits take HP (never below 1, lee 2026-12-17), so DMG reduction, shields and low-HP
+ * conditions here all work. Shields are buffs flagged 'shield' with the amount in data.shield;
+ * the engine drains them before HP.
  */
 import type { LightConeDef } from '../../core/types';
 import { hpPct, tryDebuff } from '../helpers';
@@ -237,7 +237,6 @@ export const textureOfMemories: LightConeDef = {
   rarity: 5,
   path: 'preservation',
   meta: lcMeta(24002, '1.0', [
-    'Shields are buffs flagged \'shield\' with the absorb amount in data.shield; nothing absorbs damage yet.',
     'The 3-turn cooldown counts the wearer\'s real turns.',
   ]),
   baseStats: { hp: 1058.4, atk: 423.36, def: 529.2 },

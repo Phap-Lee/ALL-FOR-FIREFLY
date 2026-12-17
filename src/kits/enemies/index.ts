@@ -6,8 +6,8 @@ import type { EnemyDef } from '../../core/types';
 
 /**
  * Practice target. On its turn it attacks the team at random with a single-target, Blast or AoE
- * attack, aiming by aggro (or at whoever Taunted it). The hits give Energy and set off "when hit"
- * effects but deal no damage yet. Defaults roughly match a Lv95 endgame elite. Edit freely.
+ * attack, aiming by aggro (or at whoever Taunted it). Hits take HP (never below 1), give Energy
+ * and set off "when hit" effects. Defaults roughly match a Lv95 endgame elite. Edit freely.
  */
 export const trainingDummy: EnemyDef = {
   id: 'training-dummy',
@@ -28,6 +28,9 @@ export const trainingDummy: EnemyDef = {
   hitEnergy: 10, // Every ally its attack hits gains 10 Energy.
   // Equal chances of single target, Blast and AoE (lee, 2026-12-17). Set a weight to 0 to remove one.
   attackPattern: { single: 1, blast: 1, aoe: 1 },
+  // % of its ATK per ally hit. These are placeholders (GUESS); set them to match a real enemy.
+  attackMultiplier: { single: 2.5, blast: 1.5, blastAdjacent: 0.75, aoe: 1 },
+  attackElement: 'physical',
 };
 
 /** Weak adds for testing kill-based kits like Seele (Resurgence) without changing the dummy. */
@@ -42,6 +45,8 @@ export const fodderMob: EnemyDef = {
   weaknesses: ['quantum', 'wind'],
   effectRes: 0.2,
   attackPattern: { single: 1, blast: 1, aoe: 1 },
+  attackMultiplier: { single: 2.5, blast: 1.5, blastAdjacent: 0.75, aoe: 1 },
+  attackElement: 'physical',
 };
 
 export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries(

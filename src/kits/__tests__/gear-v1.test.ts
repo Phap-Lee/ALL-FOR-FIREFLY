@@ -394,6 +394,41 @@ describe('engine hooks used by gear', () => {
     expect(y.energy).toBeCloseTo(10);
   });
 
+  it('enemy hit damage: ATK x multiplier x DEF x DMG reduction, shields first, HP stops at 1', () => {
+    // Ally: 1000 HP, 500 DEF. Enemy: Lv80, 1000 ATK, single target 250%.
+    // DEF multiplier = 1 - 500 / (500 + 200 + 800) = 2/3 -> 1666.67 per hit.
+    const kit = { ...simpleKit({ id: 'x', spd: 1, hp: 1000 }), policy: { chooseAction: () => ({ slot: 'basic' as const }), wantsUlt: () => false } };
+    const b = new Battle({ maxAv: 100 });
+    const me = b.addCharacter({ kit, build: simpleBuild('x') });
+    b.addEnemy({ def: dummyEnemy({ id: 'e', level: 80, baseStats: { hp: 1e12, atk: 1000, spd: 100 }, attackPattern: { single: 1 } }) });
+    const seen: { damage: number; hpLost: number }[] = [];
+    b.on('attacked', ({ damage, hpLost }) => seen.push({ damage, hpLost }));
+    b.on('battleStart', () => {
+      b.addBuff(me, { id: 'sh', name: 'Shield', kind: 'buff', flags: ['shield'] }, { source: me, data: { shield: 600 } });
+      b.addBuff(me, { id: 'dr', name: 'DR', kind: 'buff', modifiers: [{ stat: 'dmgReduction', value: 0.1 }] }, { source: me });
+    });
+    b.start([]);
+    b.run();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.damage).toBeCloseTo(1000 * 2.5 * (2 / 3) * 0.9);
+    // 1500 DMG: 600 into the shield (now gone), 900 of the remaining 999 HP.
+    expect(seen[0]!.hpLost).toBeCloseTo(900);
+    expect(b.getBuff(me, 'sh')).toBeUndefined();
+    expect(me.hp).toBeCloseTo(100);
+    expect(b.events.find((e) => e.actorId === 'e')!.damageTaken).toEqual({ x: seen[0]!.hpLost });
+  });
+
+  it('HP never drops below 1', () => {
+    const kit = { ...simpleKit({ id: 'x', spd: 1, hp: 100 }), policy: { chooseAction: () => ({ slot: 'basic' as const }), wantsUlt: () => false } };
+    const b = new Battle({ maxAv: 1000 });
+    const me = b.addCharacter({ kit, build: simpleBuild('x') });
+    b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1e6, spd: 100 } }) });
+    b.start([]);
+    b.run();
+    expect(me.alive).toBe(true);
+    expect(me.hp).toBe(1);
+  });
+
   it('heals add the healer\'s Outgoing Healing', () => {
     const kit = simpleKit({ id: 'x', spd: 1 });
     const b = new Battle({ maxAv: 1 });

@@ -41,7 +41,7 @@ export const mutualDemise: LightConeDef = {
   name: 'Mutual Demise',
   rarity: 3,
   path: 'destruction',
-  meta: lcMeta(20016, '1.0', [], ['Enemy attacks do not deal damage yet, so the wearer stays at full HP and this stays off.']),
+  meta: lcMeta(20016, '1.0'),
   baseStats: { hp: 846.72, atk: 370.44, def: 198.45 },
   passive: {
     name: 'Legion',
@@ -85,7 +85,7 @@ export const aSecretVow: LightConeDef = {
   name: 'A Secret Vow',
   rarity: 4,
   path: 'destruction',
-  meta: lcMeta(21012, '1.0', [], ['Enemy attacks do not deal damage yet, so the wearer is at full HP: the extra DMG needs an enemy at 100% HP.']),
+  meta: lcMeta(21012, '1.0'),
   baseStats: { hp: 1058.4, atk: 476.28, def: 264.6 },
   passive: {
     name: 'Spare No Effort',

@@ -102,7 +102,7 @@ export const guardOfWutheringSnow: RelicSetDef = {
   id: 'guard-of-wuthering-snow',
   name: 'Guard of Wuthering Snow',
   kind: 'relic',
-  meta: relicMeta(106, '1.0', [], ['Enemy attacks do not deal damage yet, so the wearer stays above 50% HP and the 4-piece never triggers today.']),
+  meta: relicMeta(106, '1.0'),
   bonuses: {
     2: { text: 'Reduces DMG taken by 8%.', modifiers: [{ stat: 'dmgReduction', value: 0.08 }] },
     4: {

@@ -840,8 +840,7 @@ export class Battle implements BattleApi {
    *  2) Pick the main target: an ally who put a Taunt debuff (flag 'taunt') on this enemy if
    *     there is one, otherwise a random ally weighted by aggro (Path base x (1 + tauntPct)).
    *     This roll happens in 'expected' mode too.
-   *  3) Everyone hit gains the enemy's hitEnergy and fires `attacked`.
-   * Enemy hits still deal no damage to allies.
+   *  3) Everyone hit takes damage (enemyHitAlly), gains the enemy's hitEnergy and fires `attacked`.
    */
   private enemyDefaultAttack(enemy: UnitState): void {
     const team = this.enemies(enemy);
@@ -853,8 +852,51 @@ export class Battle implements BattleApi {
     const hit = kind === 'aoe' ? team : kind === 'blast' ? [main, ...this.adjacent(main)] : [main];
     this.current!.event.label = `${enemy.name} attack (${kind === 'aoe' ? 'AoE' : kind === 'blast' ? 'Blast' : 'single target'})`;
     this.current!.event.targetIds = hit.map((u) => u.id);
-    for (const u of hit) this.gainEnergy(u, energy);
-    for (const u of hit) this.emit('attacked', { attacker: enemy, target: u });
+    const mult = def?.attackMultiplier ?? {};
+    const taken: Record<string, number> = {};
+    for (const u of hit) {
+      const m =
+        kind === 'aoe' ? (mult.aoe ?? 1) : kind === 'blast' ? (u === main ? (mult.blast ?? 1.5) : (mult.blastAdjacent ?? 0.75)) : (mult.single ?? 2.5);
+      const r = this.enemyHitAlly(enemy, u, m, def?.attackElement ?? 'physical');
+      taken[u.id] = r.hpLost;
+      this.gainEnergy(u, energy);
+      this.emit('attacked', { attacker: enemy, target: u, ...r });
+    }
+    this.current!.event.damageTaken = taken;
+  }
+
+  /**
+   * One enemy hit on an ally. Enemies cannot crit. Formula:
+   *   ATK x multiplier x (1 + DMG Boost) x DEF x RES x Vulnerability x DMG reduction
+   *   DEF multiplier = 1 - DEF / (DEF + 200 + 10 x enemy level), DEF after DEF reduction
+   *   RES multiplier = 1 - (All-Type RES + element RES - RES reduction), between -100% and 90%
+   * Shields (buffs flagged 'shield', amount in data.shield) absorb first, the biggest first.
+   * HP never drops below 1 (rule from lee, 2026-12-17), so allies are never downed.
+   */
+  private enemyHitAlly(enemy: UnitState, target: UnitState, multiplier: number, element: Element): { damage: number; hpLost: number } {
+    const hit: HitInfo = { attacker: enemy, target, tags: [], element };
+    const dmgBoost = this.getStat(enemy, 'dmgBoost', hit) + this.getStat(enemy, `${element}DmgBoost`, hit);
+    const baseDef = this.meta(target).base.def;
+    const def = Math.max(0, this.total(target, 'def') - baseDef * this.getStat(target, 'defReduction', hit));
+    const defMult = 1 - def / (def + 200 + 10 * this.meta(enemy).level);
+    const res = Math.min(0.9, Math.max(-1, this.getStat(target, 'allRes', hit) + this.getStat(target, `${element}Res`, hit) - this.getStat(target, 'resReduction', hit)));
+    const vuln = 1 + this.getStat(target, 'vulnerability', hit);
+    const reduction = 1 - Math.min(1, this.getStat(target, 'dmgReduction', hit));
+    const damage = Math.max(0, this.total(enemy, 'atk') * multiplier * (1 + dmgBoost) * defMult * (1 - res) * vuln * reduction);
+
+    let left = damage;
+    const shields = target.buffs.filter((b) => b.def.flags?.includes('shield') && (b.data.shield ?? 0) > 0).sort((a, b) => b.data.shield! - a.data.shield!);
+    for (const sh of shields) {
+      if (left <= 0) break;
+      const absorbed = Math.min(left, sh.data.shield!);
+      sh.data.shield! -= absorbed;
+      left -= absorbed;
+      if (sh.data.shield! <= 1e-9) this.dropBuff(target, sh.def.id, 'removed');
+    }
+    const hpLost = Math.min(left, Math.max(0, target.hp - 1));
+    target.hp -= hpLost;
+    this.log.push({ type: 'note', av: this.av, unitId: target.id, text: `Hit by ${enemy.name}: ${Math.round(damage)} DMG, ${Math.round(hpLost)} HP lost (HP ${Math.round(target.hp)})` });
+    return { damage, hpLost };
   }
 
   private rollAttackKind(p: EnemyDef['attackPattern']): 'single' | 'blast' | 'aoe' {

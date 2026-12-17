@@ -382,9 +382,10 @@ export interface BattleEvents {
   unitDefeated: { unit: UnitState; killer?: UnitState; tags: DamageTag[]; slot?: AbilitySlot };
   /**
    * An enemy attack landed on `target` ("when the wearer is attacked / is hit / takes DMG").
-   * Enemy damage to allies is not simulated yet, so this only drives triggers.
+   * `damage` is after DEF/RES/DMG reduction; `hpLost` is what got past shields (HP never drops
+   * below 1, rule from lee 2026-12-17).
    */
-  attacked: { attacker: UnitState; target: UnitState };
+  attacked: { attacker: UnitState; target: UnitState; damage: number; hpLost: number };
   /** `source` healed `target`. `amount` is the full heal after Outgoing Healing, overheal included. */
   healed: { source: UnitState; target: UnitState; amount: number; label: string };
   /** A new enemy joined mid-fight, e.g. a respawned fodder mob taking the place of `replaces`. */
@@ -696,6 +697,13 @@ export interface EnemyDef {
    * Every ally hit gains `hitEnergy` and fires the `attacked` event.
    */
   attackPattern?: { single?: number; blast?: number; aoe?: number };
+  /**
+   * DMG multipliers (of the enemy's ATK) for those attacks. Defaults (GUESS, kit thread
+   * 2026-12-17): single 250%, Blast 150% main / 75% adjacent, AoE 100%.
+   */
+  attackMultiplier?: { single?: number; blast?: number; blastAdjacent?: number; aoe?: number };
+  /** Damage type of those attacks. Default Physical. */
+  attackElement?: Element;
   abilities?: Record<string, AbilityDef>;
   setup?: (ctx: KitContext) => void;
   policy?: RotationPolicy;

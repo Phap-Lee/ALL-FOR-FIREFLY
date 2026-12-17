@@ -160,8 +160,8 @@ export const riverFlowsInSpring: LightConeDef = {
   name: 'River Flows in Spring',
   rarity: 4,
   path: 'hunt',
-  meta: lcMeta(21024, '1.0', [
-    'Enemy attacks do not deal damage yet, so "takes DMG" = an enemy attack lands on the wearer (the "attacked" event).',
+  meta: lcMeta(21024, '1.0', [], [
+    'Wiki gameplay notes: the effect is only lost when the hit takes HP (a shield that absorbs it all keeps it).',
   ]),
   baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
   passive: {
@@ -185,7 +185,8 @@ export const riverFlowsInSpring: LightConeDef = {
           ],
         });
       ctx.on('battleStart', apply);
-      onAttacked(ctx, () => {
+      ctx.on('attacked', ({ target, hpLost }) => {
+        if (target.id !== self.id || hpLost <= 0) return;
         api.removeBuff(self, id);
         self.data.riverFlowsOff = true;
       });

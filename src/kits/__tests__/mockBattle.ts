@@ -160,8 +160,9 @@ export class MockBattle implements BattleApi {
     this.emit('healed', { source, target, amount: full, label });
   }
   /** Pretend an enemy attack landed on `target`. */
-  fakeAttacked(attacker: UnitState, target: UnitState): void {
-    this.emit('attacked', { attacker, target });
+  fakeAttacked(attacker: UnitState, target: UnitState, hpLost = 0): void {
+    target.hp = Math.max(1, target.hp - hpLost);
+    this.emit('attacked', { attacker, target, damage: hpLost, hpLost });
     this.flush();
   }
   addBuff(target: UnitState, def: Parameters<BattleApi['addBuff']>[1], opts: Parameters<BattleApi['addBuff']>[2]) {

@@ -121,9 +121,14 @@ complete working example in `battle.test.ts` ("a kit can add Super Break").
      enemy; otherwise a random ally, chance proportional to aggro (Path base x (1 + `tauntPct`):
      Preservation 150, Destruction 125, Harmony/Nihility/Abundance 100, Hunt/Erudition 75).
      The roll uses the seeded RNG in both crit modes.
-  3. Every ally hit gains the enemy's `hitEnergy` (default 10) and fires the `attacked` event,
-     which "when hit" gear listens to (Meshing Cogs, Champion of Streetwise Boxing, ...).
-  The hits still deal no damage to allies.
+  3. Every ally hit takes damage, gains the enemy's `hitEnergy` (default 10) and fires the
+     `attacked` event (with `damage` and `hpLost`), which "when hit" gear listens to.
+  Damage (`Battle.enemyHitAlly`): enemy ATK x `attackMultiplier` (defaults 250% single, 150% / 75%
+  Blast, 100% AoE, a GUESS) x (1 + enemy DMG Boost) x DEF x RES x Vulnerability x (1 - DMG reduction).
+  DEF multiplier = 1 - DEF / (DEF + 200 + 10 x enemy level). Enemies never crit. Shields (buffs
+  flagged `'shield'`, amount in `data.shield`) absorb first. **HP never drops below 1** (lee,
+  2026-12-17), so nobody is downed and damage per AV stays comparable. Each enemy action records
+  `damageTaken` per ally on its SimEvent, separate from `damage`, so it never counts as team damage.
 - `heal()` multiplies the amount by the healer's Outgoing Healing (`healBoost`) and fires `healed`.
 - Follow-ups that hit an enemy fire `afterAttack` like any other attack (added 2026-12-17; before
   that, "after a Follow-up ATK" gear such as Wind-Soaring Valorous and Duran never triggered).

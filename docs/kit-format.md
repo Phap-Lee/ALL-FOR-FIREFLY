@@ -166,7 +166,7 @@ A Break debuff counts, and so does any debuff whose `flags` include the name (`'
 Any debuff that lowers SPD also counts as Slow. A debuff flagged `'taunt'` on an enemy makes
 it attack only the ally who applied it (the buff's source). Flag a character's own DoTs this way when
 characters are added, so these light cones and relics see them. Shields are buffs flagged
-`'shield'` with the amount in `data.shield` (nothing absorbs damage yet).
+`'shield'` with the amount in `data.shield`; enemy hits drain them before HP.
 
 - **Light cone**: `baseStats`, `passive.params` as `[S1, S2, S3, S4, S5]`,
   `passive.stats(lc)` for always-on stats (applied only on matching Path),
