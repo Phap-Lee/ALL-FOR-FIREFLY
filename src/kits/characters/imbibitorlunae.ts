@@ -166,6 +166,7 @@ export const danhengil: CharacterKit = {
   id: 'danhengil',
   name: 'Dan Heng • Imbibitor Lunae',
   rarity: 5,
+  signatureLightCone: 'brighter-than-the-sun',
   path: 'destruction',
   element: 'imaginary',
   meta: {

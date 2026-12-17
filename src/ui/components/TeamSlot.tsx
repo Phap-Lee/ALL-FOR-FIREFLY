@@ -52,8 +52,9 @@ export function TeamSlot({ index, color, slot, catalog, onChange, presets, onPre
           value={slot.characterId}
           characters={catalog.characters}
           // Picking a character loads its default preset, if it has one (presets.ts).
-          // With no preset, the Eidolon starts at the rarity default: 4★ = E6, 5★ = E0 (rarityDefaults.ts).
-          onChange={(id) => onChange(switchCharacter(slot, id, presets, catalog.characters.find((c) => c.id === id)?.rarity))}
+          // With no preset, the Eidolon starts at the rarity default: 4★ = E6, 5★ = E0 (rarityDefaults.ts),
+          // and a 5★ gets its signature light cone at S1 when the sim has it.
+          onChange={(id) => onChange(switchCharacter(slot, id, presets, catalog.characters.find((c) => c.id === id)))}
           ariaLabel={`Character in slot ${index + 1}`}
         />
       </header>

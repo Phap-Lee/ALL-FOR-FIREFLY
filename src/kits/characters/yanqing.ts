@@ -56,6 +56,7 @@ export const yanqing: CharacterKit = {
   id: 'yanqing',
   name: 'Yanqing',
   rarity: 5,
+  signatureLightCone: 'sleep-like-the-dead',
   path: 'hunt',
   element: 'ice',
   meta: {

@@ -36,6 +36,7 @@ export const gepard: CharacterKit = {
   id: 'gepard',
   name: 'Gepard',
   rarity: 5,
+  signatureLightCone: 'moment-of-victory',
   path: 'preservation',
   element: 'ice',
   meta: {

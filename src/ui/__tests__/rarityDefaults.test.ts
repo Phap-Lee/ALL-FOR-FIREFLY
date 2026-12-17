@@ -16,16 +16,16 @@ describe("rarity defaults", () => {
   });
 
   it("picking a 4★ character with no preset sets E6; a 5★ after it goes back to E0", () => {
-    const four = switchCharacter(emptySlot(), "asta", emptyStore(), 4);
+    const four = switchCharacter(emptySlot(), "asta", emptyStore(), { rarity: 4 });
     expect(four.eidolon).toBe(6);
-    const five = switchCharacter(four, "seele", emptyStore(), 5);
+    const five = switchCharacter(four, "seele", emptyStore(), { rarity: 5 });
     expect(five.eidolon).toBe(0);
   });
 
   it("a saved default preset wins over the rarity default", () => {
     const gear: SlotConfig = { ...emptySlot(), characterId: "asta", eidolon: 2 };
     const { store } = addPreset(emptyStore(), gear, "E2 Asta");
-    expect(switchCharacter(emptySlot(), "asta", store, 4).eidolon).toBe(2);
+    expect(switchCharacter(emptySlot(), "asta", store, { rarity: 4 }).eidolon).toBe(2);
   });
 
   it("picking a light cone sets its Superimposition by rarity; clearing it keeps the number", () => {

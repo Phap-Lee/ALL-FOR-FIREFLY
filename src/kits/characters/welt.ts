@@ -67,6 +67,7 @@ export const welt: CharacterKit = {
   id: 'welt',
   name: 'Welt',
   rarity: 5,
+  signatureLightCone: 'in-the-name-of-the-world',
   path: 'nihility',
   element: 'imaginary',
   meta: {

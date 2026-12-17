@@ -46,6 +46,7 @@ export const himeko: CharacterKit = {
   id: 'himeko',
   name: 'Himeko',
   rarity: 5,
+  signatureLightCone: 'night-on-the-milky-way',
   path: 'erudition',
   element: 'fire',
   meta: {

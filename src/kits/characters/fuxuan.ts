@@ -55,6 +55,7 @@ export const fuxuan: CharacterKit = {
   id: 'fuxuan',
   name: 'Fu Xuan',
   rarity: 5,
+  signatureLightCone: 'she-already-shut-her-eyes',
   path: 'preservation',
   element: 'quantum',
   meta: {

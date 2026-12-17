@@ -61,6 +61,7 @@ export const clara: CharacterKit = {
   id: 'clara',
   name: 'Clara',
   rarity: 5,
+  signatureLightCone: 'something-irreplaceable',
   path: 'destruction',
   element: 'physical',
   meta: {

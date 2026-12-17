@@ -70,6 +70,7 @@ export const blade: CharacterKit = {
   id: 'blade',
   name: 'Blade',
   rarity: 5,
+  signatureLightCone: 'the-unreachable-side',
   path: 'destruction',
   element: 'wind',
   meta: {

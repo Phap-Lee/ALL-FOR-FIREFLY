@@ -41,6 +41,7 @@ export const seele: CharacterKit = {
   id: 'seele',
   name: 'Seele',
   rarity: 5,
+  signatureLightCone: 'in-the-night',
   path: 'hunt',
   element: 'quantum',
   meta: {

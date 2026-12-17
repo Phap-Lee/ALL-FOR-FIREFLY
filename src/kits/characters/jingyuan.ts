@@ -131,6 +131,7 @@ export const jingYuan: CharacterKit = {
   id: 'jingyuan',
   name: 'Jing Yuan',
   rarity: 5,
+  signatureLightCone: 'before-dawn',
   path: 'erudition',
   element: 'lightning',
   meta: {
