@@ -5,6 +5,11 @@
 import { DEFAULT_LEVELS, valueAt } from '../core/scaling';
 import type {
   AbilityContext,
+  AddBuffOptions,
+  BuffDef,
+  BuffInstance,
+  DamageResult,
+  Element,
   AbilityDef,
   AbilitySlot,
   BattleApi,
@@ -141,4 +146,98 @@ export function oncePerTurn(ctx: KitContext, key: string): () => boolean {
     ctx.self.data[flag] = true;
     return true;
   };
+}
+
+// ───────────────────────── Debuffs, Additional DMG, small checks ─────────────────────────
+
+/**
+ * Real chance for a debuff to land, from its base chance:
+ *   base x (1 + attacker Effect Hit Rate) x (1 - target Effect RES) x (1 - target Debuff RES).
+ */
+export function debuffChance(ctx: KitContext, target: UnitState, baseChance: number): number {
+  const ehr = ctx.api.getStat(ctx.self, 'effectHitRate');
+  const res = ctx.api.getStat(target, 'effectRes');
+  const debuffRes = ctx.api.getStat(target, 'debuffRes');
+  return baseChance * (1 + ehr) * (1 - res) * (1 - debuffRes);
+}
+
+export interface TryDebuffOptions extends Partial<AddBuffOptions> {
+  /** "Fixed chance": Effect Hit Rate and Effect RES do not change it. */
+  fixed?: boolean;
+  /**
+   * Remove an existing copy first, so a new DoT multiplier or new modifiers take effect
+   * (e.g. Hook's Skill Burn replacing her weaker Technique Burn). Only if the new one lands.
+   */
+  replace?: boolean;
+}
+
+/**
+ * Roll a "X% base chance to inflict ..." debuff. Uses the battle's seeded RNG, so a given seed
+ * always gives the same fight. A chance of 100% or more never rolls. Returns the buff if it landed.
+ */
+export function tryDebuff(
+  ctx: KitContext,
+  target: UnitState,
+  def: BuffDef,
+  baseChance: number,
+  opts: TryDebuffOptions = {},
+): BuffInstance | undefined {
+  if (!target.alive) return undefined;
+  const chance = opts.fixed ? baseChance : debuffChance(ctx, target, baseChance);
+  if (chance < 1 && ctx.api.rng() >= chance) return undefined;
+  if (opts.replace) ctx.api.removeBuff(target, def.id);
+  const { fixed: _f, replace: _r, ...addOpts } = opts;
+  return ctx.api.addBuff(target, def, { source: ctx.self, ...addOpts });
+}
+
+/** True if the unit has at least one debuff (Pela, Bash and Data Collecting). */
+export function isDebuffed(u: UnitState): boolean {
+  return u.buffs.some((b) => b.def.kind === 'debuff');
+}
+
+/** Frozen by a Weakness Break or by a kit (a buff flagged 'frozen', e.g. March 7th's Ultimate). */
+export function isFrozen(u: UnitState): boolean {
+  return u.buffs.some((b) => b.def.id === 'break.freeze' || b.def.flags?.includes('frozen'));
+}
+
+/** Slowed: any debuff flagged 'slow' (Dan Heng's Skill) counts. */
+export function isSlowed(u: UnitState): boolean {
+  return u.buffs.some((b) => b.def.kind === 'debuff' && b.def.flags?.includes('slow'));
+}
+
+/** A random living enemy ("deals DMG to a random enemy"), picked with the battle's seeded RNG. */
+export function randomEnemy(ctx: KitContext): UnitState | undefined {
+  const foes = ctx.api.enemies(ctx.self);
+  if (foes.length === 0) return undefined;
+  return foes[Math.min(foes.length - 1, Math.floor(ctx.api.rng() * foes.length))];
+}
+
+/**
+ * Additional DMG: extra damage that is not an attack (Serval's Talent, Tingyun's Benediction,
+ * Sushang's Sword Stance...). It can CRIT and reduces no Toughness. `source` defaults to ctx.self;
+ * Benediction passes the ally holding it, because that ally's stats are used.
+ */
+export function additionalDamage(
+  ctx: KitContext,
+  target: UnitState,
+  multiplier: number,
+  label: string,
+  opts: { element?: Element; source?: UnitState; scaling?: 'atk' | 'hp' | 'def' } = {},
+): DamageResult {
+  const source = opts.source ?? ctx.self;
+  return ctx.api.dealDamage({
+    source,
+    target,
+    label,
+    tags: ['additional'],
+    element: opts.element ?? source.element ?? 'physical',
+    scaling: opts.scaling ?? 'atk',
+    multiplier,
+  });
+}
+
+/** HP as a fraction of Max HP (0..1). */
+export function hpPct(ctx: KitContext, u: UnitState): number {
+  const max = ctx.api.maxHp(u);
+  return max > 0 ? u.hp / max : 0;
 }

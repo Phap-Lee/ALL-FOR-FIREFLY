@@ -90,6 +90,9 @@ import type { SimAction, SimEvent } from './sim-types';
  */
 export const ENEMY_HIT_ENERGY = 10;
 
+/** Safety limit on actions in one turn (abilities with endsTurn: false, like Qingque's Skill). */
+const MAX_ACTIONS_PER_TURN = 20;
+
 export interface BattleOptions {
   /** 'expected' (average crits, deterministic) is best for comparing teams. */
   critMode?: 'expected' | 'rolled';
@@ -522,13 +525,19 @@ export class Battle implements BattleApi {
     }
     const m = this.meta(unit);
     const ctx = m.ctx!;
-    let choice = (m.policy ?? defaultPolicy).chooseAction(ctx);
-    // Fall back to Basic ATK when the chosen ability needs SP we do not have.
-    const ability = m.kit!.abilities[choice.slot];
-    if (!ability || this.spCost(choice.slot, ability) > this._sp || (ability.canUse && !ability.canUse(ctx))) {
-      choice = { slot: 'basic', target: choice.target };
+    // Usually one action per turn. An ability with endsTurn: false (Qingque's Skill) lets the unit
+    // choose again in the same turn; the guard stops a policy that never picks a turn-ending action.
+    for (let i = 0; i < MAX_ACTIONS_PER_TURN; i++) {
+      let choice = (m.policy ?? defaultPolicy).chooseAction(ctx);
+      // Fall back to Basic ATK when the chosen ability needs SP we do not have.
+      const ability = m.kit!.abilities[choice.slot];
+      if (!ability || this.spCost(choice.slot, ability) > this._sp || (ability.canUse && !ability.canUse(ctx))) {
+        choice = { slot: 'basic', target: choice.target };
+      }
+      this.performAbility(unit, choice.slot, choice.target, extra ? 'extraTurn' : 'turn');
+      const used = m.kit!.abilities[choice.slot]!;
+      if (used.endsTurn !== false || !unit.alive || this.enemiesOf('ally').length === 0) return;
     }
-    this.performAbility(unit, choice.slot, choice.target, extra ? 'extraTurn' : 'turn');
   }
 
   /** Default SP change: Basic +1, Skill -1, everything else 0, unless the ability says otherwise. */
@@ -814,6 +823,13 @@ export class Battle implements BattleApi {
     if (skip) {
       this.note(unit, 'Frozen: turn skipped');
       this.advanceAction(unit, FREEZE_THAW_ADVANCE);
+      return;
+    }
+    // Kit crowd control (March 7th's Freeze): a buff flagged 'skipTurn' costs the holder this turn.
+    // Unlike the Break Freeze above there is no 50% advance afterwards.
+    const cc = unit.buffs.find((b) => b.def.flags?.includes('skipTurn'));
+    if (cc && !extra) {
+      this.note(unit, `${cc.def.name}: turn skipped`);
       return;
     }
 
@@ -1475,6 +1491,14 @@ export class Battle implements BattleApi {
 
   note(unit: UnitState, text: string): void {
     this.log.push({ type: 'note', av: this.av, unitId: unit.id, text });
+  }
+
+  consumeHp(unit: UnitState, amount: number, label: string): number {
+    const before = unit.hp;
+    unit.hp = Math.max(Math.min(1, before), before - amount);
+    const lost = before - unit.hp;
+    if (lost > 0) this.note(unit, `${label}: consumed ${Math.round(lost)} HP`);
+    return lost;
   }
 
   heal(source: UnitState, target: UnitState, amount: number, label: string): void {

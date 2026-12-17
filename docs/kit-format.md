@@ -72,6 +72,19 @@ resolves after the current action), `queueExtraTurn`, `getStat`, `total`,
 single-target attack, following the fight's "Single-target focus"), `rng`.
 When a kit has to pick a target itself, use `autoTargetEnemy(ctx)` from `runtime.ts`
 rather than hard-coding "lowest HP".
+`consumeHp(unit, amount, label)` pays HP as a cost (never below 1, not damage).
+
+Helpers in `runtime.ts` added with the 1.0 4-star batch:
+- `tryDebuff(ctx, target, def, baseChance, { replace?, fixed? })`: rolls a "X% base chance" debuff
+  as base x (1 + Effect Hit Rate) x (1 - Effect RES) x (1 - Debuff RES) with the seeded RNG
+  (a 100%+ chance never rolls). `replace` swaps an older copy so a new DoT multiplier applies.
+- `additionalDamage(ctx, target, mult, label, { element?, source? })`: Additional DMG (tag
+  `'additional'`, can CRIT, no Toughness). `source` lets Tingyun's Benediction use the ally's stats.
+- `isDebuffed`, `isFrozen`, `isSlowed`, `randomEnemy`, `hpPct`.
+
+Two ability/buff switches the engine reads:
+- `AbilityDef.endsTurn: false`: using it does not end the turn (Qingque's Skill).
+- `BuffDef.flags: ['skipTurn']`: the holder loses its next real turn (March 7th's Freeze).
 
 ## 4. Stats and buffs
 
@@ -119,7 +132,10 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
 
 1. Copy the closest sample: `seele.ts` (DPS, extra turns), `bronya.ts` (buffer,
    ally-target skill, snapshot buff, aura), `feixiao.ts` (follow-ups, custom
-   ult resource).
+   ult resource). From the 1.0 batch: `tingyun.ts` (capped ATK buff, Additional DMG
+   with an ally's stats), `serval.ts`/`hook.ts`/`sampo.ts` (DoTs), `qingque.ts`
+   (turn that does not end, Enhanced Basic), `hook.ts` (Enhanced Skill), `herta.ts`
+   (HP-threshold follow-up), `march7th.ts` (Freeze), `arlan.ts` (HP cost).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);
@@ -202,6 +218,13 @@ characters are added, so these light cones and relics see them. Shields are buff
 - Super Break: in `afterHit`, if `target.broken && !result.causedBreak`, deal
   `{ tags: ['superBreak'], toughness: result.toughnessDealt, multiplier }`.
   A `'break'`-tagged request deals `multiplier` x one full Break DMG.
+
+## 8a. Things kits cannot model yet
+
+Enemies do not deal damage to allies yet. Shields (stored as a buff flagged `'shield'` with the
+amount in `data.shield`), Counters ("after a Shielded ally is attacked"), taunt changes, and
+"when attacked" effects are written down in the kit text and `meta.notes` but do nothing in the
+numbers. Heals work (Arlan's missing HP uses them) but nothing else hurts allies.
 
 ## 9. Rules of thumb
 

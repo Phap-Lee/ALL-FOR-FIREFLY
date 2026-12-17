@@ -167,6 +167,23 @@ A follow-up counts as an automatic attack in an extra turn.
 
 Examples live in `src/engine/queue.test.ts`.
 
+**Follow-ups are attacks** (added with the 1.0 4-star batch, 2026-12-17). After a queued
+follow-up runs, the engine fires `afterAttack` for it if it hit an enemy with something other
+than Additional DMG, DoT or Break DMG. Before this, follow-ups never fired `afterAttack`, so
+"after a follow-up" effects (Wind-Soaring Valorous 4pc, Duran, Feixiao E2) and "when an ally
+attacks" effects (Tingyun's Benediction) silently missed them.
+
+**Turns with more than one action.** An ability with `endsTurn: false` (Qingque's Skill) does not
+end the turn: `characterTurn` asks the policy again, in the same turn, until it picks a normal
+ability (guard: 20 actions). Ultimates are still pressed only after the whole turn.
+
+**Kit crowd control.** A buff with the flag `'skipTurn'` (March 7th's Freeze) makes its holder
+lose its next real turn, after its turn-start effects. Unlike the Break Freeze there is no 50%
+advance afterwards; the buff's own duration (1 turn) ends it at that turn's end.
+
+**Paying HP.** `api.consumeHp(unit, amount, label)` lowers HP without counting as damage and
+never below 1 (Arlan's Skill).
+
 **Extra turns are not real turns** (rule from lee, 2026-12-17, for every kit unless a kit says
 otherwise). `takeTurn(unit, true)` does not reset the Action Gauge, does not fire
 `turnStart`/`turnEnd` (it fires `extraTurnStart`/`extraTurnEnd`), does not count down any buff,

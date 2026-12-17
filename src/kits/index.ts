@@ -6,9 +6,10 @@ import type { CharacterKit } from '../core/types';
 import { bronya } from './characters/bronya';
 import { feixiao } from './characters/feixiao';
 import { seele } from './characters/seele';
+import { V1_0_FOUR_STARS } from './characters/v1-0-four-stars';
 
 export const CHARACTERS: Record<string, CharacterKit> = Object.fromEntries(
-  [seele, bronya, feixiao].map((k) => [k.id, k]),
+  [seele, bronya, feixiao, ...V1_0_FOUR_STARS].map((k) => [k.id, k]),
 );
 
 export { LIGHT_CONES } from './lightcones';

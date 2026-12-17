@@ -165,6 +165,7 @@ export class MockBattle implements BattleApi {
     this.emit('attacked', { attacker, target, damage: hpLost, hpLost });
     this.flush();
   }
+  consumeHp(u: UnitState, n: number) { const before = u.hp; u.hp = Math.max(Math.min(1, before), before - n); return before - u.hp; }
   addBuff(target: UnitState, def: Parameters<BattleApi['addBuff']>[1], opts: Parameters<BattleApi['addBuff']>[2]) {
     this.calls.push({ fn: 'addBuff', args: [target.id, def.id, opts] });
     const existing = target.buffs.find((b) => b.def.id === def.id);
