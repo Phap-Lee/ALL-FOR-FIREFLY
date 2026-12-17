@@ -61,10 +61,10 @@ export const guinaifen: CharacterKit = {
       'Burn and Ultimate detonation multipliers use their own level tables from nanoka (Burn 218.208% at Lv10, 240.0324% at Lv12; detonation 92% / 96%).',
       'The Ultimate detonates every Burn on each enemy (Break Burn and other allies\' Burns too), each with its owner\'s stats; other DoT types are left alone.',
       'All chances (Burn, Firekiss, E1) are rolled with the seeded RNG against Effect Hit Rate and Effect RES.',
+      'Confirmed by lee 2026-12-17: Firekiss reacts to ANY Burn dealing damage (Break Burn, other allies\' Burns, and detonations such as her Ultimate or Kafka\'s), while Guinaifen is alive.',
+      'Confirmed by lee 2026-12-17: Burns are applied after the hits of the Skill / Basic ATK, so A6 (+20% DMG vs Burned) only helps that hit if the enemy was already Burned.',
     ],
     guesses: [
-      'Firekiss reacts to ANY Burn dealing damage (Break Burn, other allies\' Burns, and detonations such as her Ultimate or Kafka\'s), while Guinaifen is alive.',
-      'Burns are applied after the hits of the Skill / Basic ATK, so A6 (+20% DMG vs Burned) only helps that hit if the enemy was already Burned.',
       'E2: "while the enemy is Burned" is checked when the new Burn is applied (any Burn counts, hers included), and gives the new Burn +40% multiplier.',
       'E4: +2 Energy each time one of HER Burns deals damage, detonations included.',
       'Technique: 4 hits of 50% ATK on random enemies (no Toughness), each with a 100% base chance of Firekiss.',

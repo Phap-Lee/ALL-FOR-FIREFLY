@@ -208,6 +208,22 @@ describe('Topaz & Numby', () => {
     expect(b.getBuff(tz, 'topaz.windfall')).toBeUndefined();
   });
 
+  it('Windfall Bonanza! does not boost her Skill (8 hits, same total, no Windfall use), but A6 gives +10 Energy for it (lee 2026-12-17)', () => {
+    const { b, units, foes } = setup([{ kit: topaz, build: build('topaz') }], [{ def: sleepy() }]);
+    const tz = units[0]!;
+    b.performAbility(tz, 'skill', foes[0], 'turn');
+    const plain = hitsLabelled(b, 'Difficulty Paying?').reduce((s, l) => s + (l.type === 'damage' ? l.damage : 0), 0);
+    b.performAbility(tz, 'ult', undefined, 'ult');
+    b.log.length = 0;
+    tz.energy = 0;
+    b.performAbility(tz, 'skill', foes[0], 'turn');
+    const wf = hitsLabelled(b, 'Difficulty Paying?');
+    expect(wf).toHaveLength(8);
+    expect(wf.reduce((s, l) => s + (l.type === 'damage' ? l.damage : 0), 0)).toBeCloseTo(plain, 3);
+    expect(tz.energy).toBeCloseTo(30 + 10);
+    expect(b.getBuff(tz, 'topaz.windfall')?.stacks).toBe(2);
+  });
+
   it('no Advance from attacks during Numby\'s own turn; A2 Basic ATK counts as a Follow-Up ATK', () => {
     const { b, units, foes } = setup([{ kit: topaz, build: build('topaz') }], [{ def: sleepy() }]);
     const tz = units[0]!;

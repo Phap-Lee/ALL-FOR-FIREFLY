@@ -57,15 +57,17 @@ const windfall = (ctx: KitContext) => ctx.api.getBuff(ctx.self, WINDFALL);
 
 /**
  * One Numby attack on the Proof of Debt enemy: the Skill or Numby's own turn. In Windfall Bonanza!
- * the multiplier gets +150% and CRIT DMG +25%, in 8 hits. E6: Fire RES PEN +10% for Numby's attacks.
+ * both are dealt in 8 hits, but only Numby's own turns (`boosted`) get the +150% multiplier and
+ * CRIT DMG +25% (lee 2026-12-17). E6: Fire RES PEN +10% for Numby's attacks.
  */
-function numbyAttack(ctx: KitContext, target: UnitState, mult: number, tags: ('skill' | 'talent' | 'followUp')[], slot: 'skill' | 'talent', label: string): void {
+function numbyAttack(ctx: KitContext, target: UnitState, mult: number, tags: ('skill' | 'talent' | 'followUp')[], slot: 'skill' | 'talent', label: string, boosted: boolean): void {
   const { api, self } = ctx;
   const wf = windfall(ctx);
+  const boost = !!wf && boosted;
   const extra: StatModifier[] = [];
-  if (wf) extra.push({ stat: 'critDmg', value: ctx.param('ult', 'cd') });
+  if (boost) extra.push({ stat: 'critDmg', value: ctx.param('ult', 'cd') });
   if (ctx.eidolon >= 6) extra.push({ stat: 'fireResPen', value: 0.1 });
-  const total = mult + (wf ? ctx.param('ult', 'mult') : 0);
+  const total = mult + (boost ? ctx.param('ult', 'mult') : 0);
   for (const part of wf ? SPLIT.windfall : SPLIT.normal) {
     if (!target.alive) break;
     api.dealDamage({
@@ -102,17 +104,16 @@ export const topaz: CharacterKit = {
       'Numby is a summon on the timeline (80 SPD). Its attacks are logged under Topaz as "Topaz & Numby Trotter Market!? (Follow-up)" and count as her damage.',
       'Wiki: attacks queued between Numby\'s turn and the next unit\'s turn count as Numby\'s turn, so they cannot Advance Numby.',
       'Hit splits (wiki): 7 equal hits, 8 hits (10% x 7 + 30%) in Windfall Bonanza!, for both the Skill and Numby. Toughness 20 split the same way. Basic ATK is 1 hit.',
+      'Confirmed by lee 2026-12-17: Windfall Bonanza!\'s +150% multiplier and CRIT DMG +25% boost only Numby\'s own turns, not her Skill (the Skill still uses the 8-hit split). Only Numby\'s turns use up its 2 attacks.',
+      'Confirmed by lee 2026-12-17: A6 Stonks Market (+10 Energy) triggers on Numby\'s turns AND on her Skill in Windfall Bonanza!; E2 (+5 Energy) only on Numby\'s turns.',
+      'Confirmed by lee 2026-12-17: the two Numby advances add up: a Follow-Up ATK on the Proof of Debt enemy gives 50% (Talent) and, in Windfall Bonanza!, a Basic ATK / Skill / Ultimate on it gives another 50%, so her Skill and A2 Basic ATK give 100% then.',
+      'Confirmed by lee 2026-12-17: Technique Energy comes after Numby\'s first attack, Skill or turn. Default policy: Skill when there is a Skill Point (on the Proof of Debt enemy when there is one), else Basic ATK; Ultimate when ready and not already in Windfall Bonanza!.',
     ],
     guesses: [
-      'Windfall Bonanza! (+150% multiplier, CRIT DMG +25%, 8-hit split) also boosts the Skill, because Numby deals the Skill\'s damage. Only Numby\'s own turns use up its 2 attacks.',
-      'A6 Stonks Market (+10 Energy) and E2 (+5 Energy) come from Numby\'s own turns only, not from the Skill.',
-      'The two Numby advances add up: a Follow-Up ATK on the Proof of Debt enemy gives 50% (Talent) and, in Windfall Bonanza!, a Basic ATK / Skill / Ultimate on it gives another 50%. So Topaz\'s Skill and her A2 Basic ATK give 100% in Windfall Bonanza!.',
       'Each attack advances Numby at most once per source (Talent / Windfall), after the attack, whatever its number of hits.',
       'E1 Debtor: +1 stack after a Follow-Up ATK on the Proof of Debt enemy (once per attack), so it helps the next attacks. E1 and Worrisome, Blissful\'s Tame raise CRIT DMG only for hits on that enemy.',
       'E6 Fire RES PEN +10% applies to all of Numby\'s attacks (Skill and turns).',
-      'Technique: the 60 Energy come after Numby\'s first attack, Skill or turn.',
       'Proof of Debt is a debuff (counts for "debuffed enemy" effects) that cannot be dispelled.',
-      'Default policy: Skill when there is a Skill Point (on the Proof of Debt enemy when there is one), else Basic ATK; Ultimate when ready and not already in Windfall Bonanza!.',
     ],
   },
   baseStats: { hp: 931.392, atk: 620.928, def: 412.335, spd: 110 },
@@ -143,7 +144,9 @@ export const topaz: CharacterKit = {
       params: { dmg: skill(1.5), vuln: skill(0.5) },
       run(a: AbilityContext) {
         applyProof(a, a.target);
-        numbyAttack(a, a.target, a.param('skill', 'dmg'), ['skill', 'followUp'], 'skill', 'Topaz & Numby Difficulty Paying?');
+        numbyAttack(a, a.target, a.param('skill', 'dmg'), ['skill', 'followUp'], 'skill', 'Topaz & Numby Difficulty Paying?', false);
+        // A6 Stonks Market also triggers on her Skill in Windfall Bonanza! (lee 2026-12-17); it uses no Windfall attack.
+        if (a.traces.a6 && windfall(a)) a.api.gainEnergy(a.self, 10);
       },
     },
     ult: {
@@ -184,7 +187,7 @@ export const topaz: CharacterKit = {
     minor: { fireDmgBoost: 0.224, critRate: 0.12, hpPct: 0.1 },
     a2: { name: 'Overdraft', text: 'Topaz\'s Basic ATK counts as a Follow-Up ATK.' },
     a4: { name: 'Financial Turmoil', text: 'Topaz & Numby deal 15% more DMG to enemies with a Fire Weakness.' },
-    a6: { name: 'Stonks Market', text: 'After Numby attacks in Windfall Bonanza!, Topaz regenerates 10 Energy.' },
+    a6: { name: 'Stonks Market', text: 'After Numby attacks in Windfall Bonanza! (her Skill included), Topaz regenerates 10 Energy.' },
   },
 
   eidolons: {
@@ -213,7 +216,7 @@ export const topaz: CharacterKit = {
         onTurn: () => {
           const t = ensureProof(ctx);
           if (!t) return;
-          numbyAttack(ctx, t, ctx.param('talent', 'dmg'), ['followUp', 'talent'], 'talent', 'Topaz & Numby Trotter Market!?');
+          numbyAttack(ctx, t, ctx.param('talent', 'dmg'), ['followUp', 'talent'], 'talent', 'Topaz & Numby Trotter Market!?', true);
           const wf = windfall(ctx);
           if (wf) {
             if (ctx.traces.a6) api.gainEnergy(self, 10);

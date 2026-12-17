@@ -382,7 +382,7 @@ export const worrisomeBlissful: LightConeDef = {
   rarity: 5,
   path: 'hunt',
   meta: lcMeta(23016, '1.4', [
-    'Tame goes on every enemy hit by the wearer\'s Follow-Up ATK (Topaz\'s Skill, A2 Basic ATK and Numby count, as they are her Follow-Up ATKs), after that attack, so it helps the next hits.',
+    'Confirmed by lee 2026-12-17: Tame goes on every enemy hit by the wearer\'s Follow-Up ATK (Topaz\'s Skill, A2 Basic ATK and Numby count, as they are her Follow-Up ATKs), after that attack, so it helps the next hits.',
     'Tame is a debuff with no duration that cannot be dispelled.',
   ]),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
