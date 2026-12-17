@@ -147,6 +147,19 @@ describe('Silver Wolf: Weakness implant', () => {
     expect(b.getBuff(elite!, 'silverwolf.implant')).toBeUndefined();
   });
 
+  it('a second Skill on the same enemy re-applies the same implant and its RES -20%', () => {
+    const { b, units, foes } = setup(
+      [{ kit: himeko, build: build('himeko', { technique: false }) }, { kit: silverWolf, build: build('silverwolf', { technique: false, relicStats: ehr }) }],
+      [{ def: sleepy({ weaknesses: ['ice'] }) }],
+    );
+    b.performAbility(units[1]!, 'skill', foes[0], 'turn');
+    b.getBuff(foes[0]!, 'silverwolf.implant')!.remaining = 1;
+    b.performAbility(units[1]!, 'skill', foes[0], 'turn');
+    expect(b.getBuff(foes[0]!, 'silverwolf.implant')?.remaining).toBe(3);
+    expect(foes[0]!.weaknesses.filter((w) => w === 'fire')).toHaveLength(1);
+    expect(b.getStat(foes[0]!, 'fireRes')).toBeCloseTo(-0.2);
+  });
+
   it('Talent: every attack rolls a random Bug on the target', () => {
     const { b, units, foes } = setup([{ kit: silverWolf, build: build('silverwolf', { technique: false, relicStats: ehr }) }], [{ def: sleepy() }]);
     for (let i = 0; i < 6; i++) b.performAbility(units[0]!, 'basic', foes[0], 'turn');
