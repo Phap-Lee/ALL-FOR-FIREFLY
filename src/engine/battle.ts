@@ -975,22 +975,52 @@ export class Battle implements BattleApi {
   private triggerKitDots(holder: UnitState): void {
     for (const b of [...holder.buffs]) {
       if (!b.def.dot || !holder.alive) continue;
-      const src = this.unit(b.sourceId);
-      if (!src) continue;
-      const prev = this.current;
-      this.current = this.newRecord(src, 'dot', b.def.name, [holder], undefined, undefined, undefined);
-      this.dealDamage({
-        source: src,
-        target: holder,
-        label: b.def.name,
-        tags: ['dot'],
-        element: b.def.dot.element,
-        scaling: b.def.dot.scaling,
-        multiplier: b.def.dot.multiplier * b.stacks,
-      });
-      this.finishRecord();
-      this.current = prev;
+      this.kitDotOnce(holder, b, 1, b.def.name);
     }
+  }
+
+  /**
+   * One trigger of a kit DoT, `fraction` of its normal damage (1 = a normal turn-start tick).
+   * Logged as its own 'dot' action of the DoT's owner, so the owner gets the credit.
+   */
+  private kitDotOnce(holder: UnitState, b: BuffInstance, fraction: number, label: string): number {
+    const dot = b.def.dot;
+    const src = this.unit(b.sourceId);
+    if (!dot || !src || !holder.alive) return 0;
+    const capped = dot.maxHpPct !== undefined;
+    // Character Bleed: maxHpPct of the holder's Max HP, capped at multiplier x the source's stat.
+    const flat = capped ? Math.min(dot.maxHpPct! * this.maxHp(holder), dot.multiplier * this.total(src, dot.scaling)) * b.stacks * fraction : undefined;
+    const prev = this.current;
+    this.current = this.newRecord(src, 'dot', label, [holder], undefined, undefined, undefined);
+    const r = this.dealDamage({
+      source: src,
+      target: holder,
+      label,
+      tags: ['dot'],
+      element: dot.element,
+      scaling: dot.scaling,
+      multiplier: capped ? 0 : dot.multiplier * b.stacks * fraction,
+      flat,
+      dotId: b.def.id,
+    });
+    this.finishRecord();
+    this.current = prev;
+    return r.damage;
+  }
+
+  /** BattleApi.detonateDots: see types.ts. Break DoTs and kit DoTs, in the order they were applied. */
+  detonateDots(target: UnitState, fraction: number, opts: { by: UnitState; label?: string; filter?: (b: BuffInstance) => boolean }): number {
+    let total = 0;
+    const breakDots = new Set<string>([BREAK_BUFF.physical, BREAK_BUFF.fire, BREAK_BUFF.lightning, BREAK_BUFF.wind]);
+    for (const b of [...target.buffs]) {
+      if (!target.alive || fraction <= 0) break;
+      if (!target.buffs.includes(b)) continue;
+      if (opts.filter && !opts.filter(b)) continue;
+      const label = `${b.def.name} (${opts.label ?? `detonated by ${opts.by.name}`})`;
+      if (breakDots.has(b.def.id)) total += this.breakTick(target, b, 'dot', fraction, label);
+      else if (b.def.dot) total += this.kitDotOnce(target, b, fraction, label);
+    }
+    return total;
   }
 
   // =====================================================================
@@ -1325,9 +1355,9 @@ export class Battle implements BattleApi {
    * Uses the breaker's Break Effect at tick time, not a snapshot from when the Break happened
    * (confirmed by lee, 2026-12-16).
    */
-  private breakTick(target: UnitState, b: BuffInstance, action: SimAction): void {
+  private breakTick(target: UnitState, b: BuffInstance, action: SimAction, fraction = 1, label = b.def.name): number {
     const src = this.unit(b.sourceId);
-    if (!src) return;
+    if (!src) return 0;
     const element = (Object.entries(BREAK_BUFF).find(([, v]) => v === b.def.id)?.[0] ?? 'physical') as Element;
     const hit: HitInfo = { attacker: src, target, tags: ['dot', 'break'], element };
     const dmg = breakDotDamage({
@@ -1339,13 +1369,14 @@ export class Battle implements BattleApi {
       enemyRank: this.meta(target).enemy?.rank ?? 'normal',
       stacks: b.stacks,
       breakDmgBonus: this.getStat(src, 'breakDmgBoost', hit),
-    });
+    }) * fraction;
     const prev = this.current;
-    this.current = this.newRecord(src, action, b.def.name, [target], undefined, undefined, undefined);
+    this.current = this.newRecord(src, action, label, [target], undefined, undefined, undefined);
     this.applyDamage(src, target, dmg, ['dot', 'break']);
-    this.recordHit({ request: { source: src, target, label: b.def.name, tags: ['dot', 'break'], element, scaling: 'atk', multiplier: 0 }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: false, killed: !target.alive });
+    this.recordHit({ request: { source: src, target, label, tags: ['dot', 'break'], element, scaling: 'atk', multiplier: 0, dotId: b.def.id }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: false, killed: !target.alive });
     this.finishRecord();
     this.current = prev;
+    return dmg;
   }
 
   /** Entanglement gains 1 stack per action that hits the target, not per hit (confirmed by lee). */
@@ -1431,7 +1462,7 @@ export class Battle implements BattleApi {
         const tick = b.def.tick ?? 'holderTurnEnd';
         if (tick !== when || b.remaining === undefined) continue;
         if (!holderTiming && b.sourceId !== actor.id) continue;
-        if (when === 'holderTurnEnd' && fresh.has(b)) continue;
+        if (when === 'holderTurnEnd' && fresh.has(b) && !b.def.countsApplyTurn) continue;
         b.remaining -= 1;
         if (b.remaining <= 0) this.dropBuff(holder, b.def.id, 'expired');
       }
@@ -1591,18 +1622,26 @@ export class Battle implements BattleApi {
     this.log.push({ type: 'note', av: this.av, unitId: unit.id, text });
   }
 
-  consumeHp(unit: UnitState, amount: number, label: string): number {
+  consumeHp(unit: UnitState, amount: number, label: string, by: UnitState = unit): number {
     const before = unit.hp;
     unit.hp = Math.max(Math.min(1, before), before - amount);
     const lost = before - unit.hp;
     if (lost > 0) this.note(unit, `${label}: consumed ${Math.round(lost)} HP`);
+    this.emit('hpConsumed', { unit, amount: lost, by, label });
     return lost;
+  }
+
+  setHp(unit: UnitState, hp: number, label: string): void {
+    if (!unit.alive) return;
+    unit.hp = Math.max(1, Math.min(this.maxHp(unit), hp));
+    this.note(unit, `${label}: HP set to ${Math.round(unit.hp)}`);
   }
 
   heal(source: UnitState, target: UnitState, amount: number, label: string): void {
     // Incoming enemy damage is not simulated yet, so healing mostly matters for logs and for
     // effects that count Outgoing Healing (Time Waits for No One counts overheal too).
-    const full = amount * (1 + this.getStat(source, 'healBoost'));
+    // Outgoing Healing of the healer x incoming healing of the target (Blade A4).
+    const full = amount * (1 + this.getStat(source, 'healBoost')) * (1 + this.getStat(target, 'incomingHealBoost'));
     target.hp = Math.min(this.maxHp(target), target.hp + full);
     this.note(target, `${label}: healed ${Math.round(full)}`);
     this.emit('healed', { source, target, amount: full, label });

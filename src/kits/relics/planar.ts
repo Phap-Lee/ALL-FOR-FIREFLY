@@ -179,6 +179,26 @@ export const rutilantArena: RelicSetDef = {
   },
 };
 
+export const brokenKeel: RelicSetDef = {
+  id: 'broken-keel',
+  name: 'Broken Keel',
+  kind: 'planar',
+  meta: relicMeta(310, '1.2', undefined, [
+    'Two wearers who both have 30%+ Effect RES each add +10% CRIT DMG (confirmed by lee 2026-12-17, same as Fleet of the Ageless).',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's Effect RES by 10%. When the wearer's Effect RES is 30% or higher, all allies' CRIT DMG increases by 10%.",
+      modifiers: [{ stat: 'effectRes', value: 0.1 }],
+      setup(ctx) {
+        ctx.api.addAura(ctx.self, 'planar.brokenKeel', (u) => u.side === ctx.self.side, [
+          { stat: 'critDmg', value: () => (ctx.api.getStat(ctx.self, 'effectRes') >= 0.3 - 1e-9 ? 0.1 : 0) },
+        ]);
+      },
+    },
+  },
+};
+
 export const duranDynasty: RelicSetDef = {
   id: 'duran-dynasty-of-running-wolves',
   name: 'Duran, Dynasty of Running Wolves',
@@ -226,5 +246,6 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   taliaKingdomOfBanditry,
   sprightlyVonwacq,
   rutilantArena,
+  brokenKeel,
   duranDynasty,
 ];
