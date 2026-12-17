@@ -133,3 +133,16 @@ export function pickRandom<T>(api: BattleApi, list: readonly T[]): T | undefined
 export function attackedEnemies(self: UnitState, hits: readonly DamageResult[]): UnitState[] {
   return [...new Set(hits.map((h) => h.request.target))].filter((t) => t.side !== self.side);
 }
+
+/**
+ * "DEF-reduced": the unit has a debuff that lowers its DEF (a `defReduction` modifier), e.g. Pela's
+ * Exposed, Silver Wolf's DEF Bug or her Ultimate. Added with the 1.1 batch (Before the Tutorial
+ * Mission Starts).
+ */
+export function isDefReduced(u: UnitState): boolean {
+  return u.buffs.some((b) => {
+    if (!isDebuff(b)) return false;
+    const mods = b.modifiers ?? b.def.modifiers ?? [];
+    return mods.some((m) => m.stat === 'defReduction' && (typeof m.value !== 'number' || m.value > 0));
+  });
+}

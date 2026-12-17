@@ -106,6 +106,18 @@ Two ability/buff switches the engine reads:
 - **Reworked kits**: when nanoka has `enhanced["1"]` for a character, the live game uses that kit
   (Seele, Welt). Read skills, ranks and traces from there; minor traces can change too.
 
+## 3b. Weakness implants (added with the 1.1 batch)
+
+Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` does the bookkeeping:
+
+- `implantWeakness(ctx, target, element, def)` adds the element to `target.weaknesses` and puts the
+  debuff `def` on the enemy (so it counts as a debuff and can be dispelled). Roll the chance first.
+- `trackImplants(ctx, def.id)` in `setup` takes the weakness away when that debuff ends.
+- `isNativeWeakness(target, el)` reads `UnitState.nativeWeaknesses`, the weaknesses the enemy was made
+  with. The engine gives 0% RES only to those: an implanted weakness lets the element reduce Toughness
+  but keeps the enemy's normal RES (20% for most), which is why Silver Wolf's Skill also lowers that
+  RES by 20%. Enemies also carry `UnitState.rank` now, for "Elite-level and above first" rules.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -159,6 +171,9 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    `jingyuan.ts` (summon + EX Eidolon), `clara.ts` (Counters, Enhanced Counters), `welt.ts`
    (bounce, Slow / Imprison delays), `himeko.ts` (charges from Weakness Break), `bailu.ts`
    (heal-on-hit buff), `gepard.ts` (team Shield, DEF to ATK), `yanqing.ts` (buff lost on HP loss).
+   From the 1.1 batch: `silverwolf.ts` (Weakness implant, random debuffs, "per debuff on the target"),
+   `luocha.ts` (automatic heal with a cooldown, stacks that open a Zone), `yukong.ts` (team buff
+   stacks used up by ally turns, an Ult buff tied to them, Basic ATK enhanced every other turn).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

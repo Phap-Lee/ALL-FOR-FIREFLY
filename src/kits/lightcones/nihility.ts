@@ -1,6 +1,6 @@
 /** Nihility light cones. Layout explained at the top of hunt.ts. */
 import type { LightConeDef } from '../../core/types';
-import { attackedEnemies, countDebuffs, duringOwnAction, hasDebuff, hasStatus, pickRandom, tryDebuff } from '../helpers';
+import { attackedEnemies, countDebuffs, duringOwnAction, hasDebuff, hasStatus, isDefReduced, pickRandom, tryDebuff } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta } from './common';
 
 // ───────────── 3 stars ─────────────
@@ -197,6 +197,81 @@ export const inTheNameOfTheWorld: LightConeDef = {
   },
 };
 
+// ───────────── 1.1 ─────────────
+
+export const beforeTheTutorialMissionStarts: LightConeDef = {
+  id: 'before-the-tutorial-mission-starts',
+  name: 'Before the Tutorial Mission Starts',
+  rarity: 4,
+  path: 'nihility',
+  meta: lcMeta(22000, '1.1', [
+    'Once per attack, boosted by Energy Regeneration Rate.',
+  ], [
+    'lee 2026-12-17: only enemies that were already DEF-reduced when the attack began count; a DEF reduction the attack itself applies does not.',
+  ]),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Quick on the Draw',
+    text: "Increases the wearer's Effect Hit Rate by 20%. When the wearer attacks DEF-reduced enemies, regenerates 4 Energy.",
+    params: { ehr: [0.2, 0.25, 0.3, 0.35, 0.4], energy: [4, 5, 6, 7, 8] },
+    stats: (lc) => [{ stat: 'effectHitRate', value: lc('ehr') }],
+    setup(ctx) {
+      // Remember who was DEF-reduced when the action began, so the attack's own DEF reduction does not count.
+      let reducedBefore = new Set<string>();
+      ctx.on('beforeAction', ({ unit }) => {
+        if (unit.id === ctx.self.id) reducedBefore = new Set(ctx.api.enemies(ctx.self).filter(isDefReduced).map((e) => e.id));
+      });
+      ctx.on('afterAttack', ({ unit, hits }) => {
+        if (unit.id !== ctx.self.id) return;
+        if (attackedEnemies(ctx.self, hits).some((e) => reducedBefore.has(e.id))) ctx.api.gainEnergy(ctx.self, ctx.lc('energy'));
+      });
+    },
+  },
+};
+
+const AETHER_CODE = 'lc.incessantRain.aetherCode';
+
+export const incessantRain: LightConeDef = {
+  id: 'incessant-rain',
+  name: 'Incessant Rain',
+  rarity: 5,
+  path: 'nihility',
+  meta: lcMeta(23007, '1.1', [
+    'Aether Code is a debuff (Vulnerability) that counts down on the enemy\'s own turn, like other 1-turn debuffs.',
+    'The CRIT Rate bonus checks the target\'s debuffs at the moment of each hit.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
+  passive: {
+    name: 'Mirage of Reality',
+    text:
+      "Increases the wearer's Effect Hit Rate by 24%. When the wearer deals DMG to an enemy that has 3 or more debuffs, CRIT Rate +12%. " +
+      'After the wearer uses their Basic ATK, Skill, or Ultimate, 100% base chance to implant Aether Code on a random hit target that does not have it yet. ' +
+      'Targets with Aether Code take 12% more DMG for 1 turn.',
+    params: {
+      ehr: [0.24, 0.28, 0.32, 0.36, 0.4],
+      chance: [1, 1, 1, 1, 1],
+      vuln: [0.12, 0.14, 0.16, 0.18, 0.2],
+      debuffs: [3, 3, 3, 3, 3],
+      cr: [0.12, 0.14, 0.16, 0.18, 0.2],
+    },
+    stats: (lc) => [
+      { stat: 'effectHitRate', value: lc('ehr') },
+      { stat: 'critRate', value: lc('cr'), when: { custom: (q) => !!q.hit && countDebuffs(q.hit.target) >= lc('debuffs') } },
+    ],
+    setup(ctx) {
+      ctx.on('afterAttack', ({ unit, slot, hits }) => {
+        if (unit.id !== ctx.self.id || !slot || ![...BASIC_SLOTS, ...SKILL_SLOTS, 'ult'].includes(slot)) return;
+        const options = attackedEnemies(ctx.self, hits).filter((t) => t.alive && !t.buffs.some((b) => b.def.id === AETHER_CODE));
+        const pick = pickRandom(ctx.api, options);
+        if (!pick) return;
+        tryDebuff(ctx, pick, {
+          id: AETHER_CODE, name: 'Aether Code', kind: 'debuff', duration: 1, modifiers: [{ stat: 'vulnerability', value: ctx.lc('vuln') }],
+        }, ctx.lc('chance'));
+      });
+    },
+  },
+};
+
 export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   voidLightCone,
   loop,
@@ -207,4 +282,6 @@ export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   fermata,
   weWillMeetAgain,
   inTheNameOfTheWorld,
+  beforeTheTutorialMissionStarts,
+  incessantRain,
 ];
