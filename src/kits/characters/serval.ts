@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { additionalDamage, applyDebuff, debuffPotency, randomEnemy } from '../runtime';
+import { additionalDamage, applyDebuff, randomEnemy } from '../runtime';
 
 const SHOCK = 'serval.shock';
 
@@ -22,8 +22,6 @@ function shockDef(multiplier: number, turns: number): BuffDef {
 }
 
 const isShocked = (u: UnitState) => u.buffs.some((b) => b.def.id === SHOCK);
-/** 1 if her Shock is on the enemy (it is rolled), less only if a kit averaged a fixed-chance one. */
-const shockChance = (u: UnitState) => debuffPotency(u, (b) => b.def.id === SHOCK);
 
 /** The Skill's Shock (also used by E4). */
 function skillShock(ctx: KitContext, target: UnitState, baseChance: number): void {
@@ -156,7 +154,7 @@ export const serval: CharacterKit = {
 
     if (ctx.eidolon >= 6) {
       api.addAura(self, 'serval.e6', (u) => u.id === self.id, [
-        { stat: 'dmgBoost', value: (q) => (q.hit ? 0.3 * shockChance(q.hit.target) : 0) },
+        { stat: 'dmgBoost', value: 0.3, when: { custom: (q) => !!q.hit && isShocked(q.hit.target) } },
       ]);
     }
 
@@ -176,10 +174,8 @@ export const serval: CharacterKit = {
     ctx.on('afterAttack', (info) => {
       if (info.unit.id !== self.id) return;
       const shocked = api.enemies(self).filter(isShocked);
-      // Each hit x the chance that enemy is Shocked (1 for a rolled Shock).
-      for (const e of shocked) additionalDamage(ctx, e, ctx.param('talent', 'dmg') * shockChance(e), 'Serval Galvanic Chords', { element: 'lightning' });
-      const none = shocked.reduce((n, e) => n * (1 - shockChance(e)), 1);
-      if (shocked.length && ctx.eidolon >= 2) api.gainEnergy(self, 4 * (1 - none));
+      for (const e of shocked) additionalDamage(ctx, e, ctx.param('talent', 'dmg'), 'Serval Galvanic Chords', { element: 'lightning' });
+      if (shocked.length && ctx.eidolon >= 2) api.gainEnergy(self, 4);
     });
 
     // A6: ATK +20% for 2 turns after a kill.

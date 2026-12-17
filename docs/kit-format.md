@@ -76,16 +76,15 @@ rather than hard-coding "lowest HP".
 
 Helpers in `runtime.ts` added with the 1.0 4-star batch:
 - `applyDebuff(ctx, target, def, baseChance, { fixed? })`: a debuff with a chance to land.
-  Rules from lee (2026-12-17):
-  - **Base chance** (uses Effect Hit Rate and Effect RES) is ROLLED with the seeded RNG:
-    real chance = base x (1 + EHR) x (1 - Effect RES) x (1 - Debuff RES). 100%+ never rolls.
-    If it lands it lands in full (replacing an older copy; a stacking debuff gains 1 stack).
-  - **Fixed / plain chances** (no EHR or RES involved: Sushang's 33% Sword Stance, Dan Heng's 50%
-    A4, Qingque's 24% E4, `fixed: true` debuffs) are AVERAGED so scenarios compare evenly: the
-    effect is scaled by the chance (an averaged debuff keeps it in `data.potency`).
-  - `debuffPotency`, `debuffedChance`, `frozenChance`, `slowedChance`, `burnedChance` read
-    `data.potency` (1 for rolled debuffs), so "+20% vs debuffed" also works with averaged ones.
-  - Random targets and Qingque's tiles stay random (seeded).
+  **Every chance is rolled** with the battle's seeded RNG (rule from lee, 2026-12-17), so one seed
+  always replays the same fight. A base chance becomes
+  base x (1 + Effect Hit Rate) x (1 - Effect RES) x (1 - Debuff RES); `fixed: true` uses the
+  chance as written. 100%+ never rolls. A landed debuff is applied in full and replaces an older
+  copy (a stacking one gains 1 stack).
+- `rolls(ctx, chance)`: the same roll for any other chance effect (Sushang's 33% Sword Stance,
+  Dan Heng's 50% A4, Qingque's 24% E4). Crits are the exception: the engine averages them
+  unless the fight uses rolled crits.
+- `isDebuffed`, `isFrozen`, `isSlowed`, `isBurned`: checks for "vs debuffed / Frozen / ..." bonuses.
 - `additionalDamage(ctx, target, mult, label, { element?, source? })`: Additional DMG (tag
   `'additional'`, can CRIT, no Toughness). `source` lets Tingyun's Benediction use the ally's stats.
 - `randomEnemy`, `hpPct`.

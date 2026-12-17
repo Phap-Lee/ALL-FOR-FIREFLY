@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { autoTargetEnemy } from '../runtime';
+import { autoTargetEnemy, rolls } from '../runtime';
 
 const HIDDEN_HAND = 'qingque.hiddenHand';
 const SKILL_DMG = 'qingque.scoopOfMoon';
@@ -54,11 +54,10 @@ function checkHiddenHand(ctx: KitContext): void {
  * E4 "Self-Sufficer": a Basic or Enhanced Basic also launches a follow-up copy of itself on the same
  * target. It is dealt at once, inside the same action, so it keeps this turn's buffs.
  */
-function selfSufficer(ctx: KitContext, target: UnitState, copy: (t: UnitState, chance: number) => void): void {
-  const chance = ctx.api.getBuff(ctx.self, SELF_SUFFICER)?.data.chance ?? 0;
-  if (chance <= 0) return;
+function selfSufficer(ctx: KitContext, target: UnitState, copy: (t: UnitState) => void): void {
+  if (!ctx.api.getBuff(ctx.self, SELF_SUFFICER)) return;
   const t = target.alive ? target : autoTargetEnemy(ctx);
-  if (t) copy(t, chance);
+  if (t) copy(t);
 }
 
 export const qingque: CharacterKit = {
@@ -77,7 +76,7 @@ export const qingque: CharacterKit = {
       'Default policy: Cherry on Top! when in Hidden Hand, otherwise Skill while there is SP, otherwise Basic. Set data.keepSp to keep some SP for teammates.',
     ],
     guesses: [
-      'Fixed chances are averaged (lee, 2026-12-17): E4 Self-Sufficer\'s follow-up deals (chance of having it) x the attack. Tile draws stay random (seeded), since tiles cannot be averaged.',
+      'All chances are rolled with the battle\'s seeded RNG (lee, 2026-12-17): E4\'s 24% and every tile draw.',
       'Confirmed by lee: Hidden Hand also starts right after a Skill draws the 4th matching tile (as in game, the Basic turns into Cherry on Top! at once), not only at turn start.',
       'Confirmed by lee: drawing with a full hand, the new tile replaces one from the suit with the fewest tiles (never its own suit).',
       'The Ultimate\'s 4 tiles make Hidden Hand start at her next turn start (or her next Skill).',
@@ -102,9 +101,8 @@ export const qingque: CharacterKit = {
         for (let s = 0; s < 3; s++) if (hand[s]! > 0 && (fewest === -1 || hand[s]! < hand[fewest]!)) fewest = s;
         if (fewest !== -1) hand[fewest]! -= 1;
         a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
-        // Averaged: the copy deals (chance of Self-Sufficer) x the Basic ATK multiplier.
-        selfSufficer(a, a.target, (t, c) =>
-          a.hit(t, a.param('basic', 'dmg') * c, { label: 'Qingque Self-Sufficer', tags: ['followUp'], toughness: 10 * c }),
+        selfSufficer(a, a.target, (t) =>
+          a.hit(t, a.param('basic', 'dmg'), { label: 'Qingque Self-Sufficer', tags: ['followUp'], toughness: 10 }),
         );
       },
     },
@@ -118,14 +116,13 @@ export const qingque: CharacterKit = {
       toughness: { main: 20, adjacent: 10 },
       params: { dmg: basic(2.4), adj: basic(1.0) },
       run(a) {
-        // `c` = 1 for the real attack, the chance of Self-Sufficer for its averaged follow-up copy.
-        const blast = (main: UnitState, c = 1, fua = false) => {
+        const blast = (main: UnitState, fua = false) => {
           const opts = fua ? { label: 'Qingque Self-Sufficer', tags: ['followUp' as const] } : {};
-          a.hit(main, a.param('enhancedBasic', 'dmg') * c, { toughness: 20 * c, ...opts });
-          for (const t of a.api.adjacent(main)) a.hit(t, a.param('enhancedBasic', 'adj') * c, { toughness: 10 * c, ...opts });
+          a.hit(main, a.param('enhancedBasic', 'dmg'), { toughness: 20, ...opts });
+          for (const t of a.api.adjacent(main)) a.hit(t, a.param('enhancedBasic', 'adj'), { toughness: 10, ...opts });
         };
         blast(a.target);
-        selfSufficer(a, a.target, (t, c) => blast(t, c, true));
+        selfSufficer(a, a.target, (t) => blast(t, true));
         a.api.removeBuff(a.self, HIDDEN_HAND);
         if (a.traces.a6) {
           a.api.addBuff(a.self, { id: 'qingque.a6', name: 'Winning Hand', kind: 'buff', duration: 1, modifiers: [{ stat: 'spdPct', value: 0.1 }] }, { source: a.self });
@@ -156,11 +153,9 @@ export const qingque: CharacterKit = {
           self.data.a2Used = true;
           api.gainSP(1, self);
         }
-        // E4: 24% fixed chance of Self-Sufficer until the end of the turn. Averaged (rule from lee):
-        // after n Skills this turn the chance of having it is 1 - 0.76^n.
-        if (a.eidolon >= 4) {
-          const old = api.getBuff(self, SELF_SUFFICER)?.data.chance ?? 0;
-          api.addBuff(self, { id: SELF_SUFFICER, name: 'Self-Sufficer', kind: 'buff' }, { source: self, data: { chance: 1 - (1 - old) * 0.76 } });
+        // E4: 24% fixed chance of Self-Sufficer until the end of the turn (rolled).
+        if (a.eidolon >= 4 && rolls(a, 0.24)) {
+          api.addBuff(self, { id: SELF_SUFFICER, name: 'Self-Sufficer', kind: 'buff' }, { source: self });
         }
         checkHiddenHand(a);
       },

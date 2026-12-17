@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext } from '../../core/types';
-import { additionalDamage, frozenChance, hpPct } from '../runtime';
+import { additionalDamage, hpPct, isFrozen } from '../runtime';
 
 /** Talent follow-up: 40% ATK Ice to all enemies, 5 Toughness each, +5 Energy. */
 function talentFollowUp(ctx: KitContext): void {
@@ -89,9 +89,8 @@ export const herta: CharacterKit = {
       params: { dmg: ult(2.0) },
       run(a) {
         for (const e of a.api.enemies(a.self)) {
-          // A6: +20% x the chance it is Frozen (1 for a landed Freeze; less only for averaged fixed-chance ones).
-          const frozen = a.traces.a6 ? frozenChance(e) : 0;
-          a.hit(e, a.param('ult', 'dmg'), { toughness: 20, extraModifiers: frozen > 0 ? [{ stat: 'dmgBoost', value: 0.2 * frozen }] : [] });
+          const frozen = a.traces.a6 && isFrozen(e); // A6: +20% DMG vs Frozen enemies
+          a.hit(e, a.param('ult', 'dmg'), { toughness: 20, extraModifiers: frozen ? [{ stat: 'dmgBoost', value: 0.2 }] : [] });
         }
         if (a.eidolon >= 6) {
           a.api.addBuff(a.self, { id: 'herta.e6', name: 'No One Can Betray Me', kind: 'buff', duration: 1, modifiers: [{ stat: 'atkPct', value: 0.25 }] }, { source: a.self });

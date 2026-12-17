@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit } from '../../core/types';
-import { additionalDamage, applyDebuff, debuffedChance, randomEnemy } from '../runtime';
+import { additionalDamage, applyDebuff, isDebuffed, randomEnemy } from '../runtime';
 
 function exposed(defDown: number, turns: number, id = 'pela.exposed', name = 'Exposed'): BuffDef {
   return { id, name, kind: 'debuff', duration: turns, modifiers: [{ stat: 'defReduction', value: defDown }] };
@@ -135,8 +135,7 @@ export const pela: CharacterKit = {
     // A2: +20% DMG vs debuffed enemies. A4: all allies' Effect Hit Rate +10%.
     if (ctx.traces.a2) {
       api.addAura(self, 'pela.bash', (u) => u.id === self.id, [
-        // +20% x the chance it is debuffed (1 for rolled debuffs; less only for averaged fixed-chance ones).
-        { stat: 'dmgBoost', value: (q) => (q.hit ? 0.2 * debuffedChance(q.hit.target) : 0) },
+        { stat: 'dmgBoost', value: 0.2, when: { custom: (q) => !!q.hit && isDebuffed(q.hit.target) } },
       ]);
     }
     if (ctx.traces.a4) api.addAura(self, 'pela.secretStrategy', (u) => u.side === self.side, [{ stat: 'effectHitRate', value: 0.1 }]);
@@ -154,18 +153,11 @@ export const pela: CharacterKit = {
 
     ctx.on('afterAttack', (info) => {
       if (info.unit.id !== self.id) return;
-      const foes = info.targets.filter((t) => t.side !== self.side);
-      // Talent: once per attack, if any enemy is debuffed afterwards (Energy x the chance
-      // that at least one of them really is: 1 with rolled debuffs).
-      const none = foes.reduce((n, t) => n * (1 - debuffedChance(t)), 1);
-      if (none < 1) api.gainEnergy(self, ctx.param('talent', 'energy') * (1 - none));
-      // E6: Additional DMG on each debuffed target, x the chance it is debuffed.
-      if (ctx.eidolon >= 6) {
-        for (const t of foes) {
-          const c = debuffedChance(t);
-          if (t.alive && c > 0) additionalDamage(ctx, t, 0.4 * c, 'Pela Feeble Pursuit', { element: 'ice' });
-        }
-      }
+      const debuffed = info.targets.filter((t) => t.side !== self.side && isDebuffed(t));
+      // Talent: once per attack, if any enemy is debuffed afterwards.
+      if (debuffed.length) api.gainEnergy(self, ctx.param('talent', 'energy'));
+      // E6: Additional DMG on each debuffed target.
+      if (ctx.eidolon >= 6) for (const t of debuffed) if (t.alive) additionalDamage(ctx, t, 0.4, 'Pela Feeble Pursuit', { element: 'ice' });
       // A6: the bonus is used up by the attack after the Skill that set it.
       if (self.data.wipeOutJustSet) self.data.wipeOutJustSet = false;
       else api.removeBuff(self, 'pela.wipeOut');

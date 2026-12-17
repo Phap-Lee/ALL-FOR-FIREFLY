@@ -193,7 +193,7 @@ describe("lee's rulings (2026-12-17)", () => {
     }
   });
 
-  it('base-chance debuffs are rolled (EHR vs Effect RES) and land in full; fixed chances are averaged', () => {
+  it('chances are rolled: base chances use EHR vs Effect RES, and a landed debuff is at full strength', () => {
     const b = new Battle({ maxAv: 1, seed: 7 });
     const p = b.addCharacter({ kit: pela, build: build('pela', { technique: false, traces: { a2: false, a4: false, a6: false } }) });
     const e = b.addEnemy({ def: bigDummy({ effectRes: 0.3 }) });
@@ -212,20 +212,27 @@ describe("lee's rulings (2026-12-17)", () => {
     const chance = (1 + b.getStat(p, 'effectHitRate')) * 0.7;
     expect(landed / 400).toBeGreaterThan(chance - 0.08);
     expect(landed / 400).toBeLessThan(chance + 0.08);
-    // Fixed 50% chance: averaged, half strength.
+    // Fixed chance ignores Effect RES: 100% fixed always lands even at 30% Effect RES.
     b.removeBuff(e, def.id);
-    applyDebuff(ctx, e, def, 0.5, { fixed: true });
-    expect(b.getStat(e, 'defReduction')).toBeCloseTo(0.2);
+    expect(applyDebuff(ctx, e, def, 1, { fixed: true })).toBeDefined();
   });
 
-  it('Sushang: Sword Stance on an unbroken enemy deals 33% of its DMG every time (no dice)', () => {
-    const b = new Battle({ maxAv: 1 });
-    const su = b.addCharacter({ kit: sushang, build: build('sushang') });
-    b.addEnemy({ def: bigDummy() });
-    b.start();
-    b.performAbility(su, 'skill', undefined, 'turn');
-    const stance = b.log.find((l) => l.type === 'damage' && l.label === 'Sushang Sword Stance');
-    expect(stance).toBeDefined();
-    expect(b.getBuff(su, 'sushang.riposte')?.stacks).toBeCloseTo(0.33);
+  it('Sushang: Sword Stance always triggers on a Broken enemy and rolls 33% otherwise', () => {
+    const run = (broken: boolean) => {
+      let triggers = 0;
+      for (let seed = 1; seed <= 200; seed++) {
+        const b = new Battle({ maxAv: 1, seed });
+        const su = b.addCharacter({ kit: sushang, build: build('sushang', { technique: false }) });
+        const e = b.addEnemy({ def: bigDummy() });
+        b.start();
+        e.broken = broken;
+        b.performAbility(su, 'skill', undefined, 'turn');
+        if (b.log.some((l) => l.type === 'damage' && l.label === 'Sushang Sword Stance')) triggers++;
+      }
+      return triggers / 200;
+    };
+    expect(run(true)).toBe(1);
+    expect(run(false)).toBeGreaterThan(0.2);
+    expect(run(false)).toBeLessThan(0.46);
   });
 });

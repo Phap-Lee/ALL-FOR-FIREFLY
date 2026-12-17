@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { additionalDamage, applyDebuff, autoTargetEnemy, burnedChance, randomEnemy } from '../runtime';
+import { additionalDamage, applyDebuff, autoTargetEnemy, isBurned, randomEnemy } from '../runtime';
 
 const BURN = 'hook.burn';
 const BURN_DOT = table([0.25, 0.275, 0.3, 0.325, 0.35, 0.3875, 0.4375, 0.5, 0.575, 0.65, 0.6825, 0.715, 0.7475, 0.78, 0.8125]);
@@ -145,7 +145,7 @@ export const hook: CharacterKit = {
 
     if (ctx.eidolon >= 6) {
       api.addAura(self, 'hook.e6', (u) => u.id === self.id, [
-        { stat: 'dmgBoost', value: (q) => (q.hit ? 0.2 * burnedChance(q.hit.target) : 0) },
+        { stat: 'dmgBoost', value: 0.2, when: { custom: (q) => !!q.hit && isBurned(q.hit.target) } },
       ]);
     }
 
@@ -162,20 +162,16 @@ export const hook: CharacterKit = {
     ctx.on('beforeAttack', (info) => {
       if (info.unit.id !== self.id) return;
       const main = info.targets[0];
-      const chance = main && main.side !== self.side ? burnedChance(main) : 0;
-      self.data.talentTarget = chance > 0 ? main!.id : undefined;
-      self.data.talentChance = chance;
+      self.data.talentTarget = main && main.side !== self.side && isBurned(main) ? main.id : undefined;
     });
     ctx.on('afterAttack', (info) => {
       if (info.unit.id !== self.id || !self.data.talentTarget) return;
       const main = api.unit(self.data.talentTarget as string);
       self.data.talentTarget = undefined;
       if (!main) return;
-      // x the chance it is Burned: 1 for rolled Burns, less only for averaged fixed-chance ones.
-      const c = (self.data.talentChance as number) ?? 1;
-      if (main.alive) additionalDamage(ctx, main, ctx.param('talent', 'dmg') * c, 'Hook Oil to the Flames', { element: 'fire' });
-      api.gainEnergy(self, ctx.param('talent', 'energy') * c);
-      if (ctx.traces.a2) api.heal(self, self, 0.05 * c * api.maxHp(self), 'Hook Innocence');
+      if (main.alive) additionalDamage(ctx, main, ctx.param('talent', 'dmg'), 'Hook Oil to the Flames', { element: 'fire' });
+      api.gainEnergy(self, ctx.param('talent', 'energy'));
+      if (ctx.traces.a2) api.heal(self, self, 0.05 * api.maxHp(self), 'Hook Innocence');
       if (ctx.eidolon >= 4) for (const t of api.adjacent(main)) skillBurn(ctx, t, 'skill');
     });
   },

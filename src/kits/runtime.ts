@@ -166,24 +166,14 @@ export interface ApplyDebuffOptions extends Partial<AddBuffOptions> {
   fixed?: boolean;
 }
 
-/** How likely a debuff instance is to really be on its holder: 1 unless it is an averaged fixed-chance one. */
-export function potencyOf(b: BuffInstance): number {
-  return b.data.potency ?? 1;
-}
-
 /**
- * Apply a debuff that has a chance to land.
- *
- * "Base chance" (the default) uses the attacker's Effect Hit Rate and the target's Effect RES, and
- * is ROLLED with the battle's seeded RNG (rule from lee, 2026-12-17): real chance =
- * base x (1 + EHR) x (1 - Effect RES) x (1 - Debuff RES). 100% or more never rolls. If it lands it
- * lands in full, replacing an older copy (so a new DoT multiplier applies); a stacking debuff
- * (Wind Shear) gains 1 stack.
- *
- * "Fixed chance" (`fixed: true`) ignores EHR and RES and is AVERAGED instead, like every other
- * plain chance effect (lee, 2026-12-17): the debuff lands scaled by the chance, data.potency
- * records it, and re-applying combines chances as 1 - (1 - old)(1 - p). A stacking debuff gains
- * p stacks. Returns the buff, or undefined if nothing landed.
+ * Apply a debuff that has a chance to land. Every chance is ROLLED with the battle's seeded RNG
+ * (rule from lee, 2026-12-17), so one seed always gives the same fight.
+ *  - "Base chance" (default): real chance = base x (1 + EHR) x (1 - Effect RES) x (1 - Debuff RES).
+ *  - "Fixed chance" (`fixed: true`): the chance as written.
+ * 100% or more never rolls. If it lands it lands in full: an older copy is replaced (so a new DoT
+ * multiplier applies), and a stacking debuff (Wind Shear) gains 1 stack. Returns the buff, or
+ * undefined if it missed.
  */
 export function applyDebuff(
   ctx: KitContext,
@@ -194,63 +184,37 @@ export function applyDebuff(
 ): BuffInstance | undefined {
   if (!target.alive) return undefined;
   const { fixed, ...rest } = opts;
-  const addOpts: AddBuffOptions = { source: ctx.self, ...rest };
-  const stacking = (def.maxStacks ?? 1) > 1;
-
-  if (!fixed) {
-    const chance = debuffChance(ctx, target, baseChance);
-    if (chance <= 0 || (chance < 1 && ctx.api.rng() >= chance)) return undefined;
-    if (stacking) return ctx.api.addBuff(target, def, addOpts);
-    ctx.api.removeBuff(target, def.id);
-    return ctx.api.addBuff(target, def, addOpts);
-  }
-
-  const p = Math.min(1, Math.max(0, baseChance));
-  if (p <= 0) return undefined;
-  if (stacking) return ctx.api.addBuff(target, def, { ...addOpts, stacks: (opts.stacks ?? 1) * p });
-  const existing = ctx.api.getBuff(target, def.id);
-  const oldP = existing ? potencyOf(existing) : 0;
-  const newP = 1 - (1 - oldP) * (1 - p);
-  // Expected DoT: the new one with chance p, otherwise whatever (already averaged) DoT was there.
-  const oldDot = existing?.def.dot?.multiplier ?? 0;
-  const scaledDef: BuffDef = def.dot ? { ...def, dot: { ...def.dot, multiplier: p * def.dot.multiplier + (1 - p) * oldDot } } : def;
-  const mods = (opts.modifiers ?? def.modifiers)?.map((m) => ({
-    ...m,
-    value: typeof m.value === 'function' ? (q: Parameters<typeof m.value>[0]) => (m.value as (x: typeof q) => number)(q) * newP : m.value * newP,
-  }));
-  if (existing) ctx.api.removeBuff(target, def.id);
-  return ctx.api.addBuff(target, scaledDef, {
-    ...addOpts,
-    ...(mods ? { modifiers: mods } : {}),
-    data: { ...(opts.data ?? {}), potency: newP },
-  });
+  const chance = fixed ? baseChance : debuffChance(ctx, target, baseChance);
+  if (!rolls(ctx, chance)) return undefined;
+  if ((def.maxStacks ?? 1) <= 1) ctx.api.removeBuff(target, def.id);
+  return ctx.api.addBuff(target, def, { source: ctx.self, ...rest });
 }
 
-/** Chance that at least one of the unit's debuffs (matching `pick`) is really on it, 0..1. */
-export function debuffPotency(u: UnitState, pick: (b: BuffInstance) => boolean = () => true): number {
-  let none = 1;
-  for (const b of u.buffs) if (b.def.kind === 'debuff' && pick(b)) none *= 1 - potencyOf(b);
-  return 1 - none;
+/** Roll a chance (0..1) with the battle's seeded RNG. 100% or more never uses the RNG. */
+export function rolls(ctx: KitContext, chance: number): boolean {
+  if (chance >= 1) return true;
+  if (chance <= 0) return false;
+  return ctx.api.rng() < chance;
 }
 
-/** Chance the unit has at least one debuff (Pela's Bash and Data Collecting), 0..1. */
-export function debuffedChance(u: UnitState): number {
-  return debuffPotency(u);
+/** True if the unit has at least one debuff (Pela's Bash and Data Collecting). */
+export function isDebuffed(u: UnitState): boolean {
+  return u.buffs.some((b) => b.def.kind === 'debuff');
 }
 
-/** Chance the unit is Frozen, by a Weakness Break or by a kit (debuff flagged 'frozen'), 0..1. */
-export function frozenChance(u: UnitState): number {
-  return debuffPotency(u, (b) => b.def.id === 'break.freeze' || !!b.def.flags?.includes('frozen'));
+/** Frozen by a Weakness Break or by a kit (a debuff flagged 'frozen', e.g. March 7th's Ultimate). */
+export function isFrozen(u: UnitState): boolean {
+  return u.buffs.some((b) => b.def.id === 'break.freeze' || (b.def.kind === 'debuff' && !!b.def.flags?.includes('frozen')));
 }
 
-/** Chance the unit is Slowed (any debuff flagged 'slow', e.g. Dan Heng's Skill), 0..1. */
-export function slowedChance(u: UnitState): number {
-  return debuffPotency(u, (b) => !!b.def.flags?.includes('slow'));
+/** Slowed: any debuff flagged 'slow' (Dan Heng's Skill) counts. */
+export function isSlowed(u: UnitState): boolean {
+  return u.buffs.some((b) => b.def.kind === 'debuff' && !!b.def.flags?.includes('slow'));
 }
 
-/** Chance the unit is Burned (any debuff flagged 'burn'), 0..1. */
-export function burnedChance(u: UnitState): number {
-  return debuffPotency(u, (b) => !!b.def.flags?.includes('burn'));
+/** Burned: any debuff flagged 'burn' (Hook, Asta, Himeko...) counts. */
+export function isBurned(u: UnitState): boolean {
+  return u.buffs.some((b) => b.def.kind === 'debuff' && !!b.def.flags?.includes('burn'));
 }
 
 /** A random living enemy ("deals DMG to a random enemy"), picked with the battle's seeded RNG. */

@@ -7,6 +7,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
+import { rolls } from '../runtime';
 
 const ULT_BUFF = 'sushang.dawnHerald';
 const RIPOSTE = 'sushang.riposte';
@@ -14,11 +15,10 @@ const TALENT_SPD = 'sushang.dancingBlade';
 
 /**
  * Sword Stance: Physical Additional DMG. `share` = 1 for the normal one, 0.5 for the Ultimate's
- * extra ones. `chance` = how likely it triggers; averaged (rule from lee), so the hit deals
- * chance x its DMG and A4 gains `chance` of a stack.
+ * extra ones. `chance` is rolled (rule from lee: every chance is rolled with the seeded RNG).
  */
 function swordStance(ctx: KitContext, target: UnitState, share: number, chance: number): void {
-  if (!target.alive || chance <= 0) return;
+  if (!target.alive || !rolls(ctx, chance)) return;
   const riposte = ctx.api.getBuff(ctx.self, RIPOSTE)?.stacks ?? 0;
   ctx.api.dealDamage({
     source: ctx.self,
@@ -27,12 +27,12 @@ function swordStance(ctx: KitContext, target: UnitState, share: number, chance: 
     tags: ['additional'],
     element: 'physical',
     scaling: 'atk',
-    multiplier: ctx.param('skill', 'stance') * share * chance,
+    multiplier: ctx.param('skill', 'stance') * share,
     // A4: +2.5% Sword Stance DMG per earlier trigger (max 10 stacks).
     extraModifiers: riposte ? [{ stat: 'dmgBoost', value: 0.025 * riposte }] : [],
   });
   if (ctx.traces.a4) {
-    ctx.api.addBuff(ctx.self, { id: RIPOSTE, name: 'Riposte', kind: 'buff', maxStacks: 10, dispellable: false }, { source: ctx.self, stacks: chance });
+    ctx.api.addBuff(ctx.self, { id: RIPOSTE, name: 'Riposte', kind: 'buff', maxStacks: 10, dispellable: false }, { source: ctx.self });
   }
   if (ctx.eidolon >= 2) {
     ctx.api.addBuff(
@@ -78,7 +78,7 @@ export const sushang: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1206', 'https://honkai-star-rail.fandom.com/wiki/Sushang'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Plain (non-Effect-Hit-Rate) chances are averaged (lee, 2026-12-17): Sword Stance on an unbroken enemy deals 33% of its DMG and adds 0.33 of an A4 stack; on a Broken enemy it is always full.',
+      'All chances are rolled with the battle\'s seeded RNG (lee, 2026-12-17); base chances use Effect Hit Rate vs Effect RES: Sword Stance rolls 33% on an unbroken enemy and always triggers on a Broken one.',
     ],
     guesses: [
       'Each of the Ultimate\'s 2 extra Sword Stance chances is its own 33% (guaranteed on a Broken target), at 50% DMG.',
