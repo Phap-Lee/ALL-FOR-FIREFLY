@@ -105,7 +105,8 @@ export type StatKey =
   | 'defReduction'                   // holder's DEF reduced by X%
   | 'resReduction'                   // holder's RES reduced by X% (all types)
   | 'dmgReduction'                   // holder takes X% less DMG (multiplicative per source, see engine)
-  | 'tauntPct';
+  | 'tauntPct'
+  | 'incomingHealBoost'; // holder receives X% more healing (Blade A4)
 
 /** Flat stats a unit starts with before any % bonuses (Lv80 for characters). */
 export interface BaseStats {
@@ -276,8 +277,19 @@ export interface BuffDef {
    * while it has this buff (March 7th's Freeze). Turn-start effects still happen first.
    */
   flags?: string[];
-  /** DoT payload; the engine triggers it at the holder's turn start. */
-  dot?: { element: Element; multiplier: number; scaling: ScalingStat };
+  /**
+   * DoT payload; the engine triggers it at the holder's turn start (and on demand through
+   * BattleApi.detonateDots). Damage base = multiplier x the source's `scaling` stat, x stacks.
+   * maxHpPct (character Bleeds, e.g. Luka): the base is maxHpPct x the HOLDER's Max HP instead,
+   * but never more than multiplier x the source's stat (the "will not exceed X% of ATK" cap).
+   */
+  dot?: { element: Element; multiplier: number; scaling: ScalingStat; maxHpPct?: number };
+  /**
+   * true = the turn the buff is applied in counts toward its duration, even when it is applied
+   * during the holder's own turn (normally that turn is skipped). For states entered with an
+   * ability that does not end the turn, like Blade's Hellscape: "3 turns" includes the turn of the Skill.
+   */
+  countsApplyTurn?: boolean;
 }
 
 export interface BuffInstance {
@@ -332,6 +344,8 @@ export interface DamageRequest {
    * Broken state still count.
    */
   noAttackerBuffs?: boolean;
+  /** Set on DoT damage: the id of the DoT debuff that dealt it (Kafka E4 "DMG from her Shock"). */
+  dotId?: string;
 }
 
 export interface DamageBreakdown {
@@ -419,6 +433,11 @@ export interface BattleEvents {
   energyChanged: { unit: UnitState; delta: number };
   spChanged: { delta: number; sp: number; by?: UnitState };
   ultUsed: { unit: UnitState };
+  /**
+   * `unit` paid HP as a cost (BattleApi.consumeHp), caused by `by` (itself, or an ally).
+   * `amount` is the HP actually lost and can be 0 when the unit is already at 1 HP.
+   */
+  hpConsumed: { unit: UnitState; amount: number; by: UnitState; label: string };
 }
 export type BattleEventName = keyof BattleEvents;
 export type EventHandler<E extends BattleEventName> = (ev: BattleEvents[E]) => void;
@@ -509,7 +528,20 @@ export interface BattleApi {
    * Pay HP as a cost (Arlan's Skill). Not damage: nothing can block it and it cannot kill; HP stops
    * at 1. Returns the HP actually lost.
    */
-  consumeHp(unit: UnitState, amount: number, label: string): number;
+  consumeHp(unit: UnitState, amount: number, label: string, by?: UnitState): number;
+  /**
+   * Set current HP directly (Blade's Ultimate "sets HP to 50%" when he is lower). Not a heal and not
+   * damage: no events. To LOWER HP as a cost, use consumeHp instead so `hpConsumed` fires.
+   */
+  setHp(unit: UnitState, hp: number, label: string): void;
+  /**
+   * DoT detonation ("all DoTs on the target immediately produce DMG equal to X% of the original
+   * DMG", Kafka, Luka): every DoT on `target` (Break Bleed/Burn/Shock/Wind Shear and kit DoTs)
+   * deals `fraction` x one normal trigger right now. Each DoT's damage uses its OWNER's stats and
+   * counts as the owner's DoT damage. `filter` limits which DoTs go off (Luka: Bleeds only).
+   * Does not count down or remove the DoTs. Returns the total damage.
+   */
+  detonateDots(target: UnitState, fraction: number, opts: { by: UnitState; label?: string; filter?: (b: BuffInstance) => boolean }): number;
 
   addBuff(target: UnitState, def: BuffDef, opts: AddBuffOptions): BuffInstance;
   removeBuff(target: UnitState, buffId: string): void;

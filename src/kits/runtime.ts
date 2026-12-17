@@ -41,6 +41,11 @@ export function resolveLevels(kit: CharacterKit, build: CharacterBuild): Record<
   // An EX Eidolon may also raise ability levels (none does yet).
   const ex = build.exEidolon ? kit.exEidolon?.levelBoosts : undefined;
   for (const [slot, add] of Object.entries(ex ?? {}) as [AbilitySlot, number][]) levels[slot] += add;
+  // An Enhanced Basic ATK / Enhanced Skill is the same trace in game, so it has the level of the
+  // normal one (E5 "Basic ATK +1" also raises Luka's Sky-Shatter Fist, Qingque's Cherry on Top,
+  // Blade's Forest of Swords; E3 "Skill +2" raises Hook's Enhanced Skill), unless a build sets it.
+  if (build.abilityLevels?.enhancedBasic === undefined) levels.enhancedBasic = levels.basic;
+  if (build.abilityLevels?.enhancedSkill === undefined) levels.enhancedSkill = levels.skill;
   return levels;
 }
 

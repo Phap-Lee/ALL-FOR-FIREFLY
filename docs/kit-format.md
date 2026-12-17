@@ -49,7 +49,8 @@ From `BattleEvents` in `types.ts`: `battleStart`, `waveStart`, `turnStart`,
 `actionAdvanced`, `actionDelayed`, `energyChanged`, `spChanged`, `ultUsed`,
 `unitSpawned` (a respawned enemy joined; `replaces` is the one it took the place of),
 `attacked` (an enemy attack landed on an ally: "when the wearer is hit"), `healed` (someone was
-healed; the amount already includes Outgoing Healing and overheal).
+healed; the amount already includes Outgoing Healing and overheal), `hpConsumed` (a unit paid HP
+as a cost; `by` is who made it pay, `amount` can be 0 at 1 HP).
 
 Most kits only need four: `battleStart` (opening buffs), `afterAttack`
 ("after an ally attacks..."), `unitDefeated` ("after defeating an enemy...")
@@ -72,7 +73,9 @@ resolves after the current action), `queueExtraTurn`, `getStat`, `total`,
 single-target attack, following the fight's "Single-target focus"), `rng`.
 When a kit has to pick a target itself, use `autoTargetEnemy(ctx)` from `runtime.ts`
 rather than hard-coding "lowest HP".
-`consumeHp(unit, amount, label)` pays HP as a cost (never below 1, not damage).
+`consumeHp(unit, amount, label, by?)` pays HP as a cost (never below 1, not damage) and fires
+`hpConsumed`. `setHp(unit, hp, label)` sets HP directly with no event (Blade's Ultimate raising him
+to 50%). `detonateDots(target, fraction, { by, label?, filter? })` makes DoTs go off at once (3c).
 
 Helpers in `runtime.ts` added with the 1.0 4-star batch:
 - `applyDebuff(ctx, target, def, baseChance, { fixed? })`: a debuff with a chance to land.
@@ -117,6 +120,27 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
   with. The engine gives 0% RES only to those: an implanted weakness lets the element reduce Toughness
   but keeps the enemy's normal RES (20% for most), which is why Silver Wolf's Skill also lowers that
   RES by 20%. Enemies also carry `UnitState.rank` now, for "Elite-level and above first" rules.
+
+## 3c. DoT detonation, character Bleed and HP costs (added with the 1.2 batch)
+
+- **Detonation** ("all DoTs on the target immediately deal X% of their original DMG", Kafka, Luka):
+  `api.detonateDots(target, 0.75, { by: self, label: 'Kafka Caressing Moonlight' })`. Every DoT on the
+  target goes off once at that fraction: the four Break DoTs and every kit DoT (`BuffDef.dot`), from
+  any ally. Each one uses its OWNER's stats and is logged as the owner's DoT damage. `filter` picks
+  only some (Luka: `b => b.def.flags?.includes('bleed') || b.def.id === 'break.bleed'`). DoT damage
+  now carries `DamageRequest.dotId` (the debuff's id), so "DMG from her Shock" (Kafka E4) can be read
+  in `afterHit`.
+- **Character Bleed** (Luka): `dot: { element: 'physical', multiplier: 3.38, scaling: 'atk', maxHpPct: 0.24 }`
+  = 24% of the enemy's Max HP, never more than 338% of the source's ATK.
+- **HP costs and the tally** (Blade): pay with `consumeHp`; listen to `hpConsumed` for "when he
+  consumes HP"; HP-scaled hits pass `scaling: 'hp'`; extra flat damage ("+120% of the tally") goes in
+  the hit's `flat`.
+- **Incoming healing**: stat `incomingHealBoost` on the target ("HP restored when receiving healing
+  +25%"); `api.heal` multiplies it in.
+- **States entered with a Skill that does not end the turn** (Blade's Hellscape): set
+  `countsApplyTurn: true` on the buff so its duration counts that same turn (Skill + 3 Forest of Swords).
+- **Enhanced Basic / Enhanced Skill levels** follow the Basic ATK / Skill level, eidolon boosts
+  included (E5 "Basic ATK +1" also raises Sky-Shatter Fist).
 
 ## 4. Stats and buffs
 
@@ -174,6 +198,9 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    From the 1.1 batch: `silverwolf.ts` (Weakness implant, random debuffs, "per debuff on the target"),
    `luocha.ts` (automatic heal with a cooldown, stacks that open a Zone), `yukong.ts` (team buff
    stacks used up by ally turns, an Ult buff tied to them, Basic ATK enhanced every other turn).
+   From the 1.2 batch: `kafka.ts` (DoT detonation, Follow-Up on teammates' attacks with limited uses),
+   `blade.ts` (Max HP scaling, HP costs, tally spent as flat damage, Follow-Up charged by HP loss),
+   `luka.ts` (character Bleed, stack resource for an Enhanced Basic, random extra hits).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

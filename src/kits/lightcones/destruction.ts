@@ -223,6 +223,43 @@ export const onTheFallOfAnAeon: LightConeDef = {
   },
 };
 
+// ───────────── Version 1.2 ─────────────
+
+export const theUnreachableSide: LightConeDef = {
+  id: 'the-unreachable-side',
+  name: 'The Unreachable Side',
+  rarity: 5,
+  path: 'destruction',
+  meta: lcMeta(23009, '1.2', [
+    '"Is attacked" = an enemy attack lands on the wearer (the "attacked" event). "Consumes their own HP" = the wearer pays HP (the "hpConsumed" event), even at 1 HP.',
+    'The DMG bonus is removed after the wearer\'s next attack ends, so an attack that pays HP before hitting (Blade\'s Forest of Swords) already gets it, then loses it.',
+    'Follow-Up ATKs count as "uses an attack" and remove it too.',
+  ]),
+  baseStats: { hp: 1270.08, atk: 582.12, def: 330.75 },
+  passive: {
+    name: 'Unfulfilled Yearning',
+    text:
+      "Increases the wearer's CRIT Rate by 18% and Max HP by 18%. When the wearer is attacked or consumes their own HP, their DMG increases by 24%. " +
+      'This effect is removed after the wearer uses an attack.',
+    params: { cr: [0.18, 0.21, 0.24, 0.27, 0.3], hp: [0.18, 0.21, 0.24, 0.27, 0.3], dmg: [0.24, 0.28, 0.32, 0.36, 0.4] },
+    stats: (lc) => [
+      { stat: 'critRate', value: lc('cr') },
+      { stat: 'hpPct', value: lc('hp') },
+    ],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const gain = () => buffSelf(ctx, { id: 'lc.unreachableSide', name: 'Unfulfilled Yearning', kind: 'buff', dispellable: false, modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] });
+      onAttacked(ctx, gain);
+      ctx.on('hpConsumed', ({ unit, by }) => {
+        if (unit.id === self.id && by.id === self.id) gain();
+      });
+      ctx.on('afterAttack', ({ unit }) => {
+        if (unit.id === self.id) api.removeBuff(self, 'lc.unreachableSide');
+      });
+    },
+  },
+};
+
 export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   collapsingSky,
   shatteredHome,
@@ -234,4 +271,5 @@ export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   nowhereToRun,
   somethingIrreplaceable,
   onTheFallOfAnAeon,
+  theUnreachableSide,
 ];

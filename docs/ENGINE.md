@@ -245,6 +245,19 @@ switches it on at any Eidolon level, and kits read `ctx.exEidolon`. In the UI it
 "EX Eidolon: <name>" checkbox, shown only for characters that have one. An EX Eidolon may also
 carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
 
+## 5g. DoT detonation and HP costs (1.2 batch)
+
+- `Battle.detonateDots(target, fraction, { by })` runs each DoT on the target once at `fraction` of a
+  normal tick, right now: Break DoTs through `breakTick(..., fraction)`, kit DoTs through `kitDotOnce`.
+  Each one is logged as its own `dot` action of the DoT's OWNER (like turn-start ticks), so the owner
+  gets the damage in the team view. Nothing counts down and nothing is removed.
+- Kit DoTs with `dot.maxHpPct` (character Bleed) use `min(maxHpPct x holder Max HP, multiplier x source
+  stat)` as the base, sent as the request's `flat` with multiplier 0, then the normal DMG zones.
+- `consumeHp` now fires `hpConsumed { unit, amount, by, label }` (also at 1 HP, amount 0). `setHp` sets
+  HP with no event. `heal` multiplies the target's `incomingHealBoost`.
+- `BuffDef.countsApplyTurn`: the turn-end countdown is not skipped for a buff applied during the
+  holder's own turn.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

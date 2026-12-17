@@ -272,6 +272,58 @@ export const incessantRain: LightConeDef = {
   },
 };
 
+// ───────────── Version 1.2 ─────────────
+
+const ERODE = 'lc.patience.erode';
+
+export const patienceIsAllYouNeed: LightConeDef = {
+  id: 'patience-is-all-you-need',
+  name: 'Patience Is All You Need',
+  rarity: 5,
+  path: 'nihility',
+  meta: lcMeta(23006, '1.2', [
+    'Erode is tried after each hit on an enemy that does not have it yet (one try per enemy per hit). DoT hits and Break DMG do not try.',
+    'Erode is flagged as Shock and as a DoT, so "Shocked" checks, DoT detonation (Kafka, ...) and DoT bonuses see it. It is the wearer\'s DoT.',
+    'The SPD stacks are permanent (the text gives no duration); every attack of the wearer adds one, Follow-Up ATKs included.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
+  passive: {
+    name: 'Spider Web',
+    text:
+      "Increases DMG dealt by the wearer by 24%. After every attack launched by the wearer, their SPD increases by 4.8%, stacking up to 3 times. " +
+      'If the wearer hits an enemy that is not afflicted by Erode, there is a 100% base chance to inflict Erode. Enemies with Erode are also considered Shocked ' +
+      "and take Lightning DoT equal to 60% of the wearer's ATK at the start of each turn, lasting for 1 turn.",
+    params: {
+      dot: [0.6, 0.7, 0.8, 0.9, 1],
+      dmg: [0.24, 0.28, 0.32, 0.36, 0.4],
+      spd: [0.048, 0.056, 0.064, 0.072, 0.08],
+      stacks: [3, 3, 3, 3, 3],
+      turns: [1, 1, 1, 1, 1],
+    },
+    stats: (lc) => [{ stat: 'dmgBoost', value: lc('dmg') }],
+    setup(ctx) {
+      const { self } = ctx;
+      ctx.on('afterAttack', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        buffSelf(ctx, {
+          id: 'lc.patience.spd', name: 'Spider Web (SPD)', kind: 'buff', maxStacks: ctx.lc('stacks'), dispellable: false,
+          modifiers: [{ stat: 'spdPct', value: ctx.lc('spd') }],
+        });
+      });
+      ctx.on('afterHit', ({ result }) => {
+        const { request: req } = result;
+        if (req.source.id !== self.id || req.target.side === self.side || !req.target.alive) return;
+        if (req.tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak')) return;
+        if (req.target.buffs.some((b) => b.def.id === ERODE)) return;
+        tryDebuff(ctx, req.target, {
+          id: ERODE, name: 'Erode', kind: 'debuff', duration: ctx.lc('turns'), flags: ['dot', 'shock'],
+          dot: { element: 'lightning', multiplier: ctx.lc('dot'), scaling: 'atk' },
+        }, 1);
+      });
+    },
+  },
+};
+
 export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   voidLightCone,
   loop,
@@ -284,4 +336,5 @@ export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   inTheNameOfTheWorld,
   beforeTheTutorialMissionStarts,
   incessantRain,
+  patienceIsAllYouNeed,
 ];

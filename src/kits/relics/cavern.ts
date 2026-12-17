@@ -241,6 +241,37 @@ export const wastelanderOfBanditryDesert: RelicSetDef = {
 
 // ───────────── Later versions ─────────────
 
+export const longevousDisciple: RelicSetDef = {
+  id: 'longevous-disciple',
+  name: 'Longevous Disciple',
+  kind: 'relic',
+  meta: relicMeta(113, '1.2', [
+    '"Is hit" = an enemy attack lands on the wearer (the "attacked" event, one stack per attack). "HP consumed by an ally or themselves" = the "hpConsumed" event, even at 1 HP.',
+    'Each trigger adds 1 stack (max 2) and restarts the 2-turn duration of both stacks.',
+  ]),
+  bonuses: {
+    2: { text: 'Max HP +12%.', modifiers: [{ stat: 'hpPct', value: 0.12 }] },
+    4: {
+      text: 'When the wearer is hit or has their HP consumed by an ally or themselves, CRIT Rate +8% for 2 turns, up to 2 stacks.',
+      setup(ctx) {
+        const { api, self } = ctx;
+        const gain = () =>
+          api.addBuff(
+            self,
+            { id: 'relic.longevous', name: 'Longevous Disciple', kind: 'buff', duration: 2, maxStacks: 2, modifiers: [{ stat: 'critRate', value: 0.08 }] },
+            { source: self },
+          );
+        ctx.on('attacked', ({ target }) => {
+          if (target.id === self.id) gain();
+        });
+        ctx.on('hpConsumed', ({ unit, by }) => {
+          if (unit.id === self.id && by.side === self.side) gain();
+        });
+      },
+    },
+  },
+};
+
 export const messengerTraversingHackerspace: RelicSetDef = {
   id: 'messenger-traversing-hackerspace',
   name: 'Messenger Traversing Hackerspace',
@@ -310,6 +341,7 @@ export const CAVERN_RELICS: RelicSetDef[] = [
   eagleOfTwilightLine,
   thiefOfShootingMeteor,
   wastelanderOfBanditryDesert,
+  longevousDisciple,
   messengerTraversingHackerspace,
   windSoaringValorous,
 ];
