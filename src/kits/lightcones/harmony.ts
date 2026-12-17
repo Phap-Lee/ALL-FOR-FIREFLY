@@ -1,0 +1,280 @@
+/** Harmony light cones. Layout explained at the top of hunt.ts. */
+import type { LightConeContext, LightConeDef, StatModifier } from '../../core/types';
+import { SKILL_SLOTS, lcMeta, onAttacked } from './common';
+import { oncePerTurn } from '../runtime';
+
+/**
+ * "When the wearer uses their Skill, the next ally taking action (except the wearer) deals X% more
+ * DMG for 1 turn" (But the Battle Isn't Over, Past and Future).
+ * The buff is given when that ally's turn or extra turn starts and lasts through it: it counts
+ * down at the start of their NEXT turn (tick 'holderTurnStart'), so the "own-turn buffs skip that
+ * turn's countdown" rule does not stretch it to a second turn.
+ */
+function nextAllyBuff(ctx: LightConeContext, key: string, buffId: string, name: string, dmgKey: string): void {
+  const { api, self } = ctx;
+  const flag = `${key}Pending`;
+  ctx.on('afterAction', ({ unit, slot }) => {
+    if (unit.id === self.id && slot && SKILL_SLOTS.includes(slot)) self.data[flag] = true;
+  });
+  ctx.on('beforeAction', ({ unit, kind }) => {
+    if (!self.data[flag] || unit.id === self.id || unit.side !== self.side) return;
+    if (kind !== 'turn' && kind !== 'extraTurn') return;
+    self.data[flag] = false;
+    api.addBuff(
+      unit,
+      { id: buffId, name, kind: 'buff', duration: 1, tick: 'holderTurnStart', modifiers: [{ stat: 'dmgBoost', value: ctx.lc(dmgKey) }] },
+      { source: self },
+    );
+  });
+}
+
+// ───────────── 3 stars ─────────────
+
+export const chorus: LightConeDef = {
+  id: 'chorus',
+  name: 'Chorus',
+  rarity: 3,
+  path: 'harmony',
+  meta: lcMeta(20005, '1.0', ['Two Chorus wearers do not stack: both use the same buff id, so the second only refreshes it.']),
+  baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
+  passive: {
+    name: 'Concerted',
+    text: 'After entering battle, increases the ATK of all allies by 8%. Abilities of the same type cannot stack.',
+    params: { atk: [0.08, 0.09, 0.1, 0.11, 0.12] },
+    setup(ctx) {
+      ctx.on('battleStart', () => {
+        for (const ally of ctx.api.allies(ctx.self)) {
+          ctx.api.addBuff(ally, { id: 'lc.chorus', name: 'Concerted', kind: 'buff', dispellable: false, modifiers: [{ stat: 'atkPct', value: ctx.lc('atk') }] }, { source: ctx.self });
+        }
+      });
+    },
+  },
+};
+
+export const meshingCogs: LightConeDef = {
+  id: 'meshing-cogs',
+  name: 'Meshing Cogs',
+  rarity: 3,
+  path: 'harmony',
+  meta: lcMeta(
+    20012,
+    '1.0',
+    ['"Gets hit" = an enemy attack lands on the wearer (the "attacked" event).'],
+    ['"Once per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17), so hits on enemy turns give Energy at most once between the wearer\'s turns.'],
+  ),
+  baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
+  passive: {
+    name: 'Fleet Triumph',
+    text: 'After the wearer uses attacks or gets hit, additionally regenerates 4 Energy. This effect cannot be repeatedly triggered in a single turn.',
+    params: { energy: [4, 5, 6, 7, 8] },
+    setup(ctx) {
+      const once = oncePerTurn(ctx, 'meshingCogs');
+      const give = () => {
+        if (once()) ctx.api.gainEnergy(ctx.self, ctx.lc('energy'));
+      };
+      ctx.on('afterAttack', ({ unit }) => {
+        if (unit.id === ctx.self.id) give();
+      });
+      onAttacked(ctx, give);
+    },
+  },
+};
+
+export const mediation: LightConeDef = {
+  id: 'mediation',
+  name: 'Mediation',
+  rarity: 3,
+  path: 'harmony',
+  meta: lcMeta(20019, '1.0', ['Two Mediation wearers do not stack (same buff id).']),
+  baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
+  passive: {
+    name: 'Family',
+    text: 'Upon entering battle, increases SPD of all allies by 12 points for 1 turn(s).',
+    params: { spd: [12, 14, 16, 18, 20] },
+    setup(ctx) {
+      ctx.on('battleStart', () => {
+        for (const ally of ctx.api.allies(ctx.self)) {
+          ctx.api.addBuff(ally, { id: 'lc.mediation', name: 'Family', kind: 'buff', duration: 1, modifiers: [{ stat: 'spdFlat', value: ctx.lc('spd') }] }, { source: ctx.self });
+        }
+      });
+    },
+  },
+};
+
+// ───────────── 4 stars ─────────────
+
+export const memoriesOfThePast: LightConeDef = {
+  id: 'memories-of-the-past',
+  name: 'Memories of the Past',
+  rarity: 4,
+  path: 'harmony',
+  meta: lcMeta(21004, '1.0', [], ['"Once per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17).']),
+  baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
+  passive: {
+    name: 'Old Photo',
+    text: "Increases the wearer's Break Effect by 28%. When the wearer attacks, additionally regenerates 4 Energy. This effect cannot be repeatedly triggered in a single turn.",
+    params: { be: [0.28, 0.35, 0.42, 0.49, 0.56], energy: [4, 5, 6, 7, 8] },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      const once = oncePerTurn(ctx, 'memoriesOfThePast');
+      ctx.on('afterAttack', ({ unit }) => {
+        if (unit.id === ctx.self.id && once()) ctx.api.gainEnergy(ctx.self, ctx.lc('energy'));
+      });
+    },
+  },
+};
+
+export const planetaryRendezvous: LightConeDef = {
+  id: 'planetary-rendezvous',
+  name: 'Planetary Rendezvous',
+  rarity: 4,
+  path: 'harmony',
+  meta: lcMeta(21011, '1.0', ['Two wearers of the same element each add their bonus (the text does not say it cannot stack).'], [
+    'Wiki gameplay notes: the wearer also gets the bonus.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 423.36, def: 330.75 },
+  passive: {
+    name: 'Departure',
+    text: 'After entering battle, if an ally deals the same DMG Type as the wearer, DMG dealt increases by 12%.',
+    params: { dmg: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    setup(ctx) {
+      const { self } = ctx;
+      ctx.api.addAura(self, 'lc.planetaryRendezvous', (u) => u.side === self.side && !!self.element && u.element === self.element, [
+        { stat: 'dmgBoost', value: ctx.lc('dmg') },
+      ]);
+    },
+  },
+};
+
+export const danceDanceDance: LightConeDef = {
+  id: 'dance-dance-dance',
+  name: 'Dance! Dance! Dance!',
+  rarity: 4,
+  path: 'harmony',
+  meta: lcMeta(21018, '1.0'),
+  baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
+  passive: {
+    name: 'Cannot Stop It!',
+    text: "When the wearer uses their Ultimate, all allies' actions are Advanced Forward by 16%.",
+    params: { advance: [0.16, 0.18, 0.2, 0.22, 0.24] },
+    setup(ctx) {
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== ctx.self.id || slot !== 'ult') return;
+        for (const ally of ctx.api.allies(ctx.self)) ctx.api.advanceAction(ally, ctx.lc('advance'), ctx.self);
+      });
+    },
+  },
+};
+
+export const pastAndFuture: LightConeDef = {
+  id: 'past-and-future',
+  name: 'Past and Future',
+  rarity: 4,
+  path: 'harmony',
+  meta: lcMeta(21025, '1.0', ['"Next ally taking action" counts turns and extra turns, not follow-ups or Ultimates (same reading lee confirmed for But the Battle Isn\'t Over).']),
+  baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
+  passive: {
+    name: 'Kites From the Past',
+    text: 'When the wearer uses their Skill, the next ally taking action (except the wearer) deals 16% increased DMG for 1 turn(s).',
+    params: { dmg: [0.16, 0.2, 0.24, 0.28, 0.32] },
+    setup(ctx) {
+      nextAllyBuff(ctx, 'pastAndFuture', 'lc.pastAndFuture', 'Kites From the Past', 'dmg');
+    },
+  },
+};
+
+export const carveTheMoonWeaveTheClouds: LightConeDef = {
+  id: 'carve-the-moon-weave-the-clouds',
+  name: 'Carve the Moon, Weave the Clouds',
+  rarity: 4,
+  path: 'harmony',
+  meta: lcMeta(21032, '1.0', [
+    'The effect is picked with the battle\'s seeded random numbers, so a given seed always plays the same way.',
+    'Two wearers share one effect slot (same buff id): the later pick replaces the earlier one.',
+  ]),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Secret',
+    text:
+      "At the start of the battle and whenever the wearer's turn begins, one of the following effects is applied randomly: All allies' ATK increases by 10%, " +
+      "all allies' CRIT DMG increases by 12%, or all allies' Energy Regeneration Rate increases by 6%. The applied effect cannot be identical to the last effect applied, " +
+      'and will replace the previous effect. The applied effect will be removed when the wearer has been knocked down. Effects of the same type cannot be stacked.',
+    params: { atk: [0.1, 0.125, 0.15, 0.175, 0.2], critDmg: [0.12, 0.15, 0.18, 0.21, 0.24], err: [0.06, 0.075, 0.09, 0.105, 0.12] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      const options: { name: string; mod: StatModifier }[] = [
+        { name: 'ATK', mod: { stat: 'atkPct', value: ctx.lc('atk') } },
+        { name: 'CRIT DMG', mod: { stat: 'critDmg', value: ctx.lc('critDmg') } },
+        { name: 'Energy Regeneration Rate', mod: { stat: 'energyRegen', value: ctx.lc('err') } },
+      ];
+      const roll = () => {
+        const last = self.data.carveTheMoonLast as number | undefined;
+        const choices = options.map((_, i) => i).filter((i) => i !== last);
+        const pick = choices[Math.min(choices.length - 1, Math.floor(api.rng() * choices.length))]!;
+        self.data.carveTheMoonLast = pick;
+        const opt = options[pick]!;
+        for (const ally of api.allies(self)) {
+          // Remove first so the new effect's name shows (re-adding the same id keeps the old def).
+          api.removeBuff(ally, 'lc.carveTheMoon');
+          api.addBuff(ally, { id: 'lc.carveTheMoon', name: `Secret (${opt.name})`, kind: 'buff', dispellable: false, modifiers: [opt.mod] }, { source: self });
+        }
+      };
+      ctx.on('battleStart', roll);
+      ctx.on('turnStart', ({ unit }) => {
+        if (unit.id === self.id) roll();
+      });
+    },
+  },
+};
+
+// ───────────── 5 stars ─────────────
+
+export const butTheBattleIsntOver: LightConeDef = {
+  id: 'but-the-battle-isnt-over',
+  name: "But the Battle Isn't Over",
+  rarity: 5,
+  path: 'harmony',
+  meta: {
+    ...lcMeta(23003, '1.0'),
+    sources: ['https://theriagames.com/honkai-star-rail/guides/but-the-battle-isnt-over', 'https://static.nanoka.cc/hsr/4.7/en/lightcone/23003.json'],
+    notes: [
+      'S1-S5 values and Lv80 base stats checked on nanoka.cc (4.7).',
+      'Confirmed by lee: "next ally to act" counts any action (turn, extra turn), not follow-ups or Ultimates.',
+      'Fixed 2026-12-17: the DMG buff lasts only through that ally\'s turn (it used to last into their next turn too).',
+    ],
+  },
+  baseStats: { hp: 1164.24, atk: 529.2, def: 463.05 },
+  passive: {
+    name: 'Heir',
+    text:
+      'Energy Regeneration Rate +10%. Using the Ultimate on an ally regenerates 1 Skill Point, once every 2 Ultimates. ' +
+      'After using Skill, the next ally to act (not the wearer) deals 30% more DMG for 1 turn.',
+    params: {
+      err: [0.1, 0.12, 0.14, 0.16, 0.18],
+      dmg: [0.3, 0.35, 0.4, 0.45, 0.5],
+    },
+    stats: (lc) => [{ stat: 'energyRegen', value: lc('err') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      let ults = 0;
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        ults++;
+        if (ults % 2 === 1) api.gainSP(1, self); // 1st, 3rd, 5th ... Ultimate
+      });
+      nextAllyBuff(ctx, 'btbio', 'lc.btbio', 'Heir', 'dmg');
+    },
+  },
+};
+
+export const HARMONY_LIGHT_CONES: LightConeDef[] = [
+  chorus,
+  meshingCogs,
+  mediation,
+  memoriesOfThePast,
+  planetaryRendezvous,
+  danceDanceDance,
+  pastAndFuture,
+  carveTheMoonWeaveTheClouds,
+  butTheBattleIsntOver,
+];

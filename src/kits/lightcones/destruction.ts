@@ -1,0 +1,237 @@
+/** Destruction light cones. Layout explained at the top of hunt.ts. */
+import type { LightConeDef } from '../../core/types';
+import { hasStatus, hpPct } from '../helpers';
+import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onAttacked, onKill } from './common';
+import { oncePerTurn } from '../runtime';
+
+// ───────────── 3 stars ─────────────
+
+export const collapsingSky: LightConeDef = {
+  id: 'collapsing-sky',
+  name: 'Collapsing Sky',
+  rarity: 3,
+  path: 'destruction',
+  meta: lcMeta(20002, '1.0'),
+  baseStats: { hp: 846.72, atk: 370.44, def: 198.45 },
+  passive: {
+    name: 'Havoc',
+    text: "The wearer's Basic ATK and Skill deal 20% more DMG.",
+    params: { dmg: [0.2, 0.25, 0.3, 0.35, 0.4] },
+    stats: (lc) => [{ stat: 'dmgBoost', value: lc('dmg'), when: { tags: ['basic', 'skill'] } }],
+  },
+};
+
+export const shatteredHome: LightConeDef = {
+  id: 'shattered-home',
+  name: 'Shattered Home',
+  rarity: 3,
+  path: 'destruction',
+  meta: lcMeta(20009, '1.0'),
+  baseStats: { hp: 846.72, atk: 370.44, def: 198.45 },
+  passive: {
+    name: 'Eradication',
+    text: 'The wearer deals 20% more DMG to enemy targets whose HP percentage is greater than 50%.',
+    params: { dmg: [0.2, 0.25, 0.3, 0.35, 0.4] },
+    stats: (lc) => [{ stat: 'dmgBoost', value: lc('dmg'), when: { custom: (q) => !!q.hit && hpPct(q.api, q.hit.target) > 0.5 } }],
+  },
+};
+
+export const mutualDemise: LightConeDef = {
+  id: 'mutual-demise',
+  name: 'Mutual Demise',
+  rarity: 3,
+  path: 'destruction',
+  meta: lcMeta(20016, '1.0'),
+  baseStats: { hp: 846.72, atk: 370.44, def: 198.45 },
+  passive: {
+    name: 'Legion',
+    text: "If the wearer's current HP percentage is lower than 80%, CRIT Rate increases by 12%.",
+    params: { critRate: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    stats: (lc) => [{ stat: 'critRate', value: (q) => (hpPct(q.api, q.holder) < 0.8 ? lc('critRate') : 0) }],
+  },
+};
+
+// ───────────── 4 stars ─────────────
+
+export const theMolesWelcomeYou: LightConeDef = {
+  id: 'the-moles-welcome-you',
+  name: 'The Moles Welcome You',
+  rarity: 4,
+  path: 'destruction',
+  meta: lcMeta(21005, '1.0', [], ['Wiki gameplay notes: 1 stack per different ability (Basic ATK, Skill, Ultimate), so max 3, lasting all battle.']),
+  baseStats: { hp: 1058.4, atk: 476.28, def: 264.6 },
+  passive: {
+    name: 'Fantastic Adventure',
+    text:
+      'When the wearer uses Basic ATK, Skill, or Ultimate to attack enemies, the wearer gains one stack of Mischievous. ' +
+      "Each stack increases the wearer's ATK by 12%.",
+    params: { atk: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    setup(ctx) {
+      const { self } = ctx;
+      const used = new Set<string>();
+      ctx.on('afterAttack', ({ unit, slot, kind }) => {
+        if (unit.id !== self.id || kind === 'followUp' || !slot) return;
+        const type = BASIC_SLOTS.includes(slot) ? 'basic' : SKILL_SLOTS.includes(slot) ? 'skill' : slot === 'ult' ? 'ult' : undefined;
+        if (!type || used.has(type)) return;
+        used.add(type);
+        buffSelf(ctx, { id: 'lc.mischievous', name: 'Mischievous', kind: 'buff', maxStacks: 3, dispellable: false, modifiers: [{ stat: 'atkPct', value: ctx.lc('atk') }] });
+      });
+    },
+  },
+};
+
+export const aSecretVow: LightConeDef = {
+  id: 'a-secret-vow',
+  name: 'A Secret Vow',
+  rarity: 4,
+  path: 'destruction',
+  meta: lcMeta(21012, '1.0'),
+  baseStats: { hp: 1058.4, atk: 476.28, def: 264.6 },
+  passive: {
+    name: 'Spare No Effort',
+    text:
+      "Increases DMG dealt by the wearer by 20%. The wearer also deals an extra 20% of DMG to enemies whose current HP percentage is equal to or higher than the wearer's current HP percentage.",
+    params: { dmg: [0.2, 0.25, 0.3, 0.35, 0.4], extra: [0.2, 0.25, 0.3, 0.35, 0.4] },
+    stats: (lc) => [
+      { stat: 'dmgBoost', value: lc('dmg') },
+      {
+        stat: 'dmgBoost',
+        value: lc('extra'),
+        when: { custom: (q) => !!q.hit && hpPct(q.api, q.hit.target) >= hpPct(q.api, q.holder) - 1e-9 },
+      },
+    ],
+  },
+};
+
+export const underTheBlueSky: LightConeDef = {
+  id: 'under-the-blue-sky',
+  name: 'Under the Blue Sky',
+  rarity: 4,
+  path: 'destruction',
+  meta: lcMeta(21019, '1.0'),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Rye Under the Sun',
+    text: "Increases the wearer's ATK by 16%. When the wearer defeats an enemy, the wearer's CRIT Rate increases by 12% for 3 turn(s).",
+    params: { atk: [0.16, 0.2, 0.24, 0.28, 0.32], critRate: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      onKill(ctx, () =>
+        buffSelf(ctx, { id: 'lc.underTheBlueSky', name: 'Rye Under the Sun', kind: 'buff', duration: 3, modifiers: [{ stat: 'critRate', value: ctx.lc('critRate') }] }),
+      );
+    },
+  },
+};
+
+export const woofWalkTime: LightConeDef = {
+  id: 'woof-walk-time',
+  name: 'Woof! Walk Time!',
+  rarity: 4,
+  path: 'destruction',
+  meta: lcMeta(21026, '1.0'),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Run!',
+    text: "Increases the wearer's ATK by 10%, and increases their DMG to enemies afflicted with Burn or Bleed by 16%. This also applies to DoT.",
+    params: { atk: [0.1, 0.125, 0.15, 0.175, 0.2], dmg: [0.16, 0.2, 0.24, 0.28, 0.32] },
+    stats: (lc) => [
+      { stat: 'atkPct', value: lc('atk') },
+      { stat: 'dmgBoost', value: lc('dmg'), when: { custom: (q) => !!q.hit && (hasStatus(q.hit.target, 'burn') || hasStatus(q.hit.target, 'bleed')) } },
+    ],
+  },
+};
+
+export const nowhereToRun: LightConeDef = {
+  id: 'nowhere-to-run',
+  name: 'Nowhere to Run',
+  rarity: 4,
+  path: 'destruction',
+  meta: lcMeta(21033, '1.0'),
+  baseStats: { hp: 952.56, atk: 529.2, def: 264.6 },
+  passive: {
+    name: 'Desperate Times',
+    text: "Increases the wearer's ATK by 24%. Whenever the wearer defeats an enemy, they restore HP equal to 12% of their ATK.",
+    params: { atk: [0.24, 0.3, 0.36, 0.42, 0.48], heal: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      onKill(ctx, () => ctx.api.heal(ctx.self, ctx.self, ctx.api.total(ctx.self, 'atk') * ctx.lc('heal'), 'Nowhere to Run'));
+    },
+  },
+};
+
+// ───────────── 5 stars ─────────────
+
+export const somethingIrreplaceable: LightConeDef = {
+  id: 'something-irreplaceable',
+  name: 'Something Irreplaceable',
+  rarity: 5,
+  path: 'destruction',
+  meta: lcMeta(
+    23002,
+    '1.0',
+    ['"Is hit" = an enemy attack lands on the wearer (the "attacked" event).'],
+    ['"1 time per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17).'],
+  ),
+  baseStats: { hp: 1164.24, atk: 582.12, def: 396.9 },
+  passive: {
+    name: 'Kinship',
+    text:
+      "Increases the wearer's ATK by 24%. When the wearer defeats an enemy or is hit, immediately restores HP equal to 8% of the wearer's ATK. " +
+      "At the same time, the wearer's DMG is increased by 24% until the end of their next turn. This effect cannot stack and can only trigger 1 time per turn.",
+    params: { atk: [0.24, 0.28, 0.32, 0.36, 0.4], heal: [0.08, 0.09, 0.1, 0.11, 0.12], dmg: [0.24, 0.28, 0.32, 0.36, 0.4] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const once = oncePerTurn(ctx, 'somethingIrreplaceable');
+      const trigger = () => {
+        if (!once()) return;
+        api.heal(self, self, api.total(self, 'atk') * ctx.lc('heal'), 'Something Irreplaceable');
+        // duration 1: gained on the wearer's own turn it skips that turn's countdown, gained on
+        // an enemy turn it ends with the wearer's next turn. Either way: "until the end of their next turn".
+        buffSelf(ctx, { id: 'lc.kinship', name: 'Kinship', kind: 'buff', duration: 1, modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] });
+      };
+      onKill(ctx, trigger);
+      onAttacked(ctx, trigger);
+    },
+  },
+};
+
+export const onTheFallOfAnAeon: LightConeDef = {
+  id: 'on-the-fall-of-an-aeon',
+  name: 'On the Fall of an Aeon',
+  rarity: 5,
+  path: 'destruction',
+  meta: lcMeta(24000, '1.0', ['Follow-ups count as attacks for the ATK stacks.']),
+  baseStats: { hp: 1058.4, atk: 529.2, def: 396.9 },
+  passive: {
+    name: 'Moth to Flames',
+    text:
+      "When the wearer attacks, increases their ATK by 8% in this battle. This effect can stack up to 4 time(s). After the wearer breaks an enemy's Weakness, " +
+      'increases DMG dealt by 12%, lasting for 2 turn(s).',
+    params: { atk: [0.08, 0.1, 0.12, 0.14, 0.16], dmg: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    setup(ctx) {
+      const { self } = ctx;
+      ctx.on('afterAttack', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        buffSelf(ctx, { id: 'lc.mothToFlames', name: 'Moth to Flames', kind: 'buff', maxStacks: 4, dispellable: false, modifiers: [{ stat: 'atkPct', value: ctx.lc('atk') }] });
+      });
+      ctx.on('weaknessBreak', ({ breaker }) => {
+        if (breaker.id !== self.id) return;
+        buffSelf(ctx, { id: 'lc.fallOfAnAeon', name: 'Moth to Flames (Break)', kind: 'buff', duration: 2, modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] });
+      });
+    },
+  },
+};
+
+export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
+  collapsingSky,
+  shatteredHome,
+  mutualDemise,
+  theMolesWelcomeYou,
+  aSecretVow,
+  underTheBlueSky,
+  woofWalkTime,
+  nowhereToRun,
+  somethingIrreplaceable,
+  onTheFallOfAnAeon,
+];

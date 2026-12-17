@@ -113,8 +113,27 @@ complete working example in `battle.test.ts` ("a kit can add Super Break").
 - Ultimates are "pressed" as soon as they are ready, unless the kit's `policy.wantsUlt` says
   no. Pressing puts the Ult in the action queue (5a); it never interrupts an action. When its
   turn in the queue comes, the cost is paid, then the Ult runs, then it refunds 5 Energy.
-- Enemies without a script just "attack": the team gains the enemy's `hitEnergy` (5, 10, 15, 20
-  or 25 depending on the attack; default 10, which is the training dummy's value), split by taunt share.
+- Enemies without attack scripts attack the team (rules from lee, 2026-12-17):
+  1. The kind of attack is rolled from `EnemyDef.attackPattern` weights: single target, Blast
+     (main target + the allies next to it) or AoE (whole team). Default: single target only. The
+     training dummy and fodder mob use equal chances of all three.
+  2. The main target is the ally who put a Taunt debuff (any debuff with flag `'taunt'`) on the
+     enemy; otherwise a random ally, chance proportional to aggro (Path base x (1 + `tauntPct`):
+     Preservation 150, Destruction 125, Harmony/Nihility/Abundance 100, Hunt/Erudition 75).
+     The roll uses the seeded RNG in both crit modes.
+  3. Every ally hit takes damage, gains the enemy's `hitEnergy` (default 10) and fires the
+     `attacked` event (with `damage` and `hpLost`), which "when hit" gear listens to.
+  Damage (`Battle.enemyHitAlly`): enemy ATK x `attackMultiplier` (defaults 250% single, 150% / 75%
+  Blast, 100% AoE, a GUESS) x (1 + enemy DMG Boost) x DEF x RES x Vulnerability x (1 - DMG reduction).
+  DEF multiplier = 1 - DEF / (DEF + 200 + 10 x enemy level). Enemies never crit. Shields (buffs
+  flagged `'shield'`, amount in `data.shield`) absorb first. **HP never drops below 1** (lee,
+  2026-12-17), so nobody is downed and damage per AV stays comparable. Each enemy action records
+  `damageTaken` per ally on its SimEvent, separate from `damage`, so it never counts as team damage.
+- `heal()` multiplies the amount by the healer's Outgoing Healing (`healBoost`) and fires `healed`.
+- Follow-ups that hit an enemy fire `afterAttack` like any other attack (added 2026-12-17; before
+  that, "after a Follow-up ATK" gear such as Wind-Soaring Valorous and Duran never triggered).
+- `DamageRequest.noAttackerBuffs` ("not affected by other buffs", Time Waits for No One): no DMG
+  Boost, CRIT, DEF ignore or RES PEN from the attacker; target DEF/RES/Vulnerability still count.
 
 ## 5a. The action queue (follow-ups, extra turns, Ultimates)
 
@@ -195,6 +214,9 @@ and skip their technique effects when it is `false`. In the UI it is the
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:
+
+- Enemy attacks pick one ally for "when hit" effects by taunt-weighted chance even in 'expected'
+  mode (asked lee 2026-12-17).
 
 - Blast: "biggest enemy" is read from rank (Elite/Boss over Normal), not raw HP.
 - Single-target auto target: lowest HP % by default (only the Blast rule is confirmed).

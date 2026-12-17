@@ -1,0 +1,315 @@
+/**
+ * Cavern relic sets (2-piece and 4-piece).
+ * Static bonuses go in `modifiers`; anything conditional is a `setup` script.
+ * A 4-piece wearer also has the 2-piece bonus (the engine runs both).
+ */
+import type { KitContext, RelicSetDef } from '../../core/types';
+import { hasDebuff, hasStatus, hpPct } from '../helpers';
+import { relicMeta } from './common';
+
+const isSkill = (slot?: string) => slot === 'skill' || slot === 'enhancedSkill';
+const buffSelf = (ctx: KitContext, def: Parameters<KitContext['api']['addBuff']>[1]) => ctx.api.addBuff(ctx.self, def, { source: ctx.self });
+
+// ───────────── Version 1.0 ─────────────
+
+export const passerbyOfWanderingCloud: RelicSetDef = {
+  id: 'passerby-of-wandering-cloud',
+  name: 'Passerby of Wandering Cloud',
+  kind: 'relic',
+  meta: relicMeta(101, '1.0'),
+  bonuses: {
+    2: { text: 'Increases Outgoing Healing by 10%.', modifiers: [{ stat: 'healBoost', value: 0.1 }] },
+    4: {
+      text: 'At the start of the battle, immediately regenerates 1 Skill Point.',
+      setup(ctx) {
+        ctx.on('battleStart', () => ctx.api.gainSP(1, ctx.self));
+      },
+    },
+  },
+};
+
+export const musketeerOfWildWheat: RelicSetDef = {
+  id: 'musketeer-of-wild-wheat',
+  name: 'Musketeer of Wild Wheat',
+  kind: 'relic',
+  meta: relicMeta(102, '1.0'),
+  bonuses: {
+    2: { text: 'Increases ATK by 12%.', modifiers: [{ stat: 'atkPct', value: 0.12 }] },
+    4: {
+      text: "The wearer's SPD increases by 6% and DMG dealt by Basic ATK increases by 10%.",
+      modifiers: [
+        { stat: 'spdPct', value: 0.06 },
+        { stat: 'dmgBoost', value: 0.1, when: { tags: ['basic'] } },
+      ],
+    },
+  },
+};
+
+export const knightOfPurityPalace: RelicSetDef = {
+  id: 'knight-of-purity-palace',
+  name: 'Knight of Purity Palace',
+  kind: 'relic',
+  meta: relicMeta(103, '1.0'),
+  bonuses: {
+    2: { text: 'Increases DEF by 15%.', modifiers: [{ stat: 'defPct', value: 0.15 }] },
+    4: { text: 'Increases the max DMG that can be absorbed by the Shield created by the wearer by 20%.', modifiers: [{ stat: 'shieldBoost', value: 0.2 }] },
+  },
+};
+
+export const hunterOfGlacialForest: RelicSetDef = {
+  id: 'hunter-of-glacial-forest',
+  name: 'Hunter of Glacial Forest',
+  kind: 'relic',
+  meta: relicMeta(104, '1.0', [], ["Wiki gameplay notes: an Ultimate used in the wearer's own turn does not count that turn down."]),
+  bonuses: {
+    2: { text: 'Increases Ice DMG by 10%.', modifiers: [{ stat: 'iceDmgBoost', value: 0.1 }] },
+    4: {
+      text: 'After the wearer uses their Ultimate, their CRIT DMG increases by 25% for 2 turn(s).',
+      setup(ctx) {
+        ctx.on('afterAction', ({ unit, slot }) => {
+          if (unit.id !== ctx.self.id || slot !== 'ult') return;
+          buffSelf(ctx, { id: 'relic.hunterGlacial', name: 'Hunter of Glacial Forest', kind: 'buff', duration: 2, modifiers: [{ stat: 'critDmg', value: 0.25 }] });
+        });
+      },
+    },
+  },
+};
+
+export const championOfStreetwiseBoxing: RelicSetDef = {
+  id: 'champion-of-streetwise-boxing',
+  name: 'Champion of Streetwise Boxing',
+  kind: 'relic',
+  meta: relicMeta(105, '1.0', ['"Is hit" = an enemy attack lands on the wearer (the "attacked" event). Follow-ups count as attacks.']),
+  bonuses: {
+    2: { text: 'Increases Physical DMG by 10%.', modifiers: [{ stat: 'physicalDmgBoost', value: 0.1 }] },
+    4: {
+      text: 'After the wearer attacks or is hit, their ATK increases by 5% for the rest of the battle. This effect can stack up to 5 time(s).',
+      setup(ctx) {
+        const stack = () =>
+          buffSelf(ctx, { id: 'relic.champion', name: 'Champion of Streetwise Boxing', kind: 'buff', maxStacks: 5, dispellable: false, modifiers: [{ stat: 'atkPct', value: 0.05 }] });
+        ctx.on('afterAttack', ({ unit }) => {
+          if (unit.id === ctx.self.id) stack();
+        });
+        ctx.on('attacked', ({ target }) => {
+          if (target.id === ctx.self.id) stack();
+        });
+      },
+    },
+  },
+};
+
+export const guardOfWutheringSnow: RelicSetDef = {
+  id: 'guard-of-wuthering-snow',
+  name: 'Guard of Wuthering Snow',
+  kind: 'relic',
+  meta: relicMeta(106, '1.0'),
+  bonuses: {
+    2: { text: 'Reduces DMG taken by 8%.', modifiers: [{ stat: 'dmgReduction', value: 0.08 }] },
+    4: {
+      text: "At the beginning of the turn, if the wearer's HP percentage is equal to or less than 50%, restores HP equal to 8% of their Max HP and regenerates 5 Energy.",
+      setup(ctx) {
+        const { api, self } = ctx;
+        ctx.on('turnStart', ({ unit }) => {
+          if (unit.id !== self.id || hpPct(api, self) > 0.5) return;
+          api.heal(self, self, api.maxHp(self) * 0.08, 'Guard of Wuthering Snow');
+          api.gainEnergy(self, 5);
+        });
+      },
+    },
+  },
+};
+
+export const firesmithOfLavaForging: RelicSetDef = {
+  id: 'firesmith-of-lava-forging',
+  name: 'Firesmith of Lava-Forging',
+  kind: 'relic',
+  meta: relicMeta(107, '1.0', [], ['Wiki gameplay notes: the Fire DMG buff is removed only by an attack; DoTs before that still get it.']),
+  bonuses: {
+    2: { text: 'Increases Fire DMG by 10%.', modifiers: [{ stat: 'fireDmgBoost', value: 0.1 }] },
+    4: {
+      text: "Increases DMG by the wearer's Skill by 12%. After unleashing Ultimate, increases the wearer's Fire DMG by 12% for the next attack.",
+      modifiers: [{ stat: 'dmgBoost', value: 0.12, when: { tags: ['skill'] } }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        const id = 'relic.firesmith';
+        // afterAttack of the next attack removes it; the Ultimate's own afterAttack fires before
+        // its afterAction, so the buff added here is not eaten by the Ultimate itself.
+        ctx.on('afterAttack', ({ unit }) => {
+          if (unit.id === self.id) api.removeBuff(self, id);
+        });
+        ctx.on('afterAction', ({ unit, slot }) => {
+          if (unit.id !== self.id || slot !== 'ult') return;
+          buffSelf(ctx, { id, name: 'Firesmith of Lava-Forging', kind: 'buff', modifiers: [{ stat: 'fireDmgBoost', value: 0.12 }] });
+        });
+      },
+    },
+  },
+};
+
+export const geniusOfBrilliantStars: RelicSetDef = {
+  id: 'genius-of-brilliant-stars',
+  name: 'Genius of Brilliant Stars',
+  kind: 'relic',
+  meta: { ...relicMeta(108, '1.0'), sources: ['https://honkai-star-rail.fandom.com/wiki/Genius_of_Brilliant_Stars', 'https://static.nanoka.cc/hsr/4.7/relicset.json'] },
+  bonuses: {
+    2: { text: 'Quantum DMG +10%.', modifiers: [{ stat: 'quantumDmgBoost', value: 0.1 }] },
+    4: {
+      text: 'Ignores 10% DEF when dealing DMG. Ignores another 10% if the target has Quantum Weakness.',
+      modifiers: [
+        { stat: 'defIgnore', value: 0.1, when: { custom: (q) => !!q.hit } },
+        { stat: 'defIgnore', value: 0.1, when: { custom: (q) => !!q.hit && q.hit.target.weaknesses.includes('quantum') } },
+      ],
+    },
+  },
+};
+
+export const bandOfSizzlingThunder: RelicSetDef = {
+  id: 'band-of-sizzling-thunder',
+  name: 'Band of Sizzling Thunder',
+  kind: 'relic',
+  meta: relicMeta(109, '1.0', ['The ATK is gained as the Skill starts, so the Skill itself is boosted.'], [
+    'Wiki gameplay notes: the buff does not count down at the end of the turn the Skill was used.',
+  ]),
+  bonuses: {
+    2: { text: 'Increases Lightning DMG by 10%.', modifiers: [{ stat: 'lightningDmgBoost', value: 0.1 }] },
+    4: {
+      text: "When the wearer uses their Skill, increases the wearer's ATK by 20% for 1 turn(s).",
+      setup(ctx) {
+        ctx.on('beforeAction', ({ unit, slot }) => {
+          if (unit.id !== ctx.self.id || !isSkill(slot)) return;
+          buffSelf(ctx, { id: 'relic.bandSizzling', name: 'Band of Sizzling Thunder', kind: 'buff', duration: 1, modifiers: [{ stat: 'atkPct', value: 0.2 }] });
+        });
+      },
+    },
+  },
+};
+
+export const eagleOfTwilightLine: RelicSetDef = {
+  id: 'eagle-of-twilight-line',
+  name: 'Eagle of Twilight Line',
+  kind: 'relic',
+  meta: relicMeta(110, '1.0'),
+  bonuses: {
+    2: { text: 'Increases Wind DMG by 10%.', modifiers: [{ stat: 'windDmgBoost', value: 0.1 }] },
+    4: {
+      text: 'After the wearer uses their Ultimate, their action is Advanced Forward by 25%.',
+      setup(ctx) {
+        ctx.on('afterAction', ({ unit, slot }) => {
+          if (unit.id === ctx.self.id && slot === 'ult') ctx.api.advanceAction(ctx.self, 0.25, ctx.self);
+        });
+      },
+    },
+  },
+};
+
+export const thiefOfShootingMeteor: RelicSetDef = {
+  id: 'thief-of-shooting-meteor',
+  name: 'Thief of Shooting Meteor',
+  kind: 'relic',
+  meta: relicMeta(111, '1.0'),
+  bonuses: {
+    2: { text: 'Increases Break Effect by 16%.', modifiers: [{ stat: 'breakEffect', value: 0.16 }] },
+    4: {
+      text: "Increases the wearer's Break Effect by 16%. After the wearer inflicts Weakness Break on an enemy, regenerates 3 Energy.",
+      modifiers: [{ stat: 'breakEffect', value: 0.16 }],
+      setup(ctx) {
+        ctx.on('weaknessBreak', ({ breaker }) => {
+          if (breaker.id === ctx.self.id) ctx.api.gainEnergy(ctx.self, 3);
+        });
+      },
+    },
+  },
+};
+
+export const wastelanderOfBanditryDesert: RelicSetDef = {
+  id: 'wastelander-of-banditry-desert',
+  name: 'Wastelander of Banditry Desert',
+  kind: 'relic',
+  meta: relicMeta(112, '1.0'),
+  bonuses: {
+    2: { text: 'Increases Imaginary DMG by 10%.', modifiers: [{ stat: 'imaginaryDmgBoost', value: 0.1 }] },
+    4: {
+      text:
+        'When dealing DMG to debuffed enemy targets, the wearer has their CRIT Rate increased by 10%. And when they deal DMG to Imprisoned enemy targets, their CRIT DMG increases by 20%.',
+      modifiers: [
+        { stat: 'critRate', value: 0.1, when: { custom: (q) => !!q.hit && hasDebuff(q.hit.target) } },
+        { stat: 'critDmg', value: 0.2, when: { custom: (q) => !!q.hit && hasStatus(q.hit.target, 'imprisonment') } },
+      ],
+    },
+  },
+};
+
+// ───────────── Later versions ─────────────
+
+export const messengerTraversingHackerspace: RelicSetDef = {
+  id: 'messenger-traversing-hackerspace',
+  name: 'Messenger Traversing Hackerspace',
+  kind: 'relic',
+  meta: relicMeta(114, '1.2', ['An "all allies" Ultimate counts as "used on an ally".']),
+  bonuses: {
+    2: { text: 'SPD +6%.', modifiers: [{ stat: 'spdPct', value: 0.06 }] },
+    4: {
+      text: 'When the wearer uses their Ultimate on an ally, SPD of all allies +12% for 1 turn. Does not stack.',
+      setup(ctx) {
+        ctx.on('afterAction', ({ unit, slot, targets }) => {
+          if (unit.id !== ctx.self.id || slot !== 'ult') return;
+          if (!targets.some((t) => t.side === ctx.self.side)) return;
+          for (const ally of ctx.api.allies(ctx.self)) {
+            ctx.api.addBuff(
+              ally,
+              { id: 'relic.messenger', name: 'Messenger', kind: 'buff', duration: 1, modifiers: [{ stat: 'spdPct', value: 0.12 }] },
+              { source: ctx.self },
+            );
+          }
+        });
+      },
+    },
+  },
+};
+
+export const windSoaringValorous: RelicSetDef = {
+  id: 'the-wind-soaring-valorous',
+  name: 'The Wind-Soaring Valorous',
+  kind: 'relic',
+  meta: relicMeta(120, '2.5'),
+  bonuses: {
+    2: { text: 'ATK +12%.', modifiers: [{ stat: 'atkPct', value: 0.12 }] },
+    4: {
+      text: 'CRIT Rate +6%. After a Follow-up attack, Ultimate DMG +36% for 1 turn.',
+      modifiers: [{ stat: 'critRate', value: 0.06 }],
+      setup(ctx) {
+        ctx.on('afterAttack', ({ unit, tags }) => {
+          if (unit.id !== ctx.self.id || !tags.includes('followUp')) return;
+          ctx.api.addBuff(
+            ctx.self,
+            {
+              id: 'relic.windSoaring',
+              name: 'Wind-Soaring Valorous',
+              kind: 'buff',
+              duration: 1,
+              modifiers: [{ stat: 'dmgBoost', value: 0.36, when: { tags: ['ult'] } }],
+            },
+            { source: ctx.self },
+          );
+        });
+      },
+    },
+  },
+};
+
+export const CAVERN_RELICS: RelicSetDef[] = [
+  passerbyOfWanderingCloud,
+  musketeerOfWildWheat,
+  knightOfPurityPalace,
+  hunterOfGlacialForest,
+  championOfStreetwiseBoxing,
+  guardOfWutheringSnow,
+  firesmithOfLavaForging,
+  geniusOfBrilliantStars,
+  bandOfSizzlingThunder,
+  eagleOfTwilightLine,
+  thiefOfShootingMeteor,
+  wastelanderOfBanditryDesert,
+  messengerTraversingHackerspace,
+  windSoaringValorous,
+];

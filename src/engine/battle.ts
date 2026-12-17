@@ -694,6 +694,15 @@ export class Battle implements BattleApi {
     this.emit('beforeAction', info);
     action.run();
     this.bumpEntanglement();
+    // A follow-up that hit an enemy is an attack: "after the wearer attacks" / "after a
+    // Follow-up ATK" effects (Wind-Soaring Valorous, Duran, Feixiao's Flying Aureus, ...) see it.
+    // Added by the kit thread 2026-12-17: before this, follow-ups never fired afterAttack.
+    const hits = this.current.hits;
+    const hitFoes = [...this.current.hitTargets];
+    if (hitFoes.length > 0) {
+      const tags = [...new Set([...(action.tags ?? []), ...hits.flatMap((h) => h.request.tags)])];
+      this.emit('afterAttack', { ...info, targets: hitFoes, tags, hits });
+    }
     this.emit('afterAction', info);
     this.finishRecord();
     this.current = prev;
@@ -825,25 +834,98 @@ export class Battle implements BattleApi {
   }
 
   /**
-   * Allies gain energy when hit. In 'expected' mode the energy is split by taunt share (the
-   * average over many fights); in 'rolled' mode one ally is picked by taunt-weighted chance.
+   * The attack of an enemy without scripted abilities (rules from lee, 2026-12-17):
+   *  1) Pick the kind of attack at random using EnemyDef.attackPattern weights
+   *     (single target, Blast or AoE; default single target only).
+   *  2) Pick the main target: an ally who put a Taunt debuff (flag 'taunt') on this enemy if
+   *     there is one, otherwise a random ally weighted by aggro (Path base x (1 + tauntPct)).
+   *     This roll happens in 'expected' mode too.
+   *  3) Everyone hit takes damage (enemyHitAlly), gains the enemy's hitEnergy and fires `attacked`.
    */
   private enemyDefaultAttack(enemy: UnitState): void {
     const team = this.enemies(enemy);
     if (team.length === 0) return;
-    const energy = this.meta(enemy).enemy?.hitEnergy ?? ENEMY_HIT_ENERGY;
-    const taunts = team.map((u) => this.meta(u).taunt * (1 + this.getStat(u, 'tauntPct')));
-    const total = taunts.reduce((a, b) => a + b, 0);
-    if (this.critMode === 'expected') {
-      team.forEach((u, i) => this.gainEnergy(u, (energy * taunts[i]!) / total));
-      this.current!.event.targetIds = team.map((u) => u.id);
-    } else {
-      let roll = this.random() * total;
-      const idx = taunts.findIndex((t) => (roll -= t) < 0);
-      const hit = team[idx === -1 ? team.length - 1 : idx]!;
-      this.gainEnergy(hit, energy);
-      this.current!.event.targetIds = [hit.id];
+    const def = this.meta(enemy).enemy;
+    const energy = def?.hitEnergy ?? ENEMY_HIT_ENERGY;
+    const kind = this.rollAttackKind(def?.attackPattern);
+    const main = this.tauntedBy(enemy) ?? this.aggroPick(team);
+    const hit = kind === 'aoe' ? team : kind === 'blast' ? [main, ...this.adjacent(main)] : [main];
+    this.current!.event.label = `${enemy.name} attack (${kind === 'aoe' ? 'AoE' : kind === 'blast' ? 'Blast' : 'single target'})`;
+    this.current!.event.targetIds = hit.map((u) => u.id);
+    const mult = def?.attackMultiplier ?? {};
+    const taken: Record<string, number> = {};
+    for (const u of hit) {
+      const m =
+        kind === 'aoe' ? (mult.aoe ?? 1) : kind === 'blast' ? (u === main ? (mult.blast ?? 1.5) : (mult.blastAdjacent ?? 0.75)) : (mult.single ?? 2.5);
+      const r = this.enemyHitAlly(enemy, u, m, def?.attackElement ?? 'physical');
+      taken[u.id] = r.hpLost;
+      this.gainEnergy(u, energy);
+      this.emit('attacked', { attacker: enemy, target: u, ...r });
     }
+    this.current!.event.damageTaken = taken;
+  }
+
+  /**
+   * One enemy hit on an ally. Enemies cannot crit. Formula:
+   *   ATK x multiplier x (1 + DMG Boost) x DEF x RES x Vulnerability x DMG reduction
+   *   DEF multiplier = 1 - DEF / (DEF + 200 + 10 x enemy level), DEF after DEF reduction
+   *   RES multiplier = 1 - (All-Type RES + element RES - RES reduction), between -100% and 90%
+   * Shields (buffs flagged 'shield', amount in data.shield) absorb first, the biggest first.
+   * HP never drops below 1 (rule from lee, 2026-12-17), so allies are never downed.
+   */
+  private enemyHitAlly(enemy: UnitState, target: UnitState, multiplier: number, element: Element): { damage: number; hpLost: number } {
+    const hit: HitInfo = { attacker: enemy, target, tags: [], element };
+    const dmgBoost = this.getStat(enemy, 'dmgBoost', hit) + this.getStat(enemy, `${element}DmgBoost`, hit);
+    const baseDef = this.meta(target).base.def;
+    const def = Math.max(0, this.total(target, 'def') - baseDef * this.getStat(target, 'defReduction', hit));
+    const defMult = 1 - def / (def + 200 + 10 * this.meta(enemy).level);
+    const res = Math.min(0.9, Math.max(-1, this.getStat(target, 'allRes', hit) + this.getStat(target, `${element}Res`, hit) - this.getStat(target, 'resReduction', hit)));
+    const vuln = 1 + this.getStat(target, 'vulnerability', hit);
+    const reduction = 1 - Math.min(1, this.getStat(target, 'dmgReduction', hit));
+    const damage = Math.max(0, this.total(enemy, 'atk') * multiplier * (1 + dmgBoost) * defMult * (1 - res) * vuln * reduction);
+
+    let left = damage;
+    const shields = target.buffs.filter((b) => b.def.flags?.includes('shield') && (b.data.shield ?? 0) > 0).sort((a, b) => b.data.shield! - a.data.shield!);
+    for (const sh of shields) {
+      if (left <= 0) break;
+      const absorbed = Math.min(left, sh.data.shield!);
+      sh.data.shield! -= absorbed;
+      left -= absorbed;
+      if (sh.data.shield! <= 1e-9) this.dropBuff(target, sh.def.id, 'removed');
+    }
+    const hpLost = Math.min(left, Math.max(0, target.hp - 1));
+    target.hp -= hpLost;
+    this.log.push({ type: 'note', av: this.av, unitId: target.id, text: `Hit by ${enemy.name}: ${Math.round(damage)} DMG, ${Math.round(hpLost)} HP lost (HP ${Math.round(target.hp)})` });
+    return { damage, hpLost };
+  }
+
+  private rollAttackKind(p: EnemyDef['attackPattern']): 'single' | 'blast' | 'aoe' {
+    const kinds = (['single', 'blast', 'aoe'] as const).filter((k) => (p?.[k] ?? 0) > 0);
+    if (!p || kinds.length === 0) return 'single';
+    if (kinds.length === 1) return kinds[0]!;
+    const total = kinds.reduce((a, k) => a + p[k]!, 0);
+    let roll = this.random() * total;
+    return kinds.find((k) => (roll -= p[k]!) < 0) ?? kinds[kinds.length - 1]!;
+  }
+
+  /** Living ally that applied a Taunt debuff to this enemy (the most recent one wins). */
+  private tauntedBy(enemy: UnitState): UnitState | undefined {
+    for (let i = enemy.buffs.length - 1; i >= 0; i--) {
+      const b = enemy.buffs[i]!;
+      if (b.def.kind !== 'debuff' || !b.def.flags?.includes('taunt')) continue;
+      const src = this.unit(b.sourceId);
+      if (src && src.alive && src.side !== enemy.side) return src;
+    }
+    return undefined;
+  }
+
+  /** Random ally, chance proportional to aggro: Path base aggro x (1 + tauntPct). */
+  private aggroPick(team: UnitState[]): UnitState {
+    const aggro = team.map((u) => this.meta(u).taunt * (1 + this.getStat(u, 'tauntPct')));
+    const total = aggro.reduce((a, b) => a + b, 0);
+    let roll = this.random() * total;
+    const idx = aggro.findIndex((t) => (roll -= t) < 0);
+    return team[idx === -1 ? team.length - 1 : idx]!;
   }
 
   private enemyContext(unit: UnitState): KitContext {
@@ -953,6 +1035,11 @@ export class Battle implements BattleApi {
     return this.total(unit, 'hp');
   }
 
+  maxEnergy(unit: UnitState): number {
+    const r = this.internal.get(unit.id)?.kit?.ultResource;
+    return r && r.key === 'energy' ? r.max : 0;
+  }
+
   // =====================================================================
   // BattleApi: damage
   // =====================================================================
@@ -1017,6 +1104,8 @@ export class Battle implements BattleApi {
 
     const hit: HitInfo = { attacker: source, target, tags: req.tags, element: req.element, slot: req.slot };
     const zones = this.defenderZones(source, target, req.element, hit);
+    // "Not affected by other buffs": drop the attacker's side, keep the target's.
+    if (req.noAttackerBuffs) Object.assign(zones, { defIgnore: 0, resPen: 0 });
     const be = this.getStat(source, 'breakEffect', hit);
 
     if (req.fixedDamage !== undefined) {
@@ -1047,7 +1136,7 @@ export class Battle implements BattleApi {
       const critRate = this.getStat(source, 'critRate', hit);
       const critDmg = this.getStat(source, 'critDmg', hit);
       let critMode: CritMode = this.critMode;
-      if (isDot) critMode = 'noCrit';
+      if (isDot || req.noAttackerBuffs) critMode = 'noCrit';
       else if (critMode === 'crit') critMode = this.random() < critRate ? 'crit' : 'noCrit';
       const h = computeHit({
         ...zones,
@@ -1057,10 +1146,10 @@ export class Battle implements BattleApi {
         critRate,
         critDmg,
         critMode,
-        dmgBonus: this.getStat(source, 'dmgBoost', hit) + this.getStat(source, `${req.element}DmgBoost`, hit),
+        dmgBonus: req.noAttackerBuffs ? 0 : this.getStat(source, 'dmgBoost', hit) + this.getStat(source, `${req.element}DmgBoost`, hit),
       });
       result.damage = h.damage;
-      result.isCrit = isDot ? false : critMode === 'expected' ? 'expected' : critMode === 'crit';
+      result.isCrit = isDot || req.noAttackerBuffs ? false : critMode === 'expected' ? 'expected' : critMode === 'crit';
       result.breakdown = {
         base: h.zones.base,
         dmgBoostMult: h.zones.dmgBonus,
@@ -1388,10 +1477,13 @@ export class Battle implements BattleApi {
     this.log.push({ type: 'note', av: this.av, unitId: unit.id, text });
   }
 
-  heal(_source: UnitState, target: UnitState, amount: number, label: string): void {
-    // Incoming enemy damage is not simulated yet, so healing only matters for logs.
-    target.hp = Math.min(this.maxHp(target), target.hp + amount);
-    this.note(target, `${label}: healed ${Math.round(amount)}`);
+  heal(source: UnitState, target: UnitState, amount: number, label: string): void {
+    // Incoming enemy damage is not simulated yet, so healing mostly matters for logs and for
+    // effects that count Outgoing Healing (Time Waits for No One counts overheal too).
+    const full = amount * (1 + this.getStat(source, 'healBoost'));
+    target.hp = Math.min(this.maxHp(target), target.hp + full);
+    this.note(target, `${label}: healed ${Math.round(full)}`);
+    this.emit('healed', { source, target, amount: full, label });
   }
 
   // =====================================================================

@@ -1,0 +1,390 @@
+/**
+ * The Hunt light cones.
+ *
+ * How to read one (see docs/kit-format.md section 7):
+ *   - baseStats: Lv80 HP/ATK/DEF, added to the character's base before any % bonus.
+ *   - passive.params: [S1, S2, S3, S4, S5] for every number in the text. ctx.lc('key') reads
+ *     the value at the equipped Superimposition.
+ *   - passive.stats: always-on modifiers (the engine only adds them on a matching Path).
+ *   - passive.setup: event scripts for anything conditional ("when the wearer defeats ...").
+ */
+import type { LightConeDef, StatQuery } from '../../core/types';
+import { didCrit, hpPct } from '../helpers';
+import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onAttacked, onKill } from './common';
+
+/** Stacks of "for every 10 SPD over 100", max 6. */
+const spdStacks = (q: StatQuery) => Math.min(6, Math.max(0, Math.floor((q.api.total(q.holder, 'spd') - 100) / 10)));
+
+// ───────────── 3 stars ─────────────
+
+export const arrows: LightConeDef = {
+  id: 'arrows',
+  name: 'Arrows',
+  rarity: 3,
+  path: 'hunt',
+  meta: lcMeta(20000, '1.0'),
+  baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
+  passive: {
+    name: 'Crisis',
+    text: "At the start of the battle, the wearer's CRIT Rate increases by 12% for 3 turn(s).",
+    params: { critRate: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    setup(ctx) {
+      ctx.on('battleStart', () =>
+        buffSelf(ctx, { id: 'lc.arrows', name: 'Crisis', kind: 'buff', duration: 3, modifiers: [{ stat: 'critRate', value: ctx.lc('critRate') }] }),
+      );
+    },
+  },
+};
+
+export const dartingArrow: LightConeDef = {
+  id: 'darting-arrow',
+  name: 'Darting Arrow',
+  rarity: 3,
+  path: 'hunt',
+  meta: lcMeta(20007, '1.0'),
+  baseStats: { hp: 740.88, atk: 370.44, def: 264.6 },
+  passive: {
+    name: 'War Cry',
+    text: 'When the wearer defeats an enemy, increases ATK by 24% for 3 turn(s).',
+    params: { atk: [0.24, 0.3, 0.36, 0.42, 0.48] },
+    setup(ctx) {
+      onKill(ctx, () =>
+        buffSelf(ctx, { id: 'lc.dartingArrow', name: 'War Cry', kind: 'buff', duration: 3, modifiers: [{ stat: 'atkPct', value: ctx.lc('atk') }] }),
+      );
+    },
+  },
+};
+
+export const adversarial: LightConeDef = {
+  id: 'adversarial',
+  name: 'Adversarial',
+  rarity: 3,
+  path: 'hunt',
+  meta: lcMeta(20014, '1.0'),
+  baseStats: { hp: 740.88, atk: 370.44, def: 264.6 },
+  passive: {
+    name: 'Alliance',
+    text: 'When the wearer defeats an enemy, increases SPD by 10% for 2 turn(s).',
+    params: { spd: [0.1, 0.12, 0.14, 0.16, 0.18] },
+    setup(ctx) {
+      onKill(ctx, () =>
+        buffSelf(ctx, { id: 'lc.adversarial', name: 'Alliance', kind: 'buff', duration: 2, modifiers: [{ stat: 'spdPct', value: ctx.lc('spd') }] }),
+      );
+    },
+  },
+};
+
+// ───────────── 4 stars ─────────────
+
+export const onlySilenceRemains: LightConeDef = {
+  id: 'only-silence-remains',
+  name: 'Only Silence Remains',
+  rarity: 4,
+  path: 'hunt',
+  meta: lcMeta(21003, '1.0'),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Record',
+    text: "Increases the wearer's ATK by 16%. If there are 2 or fewer enemies on the field, increases wearer's CRIT Rate by 12%.",
+    params: { atk: [0.16, 0.2, 0.24, 0.28, 0.32], critRate: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    stats: (lc) => [
+      { stat: 'atkPct', value: lc('atk') },
+      // Counted live, so it turns on as enemies die.
+      { stat: 'critRate', value: (q) => (q.api.enemies(q.holder).length <= 2 ? lc('critRate') : 0) },
+    ],
+  },
+};
+
+export const swordplay: LightConeDef = {
+  id: 'swordplay',
+  name: 'Swordplay',
+  rarity: 4,
+  path: 'hunt',
+  meta: lcMeta(
+    21010,
+    '1.0',
+    ['A stack is gained after each hit, so it boosts the following hits. On a Blast/AoE every hit on a new target resets the count first.'],
+    ['One stack per HIT, so a 3-hit Skill gives 3 stacks (confirmed by lee 2026-12-17).'],
+  ),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Answers of Their Own',
+    text:
+      'For each time the wearer hits the same target, DMG dealt increases by 8%, stacking up to 5 time(s). ' +
+      'This effect will be dispelled when the wearer changes targets.',
+    params: { dmg: [0.08, 0.1, 0.12, 0.14, 0.16] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      const id = 'lc.swordplay';
+      ctx.on('afterHit', ({ result }) => {
+        const t = result.request.target;
+        if (result.request.source.id !== self.id || t.side === self.side || result.request.tags.includes('dot')) return;
+        if (self.data.swordplayTarget !== t.id) {
+          api.removeBuff(self, id);
+          self.data.swordplayTarget = t.id;
+        }
+        buffSelf(ctx, { id, name: 'Answers of Their Own', kind: 'buff', maxStacks: 5, modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] });
+      });
+    },
+  },
+};
+
+export const subscribeForMore: LightConeDef = {
+  id: 'subscribe-for-more',
+  name: 'Subscribe for More!',
+  rarity: 4,
+  path: 'hunt',
+  meta: lcMeta(21017, '1.0', ['Energy is checked when each hit lands, before the Energy that ability gives.']),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Like Before You Leave!',
+    text:
+      "The wearer's Basic ATK and Skill deals 24% more DMG. This effect increases by an extra 24% when the wearer's current Energy reaches its max level.",
+    params: { dmg: [0.24, 0.3, 0.36, 0.42, 0.48], extra: [0.24, 0.3, 0.36, 0.42, 0.48] },
+    stats: (lc) => [
+      { stat: 'dmgBoost', value: lc('dmg'), when: { tags: ['basic', 'skill'] } },
+      {
+        stat: 'dmgBoost',
+        value: (q) => {
+          const max = q.api.maxEnergy(q.holder);
+          return max > 0 && q.holder.energy >= max - 1e-9 ? lc('extra') : 0;
+        },
+        when: { tags: ['basic', 'skill'] },
+      },
+    ],
+  },
+};
+
+export const riverFlowsInSpring: LightConeDef = {
+  id: 'river-flows-in-spring',
+  name: 'River Flows in Spring',
+  rarity: 4,
+  path: 'hunt',
+  meta: lcMeta(21024, '1.0', [], [
+    'Wiki gameplay notes: the effect is only lost when the hit takes HP (a shield that absorbs it all keeps it).',
+  ]),
+  baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Stave Off the Lingering Cold',
+    text:
+      "After entering battle, increases the wearer's SPD by 8% and DMG by 12%. When the wearer takes DMG, this effect will disappear. " +
+      "This effect will resume after the end of the wearer's next turn.",
+    params: { spd: [0.08, 0.09, 0.1, 0.11, 0.12], dmg: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      const id = 'lc.riverFlows';
+      const apply = () =>
+        buffSelf(ctx, {
+          id,
+          name: 'Stave Off the Lingering Cold',
+          kind: 'buff',
+          dispellable: false,
+          modifiers: [
+            { stat: 'spdPct', value: ctx.lc('spd') },
+            { stat: 'dmgBoost', value: ctx.lc('dmg') },
+          ],
+        });
+      ctx.on('battleStart', apply);
+      ctx.on('attacked', ({ target, hpLost }) => {
+        if (target.id !== self.id || hpLost <= 0) return;
+        api.removeBuff(self, id);
+        self.data.riverFlowsOff = true;
+      });
+      ctx.on('turnEnd', ({ unit }) => {
+        if (unit.id !== self.id || !self.data.riverFlowsOff) return;
+        self.data.riverFlowsOff = false;
+        apply();
+      });
+    },
+  },
+};
+
+export const returnToDarkness: LightConeDef = {
+  id: 'return-to-darkness',
+  name: 'Return to Darkness',
+  rarity: 4,
+  path: 'hunt',
+  meta: lcMeta(
+    21031,
+    '1.0',
+    ['The first CRIT hit of an attack rolls the dispel chance; later hits of that attack do not.'],
+    ["In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (helpers.didCrit, confirmed by lee 2026-12-17)."],
+  ),
+  baseStats: { hp: 846.72, atk: 529.2, def: 330.75 },
+  passive: {
+    name: 'Raging Waves',
+    text:
+      "Increases the wearer's CRIT Rate by 12%. After a CRIT Hit, there is a 16% fixed chance to dispel 1 buff on the target enemy. " +
+      'This effect can only trigger 1 time per attack.',
+    params: { critRate: [0.12, 0.15, 0.18, 0.21, 0.24], chance: [0.16, 0.2, 0.24, 0.28, 0.32] },
+    stats: (lc) => [{ stat: 'critRate', value: lc('critRate') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAttack', ({ unit, hits }) => {
+        if (unit.id !== self.id) return;
+        const crit = hits.find((h) => h.request.source.id === self.id && h.request.target.side !== self.side && h.damage > 0 && didCrit(api, h));
+        if (!crit || !crit.request.target.alive) return;
+        if (api.rng() < ctx.lc('chance')) api.dispel(crit.request.target, 'buff', 1);
+      });
+    },
+  },
+};
+
+// ───────────── 5 stars ─────────────
+
+export const inTheNight: LightConeDef = {
+  id: 'in-the-night',
+  name: 'In the Night',
+  rarity: 5,
+  path: 'hunt',
+  meta: {
+    ...lcMeta(23001, '1.0'),
+    sources: ['https://honkai-star-rail.fandom.com/wiki/In_the_Night', 'https://static.nanoka.cc/hsr/4.7/en/lightcone/23001.json'],
+  },
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
+  passive: {
+    name: 'Flowers and Butterflies',
+    text:
+      'CRIT Rate +18%. For every 10 SPD over 100, Basic ATK and Skill DMG +6% and Ultimate CRIT DMG +12%, up to 6 stacks.',
+    params: {
+      critRate: [0.18, 0.21, 0.24, 0.27, 0.3],
+      basicSkillDmg: [0.06, 0.07, 0.08, 0.09, 0.1],
+      ultCritDmg: [0.12, 0.14, 0.16, 0.18, 0.2],
+    },
+    stats: (lc) => [
+      { stat: 'critRate', value: lc('critRate') },
+      { stat: 'dmgBoost', value: (q) => spdStacks(q) * lc('basicSkillDmg'), when: { tags: ['basic', 'skill'] } },
+      { stat: 'critDmg', value: (q) => spdStacks(q) * lc('ultCritDmg'), when: { tags: ['ult'] } },
+    ],
+  },
+};
+
+export const sleepLikeTheDead: LightConeDef = {
+  id: 'sleep-like-the-dead',
+  name: 'Sleep Like the Dead',
+  rarity: 5,
+  path: 'hunt',
+  meta: lcMeta(
+    23012,
+    '1.0',
+    [
+      'Triggers when NONE of the hits of a Basic ATK or Skill crit.',
+      'The 3-turn cooldown counts the wearer\'s real turns (it can trigger again on the 3rd turn after).',
+    ],
+    ["In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (helpers.didCrit, confirmed by lee 2026-12-17)."],
+  ),
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
+  passive: {
+    name: 'Sweet Dreams',
+    text:
+      "Increases the wearer's CRIT DMG by 30%. When the wearer's Basic ATK or Skill DMG does not result in a CRIT Hit, increases their " +
+      'CRIT Rate by 36%, lasting for 1 turn(s). This effect can only trigger once every 3 turn(s).',
+    params: { critDmg: [0.3, 0.35, 0.4, 0.45, 0.5], critRate: [0.36, 0.42, 0.48, 0.54, 0.6] },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('critDmg') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      self.data.sleepLikeTheDeadCd = 0;
+      ctx.on('turnStart', ({ unit }) => {
+        if (unit.id === self.id) self.data.sleepLikeTheDeadCd = Math.max(0, (self.data.sleepLikeTheDeadCd as number) - 1);
+      });
+      ctx.on('afterAttack', ({ unit, slot, hits }) => {
+        if (unit.id !== self.id || !slot || ![...BASIC_SLOTS, ...SKILL_SLOTS].includes(slot)) return;
+        if ((self.data.sleepLikeTheDeadCd as number) > 0) return;
+        const own = hits.filter((h) => h.request.source.id === self.id && h.damage > 0 && (h.request.tags.includes('basic') || h.request.tags.includes('skill')));
+        if (own.length === 0 || own.some((h) => didCrit(api, h))) return;
+        self.data.sleepLikeTheDeadCd = 3;
+        buffSelf(ctx, { id: 'lc.sleepLikeTheDead', name: 'Sweet Dreams', kind: 'buff', duration: 1, modifiers: [{ stat: 'critRate', value: ctx.lc('critRate') }] });
+      });
+    },
+  },
+};
+
+export const cruisingInTheStellarSea: LightConeDef = {
+  id: 'cruising-in-the-stellar-sea',
+  name: 'Cruising in the Stellar Sea',
+  rarity: 5,
+  path: 'hunt',
+  meta: lcMeta(24001, '1.0'),
+  baseStats: { hp: 952.56, atk: 529.2, def: 463.05 },
+  passive: {
+    name: 'Chase',
+    text:
+      "Increases the wearer's CRIT Rate by 8%, and increases their CRIT Rate against enemies with HP percentage 50% or less by an extra 8%. " +
+      'When the wearer defeats an enemy, their ATK is increased by 20% for 2 turn(s).',
+    params: { critRate: [0.08, 0.1, 0.12, 0.14, 0.16], lowHpCritRate: [0.08, 0.1, 0.12, 0.14, 0.16], atk: [0.2, 0.25, 0.3, 0.35, 0.4] },
+    stats: (lc) => [
+      { stat: 'critRate', value: lc('critRate') },
+      { stat: 'critRate', value: lc('lowHpCritRate'), when: { custom: (q) => !!q.hit && hpPct(q.api, q.hit.target) <= 0.5 } },
+    ],
+    setup(ctx) {
+      onKill(ctx, () =>
+        buffSelf(ctx, { id: 'lc.cruising', name: 'Chase', kind: 'buff', duration: 2, modifiers: [{ stat: 'atkPct', value: ctx.lc('atk') }] }),
+      );
+    },
+  },
+};
+
+// ───────────── Later versions ─────────────
+
+export const iVentureForthToHunt: LightConeDef = {
+  id: 'i-venture-forth-to-hunt',
+  name: 'I Venture Forth to Hunt',
+  rarity: 5,
+  path: 'hunt',
+  meta: {
+    ...lcMeta(23031, '2.5'),
+    sources: ['https://theriagames.com/honkai-star-rail/guides/i-venture-forth-to-hunt', 'https://static.nanoka.cc/hsr/4.7/en/lightcone/23031.json'],
+  },
+  baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
+  passive: {
+    name: 'Intimidation',
+    text:
+      'CRIT Rate +15%. When the wearer launches a Follow-up attack, gain 1 Luminflux (max 2). Each stack makes the ' +
+      "wearer's Ultimate DMG ignore 27% of the target's DEF. 1 stack is removed at the end of the wearer's turn.",
+    params: {
+      critRate: [0.15, 0.175, 0.2, 0.225, 0.25],
+      defIgnore: [0.27, 0.3, 0.33, 0.36, 0.39],
+    },
+    stats: (lc) => [{ stat: 'critRate', value: lc('critRate') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const id = 'lc.luminflux';
+      ctx.on('afterAttack', ({ unit, tags }) => {
+        if (unit.id !== self.id || !tags.includes('followUp')) return;
+        api.addBuff(
+          self,
+          {
+            id,
+            name: 'Luminflux',
+            kind: 'buff',
+            maxStacks: 2,
+            modifiers: [{ stat: 'defIgnore', value: ctx.lc('defIgnore'), when: { tags: ['ult'] } }],
+          },
+          { source: self },
+        );
+      });
+      ctx.on('turnEnd', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        const b = api.getBuff(self, id);
+        if (!b) return;
+        b.stacks -= 1;
+        if (b.stacks <= 0) api.removeBuff(self, id);
+      });
+    },
+  },
+};
+
+export const HUNT_LIGHT_CONES: LightConeDef[] = [
+  arrows,
+  dartingArrow,
+  adversarial,
+  onlySilenceRemains,
+  swordplay,
+  subscribeForMore,
+  riverFlowsInSpring,
+  returnToDarkness,
+  inTheNight,
+  sleepLikeTheDead,
+  cruisingInTheStellarSea,
+  iVentureForthToHunt,
+];

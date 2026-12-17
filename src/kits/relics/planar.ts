@@ -1,0 +1,230 @@
+/**
+ * Planar ornaments (2-piece only).
+ * "When SPD reaches 120" style conditions are written as live values, so they switch on and off
+ * as SPD buffs come and go during the fight.
+ */
+import type { RelicSetDef, StatQuery } from '../../core/types';
+import { relicMeta } from './common';
+
+const spdAtLeast = (q: StatQuery, n: number) => q.api.total(q.holder, 'spd') >= n - 1e-9;
+
+// ───────────── Version 1.0 ─────────────
+
+export const spaceSealingStation: RelicSetDef = {
+  id: 'space-sealing-station',
+  name: 'Space Sealing Station',
+  kind: 'planar',
+  meta: relicMeta(301, '1.0'),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's ATK by 12%. When the wearer's SPD reaches 120 or higher, the wearer's ATK increases by an extra 12%.",
+      modifiers: [
+        { stat: 'atkPct', value: 0.12 },
+        { stat: 'atkPct', value: (q) => (spdAtLeast(q, 120) ? 0.12 : 0) },
+      ],
+    },
+  },
+};
+
+export const fleetOfTheAgeless: RelicSetDef = {
+  id: 'fleet-of-the-ageless',
+  name: 'Fleet of the Ageless',
+  kind: 'planar',
+  meta: { ...relicMeta(302, '1.0'), sources: ['https://honkai-star-rail.fandom.com/wiki/Fleet_of_the_Ageless', 'https://static.nanoka.cc/hsr/4.7/relicset.json#302'] },
+  bonuses: {
+    2: {
+      text: "Max HP +12%. When SPD is 120 or higher, all allies' ATK +8%. Does not stack.",
+      modifiers: [{ stat: 'hpPct', value: 0.12 }],
+      setup(ctx) {
+        ctx.api.addAura(ctx.self, 'planar.fleet', (u) => u.side === ctx.self.side, [
+          // Two wearers who both meet the SPD condition each add +8% (confirmed by lee), so no
+          // "does not stack" check here.
+          { stat: 'atkPct', value: () => (ctx.api.total(ctx.self, 'spd') >= 120 ? 0.08 : 0) },
+        ]);
+      },
+    },
+  },
+};
+
+export const panCosmicCommercialEnterprise: RelicSetDef = {
+  id: 'pan-cosmic-commercial-enterprise',
+  name: 'Pan-Cosmic Commercial Enterprise',
+  kind: 'planar',
+  meta: relicMeta(303, '1.0', [], ['Called "Pan-Galactic Commercial Enterprise" at launch.']),
+  bonuses: {
+    2: {
+      text:
+        "Increases the wearer's Effect Hit Rate by 10%. Meanwhile, the wearer's ATK increases by an amount that is equal to 25% of the current Effect Hit Rate, up to a maximum increase of 25%.",
+      modifiers: [
+        { stat: 'effectHitRate', value: 0.1 },
+        { stat: 'atkPct', value: (q) => Math.min(0.25, Math.max(0, q.api.getStat(q.holder, 'effectHitRate')) * 0.25) },
+      ],
+    },
+  },
+};
+
+export const belobogOfTheArchitects: RelicSetDef = {
+  id: 'belobog-of-the-architects',
+  name: 'Belobog of the Architects',
+  kind: 'planar',
+  meta: relicMeta(304, '1.0'),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's DEF by 15%. When the wearer's Effect Hit Rate is 50% or higher, the wearer gains an extra 15% DEF.",
+      modifiers: [
+        { stat: 'defPct', value: 0.15 },
+        { stat: 'defPct', value: (q) => (q.api.getStat(q.holder, 'effectHitRate') >= 0.5 - 1e-9 ? 0.15 : 0) },
+      ],
+    },
+  },
+};
+
+export const celestialDifferentiator: RelicSetDef = {
+  id: 'celestial-differentiator',
+  name: 'Celestial Differentiator',
+  kind: 'planar',
+  meta: relicMeta(305, '1.0', ['CRIT DMG is checked once, when the battle starts.']),
+  bonuses: {
+    2: {
+      text:
+        "Increases the wearer's CRIT DMG by 16%. When the wearer's current CRIT DMG reaches 120% or higher, after entering battle, the wearer's CRIT Rate increases by 60% until the end of their first attack.",
+      modifiers: [{ stat: 'critDmg', value: 0.16 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        const id = 'planar.celestial';
+        ctx.on('battleStart', () => {
+          if (api.getStat(self, 'critDmg') < 1.2 - 1e-9) return;
+          api.addBuff(self, { id, name: 'Celestial Differentiator', kind: 'buff', dispellable: false, modifiers: [{ stat: 'critRate', value: 0.6 }] }, { source: self });
+        });
+        ctx.on('afterAttack', ({ unit }) => {
+          if (unit.id === self.id) api.removeBuff(self, id);
+        });
+      },
+    },
+  },
+};
+
+export const inertSalsotto: RelicSetDef = {
+  id: 'inert-salsotto',
+  name: 'Inert Salsotto',
+  kind: 'planar',
+  meta: relicMeta(306, '1.0', [], ['Wiki gameplay notes: a hit that is both Ultimate and Follow-up DMG gets +15% once, not twice.']),
+  bonuses: {
+    2: {
+      text:
+        "Increases the wearer's CRIT Rate by 8%. When the wearer's current CRIT Rate reaches 50% or higher, the DMG dealt by the wearer's Ultimate and Follow-Up ATK increases by 15%.",
+      modifiers: [
+        { stat: 'critRate', value: 0.08 },
+        // One modifier with both tags: a hit tagged ult AND followUp still gets +15% once.
+        { stat: 'dmgBoost', value: 0.15, when: { tags: ['ult', 'followUp'], custom: (q) => q.api.getStat(q.holder, 'critRate') >= 0.5 - 1e-9 } },
+      ],
+    },
+  },
+};
+
+export const taliaKingdomOfBanditry: RelicSetDef = {
+  id: 'talia-kingdom-of-banditry',
+  name: 'Talia: Kingdom of Banditry',
+  kind: 'planar',
+  meta: relicMeta(307, '1.0'),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's Break Effect by 16%. When the wearer's SPD reaches 145 or higher, the wearer's Break Effect increases by an extra 20%.",
+      modifiers: [
+        { stat: 'breakEffect', value: 0.16 },
+        { stat: 'breakEffect', value: (q) => (spdAtLeast(q, 145) ? 0.2 : 0) },
+      ],
+    },
+  },
+};
+
+export const sprightlyVonwacq: RelicSetDef = {
+  id: 'sprightly-vonwacq',
+  name: 'Sprightly Vonwacq',
+  kind: 'planar',
+  meta: relicMeta(308, '1.0', ['SPD is checked once, when the battle starts.']),
+  bonuses: {
+    2: {
+      text:
+        "Increases the wearer's Energy Regeneration Rate by 5%. When the wearer's SPD reaches 120 or higher, the wearer's action is Advanced Forward by 40% immediately upon entering battle.",
+      modifiers: [{ stat: 'energyRegen', value: 0.05 }],
+      setup(ctx) {
+        ctx.on('battleStart', () => {
+          if (ctx.api.total(ctx.self, 'spd') >= 120 - 1e-9) ctx.api.advanceAction(ctx.self, 0.4, ctx.self);
+        });
+      },
+    },
+  },
+};
+
+// ───────────── Later versions ─────────────
+
+export const rutilantArena: RelicSetDef = {
+  id: 'rutilant-arena',
+  name: 'Rutilant Arena',
+  kind: 'planar',
+  meta: relicMeta(309, '1.2'),
+  bonuses: {
+    2: {
+      text: 'CRIT Rate +8%. When CRIT Rate is 70% or higher, Basic ATK and Skill DMG +20%.',
+      modifiers: [
+        { stat: 'critRate', value: 0.08 },
+        {
+          stat: 'dmgBoost',
+          value: 0.2,
+          when: { tags: ['basic', 'skill'], custom: (q: StatQuery) => q.api.getStat(q.holder, 'critRate') >= 0.7 },
+        },
+      ],
+    },
+  },
+};
+
+export const duranDynasty: RelicSetDef = {
+  id: 'duran-dynasty-of-running-wolves',
+  name: 'Duran, Dynasty of Running Wolves',
+  kind: 'planar',
+  meta: relicMeta(315, '2.5'),
+  bonuses: {
+    2: {
+      text: 'When an ally uses a Follow-up attack, gain 1 Merit (max 5). Each Merit: Follow-up DMG +5%. At 5 Merit, CRIT DMG +25%.',
+      setup(ctx) {
+        ctx.on('afterAttack', ({ unit, tags }) => {
+          if (unit.side !== ctx.self.side || !tags.includes('followUp')) return;
+          ctx.api.addBuff(
+            ctx.self,
+            {
+              id: 'planar.duranMerit',
+              name: 'Merit',
+              kind: 'buff',
+              maxStacks: 5,
+              dispellable: false,
+              modifiers: [{ stat: 'dmgBoost', value: 0.05, when: { tags: ['followUp'] } }],
+            },
+            { source: ctx.self },
+          );
+          const merit = ctx.api.getBuff(ctx.self, 'planar.duranMerit');
+          if (merit && merit.stacks >= 5 && !ctx.api.getBuff(ctx.self, 'planar.duranFull')) {
+            ctx.api.addBuff(
+              ctx.self,
+              { id: 'planar.duranFull', name: 'Merit (max)', kind: 'buff', dispellable: false, modifiers: [{ stat: 'critDmg', value: 0.25 }] },
+              { source: ctx.self },
+            );
+          }
+        });
+      },
+    },
+  },
+};
+
+export const PLANAR_ORNAMENTS: RelicSetDef[] = [
+  spaceSealingStation,
+  fleetOfTheAgeless,
+  panCosmicCommercialEnterprise,
+  belobogOfTheArchitects,
+  celestialDifferentiator,
+  inertSalsotto,
+  taliaKingdomOfBanditry,
+  sprightlyVonwacq,
+  rutilantArena,
+  duranDynasty,
+];

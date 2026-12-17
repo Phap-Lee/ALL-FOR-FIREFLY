@@ -39,6 +39,11 @@ export interface SimEvent {
   tags?: DamageTag[];
   /** True when the action was taken in an extra turn (e.g. Seele's Resurgence). */
   extraTurn?: boolean;
+  /**
+   * Enemy attacks only: damage each ally took (after shields), by ally id. Kept apart from
+   * `damage` so it never counts toward the team's damage per AV.
+   */
+  damageTaken?: Record<string, number>;
 }
 
 export interface SimUnitInfo {

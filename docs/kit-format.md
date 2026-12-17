@@ -12,8 +12,9 @@ src/core/scaling.ts    ability level curves (Lv1..Lv15 from one number)
 src/core/stats.ts      pure stat math: base + gear + buffs -> final stat
 src/kits/runtime.ts    helpers every kit gets: ctx.param, ctx.hit, oncePerTurn, default AI
 src/kits/characters/   one file per character
-src/kits/lightcones/   light cones
-src/kits/relics/       relic sets and planar ornaments
+src/kits/helpers.ts    shared conditions: debuff counts, "is Burned/Slowed", debuff chance, didCrit
+src/kits/lightcones/   light cones, one file per Path (hunt.ts, erudition.ts, ...)
+src/kits/relics/       cavern.ts (relic sets) and planar.ts (planar ornaments)
 src/kits/enemies/      enemies and test targets
 src/kits/index.ts      registries the engine and UI read
 src/kits/__tests__/    a fake battle (mockBattle.ts) and tests for each kit
@@ -46,7 +47,9 @@ From `BattleEvents` in `types.ts`: `battleStart`, `waveStart`, `turnStart`,
 `beforeHit` (you may push extra modifiers onto `req.extraModifiers`),
 `afterHit`, `unitDefeated`, `weaknessBreak`, `buffApplied`, `buffRemoved`,
 `actionAdvanced`, `actionDelayed`, `energyChanged`, `spChanged`, `ultUsed`,
-`unitSpawned` (a respawned enemy joined; `replaces` is the one it took the place of).
+`unitSpawned` (a respawned enemy joined; `replaces` is the one it took the place of),
+`attacked` (an enemy attack landed on an ally: "when the wearer is hit"), `healed` (someone was
+healed; the amount already includes Outgoing Healing and overheal).
 
 Most kits only need four: `battleStart` (opening buffs), `afterAttack`
 ("after an ally attacks..."), `unitDefeated` ("after defeating an enemy...")
@@ -134,6 +137,36 @@ make a new file, e.g. `seele-beta.ts` with `id: 'seele-beta'`, so you can put
 the live and beta versions in the same team view and compare.
 
 ## 7. Light cones, relics, enemies
+
+Each light cone lives in its Path's file and is added to that file's list at the bottom; the
+registry in `lightcones/index.ts` picks the lists up. `meta.releasedIn` records the version an
+item came out in (the 1.0 batch is `'1.0'`), so content can be filtered by release later.
+Numbers come from nanoka (section 10): `refinements.level.<1..5>.param_list` gives the S1..S5
+column of each `#n` in the text, so `#1 = [0.12, 0.15, 0.18, 0.21, 0.24]` becomes one entry in
+`passive.params`. Relic set numbers are all in `relicset.json` under the set id (101, 302, ...).
+
+Patterns the 1.0 batch uses (copy the closest one):
+
+| Effect text | How it is written | Example |
+| --- | --- | --- |
+| Always-on stat | `passive.stats` / `modifiers` | Collapsing Sky, Musketeer 2pc |
+| Stat with a live condition | modifier `value: (q) => ...` | Space Sealing Station (SPD >= 120), Only Silence Remains |
+| "vs enemies that are X" | `when: { custom: (q) => !!q.hit && ... }` | Woof! Walk Time!, Wastelander 4pc |
+| "When the wearer defeats an enemy" | `onKill(ctx, ...)` from `lightcones/common.ts` | Darting Arrow |
+| "When the wearer is attacked / hit" | `onAttacked(ctx, ...)` / the `attacked` event | Meshing Cogs, Champion 4pc |
+| "When using Skill, +X for this attack" | `duringOwnAction(ctx, slots, buff)` | In the Name of the World |
+| "Once per turn" | `oncePerTurn` from runtime.ts: resets on the wearer's own turn (lee, 2026-12-17) | Passkey, Something Irreplaceable |
+| Base-chance debuff | `tryDebuff(ctx, target, def, chance)` | Resolution Shines As Pearls of Sweat |
+| "After a CRIT hit" | `didCrit(api, hit)` | Return to Darkness, Sleep Like the Dead |
+| Next ally to act gets a buff | `nextAllyBuff` in `harmony.ts` (`tick: 'holderTurnStart'`) | Past and Future, BTBIO |
+
+Status names: "Burned", "Shocked", "Slowed", ... are checked with `hasStatus(target, 'burn')`.
+A Break debuff counts, and so does any debuff whose `flags` include the name (`'burn'`,
+`'bleed'`, `'shock'`, `'windShear'`, `'freeze'`, `'entanglement'`, `'imprisonment'`, `'slow'`).
+Any debuff that lowers SPD also counts as Slow. A debuff flagged `'taunt'` on an enemy makes
+it attack only the ally who applied it (the buff's source). Flag a character's own DoTs this way when
+characters are added, so these light cones and relics see them. Shields are buffs flagged
+`'shield'` with the amount in `data.shield`; enemy hits drain them before HP.
 
 - **Light cone**: `baseStats`, `passive.params` as `[S1, S2, S3, S4, S5]`,
   `passive.stats(lc)` for always-on stats (applied only on matching Path),

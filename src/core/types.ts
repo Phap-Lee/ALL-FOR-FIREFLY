@@ -59,6 +59,8 @@ export type DataStatus = 'live' | 'beta' | 'leak' | 'custom';
 export interface KitMeta {
   /** Game version this data matches, e.g. "4.2". */
   gameVersion: string;
+  /** Version the item first came out in, e.g. "1.0". Lets the UI group content by release. */
+  releasedIn?: string;
   status: DataStatus;
   /** URLs the numbers were taken from. */
   sources: string[];
@@ -309,6 +311,12 @@ export interface DamageRequest {
   extraModifiers?: StatModifier[];
   /** For true DMG / fixed damage: skip the formula and deal exactly this. */
   fixedDamage?: number;
+  /**
+   * "Not affected by other buffs" (Time Waits for No One's Additional DMG): the attacker's DMG
+   * Boost, CRIT, DEF ignore and RES PEN are left out. The target's DEF, RES, Vulnerability and
+   * Broken state still count.
+   */
+  noAttackerBuffs?: boolean;
 }
 
 export interface DamageBreakdown {
@@ -372,6 +380,14 @@ export interface BattleEvents {
   beforeHit: { req: DamageRequest };
   afterHit: { result: DamageResult };
   unitDefeated: { unit: UnitState; killer?: UnitState; tags: DamageTag[]; slot?: AbilitySlot };
+  /**
+   * An enemy attack landed on `target` ("when the wearer is attacked / is hit / takes DMG").
+   * `damage` is after DEF/RES/DMG reduction; `hpLost` is what got past shields (HP never drops
+   * below 1, rule from lee 2026-12-17).
+   */
+  attacked: { attacker: UnitState; target: UnitState; damage: number; hpLost: number };
+  /** `source` healed `target`. `amount` is the full heal after Outgoing Healing, overheal included. */
+  healed: { source: UnitState; target: UnitState; amount: number; label: string };
   /** A new enemy joined mid-fight, e.g. a respawned fodder mob taking the place of `replaces`. */
   unitSpawned: { unit: UnitState; replaces?: UnitState };
   weaknessBreak: { target: UnitState; breaker: UnitState };
@@ -438,8 +454,11 @@ export interface BattleApi {
   /** Final ATK/HP/DEF/SPD (base * (1 + pct) + flat). */
   total(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number;
   maxHp(unit: UnitState): number;
+  /** Max Energy of a character (its Ultimate's Energy cost cap). 0 for units with no Energy. */
+  maxEnergy(unit: UnitState): number;
 
   dealDamage(req: DamageRequest): DamageResult;
+  /** Heal `amount` (before the source's Outgoing Healing, which the engine adds). Emits `healed`. */
   heal(source: UnitState, target: UnitState, amount: number, label: string): void;
 
   addBuff(target: UnitState, def: BuffDef, opts: AddBuffOptions): BuffInstance;
@@ -672,6 +691,19 @@ export interface EnemyDef {
    * the attack. Default 10 (the engine's ENEMY_HIT_ENERGY).
    */
   hitEnergy?: 5 | 10 | 15 | 20 | 25;
+  /**
+   * How an enemy without its own attack scripts attacks: relative chances of a single-target,
+   * Blast (main target + the allies next to it) or AoE (whole team) attack. Default: single only.
+   * Every ally hit gains `hitEnergy` and fires the `attacked` event.
+   */
+  attackPattern?: { single?: number; blast?: number; aoe?: number };
+  /**
+   * DMG multipliers (of the enemy's ATK) for those attacks. Defaults (GUESS, kit thread
+   * 2026-12-17): single 250%, Blast 150% main / 75% adjacent, AoE 100%.
+   */
+  attackMultiplier?: { single?: number; blast?: number; blastAdjacent?: number; aoe?: number };
+  /** Damage type of those attacks. Default Physical. */
+  attackElement?: Element;
   abilities?: Record<string, AbilityDef>;
   setup?: (ctx: KitContext) => void;
   policy?: RotationPolicy;

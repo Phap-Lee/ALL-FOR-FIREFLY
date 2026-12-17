@@ -1,0 +1,280 @@
+/**
+ * Preservation light cones. Layout explained at the top of hunt.ts.
+ *
+ * Enemy hits take HP (never below 1, lee 2026-12-17), so DMG reduction, shields and low-HP
+ * conditions here all work. Shields are buffs flagged 'shield' with the amount in data.shield;
+ * the engine drains them before HP.
+ */
+import type { LightConeDef } from '../../core/types';
+import { hpPct, tryDebuff } from '../helpers';
+import { buffSelf, lcMeta, onAttacked } from './common';
+
+const hasShield = (u: { buffs: { def: { flags?: string[] } }[] }) => u.buffs.some((b) => b.def.flags?.includes('shield'));
+
+// ───────────── 3 stars ─────────────
+
+export const amber: LightConeDef = {
+  id: 'amber',
+  name: 'Amber',
+  rarity: 3,
+  path: 'preservation',
+  meta: lcMeta(20003, '1.0'),
+  baseStats: { hp: 846.72, atk: 264.6, def: 330.75 },
+  passive: {
+    name: 'Stasis',
+    text: "Increases the wearer's DEF by 16%. If the wearer's current HP percentage is lower than 50%, increases their DEF by a further 16%.",
+    params: { def: [0.16, 0.2, 0.24, 0.28, 0.32], lowHpDef: [0.16, 0.2, 0.24, 0.28, 0.32] },
+    stats: (lc) => [
+      { stat: 'defPct', value: lc('def') },
+      { stat: 'defPct', value: (q) => (hpPct(q.api, q.holder) < 0.5 ? lc('lowHpDef') : 0) },
+    ],
+  },
+};
+
+export const defense: LightConeDef = {
+  id: 'defense',
+  name: 'Defense',
+  rarity: 3,
+  path: 'preservation',
+  meta: lcMeta(20010, '1.0'),
+  baseStats: { hp: 952.56, atk: 264.6, def: 264.6 },
+  passive: {
+    name: 'Revitalization',
+    text: 'When the wearer unleashes their Ultimate, they restore HP by 18% of their Max HP.',
+    params: { heal: [0.18, 0.21, 0.24, 0.27, 0.3] },
+    setup(ctx) {
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id === ctx.self.id && slot === 'ult') ctx.api.heal(ctx.self, ctx.self, ctx.api.maxHp(ctx.self) * ctx.lc('heal'), 'Defense');
+      });
+    },
+  },
+};
+
+export const pioneering: LightConeDef = {
+  id: 'pioneering',
+  name: 'Pioneering',
+  rarity: 3,
+  path: 'preservation',
+  meta: lcMeta(20017, '1.0'),
+  baseStats: { hp: 952.56, atk: 264.6, def: 264.6 },
+  passive: {
+    name: 'IPC',
+    text: "When the wearer Breaks an enemy's Weakness, the wearer restores HP by 12% of their Max HP.",
+    params: { heal: [0.12, 0.14, 0.16, 0.18, 0.2] },
+    setup(ctx) {
+      ctx.on('weaknessBreak', ({ breaker }) => {
+        if (breaker.id === ctx.self.id) ctx.api.heal(ctx.self, ctx.self, ctx.api.maxHp(ctx.self) * ctx.lc('heal'), 'Pioneering');
+      });
+    },
+  },
+};
+
+// ───────────── 4 stars ─────────────
+
+export const dayOneOfMyNewLife: LightConeDef = {
+  id: 'day-one-of-my-new-life',
+  name: 'Day One of My New Life',
+  rarity: 4,
+  path: 'preservation',
+  meta: lcMeta(21002, '1.0', ['Two wearers do not stack (same buff id).']),
+  baseStats: { hp: 952.56, atk: 370.44, def: 463.05 },
+  passive: {
+    name: 'At This Very Moment',
+    text: "Increases the wearer's DEF by 16%. After entering battle, increases All-Type RES of all allies by 8%. Abilities of the same type cannot stack.",
+    params: { def: [0.16, 0.18, 0.2, 0.22, 0.24], res: [0.08, 0.09, 0.1, 0.11, 0.12] },
+    stats: (lc) => [{ stat: 'defPct', value: lc('def') }],
+    setup(ctx) {
+      ctx.on('battleStart', () => {
+        for (const ally of ctx.api.allies(ctx.self)) {
+          ctx.api.addBuff(ally, { id: 'lc.dayOne', name: 'At This Very Moment', kind: 'buff', dispellable: false, modifiers: [{ stat: 'allRes', value: ctx.lc('res') }] }, { source: ctx.self });
+        }
+      });
+    },
+  },
+};
+
+export const landausChoice: LightConeDef = {
+  id: 'landaus-choice',
+  name: "Landau's Choice",
+  rarity: 4,
+  path: 'preservation',
+  meta: lcMeta(21009, '1.0', [], ['Wiki gameplay notes: Aggro +200%.']),
+  baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
+  passive: {
+    name: 'Time Fleets Away',
+    text: 'The wearer is more likely to be attacked, and DMG taken is reduced by 16%.',
+    params: { aggro: [2, 2, 2, 2, 2], dmgTaken: [0.16, 0.18, 0.2, 0.22, 0.24] },
+    stats: (lc) => [
+      { stat: 'tauntPct', value: lc('aggro') },
+      { stat: 'dmgReduction', value: lc('dmgTaken') },
+    ],
+  },
+};
+
+export const trendOfTheUniversalMarket: LightConeDef = {
+  id: 'trend-of-the-universal-market',
+  name: 'Trend of the Universal Market',
+  rarity: 4,
+  path: 'preservation',
+  meta: lcMeta(21016, '1.0', ['The Burn is Fire DoT scaling on the wearer\'s DEF when it ticks.']),
+  baseStats: { hp: 1058.4, atk: 370.44, def: 396.9 },
+  passive: {
+    name: 'A New Round of Shuffling',
+    text:
+      "Increases the wearer's DEF by 16%. When the wearer is attacked, there is a 100% base chance to Burn the enemy. " +
+      "For each turn, the wearer deals DoT that is equal to 40% of the wearer's DEF for 2 turn(s).",
+    params: { def: [0.16, 0.2, 0.24, 0.28, 0.32], chance: [1, 1.05, 1.1, 1.15, 1.2], dot: [0.4, 0.5, 0.6, 0.7, 0.8] },
+    stats: (lc) => [{ stat: 'defPct', value: lc('def') }],
+    setup(ctx) {
+      onAttacked(ctx, (attacker) => {
+        if (!attacker.alive) return;
+        tryDebuff(
+          ctx,
+          attacker,
+          {
+            id: 'lc.trendBurn',
+            name: 'Burn (Trend of the Universal Market)',
+            kind: 'debuff',
+            duration: 2,
+            tick: 'holderTurnStart',
+            flags: ['dot', 'burn'],
+            dot: { element: 'fire', multiplier: ctx.lc('dot'), scaling: 'def' },
+          },
+          ctx.lc('chance'),
+        );
+      });
+    },
+  },
+};
+
+export const weAreWildfire: LightConeDef = {
+  id: 'we-are-wildfire',
+  name: 'We Are Wildfire',
+  rarity: 4,
+  path: 'preservation',
+  meta: lcMeta(21023, '1.0'),
+  baseStats: { hp: 740.88, atk: 476.28, def: 463.05 },
+  passive: {
+    name: 'Teary-Eyed',
+    text:
+      'At the start of the battle, the DMG dealt to all allies decreases by 8% for 5 turn(s). At the same time, immediately restores HP to all allies equal to 30% ' +
+      "of the respective HP difference between the characters' Max HP and current HP.",
+    params: { heal: [0.3, 0.35, 0.4, 0.45, 0.5], dmgTaken: [0.08, 0.1, 0.12, 0.14, 0.16] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('battleStart', () => {
+        for (const ally of api.allies(self)) {
+          api.addBuff(ally, { id: 'lc.weAreWildfire', name: 'Teary-Eyed', kind: 'buff', duration: 5, modifiers: [{ stat: 'dmgReduction', value: ctx.lc('dmgTaken') }] }, { source: self });
+          const missing = api.maxHp(ally) - ally.hp;
+          if (missing > 0) api.heal(self, ally, missing * ctx.lc('heal'), 'We Are Wildfire');
+        }
+      });
+    },
+  },
+};
+
+export const thisIsMe: LightConeDef = {
+  id: 'this-is-me',
+  name: 'This Is Me!',
+  rarity: 4,
+  path: 'preservation',
+  meta: lcMeta(21030, '1.0', ['The bonus is flat DMG added to the first Ultimate hit on each enemy (before DMG Boost, CRIT, DEF and RES).']),
+  baseStats: { hp: 846.72, atk: 370.44, def: 529.2 },
+  passive: {
+    name: 'New Chapter',
+    text:
+      "Increases the wearer's DEF by 16%. Increases the DMG of the wearer when they use their Ultimate by 60% of the wearer's DEF. " +
+      "This effect only applies 1 time per enemy target during each use of the wearer's Ultimate.",
+    params: { def: [0.16, 0.2, 0.24, 0.28, 0.32], dmg: [0.6, 0.75, 0.9, 1.05, 1.2] },
+    stats: (lc) => [{ stat: 'defPct', value: lc('def') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      let boosted = new Set<string>();
+      ctx.on('beforeAction', ({ unit, slot }) => {
+        if (unit.id === self.id && slot === 'ult') boosted = new Set();
+      });
+      ctx.on('beforeHit', ({ req }) => {
+        if (req.source.id !== self.id || !req.tags.includes('ult') || req.target.side === self.side) return;
+        if (boosted.has(req.target.id)) return;
+        boosted.add(req.target.id);
+        req.flat = (req.flat ?? 0) + api.total(self, 'def') * ctx.lc('dmg');
+      });
+    },
+  },
+};
+
+// ───────────── 5 stars ─────────────
+
+export const momentOfVictory: LightConeDef = {
+  id: 'moment-of-victory',
+  name: 'Moment of Victory',
+  rarity: 5,
+  path: 'preservation',
+  meta: lcMeta(23005, '1.0', [], ['Wiki gameplay notes: Aggro +200%.']),
+  baseStats: { hp: 1058.4, atk: 476.28, def: 595.35 },
+  passive: {
+    name: 'Verdict',
+    text:
+      "Increases the wearer's DEF by 24% and Effect Hit Rate by 24%. Increases the chance for the wearer to be attacked by enemies. " +
+      "When the wearer is attacked, increase their DEF by an extra 24% until the end of the wearer's turn.",
+    params: { aggro: [2, 2, 2, 2, 2], def: [0.24, 0.28, 0.32, 0.36, 0.4], extraDef: [0.24, 0.28, 0.32, 0.36, 0.4], ehr: [0.24, 0.28, 0.32, 0.36, 0.4] },
+    stats: (lc) => [
+      { stat: 'defPct', value: lc('def') },
+      { stat: 'effectHitRate', value: lc('ehr') },
+      { stat: 'tauntPct', value: lc('aggro') },
+    ],
+    setup(ctx) {
+      onAttacked(ctx, () =>
+        buffSelf(ctx, { id: 'lc.verdict', name: 'Verdict', kind: 'buff', duration: 1, modifiers: [{ stat: 'defPct', value: ctx.lc('extraDef') }] }),
+      );
+    },
+  },
+};
+
+export const textureOfMemories: LightConeDef = {
+  id: 'texture-of-memories',
+  name: 'Texture of Memories',
+  rarity: 5,
+  path: 'preservation',
+  meta: lcMeta(24002, '1.0', [
+    'The 3-turn cooldown counts the wearer\'s real turns.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 423.36, def: 529.2 },
+  passive: {
+    name: 'Treasure',
+    text:
+      "Increases the wearer's Effect RES by 8%. If the wearer is attacked and has no Shield, they gain a Shield equal to 16% of their Max HP for 2 turn(s). " +
+      'This effect can only be triggered once every 3 turn(s). If the wearer has a Shield when attacked, the DMG they receive decreases by 12%.',
+    params: { effectRes: [0.08, 0.1, 0.12, 0.14, 0.16], shield: [0.16, 0.2, 0.24, 0.28, 0.32], dmgTaken: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    stats: (lc) => [
+      { stat: 'effectRes', value: lc('effectRes') },
+      { stat: 'dmgReduction', value: (q) => (hasShield(q.holder) ? lc('dmgTaken') : 0) },
+    ],
+    setup(ctx) {
+      const { api, self } = ctx;
+      self.data.textureCd = 0;
+      ctx.on('turnStart', ({ unit }) => {
+        if (unit.id === self.id) self.data.textureCd = Math.max(0, (self.data.textureCd as number) - 1);
+      });
+      onAttacked(ctx, () => {
+        if (hasShield(self) || (self.data.textureCd as number) > 0) return;
+        self.data.textureCd = 3;
+        const amount = api.maxHp(self) * ctx.lc('shield') * (1 + api.getStat(self, 'shieldBoost'));
+        api.addBuff(self, { id: 'lc.textureShield', name: 'Treasure (Shield)', kind: 'buff', duration: 2, flags: ['shield'] }, { source: self, data: { shield: amount } });
+      });
+    },
+  },
+};
+
+export const PRESERVATION_LIGHT_CONES: LightConeDef[] = [
+  amber,
+  defense,
+  pioneering,
+  dayOneOfMyNewLife,
+  landausChoice,
+  trendOfTheUniversalMarket,
+  weAreWildfire,
+  thisIsMe,
+  momentOfVictory,
+  textureOfMemories,
+];

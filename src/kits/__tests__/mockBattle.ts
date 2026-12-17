@@ -138,6 +138,7 @@ export class MockBattle implements BattleApi {
     return base * (1 + this.getStat(u, `${s}Pct`)) + this.getStat(u, `${s}Flat`);
   }
   maxHp(u: UnitState) { return this.maxHps.get(u.id) ?? this.total(u, 'hp'); }
+  maxEnergy(u: UnitState) { return u.side === 'ally' ? 120 : 0; }
   dealDamage(req: DamageRequest): DamageResult {
     this.calls.push({ fn: 'dealDamage', args: [req] });
     this.emit('beforeHit', { req });
@@ -153,7 +154,17 @@ export class MockBattle implements BattleApi {
     }
     return result;
   }
-  heal() {}
+  heal(source: UnitState, target: UnitState, amount: number, label: string) {
+    const full = amount * (1 + this.getStat(source, 'healBoost'));
+    this.calls.push({ fn: 'heal', args: [source.id, target.id, full] });
+    this.emit('healed', { source, target, amount: full, label });
+  }
+  /** Pretend an enemy attack landed on `target`. */
+  fakeAttacked(attacker: UnitState, target: UnitState, hpLost = 0): void {
+    target.hp = Math.max(1, target.hp - hpLost);
+    this.emit('attacked', { attacker, target, damage: hpLost, hpLost });
+    this.flush();
+  }
   addBuff(target: UnitState, def: Parameters<BattleApi['addBuff']>[1], opts: Parameters<BattleApi['addBuff']>[2]) {
     this.calls.push({ fn: 'addBuff', args: [target.id, def.id, opts] });
     const existing = target.buffs.find((b) => b.def.id === def.id);
