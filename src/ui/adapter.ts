@@ -14,9 +14,14 @@ import type { Catalog, SimResult } from "./contract";
 import type { FinalStats, SlotConfig } from "./gear";
 import { realCatalog, realStats, toBuild } from "./realData";
 import type { TargetPriority } from "../core/types";
+import { cleanOverrides, slotRes, slotWeaknesses, type EnemyElementOverrides } from "./enemyRes";
 
-/** One position in the enemy line (the game allows up to 5). */
-export interface EnemySlotConfig {
+/**
+ * One position in the enemy line (the game allows up to 5).
+ * `weaknesses` and `res` (from EnemyElementOverrides, rules in enemyRes.ts) override the enemy
+ * definition: left out = its own Weaknesses, 0% RES to those and 10% RES to every other element.
+ */
+export interface EnemySlotConfig extends EnemyElementOverrides {
   /** Enemy definition from src/kits/enemies (e.g. "training-dummy", "fodder-mob"). */
   enemyId: string;
   /** Comes back (fresh, full HP and Toughness) every time it dies, in the same position. */
@@ -68,17 +73,26 @@ export function normalizeSettings(saved: unknown): FightSettings {
     cycles: typeof s.cycles === "number" ? s.cycles : DEFAULT_SETTINGS.cycles,
     critMode: s.critMode === "rolled" ? "rolled" : "expected",
     targeting: s.targeting === "lowestHp" || s.targeting === "highestRank" ? s.targeting : "lowestHpPct",
-    enemies: enemies.slice(0, MAX_ENEMIES).map((e) => ({ enemyId: e.enemyId, respawn: !!e.respawn, hp: e.hp })),
+    enemies: enemies.slice(0, MAX_ENEMIES).map((e) => ({ enemyId: e.enemyId, respawn: !!e.respawn, hp: e.hp, ...cleanOverrides(e) })),
   };
 }
 
-/** The enemy line as engine input. Each slot gets its own id ("fodder-mob-2" = slot 2). */
+/**
+ * The enemy line as engine input. Each slot gets its own id ("fodder-mob-2" = slot 2) and its own
+ * copy of the enemy definition with the slot's HP, Weaknesses and a full RES table (all 7 elements),
+ * so the engine never falls back to its 20% default. Respawns reuse the same copy.
+ */
 export function toEnemyInputs(slots: EnemySlotConfig[]): EnemyInput[] {
   const fallback = Object.values(ENEMIES)[0];
   return slots.flatMap((slot, i) => {
     const base = ENEMIES[slot.enemyId] ?? fallback;
     if (!base) return [];
-    const def = slot.hp && slot.hp > 0 ? { ...base, baseStats: { ...base.baseStats, hp: slot.hp } } : base;
+    const def = {
+      ...base,
+      baseStats: slot.hp && slot.hp > 0 ? { ...base.baseStats, hp: slot.hp } : base.baseStats,
+      weaknesses: slotWeaknesses(slot, base),
+      res: slotRes(slot, base),
+    };
     return [{ def, id: `${base.id}-${i + 1}`, respawn: slot.respawn }];
   });
 }

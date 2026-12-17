@@ -52,6 +52,9 @@ export function realCatalog(): Catalog {
   };
 }
 
+/** The enemy definition behind an enemy slot (its own Weaknesses, RES, HP...). */
+export const enemyDef = (id: string) => ENEMIES[id];
+
 export function enemyOptions(): { id: string; name: string; rank: string; hp: number }[] {
   return Object.values(ENEMIES).map((e) => ({ id: e.id, name: e.name, rank: e.rank, hp: e.baseStats.hp }));
 }

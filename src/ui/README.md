@@ -18,7 +18,7 @@ npm test         # unit tests for the DPAV math and the turn loop
    │
    ├─ components/TeamSlot.tsx          one slot: character, light cone, relics, stats
    │     └─ PresetBar.tsx              save / load build presets (rules in presets.ts)
-   ├─ components/FightSettingsPanel    cycles, enemy type and count, crit mode
+   ├─ components/FightSettingsPanel    cycles, enemy line (type, HP, respawn, Weaknesses, RES), crit mode
    │
    ├─ adapter.ts   ── runFight() ──►  engine simulate()  ──►  SimResult (event list)
    ├─ realData.ts  kit registries → dropdowns, CharacterBuild, stats, data notes
@@ -68,6 +68,30 @@ light cone passives belong to the engine.
 optional `hp` override. `toEnemyInputs()` in `adapter.ts` turns them into engine
 `EnemyInput`s (id `<enemy>-<slot>`, e.g. `fodder-mob-3`). Old saves with
 `enemyId` + `enemyCount` are converted by `normalizeSettings()`.
+
+### Weaknesses and elemental RES (per enemy slot)
+
+Under each enemy is a row of the 7 elements. Click an icon to make that enemy weak
+to it (lit up = weak); the box under it is its RES in %. The rules live in
+`enemyRes.ts`, so they can be tested without the page:
+
+1. **Where it is stored.** `EnemySlotConfig` has two optional fields:
+   `weaknesses` (list of element ids) and `res` (element id → fraction, only for
+   boxes you typed in). Left out = use the enemy definition. They are saved in
+   localStorage with the rest of the settings; `cleanOverrides()` drops bad data.
+2. **The defaults.** `slotRes()` fills every element: a typed number wins,
+   otherwise 0% (`WEAK_RES`) if weak, otherwise 10% (`DEFAULT_RES`, lee's number).
+   Ticking or unticking a Weakness clears that element's typed number, so it
+   snaps to the new default. Switching the enemy type or pressing Reset clears both.
+3. **Into the engine.** `toEnemyInputs()` gives each slot its own copy of the
+   enemy definition with `weaknesses` and the full 7-element `res` table, so the
+   engine's 20% fallback is never used. Respawns reuse the same copy.
+4. **Silver Wolf.** The engine sets `nativeWeaknesses` from these `weaknesses`.
+   Her implant adds a Weakness on top, so that element can reduce Toughness, but
+   it keeps the RES from this table (0% only applies to native Weaknesses).
+
+To change the 10% default, edit `DEFAULT_RES` in `enemyRes.ts`. Tests:
+`__tests__/enemyRes.test.ts` (rules + real damage through the engine).
 
 `FightSettings.targeting` is the "Single-target focus" dropdown, passed straight
 to the engine (see docs/ENGINE.md 5b). Use "Least HP left" to farm fodder kills.
@@ -218,8 +242,10 @@ puts it at **S5**. 5★ picks start at E0 / S1, so a leftover E6 or S5 from a
 - **Data notes** under the results lists each kit's status (live, beta, leak,
   custom), its game version and every guess its author flagged. A banner at the
   top warns when a fight uses beta or leaked data.
-- Enemy level, SPD, toughness and weaknesses come from the enemy definition in
-  `src/kits/enemies`. Edit that file to test a different target.
+- Enemy level, SPD and toughness come from the enemy definition in
+  `src/kits/enemies`. Edit that file to test a different target. Weaknesses
+  start from that definition too, but each slot can change them and its RES
+  (see "Weaknesses and elemental RES" above).
 - **Crits:** "Average" uses expected crit damage, so a run gives the same result
   every time. "Rolled" rolls each crit (fixed seed), so you see one possible fight.
 
