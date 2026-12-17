@@ -441,7 +441,11 @@ export interface BattleApi {
 
   /** Insert a follow-up / extra attack that resolves after the current action. */
   queueFollowUp(unit: UnitState, action: QueuedAction): void;
-  /** Grant an extra turn immediately after the current action (Seele Resurgence). */
+  /**
+   * Grant an extra turn immediately after the current action (Seele Resurgence).
+   * allowUlt: false = the unit cannot cast its Ultimate from the moment the extra turn is granted
+   * until that extra turn is over (default true).
+   */
   queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean }): void;
 
   /** Deterministic RNG (0..1). Use for "50% chance" effects. */

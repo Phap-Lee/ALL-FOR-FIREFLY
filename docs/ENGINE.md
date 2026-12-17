@@ -162,8 +162,6 @@ Still open:
 - Single-target auto target: lowest HP % by default (only the Blast rule is confirmed).
 - Respawns enter after the action that killed them ends, before queued follow-ups, Ultimates
   and extra turns, so a Resurgence extra turn can target the new copy.
-- Respawns enter with a full Action Gauge and get none of the battle-start effects
-  (Techniques, `battleStart` passives) the first enemies got.
 - Relic main stat values in `src/ui/gear.ts` (not on nanoka.cc; the wiki page would not load here).
 
 Confirmed by lee on 2026-12-16 (no longer guesses):
@@ -179,6 +177,11 @@ Confirmed by lee on 2026-12-16 (no longer guesses):
 - Entanglement stacks per action, not per hit.
 - A buff applied during its holder's own turn skips that turn's countdown.
 - Enemy hit energy is set per enemy (5-25); the training dummy gives 10.
+- (2026-12-17) Respawned enemies enter with a full Action Gauge and are not affected by
+  Techniques or other battle-start effects.
+- (2026-12-17) Seele cannot use her Ultimate during Resurgence (`queueExtraTurn` with
+  `allowUlt: false` locks it from the kill until the extra turn ends); an Ult kill still
+  triggers Resurgence.
 
 If you find the real answer for one of these, change the constant or the commented line,
 then update the matching test.

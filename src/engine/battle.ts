@@ -201,7 +201,7 @@ export class Battle implements BattleApi {
   private readonly auras: Aura[] = [];
   private readonly handlers = new Map<BattleEventName, EventHandler<BattleEventName>[]>();
   private readonly followUps: { unit: UnitState; action: QueuedAction }[] = [];
-  private readonly extraTurns: { unit: UnitState; label?: string }[] = [];
+  private readonly extraTurns: { unit: UnitState; label?: string; allowUlt: boolean }[] = [];
   private current: ActionRecord | undefined;
   private actingUnit: UnitState | undefined;
   private readonly random: () => number;
@@ -342,8 +342,8 @@ export class Battle implements BattleApi {
    * dead one in this.units, so it takes the same place in the line.
    * GUESS: reinforcements enter once the action that killed them has finished, before any
    * queued follow-up, Ultimate or extra turn (so Seele's Resurgence turn can target them).
-   * GUESS: they enter with a full Action Gauge and none of the battle-start effects
-   * (Techniques, battleStart passives) that the first enemies got.
+   * Confirmed by lee (2026-12-17): they enter with a full Action Gauge and are not affected by
+   * Techniques or other battle-start effects that the first enemies got.
    */
   private flushRespawns(): void {
     while (this.pendingRespawns.length > 0) {
@@ -679,6 +679,8 @@ export class Battle implements BattleApi {
   private castReadyUlt(): boolean {
     for (const u of this.units) {
       if (u.side !== 'ally' || !this.ultReady(u)) continue;
+      // An extra turn granted with allowUlt: false locks the Ultimate until that turn is over.
+      if (this.extraTurns.some((x) => x.unit === u && !x.allowUlt)) continue;
       const m = this.meta(u);
       const wants = (m.policy ?? defaultPolicy).wantsUlt?.(m.ctx!) ?? true;
       if (wants === false) continue;
@@ -1300,7 +1302,7 @@ export class Battle implements BattleApi {
   }
 
   queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean }): void {
-    this.extraTurns.push({ unit, label: opts?.label });
+    this.extraTurns.push({ unit, label: opts?.label, allowUlt: opts?.allowUlt ?? true });
   }
 
   rng(): number {

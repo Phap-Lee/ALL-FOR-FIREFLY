@@ -56,7 +56,7 @@ export const seele: CharacterKit = {
     notes: [
       'Confirmed by lee: Seele\'s own attacks trigger her auto-Skill.',
       'Confirmed by lee: the auto-Skill counts as Skill DMG (not Follow-up), grants the Skill SPD buff, and its kills trigger Resurgence.',
-      'Confirmed by lee: an Ultimate kill always triggers Resurgence, even when cast during the Resurgence extra turn.',
+      'Confirmed by lee: the Ultimate cannot be used during Resurgence (from the kill until the extra turn ends), but an Ultimate kill always triggers Resurgence.',
       'Confirmed by lee: Amplification counts down at the end of Seele\'s normal turns (not extra turns) and cannot be dispelled.',
       'Confirmed by lee: E6 True DMG uses the last Ultimate hit\'s damage and triggers on every attack on the marked enemy.',
       'Checked on nanoka.cc (4.7, enhanced kit): Lv80 base stats, traces, every ability level 1-15. Her Ultimate grows on the Skill curve (720% at Lv10, 792% at Lv12).',
@@ -134,7 +134,7 @@ export const seele: CharacterKit = {
       text:
         'Defeating an enemy with Basic ATK, Skill or Ultimate grants an extra turn and Amplification ' +
         '(DMG +80% for 3 turns). Enemies defeated by Basic ATK or Skill during the extra turn do not trigger ' +
-        'Resurgence again; Ultimate kills always do.',
+        'Resurgence again; Ultimate kills always do. The Ultimate cannot be used during the extra turn.',
       tags: [],
       target: 'self',
       params: { ampDmg: skill(0.8) },
@@ -215,7 +215,8 @@ export const seele: CharacterKit = {
       if (self.data.inExtraTurn && slot !== 'ult') return;
       self.data.resurgenceThisAction = true;
       enterAmplification(ctx);
-      api.queueExtraTurn(self, { label: 'Resurgence', allowUlt: true });
+      // No Ultimate during Resurgence: it waits until the extra turn is over (confirmed by lee).
+      api.queueExtraTurn(self, { label: 'Resurgence', allowUlt: false });
     });
 
     // Skill: automatic Skill after an ally hits an enemy at <=50% HP.

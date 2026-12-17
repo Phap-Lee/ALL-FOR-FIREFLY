@@ -92,3 +92,36 @@ describe('respawning enemies', () => {
     expect(seen).toEqual(['fodder->fodder#2', 'fodder#2->fodder#3', 'fodder#3->fodder#4']);
   });
 });
+
+describe('extra turns that lock the Ultimate (Seele Resurgence)', () => {
+  // A kit that gets an extra turn on every kill. Energy starts at 80, so Skill (+30) and the
+  // kill (+10) fill it to 120 right when the extra turn is granted.
+  function run(allowUlt: boolean) {
+    const base = simpleKit({ id: 'dps', spd: 100 });
+    const kit: CharacterKit = {
+      ...base,
+      ultResource: { ...base.ultResource, start: 80 },
+      setup(ctx) {
+        ctx.on('unitDefeated', ({ killer }) => {
+          if (killer?.id === ctx.self.id && !ctx.self.data.granted) {
+            ctx.self.data.granted = true;
+            ctx.api.queueExtraTurn(ctx.self, { label: 'Extra', allowUlt });
+          }
+        });
+      },
+    };
+    const b = new Battle({ maxAv: 150 });
+    b.addCharacter(member(kit));
+    b.addEnemy({ def: mob({ id: 'fodder' }), respawn: true });
+    b.run();
+    return b.events.filter((e) => e.actorId === 'dps').map((e) => (e.extraTurn ? `${e.action}*` : e.action));
+  }
+
+  it('allowUlt: false holds the Ultimate until the extra turn is over', () => {
+    expect(run(false)).toEqual(['skill', 'skill*', 'ult']);
+  });
+
+  it('allowUlt: true lets it cast before the extra turn', () => {
+    expect(run(true)).toEqual(['skill', 'ult', 'skill*']);
+  });
+});
