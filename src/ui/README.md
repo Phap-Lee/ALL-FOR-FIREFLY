@@ -17,6 +17,7 @@ npm test         # unit tests for the DPAV math and the turn loop
  App.tsx  (owns state: 4 slots + fight settings, saved in localStorage)
    │
    ├─ components/TeamSlot.tsx          one slot: character, light cone, relics, stats
+   │     └─ PresetBar.tsx              save / load build presets (rules in presets.ts)
    ├─ components/FightSettingsPanel    cycles, enemy type and count, crit mode
    │
    ├─ adapter.ts   ── runFight() ──►  engine simulate()  ──►  SimResult (event list)
@@ -112,6 +113,62 @@ optional `detail`, `badge`, `group`) and render
 Do not wrap it in a `<label>`: a label re-clicks the button inside it when you
 pick an option, which reopens the list. Use `<div className="field">` instead.
 
+## Substats are roll counts
+
+You don't type substat totals. You say how many times each substat rolled across
+the six relics, and the slot shows what that adds up to (`+29.2%` under 10 CRIT
+Rate rolls).
+
+- **One roll** is the first value a substat gets on a relic, or one upgrade of
+  it. A 5★ roll is Low (80% of High), Mid (90%) or High (100%). Every roll counts
+  as **Mid (Avg)** for now: `ROLL_QUALITY` in `gear.ts`. The sizes are in
+  `SUBSTAT_ROLL` (fandom wiki "Relic/Stats", 5★ tab), e.g. CRIT Rate 2.916%,
+  CRIT DMG 5.832%, SPD 2.3, ATK%/HP%/EHR/Effect RES 3.888%.
+- **Limits.** A +15 5★ relic starts with 4 substats (1 roll each) and gets 5
+  upgrades, so one substat has at most 6 rolls on one relic, and one relic has at
+  most 9 rolls (54 across six). A relic never has its main stat as a substat, so
+  with a CRIT Rate body, CRIT Rate fits on only 5 relics: 30 rolls max
+  (`maxRollsFor()`). Flat HP never rolls on the head and flat ATK never on the
+  hands. The box shows "23 / 54 rolls used" and turns red above 54.
+- **Old saves** stored totals (CRIT Rate 0.15). `upgradeSlot()` turns them into
+  the nearest whole number of Avg rolls (0.15 / 0.02916 → 5) when the page loads
+  a team or a preset file.
+- To try High or Low rolls everywhere, change `ROLL_QUALITY`. Mixing qualities per
+  roll would need `substatRolls` to store counts per quality; `substatValue()`
+  already takes the quality as its last argument.
+
+## Build presets (save a character's gear)
+
+Each slot has a **Build preset** row under the character's picture.
+
+- **Save as new** stores everything in the slot except the character: Eidolon,
+  Technique and EX Eidolon toggles, light cone + Superimposition, the 4-piece
+  relic set, the planar set, the four main stats and the substat roll counts.
+- A character's **first** preset becomes its **default**. Whenever you pick that
+  character in any slot (switching or filling an empty slot), the default loads
+  straight away. A character with no preset keeps whatever gear the slot had.
+- Pick another preset in the dropdown to load it. **Make default** changes which
+  one loads on pick.
+- Edit any gear after loading and a **Changed** tag appears. **Save** overwrites
+  the loaded preset; **Save as new** keeps the old one and adds a copy.
+- Presets live in this browser's localStorage (key `hsr-sim.presets.v1`),
+  separate from the team. **Export** / **Import** in the "Build presets" box
+  save them to a `.json` file and load them back (import adds to what you have;
+  a preset that is already here is replaced by the file's copy).
+
+How it is built:
+
+- `presets.ts` holds every rule as plain functions with no React
+  (`addPreset`, `switchCharacter`, `slotMatchesPreset`, `deletePreset`...), so they
+  are unit tested in `__tests__/presets.test.ts`.
+- `SlotConfig.presetId` (in `gear.ts`) remembers which preset a slot was loaded
+  from, so the dropdown and the Changed tag know what to compare against.
+- `components/PresetBar.tsx` is the row in each slot; `components/PresetFilePanel.tsx`
+  is the Export/Import box. `App.tsx` owns the store and saves it on every change.
+- **Add a new gear field to presets** (say, trace levels): add it to `SlotConfig`
+  in `gear.ts`, copy it in `buildFromSlot()` and compare it in `sameBuild()` in
+  `presets.ts`. The TypeScript check fails until `buildFromSlot()` has it.
+
 ## Common tweaks
 
 - **Add a filter row to the character picker** (say, "unreleased only"): add
@@ -128,7 +185,7 @@ pick an option, which reopens the list. Use `<div className="field">` instead.
 - **Add a stat to a slot's summary line:** add a `<Stat>` in `TeamSlot.tsx`.
 - **Add a new number per character:** add a field to `UnitSummary` in
   `metrics.ts`, fill it in the loop over events, then show it in `Results.tsx`.
-- **Add a substat input:** add the key to `SUBSTAT_KEYS` in `gear.ts`.
+- **Add a substat:** add the key to `SUBSTAT_KEYS` and its roll sizes to `SUBSTAT_ROLL` in `gear.ts`.
 - **Rename an action type in the timeline** (say "Basic ATK" to "Basic"): edit
   the tables at the top of `actionType.ts`. The type comes from, in order, the
   event's `tags` (a queued follow-up is "Follow-up", a Technique opener is

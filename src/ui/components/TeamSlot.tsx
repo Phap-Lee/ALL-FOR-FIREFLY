@@ -1,5 +1,5 @@
 /**
- * One team slot: character, technique toggle, eidolon, light cone, relic sets, main stats, substats.
+ * One team slot: character, build preset, technique toggle, eidolon, light cone, relic sets, main stats, substats.
  * It is a "controlled" component: it gets the slot config as a prop and reports
  * every change through onChange; App.tsx owns the state.
  */
@@ -9,14 +9,21 @@ import { statsForSlot } from "../adapter";
 import { CharacterPicker } from "./CharacterPicker";
 import { Picker, type PickerOption } from "./Picker";
 import { ElementTag, PathTag, Stars, Thumb } from "./Badges";
+import { PresetBar } from "./PresetBar";
+import { switchCharacter, type PresetStore } from "../presets";
 import {
+  formatStat,
   MAIN_STAT_OPTIONS,
-  PERCENT_STATS,
+  MAX_TOTAL_ROLLS,
+  maxRollsFor,
   STAT_LABEL,
   SUBSTAT_KEYS,
+  substatValue,
+  totalRolls,
   type MainSlot,
   type SlotConfig,
   type StatKey,
+  type SubstatKey,
 } from "../gear";
 
 interface Props {
@@ -25,9 +32,12 @@ interface Props {
   slot: SlotConfig;
   catalog: Catalog;
   onChange: (next: SlotConfig) => void;
+  /** Saved build presets (shared by all slots) and how to change them. */
+  presets: PresetStore;
+  onPresetsChange: (next: PresetStore) => void;
 }
 
-export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
+export function TeamSlot({ index, color, slot, catalog, onChange, presets, onPresetsChange }: Props) {
   const [open, setOpen] = useState(false);
   const char = catalog.characters.find((c) => c.id === slot.characterId);
   const stats = statsForSlot(catalog, slot);
@@ -41,7 +51,8 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
         <CharacterPicker
           value={slot.characterId}
           characters={catalog.characters}
-          onChange={(id) => set("characterId", id)}
+          // Picking a character loads its default preset, if it has one (presets.ts).
+          onChange={(id) => onChange(switchCharacter(slot, id, presets))}
           ariaLabel={`Character in slot ${index + 1}`}
         />
       </header>
@@ -65,6 +76,15 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
               </div>
             </div>
           </div>
+
+          <PresetBar
+            index={index}
+            slot={{ ...slot, characterId: char.id }}
+            characterName={char.name}
+            store={presets}
+            onSlotChange={onChange}
+            onStoreChange={onPresetsChange}
+          />
 
           <label className="check">
             <input
@@ -154,7 +174,7 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
                       {ms.charAt(0).toUpperCase() + ms.slice(1)}
                       <select
                         value={slot.mainStats[ms]}
-                        onChange={(e) => set("mainStats", { ...slot.mainStats, [ms]: e.target.value as StatKey })}
+                        onChange={(e) => onChange(withMainStat(slot, ms, e.target.value as StatKey))}
                       >
                         {MAIN_STAT_OPTIONS[ms].map((k) => <option key={k} value={k}>{STAT_LABEL[k]}</option>)}
                       </select>
@@ -164,14 +184,16 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
               </fieldset>
 
               <fieldset>
-                <legend>Substat totals (all 6 relics)</legend>
+                <legend>Substat rolls (all 6 relics, every roll = Avg)</legend>
+                <RollCounter used={totalRolls(slot.substatRolls)} />
                 <div className="subs">
                   {SUBSTAT_KEYS.map((k) => (
-                    <SubstatInput
+                    <SubstatRolls
                       key={k}
                       stat={k}
-                      value={slot.substats[k] ?? 0}
-                      onChange={(v) => set("substats", { ...slot.substats, [k]: v })}
+                      rolls={slot.substatRolls[k] ?? 0}
+                      max={maxRollsFor(k, slot.mainStats)}
+                      onChange={(n) => set("substatRolls", { ...slot.substatRolls, [k]: n })}
                     />
                   ))}
                 </div>
@@ -188,25 +210,58 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
   );
 }
 
-function SubstatInput({ stat, value, onChange }: { stat: StatKey; value: number; onChange: (v: number) => void }) {
-  const isPct = PERCENT_STATS.has(stat);
-  // Percent stats are stored as fractions (0.3) but typed as percents (30).
-  const shown = isPct ? +(value * 100).toFixed(2) : value;
+/**
+ * One substat: how many times it rolled across the six relics, with − / + buttons.
+ * The value under it is rolls × the Avg roll from SUBSTAT_ROLL in gear.ts.
+ * `max` is the most rolls it can have (6 per relic it can appear on).
+ */
+function SubstatRolls({ stat, rolls, max, onChange }: { stat: SubstatKey; rolls: number; max: number; onChange: (n: number) => void }) {
+  const clamp = (n: number) => Math.max(0, Math.min(max, Math.round(n) || 0));
   return (
-    <label>
-      {STAT_LABEL[stat]}
-      {isPct ? " %" : ""}
-      <input
-        type="number"
-        step={isPct ? 0.1 : 1}
-        min={0}
-        value={shown}
-        onChange={(e) => {
-          const n = Number(e.target.value) || 0;
-          onChange(isPct ? n / 100 : n);
-        }}
-      />
-    </label>
+    <div className="roll">
+      <span className="roll-label">{STAT_LABEL[stat]}</span>
+      <div className="roll-ctl">
+        <button className="small secondary" aria-label={`One less ${STAT_LABEL[stat]} roll`} disabled={rolls <= 0}
+          onClick={() => onChange(clamp(rolls - 1))}>−</button>
+        <input
+          type="number"
+          aria-label={`${STAT_LABEL[stat]} rolls`}
+          step={1}
+          min={0}
+          max={max}
+          value={rolls}
+          onChange={(e) => onChange(clamp(Number(e.target.value)))}
+        />
+        <button className="small secondary" aria-label={`One more ${STAT_LABEL[stat]} roll`} disabled={rolls >= max}
+          onClick={() => onChange(clamp(rolls + 1))}>+</button>
+      </div>
+      <span className="roll-value">{rolls ? `+${formatStat(stat, substatValue(stat, rolls))}` : "\u00a0"}</span>
+    </div>
+  );
+}
+
+/**
+ * Change one main stat. A relic can't have its main stat as a substat, so a
+ * substat that now fits on fewer relics is cut down to its new maximum.
+ */
+function withMainStat(slot: SlotConfig, piece: MainSlot, stat: StatKey): SlotConfig {
+  const mainStats = { ...slot.mainStats, [piece]: stat };
+  const substatRolls = { ...slot.substatRolls };
+  for (const k of SUBSTAT_KEYS) {
+    const n = substatRolls[k];
+    if (n !== undefined) substatRolls[k] = Math.min(n, maxRollsFor(k, mainStats));
+  }
+  return { ...slot, mainStats, substatRolls };
+}
+
+/** "16 / 54 rolls used": a +15 5★ relic has at most 9 rolls (4 starting + 5 upgrades). */
+function RollCounter({ used }: { used: number }) {
+  const over = used > MAX_TOTAL_ROLLS;
+  return (
+    <p className={over ? "roll-count over" : "roll-count"}>
+      {used} / {MAX_TOTAL_ROLLS} rolls used
+      {over && ". That is more than six +15 5★ relics can hold."}
+    </p>
   );
 }
 
