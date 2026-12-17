@@ -511,7 +511,10 @@ export class Battle implements BattleApi {
     const info: ActionInfo = { unit, kind, slot, label: `${kit.name} ${ability.name}`, targets };
 
     const prev = this.current;
-    this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target);
+    this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target, {
+      tags: ability.tags,
+      extraTurn: kind === 'extraTurn',
+    });
     this.logAction(unit, kind, slot, info.label);
 
     if (kind === 'turn' || kind === 'extraTurn') {
@@ -559,7 +562,7 @@ export class Battle implements BattleApi {
     const foes = this.enemies(unit);
     const kind: ActionKind = 'followUp';
     const info: ActionInfo = { unit, kind, label: action.label, targets: foes };
-    this.current = this.newRecord(unit, 'followup', action.label, [], this.meta(unit).kit, undefined, undefined);
+    this.current = this.newRecord(unit, 'followup', action.label, [], this.meta(unit).kit, undefined, undefined, { tags: action.tags });
     this.logAction(unit, kind, undefined, action.label);
     this.emit('beforeAction', info);
     action.run();
@@ -840,7 +843,7 @@ export class Battle implements BattleApi {
 
     if (!this.current) {
       // Damage from an event handler outside any action (e.g. a battle-start effect).
-      this.current = this.newRecord(source, 'other', req.label, [], undefined, undefined, undefined);
+      this.current = this.newRecord(source, 'other', req.label, [], undefined, undefined, undefined, { tags: req.tags });
       try {
         return this.dealDamage(req);
       } finally {
@@ -974,7 +977,7 @@ export class Battle implements BattleApi {
 
     // 1) Break DMG, logged as its own event.
     const prev = this.current;
-    this.current = this.newRecord(breaker, 'break', `${element} Weakness Break`, [target], undefined, undefined, undefined);
+    this.current = this.newRecord(breaker, 'break', `${element.charAt(0).toUpperCase()}${element.slice(1)} Weakness Break`, [target], undefined, undefined, undefined);
     const dmg = breakDamage({
       ...this.defenderZones(breaker, target, element, hit),
       element,
@@ -1231,6 +1234,7 @@ export class Battle implements BattleApi {
     kit: CharacterKit | undefined,
     slot: AbilitySlot | undefined,
     mainTarget: UnitState | undefined,
+    extras: { tags?: readonly DamageTag[]; extraTurn?: boolean } = {},
   ): ActionRecord {
     const event: SimEvent = {
         av: this.av,
@@ -1241,6 +1245,10 @@ export class Battle implements BattleApi {
         label,
         cycle: cycleAt(this.av),
     };
+    // Extra detail so the UI can say which kind of ability this was, e.g. "(Skill)".
+    if (slot) event.slot = slot;
+    if (extras.tags && extras.tags.length > 0) event.tags = [...extras.tags];
+    if (extras.extraTurn) event.extraTurn = true;
     // Pushed now (not when finished) so the log stays in the order actions started.
     this.events.push(event);
     return {

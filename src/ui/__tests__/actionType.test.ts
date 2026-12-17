@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { actionTypeName, timelineLabel } from "../actionType";
+import type { SimEvent } from "../contract";
+import { DEFAULT_SETTINGS, runFight } from "../adapter";
+import { emptySlot } from "../gear";
+import { CHARACTERS } from "../../kits";
+
+const ev = (over: Partial<SimEvent>): SimEvent => ({ av: 0, actorId: "x", action: "other", targetIds: [], damage: 0, ...over });
+
+describe("timeline action type labels", () => {
+  it("names abilities by slot", () => {
+    expect(timelineLabel(ev({ action: "skill", slot: "skill", label: "Seele Sheathed Blade" }))).toBe("Seele Sheathed Blade (Skill)");
+    expect(timelineLabel(ev({ action: "basic", slot: "enhancedBasic", label: "X Y" }))).toBe("X Y (Enhanced Basic ATK)");
+    expect(timelineLabel(ev({ action: "ult", slot: "ult", label: "Bronya The Belobog March" }))).toBe("Bronya The Belobog March (Ultimate)");
+  });
+
+  it("names queued follow-ups and technique openers by tag", () => {
+    expect(timelineLabel(ev({ action: "followup", tags: ["followUp"], label: "Feixiao Thunderhunt" }))).toBe("Feixiao Thunderhunt (Follow-up)");
+    expect(timelineLabel(ev({ action: "other", tags: ["technique"], label: "Feixiao Stormborn" }))).toBe("Feixiao Stormborn (Technique)");
+    expect(timelineLabel(ev({ action: "followup", tags: ["skill"], label: "Seele Auto-Skill" }))).toBe("Seele Auto-Skill");
+  });
+
+  it("merges with an existing bracket and skips repeats", () => {
+    expect(timelineLabel(ev({ action: "followup", tags: ["followUp"], label: "Feixiao Thunderhunt (from Skill)" }))).toBe("Feixiao Thunderhunt (Follow-up, from Skill)");
+    expect(timelineLabel(ev({ action: "other", tags: ["technique"], label: "Seele Technique" }))).toBe("Seele Technique");
+    expect(timelineLabel(ev({ action: "break", label: "Quantum Weakness Break" }))).toBe("Quantum Weakness Break");
+    expect(timelineLabel(ev({ action: "dot", label: "Wind Shear" }))).toBe("Wind Shear (DoT)");
+  });
+
+  it("marks extra turns", () => {
+    expect(actionTypeName(ev({ action: "skill", slot: "skill", extraTurn: true }))).toBe("Skill, Extra Turn");
+    expect(actionTypeName(ev({ action: "followup", tags: ["skill"] }))).toBe("Skill");
+  });
+
+  it("every ally action from the real engine gets a type", () => {
+    const slots = Object.keys(CHARACTERS).map((id) => ({ ...emptySlot(), characterId: id }));
+    const { result } = runFight(slots, DEFAULT_SETTINGS);
+    const allyIds = new Set(result.units.filter((u) => u.kind === "ally").map((u) => u.id));
+    const labels = result.events.filter((e) => allyIds.has(e.actorId)).map(timelineLabel);
+    expect(labels).toContain("Seele Sheathed Blade (Skill)");
+    expect(labels).toContain("Feixiao Thunderhunt (Follow-up)");
+    expect(labels).toContain("Feixiao Thunderhunt (Follow-up, from Skill)");
+    expect(labels).toContain("Feixiao Stormborn (Technique)");
+    expect(labels).toContain("Seele Phantom Illusion (Technique)");
+    for (const e of result.events.filter((x) => allyIds.has(x.actorId))) expect(actionTypeName(e)).toBeDefined();
+  });
+});

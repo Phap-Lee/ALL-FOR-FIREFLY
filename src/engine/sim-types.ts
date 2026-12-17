@@ -3,6 +3,7 @@
  * do not rename or remove fields; adding optional fields is fine.
  */
 
+import type { AbilitySlot, DamageTag } from '../core/types';
 import type { EnemyInput, TeamMemberInput } from './battle';
 
 export interface SimInput {
@@ -30,6 +31,12 @@ export interface SimEvent {
   energyAfter?: number;
   toughnessAfter?: Record<string, number>;
   brokeIds?: string[];
+  /** Which ability slot was used ('basic', 'enhancedBasic', 'skill', 'ult', 'talent', ...). */
+  slot?: AbilitySlot;
+  /** Damage tags of the action ('followUp', 'technique', ...). Lets the UI name the action type. */
+  tags?: DamageTag[];
+  /** True when the action was taken in an extra turn (e.g. Seele's Resurgence). */
+  extraTurn?: boolean;
 }
 
 export interface SimUnitInfo {
