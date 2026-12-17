@@ -115,7 +115,8 @@ export const feixiao: CharacterKit = {
       target: 'singleEnemy',
       energy: 0,
       toughness: { main: 30 },
-      params: { hit: ult(0.6), bonus: ult(0.3), final: ult(1.6) },
+      // bonus grows on the Skill curve (nanoka: 30% at Lv10, 33% at Lv12), not the Ultimate one.
+      params: { hit: ult(0.6), bonus: skill(0.3), final: ult(1.6) },
       canUse: (ctx) => (ctx.self.resources[FA] ?? 0) >= 6,
       run(a) {
         // Engine already deducted the 6 points (ultResource.cost).

@@ -8,6 +8,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
+import { snapshotMaxHp } from '../helpers';
 import { autoTargetEnemy } from '../runtime';
 
 const MATRIX = 'fuxuan.matrix';
@@ -28,10 +29,8 @@ function gainRestore(ctx: KitContext, n: number): void {
  */
 function activateMatrix(ctx: KitContext, turns: number): void {
   const { api, self } = ctx;
-  // Her Max HP without her own Knowledge, so a refresh does not grow on itself.
-  const own = api.getBuff(self, KNOWLEDGE);
-  const ownFlat = own ? Number(own.data.hpFlat ?? 0) : 0;
-  const hpFlat = ctx.param('skill', 'hp') * (api.maxHp(self) - ownFlat);
+  // Her Max HP without flat HP from buffs (her own Knowledge, Lynx's Survival Response, ...); % buffs count.
+  const hpFlat = ctx.param('skill', 'hp') * snapshotMaxHp(api, self);
   api.addBuff(self, { id: MATRIX, name: 'Matrix of Prescience', kind: 'buff', duration: turns, dispellable: false }, { source: self });
   for (const u of api.allies(self)) {
     if (u.kind !== 'character') continue;
@@ -68,12 +67,12 @@ export const fuxuan: CharacterKit = {
       'Damage distribution happens before DEF, DMG reduction and shields; the share Fu Xuan takes gives her no Energy and no "attacked" effects (wiki gameplay notes). The ally who was hit still gains Energy and triggers "attacked".',
       'Matrix of Prescience counts Fu Xuan\'s turns (wiki). Cast in her own turn, that turn does not count (own-turn rule), so it covers her next 3 turns.',
       'A6 (resist Crowd Control) does nothing here: enemies do not inflict debuffs yet.',
+      'Confirmed by lee 2026-12-17: Knowledge\'s Max HP bonus is a snapshot of Fu Xuan\'s Max HP when the Matrix is activated, refreshed on each recast. Max HP % buffs from others count (buff her before the Skill to raise it); flat HP from other abilities (Knowledge, Survival Response) does not.',
+      'Confirmed by lee 2026-12-17: A2 gives +20 Energy on every Skill, because the Skill itself activates the Matrix.',
+      'Confirmed by lee 2026-12-17: HP Restore checks after every HP loss (hits, distributed DMG), but not on a hit that would have downed her (killing blow); she stays at 1 HP until healed.',
       'E2 "struck by a killing blow" = an enemy hit that would have taken the ally\'s last HP (HP stops at 1 in this simulator).',
     ],
     guesses: [
-      'Knowledge\'s Max HP bonus is a snapshot of Fu Xuan\'s Max HP when the Matrix is activated (her own Knowledge left out), refreshed on each recast.',
-      'A2: the +20 Energy is given on every Skill, because the Skill itself activates the Matrix.',
-      'Talent HP Restore checks after every HP loss (hits, distributed DMG). A hit that would have downed her ("killing blow") does not trigger it, as the game text says; she stays at 1 HP until healed.',
       'HP Restore is a heal, so her Outgoing Healing boosts it.',
       'E6 tally: HP lost by every team member (hits, distributed DMG, HP costs) from the first time the Matrix is active, capped at 120% of her Max HP, added as flat damage to each enemy hit by her Ultimate, reset after the Ultimate.',
       'E4: +5 Energy each time an enemy attack lands on another ally who has Knowledge.',

@@ -88,6 +88,8 @@ describe('HSR 1.3 catalogue', () => {
     expect(valueAt(lynx.abilities.skill.params.hpPct!, 12)).toBeCloseTo(0.08);
     expect(valueAt(lynx.abilities.ult.params.healPct!, 12)).toBeCloseTo(0.144);
     expect(valueAt(lynx.abilities.talent!.params.responseFlat!, 12)).toBeCloseTo(133.5);
+    // Found while checking every kit's multipliers against nanoka (lee 2026-12-17): Feixiao's Ult bonus is on the Skill curve.
+    expect(valueAt(CHARACTERS.feixiao!.abilities.ult.params.bonus!, 12)).toBeCloseTo(0.33);
   });
 });
 
@@ -132,15 +134,15 @@ describe('Dan Heng • Imbibitor Lunae', () => {
     expect(b.sp).toBe(3);
   });
 
-  it('the policy picks the strongest level it can pay for and falls back to Beneficent Lotus', () => {
+  it('the policy uses Fulgurant Leap when he can pay 3, otherwise the plain Basic ATK (lee 2026-12-17)', () => {
     const { b, units } = setup([{ kit: danhengil, build: build('danhengil') }], [{ def: sleepy() }]);
     const il = units[0]!;
-    b.gainSP(-2);
-    const choice = danhengil.policy!.chooseAction(kitCtx(b, il));
-    expect(choice.slot).toBe('enhancedBasic');
-    expect(il.data.dhilEnhance).toBe(1);
+    expect(danhengil.policy!.chooseAction(kitCtx(b, il)).slot).toBe('enhancedBasic');
+    expect(il.data.dhilEnhance).toBe(3);
     b.gainSP(-1);
     expect(danhengil.policy!.chooseAction(kitCtx(b, il)).slot).toBe('basic');
+    b.addBuff(il, { id: 'danhengil.squama', name: 'Squama Sacrosancta', kind: 'neutral', maxStacks: 3 }, { source: il });
+    expect(danhengil.policy!.chooseAction(kitCtx(b, il)).slot).toBe('enhancedBasic');
   });
 
   it('Righteous Heart from an Ultimate between turns stays until the end of his next turn', () => {
@@ -208,6 +210,20 @@ describe('Fu Xuan: Matrix of Prescience', () => {
     expect(b.getStat(x!, 'critRate')).toBeCloseTo(0.05 + 0.12);
     b.removeBuff(fx!, 'fuxuan.matrix');
     expect(b.getBuff(x!, 'fuxuan.knowledge')).toBeUndefined();
+  });
+
+  it('Knowledge snapshot: Max HP % buffs from others count, flat HP from other abilities does not (lee 2026-12-17)', () => {
+    const { b, units } = setup([{ kit: fuxuan, build: build('fuxuan') }, filler('x')], [{ def: sleepy() }]);
+    const [fx, x] = units;
+    const plain = b.maxHp(fx!);
+    b.addBuff(fx!, { id: 'test.hpPct', name: 'HP%', kind: 'buff', modifiers: [{ stat: 'hpPct', value: 0.5 }] }, { source: x! });
+    b.addBuff(fx!, { id: 'test.hpFlat', name: 'Flat HP', kind: 'buff', modifiers: [{ stat: 'hpFlat', value: 5000 }] }, { source: x! });
+    const xMax = b.maxHp(x!);
+    b.performAbility(fx!, 'skill', fx, 'turn');
+    // Her Max HP with the +50% but without the 5000 flat and without her own Knowledge.
+    const withPct = b.maxHp(fx!) - 5000 - b.getBuff(fx!, 'fuxuan.knowledge')!.data.hpFlat!;
+    expect(b.maxHp(x!) - xMax).toBeCloseTo(0.06 * withPct);
+    expect(withPct).toBeGreaterThan(plain);
   });
 
   it('Misfortune Avoidance: all allies take 18% less DMG', () => {

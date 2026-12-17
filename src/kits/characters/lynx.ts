@@ -9,6 +9,7 @@
  */
 import { basic, flat, table } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
+import { snapshotMaxHp } from '../helpers';
 import { autoTargetEnemy, hpPct } from '../runtime';
 
 const RESPONSE = 'lynx.survivalResponse';
@@ -38,7 +39,8 @@ function giveHot(ctx: KitContext, target: UnitState, turns?: number): void {
 
 function giveResponse(ctx: KitContext, target: UnitState): void {
   const { api, self } = ctx;
-  const max = api.maxHp(self);
+  // Snapshot like Fu Xuan's Knowledge (lee 2026-12-17): flat HP from other abilities is left out.
+  const max = snapshotMaxHp(api, self);
   const hpFlat = (ctx.param('skill', 'hpPct') + (ctx.eidolon >= 6 ? 0.06 : 0)) * max + ctx.param('skill', 'hpFlat');
   const tank = target.path === 'destruction' || target.path === 'preservation';
   api.addBuff(
@@ -81,10 +83,10 @@ export const lynx: CharacterKit = {
       'No rework and no EX Eidolon (same numbers in 4.7 live and 4.7.55 beta).',
       'Survival Response raises Aggro by 500% on Destruction and Preservation allies (wiki gameplay note, nanoka param #6 = 5).',
       'Continuous healing heals at the start of the holder\'s real turns (extra turns are not turns).',
+      'Confirmed by lee 2026-12-17: Survival Response\'s Max HP bonus (and the E4 ATK) is a snapshot of Lynx\'s Max HP when it is applied, taken like Fu Xuan\'s (flat HP from other abilities left out). It lasts 2 of the HOLDER\'s turns.',
       'A4 (resist Crowd Control) and E2 (resist 1 debuff) do nothing here: enemies do not inflict debuffs yet.',
     ],
     guesses: [
-      'Survival Response\'s Max HP bonus is a snapshot of Lynx\'s Max HP when it is applied. It lasts 2 of the HOLDER\'s turns.',
       'E4: the ATK bonus lasts 1 of the holder\'s turns and is a snapshot of 3% of Lynx\'s Max HP.',
       'A2: +2 Energy for every enemy attack that lands on an ally who has Survival Response (AoE = 1 per ally hit).',
       'Default policy: Skill (when there is a Skill Point) on an ally at 50% HP or lower, or to put Survival Response on a Destruction/Preservation ally (else the lowest HP % ally) when nobody has it. Otherwise Basic ATK. Ultimate whenever it is ready.',

@@ -182,14 +182,14 @@ export const danhengil: CharacterKit = {
       'Dracore Libre is not a Skill: nothing that reacts to "uses a Skill" sees it. His Basic ATK slot becomes Transcendence (1 SP), Divine Spear (2 SP) or Fulgurant Leap (3 SP).',
       'Squama Sacrosancta is spent before Skill Points, and spending it counts as spending Skill Points.',
       'Hit splits from the wiki: Beneficent Lotus 30/70, Transcendence 33/33/34, Divine Spear 5 x 20% (adjacent 50/50 on hits 4-5), Fulgurant Leap 6 x 14.2% + 14.8% (adjacent 4 x 25% on hits 4-7), Ultimate 30/30/40, EX Follow-Up 5 x 16% + 20%.',
+      'Confirmed by lee 2026-12-17: Toughness is split across the hits the same way as the damage, so a Break can happen in the middle of an attack.',
+      'Confirmed by lee 2026-12-17: a step where the main target and the adjacent enemies are hit at the same time counts as ONE hit for Righteous Heart (1 stack, E1: 2).',
+      'Confirmed by lee 2026-12-17: the Ultimate deals 300% ATK to the main target and 140% to adjacent ones (Lv10), each in 3 hits split 30/30/40.',
+      'Confirmed by lee 2026-12-17: default policy = Fulgurant Leap whenever he can pay 3 (Skill Points + Squama), otherwise the plain Beneficent Lotus (gives a Skill Point). Transcendence and Divine Spear are only used if you set self.data.dhilEnhance yourself. Ultimate whenever it is ready.',
+      'Confirmed by lee 2026-12-17: EX Eidolon: every Skill Point spent by any ally counts, Squama included, and the leftover carries over (7 spent = 1 attack + 2 toward the next). The DMG +240% lasts 3 of HIS turns and is refreshed by the next trigger. The Follow-Up gives 10 Energy and 10 Toughness to each enemy (wiki), split like its damage, and adds Righteous Heart stacks (it is an attack).',
       'Righteous Heart stacks gained in his Ultimate (cast between turns) stay until the end of his next turn, so they help his next Basic ATK.',
     ],
     guesses: [
-      'Toughness is split across the hits the same way as the damage, so a Break can happen in the middle of an attack.',
-      'A step where the main target and the adjacent enemies are hit at the same time counts as ONE hit for Righteous Heart (1 stack, E1: 2).',
-      'The Ultimate hits adjacent enemies with the same 30/30/40 split as the main target.',
-      'Default policy: the strongest Enhanced Basic he can pay for (Skill Points + Squama, up to Fulgurant Leap), otherwise Beneficent Lotus. Ultimate whenever it is ready.',
-      'EX Eidolon: every Skill Point spent by any ally counts, Squama included, and the leftover carries over (7 spent = 1 attack + 2 toward the next). The DMG +240% lasts 3 of HIS turns and is refreshed by the next trigger. The Follow-Up gives 10 Energy and 10 Toughness to each enemy (wiki), split like its damage, and adds Righteous Heart stacks (it is an attack).',
       'E6 stacks are spent by the next Fulgurant Leap even if no stack was used by a Transcendence or Divine Spear in between.',
       'Technique damage deals no Toughness and gives no Righteous Heart.',
     ],
@@ -367,9 +367,10 @@ export const danhengil: CharacterKit = {
 
   policy: {
     chooseAction(ctx) {
-      const level = Math.min(3, budget(ctx));
-      ctx.self.data.dhilEnhance = level;
-      if (level >= 1) return { slot: 'enhancedBasic' };
+      // lee 2026-12-17: Fulgurant Leap (3 Skill Points / Squama) whenever he can pay for it, otherwise
+      // the plain Basic ATK that gives a Skill Point. Transcendence and Divine Spear are never chosen.
+      ctx.self.data.dhilEnhance = 3;
+      if (budget(ctx) >= 3) return { slot: 'enhancedBasic' };
       return { slot: 'basic', target: autoTargetEnemy(ctx) };
     },
     wantsUlt: () => true,

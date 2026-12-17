@@ -155,3 +155,19 @@ export function isDefReduced(u: UnitState): boolean {
 export function hasDotFrom(u: UnitState, sourceId: string): boolean {
   return u.buffs.some((b) => isDebuff(b) && b.sourceId === sourceId && (!!b.def.dot || !!b.def.flags?.includes('dot')));
 }
+
+/**
+ * Max HP used for "X% of <unit>'s Max HP" snapshots (Fu Xuan's Knowledge, Lynx's Survival Response):
+ * the normal Max HP, minus flat Max HP that comes from buffs (other characters' abilities, such as
+ * Knowledge or Survival Response itself). Max HP % buffs from others still count, so buffing her
+ * Max HP % before the cast raises the snapshot. Rule from lee, 2026-12-17.
+ */
+export function snapshotMaxHp(api: BattleApi, u: UnitState): number {
+  let buffFlat = 0;
+  for (const b of u.buffs) {
+    for (const m of b.modifiers ?? b.def.modifiers ?? []) {
+      if (m.stat === 'hpFlat' && typeof m.value === 'number') buffFlat += m.value * b.stacks;
+    }
+  }
+  return api.maxHp(u) - buffFlat;
+}

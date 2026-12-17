@@ -268,9 +268,10 @@ export const brighterThanTheSun: LightConeDef = {
   rarity: 5,
   path: 'destruction',
   meta: lcMeta(23015, '1.3', [
-    'The Dragon\'s Call stack is added right after the Basic ATK ends (afterAction), so it helps the NEXT attacks, not the one that gave it, and the Energy of that Basic ATK is not boosted by it.',
     'Every Basic ATK counts, Enhanced ones included (Imbibitor Lunae\'s Transcendence, Divine Spear, Fulgurant Leap). His EX Follow-Up "counts as Basic ATK DMG" but is not a use of the Basic ATK, so it gives no stack.',
     'Each new stack refreshes the duration of all stacks (2 of the wearer\'s turns; given in the wearer\'s own turn, that turn does not count).',
+  ], [
+    'Confirmed by lee 2026-12-17: the Dragon\'s Call stack is added right after the Basic ATK ends (afterAction), so it helps the NEXT attacks, not the one that gave it, and the Energy of that Basic ATK is not boosted by it.',
   ]),
   baseStats: { hp: 1058.4, atk: 635.04, def: 396.9 },
   passive: {
