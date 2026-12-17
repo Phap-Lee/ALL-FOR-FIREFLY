@@ -109,6 +109,21 @@ describe('light cone mechanics', () => {
     expect(b.getBuff(me, 'lc.swordplay')?.stacks).toBe(1);
   });
 
+  it('Swordplay: a 3-hit attack gives 3 stacks', () => {
+    const base = simpleKit({ id: 'sushang', spd: 100 });
+    const kit: CharacterKit = {
+      ...base,
+      abilities: { ...base.abilities, skill: { ...base.abilities.skill, run: (a) => [1, 2, 3].forEach(() => a.hit(a.target, 0.5)) } },
+    };
+    const b = new Battle({ maxAv: 1000 });
+    const build = { ...simpleBuild('sushang'), lightCone: { id: swordplay.id, superimposition: 1 as const } };
+    const me = b.addCharacter({ kit, build, lightCone: swordplay });
+    const e = b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+    b.start([{ kit, build, lightCone: swordplay }]);
+    b.performAbility(me, 'skill', e, 'turn');
+    expect(b.getBuff(me, 'lc.swordplay')?.stacks).toBe(3);
+  });
+
   it('The Moles Welcome You: one stack per kind of ability, max 3', () => {
     const kit = simpleKit({ id: 'hook', path: 'destruction', spd: 100 });
     const b = new Battle({ maxAv: 1000 });
@@ -313,19 +328,70 @@ describe('engine hooks used by gear', () => {
     expect(tags.some((t) => t.includes('followUp'))).toBe(true);
   });
 
-  it('enemy attacks fire "attacked" on one ally', () => {
-    const kit = simpleKit({ id: 'x', spd: 1 });
-    const b = new Battle({ maxAv: 150 });
-    b.addCharacter({ kit, build: simpleBuild('x') });
-    b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 100 } }) });
-    let n = 0;
-    b.on('attacked', ({ target }) => {
-      expect(target.id).toBe('x');
-      n++;
+  /** One enemy attacking a 4-ally team every 100 AV; returns who got hit in each attack. */
+  function enemyHits(pattern: { single?: number; blast?: number; aoe?: number }, setup?: (b: Battle) => void, attacks = 200, seed = 3) {
+    const b = new Battle({ maxAv: 100 * attacks, seed });
+    for (const id of ['a', 'b', 'c', 'd']) {
+      const kit = simpleKit({ id, spd: 1, path: id === 'd' ? 'preservation' : 'hunt' });
+      b.addCharacter({ kit: { ...kit, policy: { chooseAction: () => ({ slot: 'basic' }), wantsUlt: () => false } }, build: simpleBuild(id) });
+    }
+    b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 100 }, attackPattern: pattern }) });
+    const hits: string[][] = [];
+    b.on('turnStart', ({ unit }) => {
+      if (unit.id === 'e') hits.push([]);
     });
+    b.on('attacked', ({ target }) => hits[hits.length - 1]!.push(target.id));
+    setup?.(b);
     b.start([]);
     b.run();
-    expect(n).toBe(1);
+    return hits.filter((h) => h.length > 0);
+  }
+
+  it('enemy single-target attacks aim by aggro (Preservation 150 vs Hunt 75)', () => {
+    const hits = enemyHits({ single: 1 }, undefined, 3000);
+    expect(hits.every((h) => h.length === 1)).toBe(true);
+    const share = hits.filter((h) => h[0] === 'd').length / hits.length;
+    // 150 / (75 * 3 + 150) = 40%
+    expect(share).toBeGreaterThan(0.36);
+    expect(share).toBeLessThan(0.44);
+  });
+
+  it('enemy Blast hits the main target and its neighbours, AoE hits everyone', () => {
+    for (const h of enemyHits({ blast: 1 })) {
+      const order = ['a', 'b', 'c', 'd'];
+      const idx = h.map((id) => order.indexOf(id)).sort();
+      expect(idx.length).toBeGreaterThanOrEqual(2);
+      expect(idx[idx.length - 1]! - idx[0]!).toBe(idx.length - 1); // next to each other
+    }
+    for (const h of enemyHits({ aoe: 1 }, undefined, 20)) expect([...h].sort()).toEqual(['a', 'b', 'c', 'd']);
+    const mixed = enemyHits({ single: 1, blast: 1, aoe: 1 }, undefined, 300);
+    const sizes = new Set(mixed.map((h) => (h.length === 4 ? 'aoe' : h.length === 1 ? 'single' : 'blast')));
+    expect(sizes).toEqual(new Set(['single', 'blast', 'aoe']));
+  });
+
+  it('a Taunt debuff makes the enemy attack only the ally who applied it', () => {
+    const hits = enemyHits(
+      { single: 1 },
+      (b) =>
+        b.on('battleStart', () => {
+          const e = b.units.find((u) => u.id === 'e')!;
+          b.addBuff(e, { id: 'taunt', name: 'Taunt', kind: 'debuff', flags: ['taunt'] }, { source: b.units.find((u) => u.id === 'b')! });
+        }),
+      50,
+    );
+    expect(hits.every((h) => h.length === 1 && h[0] === 'b')).toBe(true);
+  });
+
+  it('every ally hit gains the enemy hit Energy', () => {
+    const b = new Battle({ maxAv: 100 });
+    const kit = (id: string) => ({ ...simpleKit({ id, spd: 1 }), ultResource: { key: 'energy', label: 'Energy', cost: 120, max: 120, start: 0 } });
+    const x = b.addCharacter({ kit: kit('x'), build: simpleBuild('x') });
+    const y = b.addCharacter({ kit: kit('y'), build: simpleBuild('y') });
+    b.addEnemy({ def: dummyEnemy({ id: 'e', hitEnergy: 10, baseStats: { hp: 1e12, atk: 1, spd: 100 }, attackPattern: { aoe: 1 } }) });
+    b.start([]);
+    b.run();
+    expect(x.energy).toBeCloseTo(10);
+    expect(y.energy).toBeCloseTo(10);
   });
 
   it('heals add the healer\'s Outgoing Healing', () => {

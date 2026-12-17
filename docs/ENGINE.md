@@ -113,12 +113,17 @@ complete working example in `battle.test.ts` ("a kit can add Super Break").
 - Ultimates are "pressed" as soon as they are ready, unless the kit's `policy.wantsUlt` says
   no. Pressing puts the Ult in the action queue (5a); it never interrupts an action. When its
   turn in the queue comes, the cost is paid, then the Ult runs, then it refunds 5 Energy.
-- Enemies without a script just "attack": the team gains the enemy's `hitEnergy` (5, 10, 15, 20
-  or 25 depending on the attack; default 10, which is the training dummy's value), split by taunt share.
-- That attack also fires the `attacked` event for ONE ally, picked by taunt-weighted chance with
-  the seeded RNG (in 'expected' mode too, while the Energy stays split). Gear that reacts to
-  "when hit" (Meshing Cogs, Champion of Streetwise Boxing, Trend of the Universal Market, ...)
-  listens to it. The attack still deals no damage to allies.
+- Enemies without attack scripts attack the team (rules from lee, 2026-12-17):
+  1. The kind of attack is rolled from `EnemyDef.attackPattern` weights: single target, Blast
+     (main target + the allies next to it) or AoE (whole team). Default: single target only. The
+     training dummy and fodder mob use equal chances of all three.
+  2. The main target is the ally who put a Taunt debuff (any debuff with flag `'taunt'`) on the
+     enemy; otherwise a random ally, chance proportional to aggro (Path base x (1 + `tauntPct`):
+     Preservation 150, Destruction 125, Harmony/Nihility/Abundance 100, Hunt/Erudition 75).
+     The roll uses the seeded RNG in both crit modes.
+  3. Every ally hit gains the enemy's `hitEnergy` (default 10) and fires the `attacked` event,
+     which "when hit" gear listens to (Meshing Cogs, Champion of Streetwise Boxing, ...).
+  The hits still deal no damage to allies.
 - `heal()` multiplies the amount by the healer's Outgoing Healing (`healBoost`) and fires `healed`.
 - Follow-ups that hit an enemy fire `afterAttack` like any other attack (added 2026-12-17; before
   that, "after a Follow-up ATK" gear such as Wind-Soaring Valorous and Duran never triggered).

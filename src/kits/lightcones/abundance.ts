@@ -6,8 +6,9 @@
  * Time Waits for No One counts the full heal, overheal included.
  */
 import type { LightConeDef } from '../../core/types';
-import { attackedEnemies, duringOwnAction, oncePerAnyTurn, pickRandom } from '../helpers';
+import { attackedEnemies, duringOwnAction, pickRandom } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, lcMeta } from './common';
+import { oncePerTurn } from '../runtime';
 
 // ───────────── 3 stars ─────────────
 
@@ -33,7 +34,7 @@ export const fineFruit: LightConeDef = {
   name: 'Fine Fruit',
   rarity: 3,
   path: 'abundance',
-  meta: lcMeta(20008, '1.0', ['The Energy is boosted by each ally\'s Energy Regeneration Rate (the text does not say "fixed").']),
+  meta: lcMeta(20008, '1.0', [], ['The Energy is boosted by each ally\'s Energy Regeneration Rate (confirmed by lee 2026-12-17).']),
   baseStats: { hp: 952.56, atk: 317.52, def: 198.45 },
   passive: {
     name: 'Savor',
@@ -92,7 +93,7 @@ export const sharedFeeling: LightConeDef = {
   name: 'Shared Feeling',
   rarity: 4,
   path: 'abundance',
-  meta: lcMeta(21007, '1.0', ['The Energy is boosted by each ally\'s Energy Regeneration Rate (the text does not say "fixed").']),
+  meta: lcMeta(21007, '1.0', [], ['The Energy is boosted by each ally\'s Energy Regeneration Rate (confirmed by lee 2026-12-17).']),
   baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
   passive: {
     name: 'Cure and Repair',
@@ -181,11 +182,15 @@ export const timeWaitsForNoOne: LightConeDef = {
   name: 'Time Waits for No One',
   rarity: 5,
   path: 'abundance',
-  meta: lcMeta(23013, '1.0', [
-    'The record adds up every heal (overheal included) and is emptied each time it deals its Additional DMG.',
-    '"1 time per turn" means once per any unit\'s turn (see helpers.oncePerAnyTurn).',
-    '"Not affected by other buffs": no DMG Boost, CRIT, DEF ignore or RES PEN; enemy DEF, RES, Vulnerability and Broken still apply.',
-  ]),
+  meta: lcMeta(
+    23013,
+    '1.0',
+    [
+      'The record adds up every heal (overheal included) and is emptied each time it deals its Additional DMG.',
+      '"Not affected by other buffs": no DMG Boost, CRIT, DEF ignore or RES PEN; enemy DEF, RES, Vulnerability and Broken still apply.',
+    ],
+    ['"1 time per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17).'],
+  ),
   baseStats: { hp: 1270.08, atk: 476.28, def: 463.05 },
   passive: {
     name: 'Morn, Noon, Dusk, and Night',
@@ -201,7 +206,7 @@ export const timeWaitsForNoOne: LightConeDef = {
     setup(ctx) {
       const { api, self } = ctx;
       self.data.twfnoRecord = 0;
-      const once = oncePerAnyTurn(ctx, 'twfno');
+      const once = oncePerTurn(ctx, 'twfno');
       ctx.on('healed', ({ source, target, amount }) => {
         if (source.id === self.id && target.side === self.side) self.data.twfnoRecord = (self.data.twfnoRecord as number) + amount;
       });

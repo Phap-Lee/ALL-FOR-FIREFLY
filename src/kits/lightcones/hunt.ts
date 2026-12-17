@@ -100,10 +100,12 @@ export const swordplay: LightConeDef = {
   name: 'Swordplay',
   rarity: 4,
   path: 'hunt',
-  meta: lcMeta(21010, '1.0', [
-    'One stack per attack (not per hit), gained after the attack, so it boosts the next attack on that target.',
-    'The "target" of an attack is its main target; an AoE counts its first enemy. The DMG bonus applies to every hit.',
-  ]),
+  meta: lcMeta(
+    21010,
+    '1.0',
+    ['A stack is gained after each hit, so it boosts the following hits. On a Blast/AoE every hit on a new target resets the count first.'],
+    ['One stack per HIT, so a 3-hit Skill gives 3 stacks (confirmed by lee 2026-12-17).'],
+  ),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
     name: 'Answers of Their Own',
@@ -114,13 +116,12 @@ export const swordplay: LightConeDef = {
     setup(ctx) {
       const { api, self } = ctx;
       const id = 'lc.swordplay';
-      ctx.on('afterAttack', ({ unit, targets }) => {
-        if (unit.id !== self.id) return;
-        const main = targets.find((t) => t.side !== self.side);
-        if (!main) return;
-        if (self.data.swordplayTarget !== main.id) {
+      ctx.on('afterHit', ({ result }) => {
+        const t = result.request.target;
+        if (result.request.source.id !== self.id || t.side === self.side || result.request.tags.includes('dot')) return;
+        if (self.data.swordplayTarget !== t.id) {
           api.removeBuff(self, id);
-          self.data.swordplayTarget = main.id;
+          self.data.swordplayTarget = t.id;
         }
         buffSelf(ctx, { id, name: 'Answers of Their Own', kind: 'buff', maxStacks: 5, modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] });
       });
@@ -202,10 +203,12 @@ export const returnToDarkness: LightConeDef = {
   name: 'Return to Darkness',
   rarity: 4,
   path: 'hunt',
-  meta: lcMeta(21031, '1.0', [
-    "In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (see helpers.didCrit).",
-    'The first CRIT hit of an attack rolls the dispel chance; later hits of that attack do not.',
-  ]),
+  meta: lcMeta(
+    21031,
+    '1.0',
+    ['The first CRIT hit of an attack rolls the dispel chance; later hits of that attack do not.'],
+    ["In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (helpers.didCrit, confirmed by lee 2026-12-17)."],
+  ),
   baseStats: { hp: 846.72, atk: 529.2, def: 330.75 },
   passive: {
     name: 'Raging Waves',
@@ -260,11 +263,15 @@ export const sleepLikeTheDead: LightConeDef = {
   name: 'Sleep Like the Dead',
   rarity: 5,
   path: 'hunt',
-  meta: lcMeta(23012, '1.0', [
-    'Triggers when NONE of the hits of a Basic ATK or Skill crit.',
-    "In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (see helpers.didCrit).",
-    'The 3-turn cooldown counts the wearer\'s real turns (it can trigger again on the 3rd turn after).',
-  ]),
+  meta: lcMeta(
+    23012,
+    '1.0',
+    [
+      'Triggers when NONE of the hits of a Basic ATK or Skill crit.',
+      'The 3-turn cooldown counts the wearer\'s real turns (it can trigger again on the 3rd turn after).',
+    ],
+    ["In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (helpers.didCrit, confirmed by lee 2026-12-17)."],
+  ),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {
     name: 'Sweet Dreams',

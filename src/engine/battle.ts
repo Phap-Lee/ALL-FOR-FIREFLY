@@ -834,31 +834,56 @@ export class Battle implements BattleApi {
   }
 
   /**
-   * Allies gain energy when hit. In 'expected' mode the energy is split by taunt share (the
-   * average over many fights); in 'rolled' mode one ally is picked by taunt-weighted chance.
+   * The attack of an enemy without scripted abilities (rules from lee, 2026-12-17):
+   *  1) Pick the kind of attack at random using EnemyDef.attackPattern weights
+   *     (single target, Blast or AoE; default single target only).
+   *  2) Pick the main target: an ally who put a Taunt debuff (flag 'taunt') on this enemy if
+   *     there is one, otherwise a random ally weighted by aggro (Path base x (1 + tauntPct)).
+   *     This roll happens in 'expected' mode too.
+   *  3) Everyone hit gains the enemy's hitEnergy and fires `attacked`.
+   * Enemy hits still deal no damage to allies.
    */
   private enemyDefaultAttack(enemy: UnitState): void {
     const team = this.enemies(enemy);
     if (team.length === 0) return;
-    const energy = this.meta(enemy).enemy?.hitEnergy ?? ENEMY_HIT_ENERGY;
-    const taunts = team.map((u) => this.meta(u).taunt * (1 + this.getStat(u, 'tauntPct')));
-    const total = taunts.reduce((a, b) => a + b, 0);
-    // Who the attack lands on, picked by taunt-weighted chance. In 'rolled' mode that ally gets
-    // all the Energy; in 'expected' mode the Energy stays split by taunt share (the average), but
-    // "when hit" triggers (Meshing Cogs, Champion of Streetwise Boxing, ...) still need ONE
-    // target, so the same roll picks it.
-    // GUESS (kit thread, 2026-12-17): asking lee whether expected mode should do this.
+    const def = this.meta(enemy).enemy;
+    const energy = def?.hitEnergy ?? ENEMY_HIT_ENERGY;
+    const kind = this.rollAttackKind(def?.attackPattern);
+    const main = this.tauntedBy(enemy) ?? this.aggroPick(team);
+    const hit = kind === 'aoe' ? team : kind === 'blast' ? [main, ...this.adjacent(main)] : [main];
+    this.current!.event.label = `${enemy.name} attack (${kind === 'aoe' ? 'AoE' : kind === 'blast' ? 'Blast' : 'single target'})`;
+    this.current!.event.targetIds = hit.map((u) => u.id);
+    for (const u of hit) this.gainEnergy(u, energy);
+    for (const u of hit) this.emit('attacked', { attacker: enemy, target: u });
+  }
+
+  private rollAttackKind(p: EnemyDef['attackPattern']): 'single' | 'blast' | 'aoe' {
+    const kinds = (['single', 'blast', 'aoe'] as const).filter((k) => (p?.[k] ?? 0) > 0);
+    if (!p || kinds.length === 0) return 'single';
+    if (kinds.length === 1) return kinds[0]!;
+    const total = kinds.reduce((a, k) => a + p[k]!, 0);
     let roll = this.random() * total;
-    const idx = taunts.findIndex((t) => (roll -= t) < 0);
-    const hit = team[idx === -1 ? team.length - 1 : idx]!;
-    if (this.critMode === 'expected') {
-      team.forEach((u, i) => this.gainEnergy(u, (energy * taunts[i]!) / total));
-      this.current!.event.targetIds = team.map((u) => u.id);
-    } else {
-      this.gainEnergy(hit, energy);
-      this.current!.event.targetIds = [hit.id];
+    return kinds.find((k) => (roll -= p[k]!) < 0) ?? kinds[kinds.length - 1]!;
+  }
+
+  /** Living ally that applied a Taunt debuff to this enemy (the most recent one wins). */
+  private tauntedBy(enemy: UnitState): UnitState | undefined {
+    for (let i = enemy.buffs.length - 1; i >= 0; i--) {
+      const b = enemy.buffs[i]!;
+      if (b.def.kind !== 'debuff' || !b.def.flags?.includes('taunt')) continue;
+      const src = this.unit(b.sourceId);
+      if (src && src.alive && src.side !== enemy.side) return src;
     }
-    this.emit('attacked', { attacker: enemy, target: hit });
+    return undefined;
+  }
+
+  /** Random ally, chance proportional to aggro: Path base aggro x (1 + tauntPct). */
+  private aggroPick(team: UnitState[]): UnitState {
+    const aggro = team.map((u) => this.meta(u).taunt * (1 + this.getStat(u, 'tauntPct')));
+    const total = aggro.reduce((a, b) => a + b, 0);
+    let roll = this.random() * total;
+    const idx = aggro.findIndex((t) => (roll -= t) < 0);
+    return team[idx === -1 ? team.length - 1 : idx]!;
   }
 
   private enemyContext(unit: UnitState): KitContext {

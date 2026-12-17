@@ -1,7 +1,7 @@
 /** Harmony light cones. Layout explained at the top of hunt.ts. */
 import type { LightConeContext, LightConeDef, StatModifier } from '../../core/types';
-import { oncePerAnyTurn } from '../helpers';
 import { SKILL_SLOTS, lcMeta, onAttacked } from './common';
+import { oncePerTurn } from '../runtime';
 
 /**
  * "When the wearer uses their Skill, the next ally taking action (except the wearer) deals X% more
@@ -56,17 +56,19 @@ export const meshingCogs: LightConeDef = {
   name: 'Meshing Cogs',
   rarity: 3,
   path: 'harmony',
-  meta: lcMeta(20012, '1.0', [
-    '"Once per turn" means once per any unit\'s turn (see helpers.oncePerAnyTurn).',
-    '"Gets hit" = an enemy attack lands on the wearer (the "attacked" event).',
-  ]),
+  meta: lcMeta(
+    20012,
+    '1.0',
+    ['"Gets hit" = an enemy attack lands on the wearer (the "attacked" event).'],
+    ['"Once per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17), so hits on enemy turns give Energy at most once between the wearer\'s turns.'],
+  ),
   baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
   passive: {
     name: 'Fleet Triumph',
     text: 'After the wearer uses attacks or gets hit, additionally regenerates 4 Energy. This effect cannot be repeatedly triggered in a single turn.',
     params: { energy: [4, 5, 6, 7, 8] },
     setup(ctx) {
-      const once = oncePerAnyTurn(ctx, 'meshingCogs');
+      const once = oncePerTurn(ctx, 'meshingCogs');
       const give = () => {
         if (once()) ctx.api.gainEnergy(ctx.self, ctx.lc('energy'));
       };
@@ -106,7 +108,7 @@ export const memoriesOfThePast: LightConeDef = {
   name: 'Memories of the Past',
   rarity: 4,
   path: 'harmony',
-  meta: lcMeta(21004, '1.0', ['"Once per turn" means once per any unit\'s turn (see helpers.oncePerAnyTurn).']),
+  meta: lcMeta(21004, '1.0', [], ['"Once per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17).']),
   baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
   passive: {
     name: 'Old Photo',
@@ -114,7 +116,7 @@ export const memoriesOfThePast: LightConeDef = {
     params: { be: [0.28, 0.35, 0.42, 0.49, 0.56], energy: [4, 5, 6, 7, 8] },
     stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
     setup(ctx) {
-      const once = oncePerAnyTurn(ctx, 'memoriesOfThePast');
+      const once = oncePerTurn(ctx, 'memoriesOfThePast');
       ctx.on('afterAttack', ({ unit }) => {
         if (unit.id === ctx.self.id && once()) ctx.api.gainEnergy(ctx.self, ctx.lc('energy'));
       });

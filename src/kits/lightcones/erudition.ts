@@ -1,7 +1,8 @@
 /** Erudition light cones. Layout explained at the top of hunt.ts. */
 import type { LightConeDef } from '../../core/types';
-import { hpPct, oncePerAnyTurn } from '../helpers';
+import { hpPct } from '../helpers';
 import { SKILL_SLOTS, buffSelf, lcMeta, onKill } from './common';
+import { oncePerTurn } from '../runtime';
 
 // ───────────── 3 stars ─────────────
 
@@ -25,14 +26,14 @@ export const passkey: LightConeDef = {
   name: 'Passkey',
   rarity: 3,
   path: 'erudition',
-  meta: lcMeta(20013, '1.0', ['"Once per turn" means once per any unit\'s turn (see helpers.oncePerAnyTurn).']),
+  meta: lcMeta(20013, '1.0', [], ['"Once per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17).']),
   baseStats: { hp: 740.88, atk: 370.44, def: 264.6 },
   passive: {
     name: 'Epiphany',
     text: 'After the wearer uses their Skill, additionally regenerates 8 Energy. This effect cannot be repeatedly triggered in a single turn.',
     params: { energy: [8, 9, 10, 11, 12] },
     setup(ctx) {
-      const once = oncePerAnyTurn(ctx, 'passkey');
+      const once = oncePerTurn(ctx, 'passkey');
       ctx.on('afterAction', ({ unit, slot }) => {
         if (unit.id !== ctx.self.id || !slot || !SKILL_SLOTS.includes(slot)) return;
         if (once()) ctx.api.gainEnergy(ctx.self, ctx.lc('energy'));
@@ -89,7 +90,7 @@ export const makeTheWorldClamor: LightConeDef = {
   name: 'Make the World Clamor',
   rarity: 4,
   path: 'erudition',
-  meta: lcMeta(21013, '1.0', ['The battle-start Energy is boosted by Energy Regeneration Rate (the text does not say "fixed").']),
+  meta: lcMeta(21013, '1.0', [], ['The battle-start Energy is boosted by Energy Regeneration Rate (confirmed by lee 2026-12-17).']),
   baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
   passive: {
     name: 'The Power of Sound',

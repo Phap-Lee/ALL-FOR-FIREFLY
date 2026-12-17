@@ -1,7 +1,8 @@
 /** Destruction light cones. Layout explained at the top of hunt.ts. */
 import type { LightConeDef } from '../../core/types';
-import { hasStatus, hpPct, oncePerAnyTurn } from '../helpers';
+import { hasStatus, hpPct } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onAttacked, onKill } from './common';
+import { oncePerTurn } from '../runtime';
 
 // ───────────── 3 stars ─────────────
 
@@ -165,10 +166,12 @@ export const somethingIrreplaceable: LightConeDef = {
   name: 'Something Irreplaceable',
   rarity: 5,
   path: 'destruction',
-  meta: lcMeta(23002, '1.0', [
-    '"1 time per turn" means once per any unit\'s turn (see helpers.oncePerAnyTurn).',
-    '"Is hit" = an enemy attack lands on the wearer (the "attacked" event).',
-  ]),
+  meta: lcMeta(
+    23002,
+    '1.0',
+    ['"Is hit" = an enemy attack lands on the wearer (the "attacked" event).'],
+    ['"1 time per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17).'],
+  ),
   baseStats: { hp: 1164.24, atk: 582.12, def: 396.9 },
   passive: {
     name: 'Kinship',
@@ -179,7 +182,7 @@ export const somethingIrreplaceable: LightConeDef = {
     stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
     setup(ctx) {
       const { api, self } = ctx;
-      const once = oncePerAnyTurn(ctx, 'somethingIrreplaceable');
+      const once = oncePerTurn(ctx, 'somethingIrreplaceable');
       const trigger = () => {
         if (!once()) return;
         api.heal(self, self, api.total(self, 'atk') * ctx.lc('heal'), 'Something Irreplaceable');

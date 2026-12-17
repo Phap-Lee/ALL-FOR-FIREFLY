@@ -155,7 +155,7 @@ Patterns the 1.0 batch uses (copy the closest one):
 | "When the wearer defeats an enemy" | `onKill(ctx, ...)` from `lightcones/common.ts` | Darting Arrow |
 | "When the wearer is attacked / hit" | `onAttacked(ctx, ...)` / the `attacked` event | Meshing Cogs, Champion 4pc |
 | "When using Skill, +X for this attack" | `duringOwnAction(ctx, slots, buff)` | In the Name of the World |
-| "Once per turn" | `oncePerAnyTurn` (anyone's turn) or `oncePerTurn` (own turn) | Passkey, Something Irreplaceable |
+| "Once per turn" | `oncePerTurn` from runtime.ts: resets on the wearer's own turn (lee, 2026-12-17) | Passkey, Something Irreplaceable |
 | Base-chance debuff | `tryDebuff(ctx, target, def, chance)` | Resolution Shines As Pearls of Sweat |
 | "After a CRIT hit" | `didCrit(api, hit)` | Return to Darkness, Sleep Like the Dead |
 | Next ally to act gets a buff | `nextAllyBuff` in `harmony.ts` (`tick: 'holderTurnStart'`) | Past and Future, BTBIO |
@@ -163,7 +163,8 @@ Patterns the 1.0 batch uses (copy the closest one):
 Status names: "Burned", "Shocked", "Slowed", ... are checked with `hasStatus(target, 'burn')`.
 A Break debuff counts, and so does any debuff whose `flags` include the name (`'burn'`,
 `'bleed'`, `'shock'`, `'windShear'`, `'freeze'`, `'entanglement'`, `'imprisonment'`, `'slow'`).
-Any debuff that lowers SPD also counts as Slow. Flag a character's own DoTs this way when
+Any debuff that lowers SPD also counts as Slow. A debuff flagged `'taunt'` on an enemy makes
+it attack only the ally who applied it (the buff's source). Flag a character's own DoTs this way when
 characters are added, so these light cones and relics see them. Shields are buffs flagged
 `'shield'` with the amount in `data.shield` (nothing absorbs damage yet).
 

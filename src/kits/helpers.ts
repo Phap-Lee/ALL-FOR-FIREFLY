@@ -17,7 +17,9 @@ export type StatusName =
   | 'freeze'
   | 'entanglement'
   | 'imprisonment'
-  | 'slow';
+  | 'slow'
+  /** Enemies with a Taunt debuff only attack the ally who applied it. */
+  | 'taunt';
 
 /** Buff ids the engine gives the Weakness Break debuffs (see docs/kit-format.md section 8). */
 const BREAK_IDS: Partial<Record<StatusName, string>> = {
@@ -92,31 +94,17 @@ export function tryDebuff(
 /**
  * Did this hit crit? In 'rolled' mode the engine knows. In 'expected' mode crits are averaged,
  * so there is no yes/no; we roll once here with the attacker's CRIT Rate for that hit, so
- * "on CRIT" / "on no CRIT" effects still trigger about as often as in the game.
+ * "on CRIT" / "on no CRIT" effects still trigger about as often as in the game
+ * (confirmed by lee 2026-12-17).
+ *
+ * "Once per turn" effects use oncePerTurn() from runtime.ts: it resets on the WEARER's own
+ * turn only (confirmed by lee 2026-12-17).
  */
 export function didCrit(api: BattleApi, r: DamageResult): boolean {
   if (r.isCrit !== 'expected') return r.isCrit;
   const q = r.request;
   const rate = api.getStat(q.source, 'critRate', { attacker: q.source, target: q.target, tags: q.tags, element: q.element, slot: q.slot });
   return api.rng() < rate;
-}
-
-/**
- * "This effect cannot be repeatedly triggered in a single turn" where the turn is ANYONE's turn
- * (Meshing Cogs: getting hit on two enemy turns gives Energy twice). Resets when any unit starts
- * a real turn; extra turns do not reset it (lee's standing rule).
- * Compare oncePerTurn() in runtime.ts, which resets only on the wearer's own turn.
- */
-export function oncePerAnyTurn(ctx: KitContext, key: string): () => boolean {
-  const flag = `oncePerAnyTurn:${key}`;
-  ctx.on('turnStart', () => {
-    ctx.self.data[flag] = false;
-  });
-  return () => {
-    if (ctx.self.data[flag]) return false;
-    ctx.self.data[flag] = true;
-    return true;
-  };
 }
 
 /**

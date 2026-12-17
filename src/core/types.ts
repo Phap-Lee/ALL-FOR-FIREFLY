@@ -690,6 +690,12 @@ export interface EnemyDef {
    * the attack. Default 10 (the engine's ENEMY_HIT_ENERGY).
    */
   hitEnergy?: 5 | 10 | 15 | 20 | 25;
+  /**
+   * How an enemy without its own attack scripts attacks: relative chances of a single-target,
+   * Blast (main target + the allies next to it) or AoE (whole team) attack. Default: single only.
+   * Every ally hit gains `hitEnergy` and fires the `attacked` event.
+   */
+  attackPattern?: { single?: number; blast?: number; aoe?: number };
   abilities?: Record<string, AbilityDef>;
   setup?: (ctx: KitContext) => void;
   policy?: RotationPolicy;
