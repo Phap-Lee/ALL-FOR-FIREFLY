@@ -25,7 +25,8 @@ src/kits/__tests__/    a fake battle (mockBattle.ts) and tests for each kit
 Every character is a `CharacterKit` object with two halves.
 
 **Data** (read by the engine and the UI without running any code):
-identity (`id`, `path`, `element`, `rarity`), Lv80 `baseStats`, `ultResource`
+identity (`id`, `path`, `element`, `rarity`, and for 5★ the `signatureLightCone` id that the
+UI equips at S1 when there is no preset), Lv80 `baseStats`, `ultResource`
 (Energy 120, or a custom resource like Feixiao's Flying Aureus), each ability's
 text, tags, target type, Energy gain, Toughness and level-scaled `params`,
 minor trace stats, and eidolon text/level boosts. `meta` records the game

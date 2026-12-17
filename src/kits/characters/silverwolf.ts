@@ -55,6 +55,7 @@ export const silverWolf: CharacterKit = {
   id: 'silverwolf',
   name: 'Silver Wolf',
   rarity: 5,
+  signatureLightCone: 'incessant-rain',
   path: 'nihility',
   element: 'quantum',
   meta: {

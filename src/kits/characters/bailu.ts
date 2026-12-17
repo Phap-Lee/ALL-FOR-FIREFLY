@@ -50,6 +50,7 @@ export const bailu: CharacterKit = {
   id: 'bailu',
   name: 'Bailu',
   rarity: 5,
+  signatureLightCone: 'time-waits-for-no-one',
   path: 'abundance',
   element: 'lightning',
   meta: {

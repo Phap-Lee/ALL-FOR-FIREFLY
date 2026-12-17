@@ -52,6 +52,7 @@ export const feixiao: CharacterKit = {
   id: 'feixiao',
   name: 'Feixiao',
   rarity: 5,
+  signatureLightCone: 'i-venture-forth-to-hunt',
   path: 'hunt',
   element: 'wind',
   meta: {

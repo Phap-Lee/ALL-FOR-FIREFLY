@@ -722,6 +722,12 @@ export interface CharacterKit {
   id: string;
   name: string;
   rarity: 4 | 5;
+  /**
+   * Id of the character's signature light cone (5★ only), e.g. 'in-the-night'.
+   * The UI equips it at S1 when you pick the character with no saved preset.
+   * It may name a cone that is not in the sim yet: the UI then leaves the slot's cone alone.
+   */
+  signatureLightCone?: string;
   path: Path;
   element: Element;
   meta: KitMeta;

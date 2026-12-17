@@ -70,6 +70,7 @@ export const luocha: CharacterKit = {
   id: 'luocha',
   name: 'Luocha',
   rarity: 5,
+  signatureLightCone: 'echoes-of-the-coffin',
   path: 'abundance',
   element: 'imaginary',
   meta: {

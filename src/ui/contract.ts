@@ -87,6 +87,8 @@ export interface CatalogCharacter {
   path: Path;
   element: Element;
   rarity: 4 | 5;
+  /** Signature light cone id, set only when that light cone is in the catalog (5★ characters). */
+  signatureLightCone?: string;
   /** Level 80 base stats. */
   base: BaseStats & { taunt: number };
   /** True if the kit is from beta/leak data and may change. */

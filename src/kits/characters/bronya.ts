@@ -28,6 +28,7 @@ export const bronya: CharacterKit = {
   id: 'bronya',
   name: 'Bronya',
   rarity: 5,
+  signatureLightCone: 'but-the-battle-isnt-over',
   path: 'harmony',
   element: 'wind',
   meta: {

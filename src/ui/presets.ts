@@ -80,19 +80,31 @@ export function defaultPresetFor(store: PresetStore, characterId: string): Build
   return findPreset(store, store.defaults[characterId]);
 }
 
+/** What switchCharacter needs to know about the picked character (a CatalogCharacter fits). */
+export interface PickedCharacter {
+  rarity: number;
+  /** Signature light cone id, only when it exists in the sim. */
+  signatureLightCone?: string;
+}
+
 /**
  * What happens when you pick a character in a slot.
  * - It has a default preset: the slot gets that build.
  * - No preset yet: the slot keeps the gear it had (same as before presets existed),
- *   except the Eidolon, which starts at the rarity default when `rarity` is given
- *   (4★ = E6, 5★ = E0, see rarityDefaults.ts).
+ *   except:
+ *   - the Eidolon starts at the rarity default (4★ = E6, 5★ = E0, see rarityDefaults.ts);
+ *   - a character with a signature light cone gets it equipped, at the light cone's
+ *     rarity default (5★ = S1). If the signature is not in the sim, the cone stays.
  */
-export function switchCharacter(slot: SlotConfig, characterId: string | null, store: PresetStore, rarity?: number): SlotConfig {
+export function switchCharacter(slot: SlotConfig, characterId: string | null, store: PresetStore, picked?: PickedCharacter): SlotConfig {
   const base: SlotConfig = { ...slot, characterId, presetId: undefined };
   if (!characterId) return base;
   const preset = defaultPresetFor(store, characterId);
   if (preset) return applyPreset(base, preset);
-  return rarity === undefined ? base : { ...base, eidolon: defaultEidolon(rarity) };
+  if (!picked) return base;
+  const withEidolon: SlotConfig = { ...base, eidolon: defaultEidolon(picked.rarity) };
+  // Signature cones are all 5★, so this lands on S1 (defaultSuperimposition(5)).
+  return picked.signatureLightCone ? switchLightCone(withEidolon, picked.signatureLightCone, 5) : withEidolon;
 }
 
 /** Picking a light cone: it starts at the rarity default (3★/4★ = S5, 5★ = S1). */

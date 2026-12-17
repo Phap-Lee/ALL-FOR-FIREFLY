@@ -204,6 +204,24 @@ puts it at **S5**. 5★ picks start at E0 / S1, so a leftover E6 or S5 from a
 - `switchCharacter()` and `switchLightCone()` in `presets.ts` apply them.
   A character's **default preset wins**: if you saved one, its Eidolon loads instead.
 
+## Signature light cones
+
+Picking a 5★ character with no saved preset also equips their **signature light
+cone at S1** (Seele gets In the Night, Jing Yuan gets Before Dawn...). If the
+signature isn't in the sim yet, the slot keeps whatever cone it had.
+
+1. Each 5★ kit names its cone: `signatureLightCone: 'in-the-night'` in
+   `src/kits/characters/<name>.ts`, right under `rarity: 5`. The value is the
+   light cone's `id` from `src/kits/lightcones/<path>.ts`.
+2. `realCatalog()` in `realData.ts` copies it onto the catalog character, but only
+   when `LIGHT_CONES` has that id. That is the "not in the sim yet" check.
+3. `switchCharacter()` in `presets.ts` equips it through `switchLightCone()`, so the
+   S1 comes from `defaultSuperimposition(5)` in `rarityDefaults.ts`.
+- **New 5★ character**: add the `signatureLightCone` line to the kit, even if the
+  cone comes later. `src/kits/__tests__/signatures.test.ts` fails if a 5★ has none,
+  and checks the cone's Path and rarity once it exists.
+- **Don't want it for one character**: save a preset for them. A preset always wins.
+
 ## Common tweaks
 
 - **Add a filter row to the character picker** (say, "unreleased only"): add

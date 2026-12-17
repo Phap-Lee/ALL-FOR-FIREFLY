@@ -58,6 +58,7 @@ export const kafka: CharacterKit = {
   id: 'kafka',
   name: 'Kafka',
   rarity: 5,
+  signatureLightCone: 'patience-is-all-you-need',
   path: 'nihility',
   element: 'lightning',
   meta: {
