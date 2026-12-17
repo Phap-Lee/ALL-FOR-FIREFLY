@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   emptySlot,
+  MAIN_STAT_VALUES,
   maxRollsFor,
   MAX_TOTAL_ROLLS,
   relicBonuses,
@@ -65,5 +66,25 @@ describe("substat rolls", () => {
     expect("substats" in upgraded).toBe(false);
     // Already new: left alone.
     expect(upgradeSlot({ ...rest, substatRolls }).substatRolls).toEqual(substatRolls);
+  });
+});
+
+describe("relic main stats", () => {
+  it("match the +15 5★ Max column (fandom wiki Relic/Stats, same as lee's table)", () => {
+    expect(MAIN_STAT_VALUES).toMatchObject({
+      spd: 25.032,
+      hp: 705.6,
+      atk: 352.8,
+      hp_pct: 0.432,
+      atk_pct: 0.432,
+      def_pct: 0.54,
+      break_effect: 0.648,
+      effect_hit: 0.432,
+      energy_regen: 0.194394,
+      outgoing_heal: 0.345606,
+      dmg_bonus: 0.388803,
+      crit_rate: 0.324,
+      crit_dmg: 0.648,
+    });
   });
 });

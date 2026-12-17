@@ -6,8 +6,8 @@
  *   final SPD = character base SPD × (1 + SPD%) + flat SPD
  * HP and DEF work like ATK. Crit, Break Effect, ER, etc. are plain sums.
  *
- * Relic main stats below are the +15, 5★ values. They are from memory and
- * marked GUESS until checked against the kit thread's data.
+ * Relic main stats below are the +15, 5★ values (Max = Base + 15 × Per Lv.),
+ * checked against the fandom wiki "Relic/Stats" Main Stat Values table on 2026-12-17.
  */
 import type { CatalogCharacter, CatalogLightCone } from "./contract";
 
@@ -52,7 +52,7 @@ export const PERCENT_STATS = new Set<StatKey>([
   "break_effect", "effect_hit", "effect_res", "energy_regen", "outgoing_heal",
 ]);
 
-/** +15 5★ main stat values. GUESS: from memory, verify against game data. */
+/** +15 5★ main stat values, from the wiki table (lee sent the same table 2026-12-17). */
 export const MAIN_STAT_VALUES: Record<StatKey, number> = {
   hp: 705.6, // head, always
   atk: 352.8, // hands, always
@@ -63,11 +63,11 @@ export const MAIN_STAT_VALUES: Record<StatKey, number> = {
   crit_rate: 0.324,
   crit_dmg: 0.648,
   effect_hit: 0.432,
-  outgoing_heal: 0.3456,
+  outgoing_heal: 0.345606, // was 0.3456 before 2026-12-17
   spd: 25.032,
-  dmg_bonus: 0.3888,
+  dmg_bonus: 0.388803, // every Element; was 0.3888
   break_effect: 0.648,
-  energy_regen: 0.1944,
+  energy_regen: 0.194394, // was 0.1944
   effect_res: 0,
 };
 
