@@ -38,6 +38,9 @@ export function resolveLevels(kit: CharacterKit, build: CharacterBuild): Record<
       levels[slot] += add;
     }
   }
+  // An EX Eidolon may also raise ability levels (none does yet).
+  const ex = build.exEidolon ? kit.exEidolon?.levelBoosts : undefined;
+  for (const [slot, add] of Object.entries(ex ?? {}) as [AbilitySlot, number][]) levels[slot] += add;
   return levels;
 }
 
@@ -56,6 +59,7 @@ export function createKitContext(
     eidolon: build.eidolon,
     traces,
     techniqueUsed: build.technique ?? true,
+    exEidolon: !!(build.exEidolon && kit.exEidolon),
     on,
     level: (slot) => levels[slot],
     param(slot, key) {

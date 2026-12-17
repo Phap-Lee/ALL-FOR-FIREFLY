@@ -394,6 +394,12 @@ export interface BattleEvents {
   healed: { source: UnitState; target: UnitState; amount: number; label: string };
   /** A new enemy joined mid-fight, e.g. a respawned fodder mob taking the place of `replaces`. */
   unitSpawned: { unit: UnitState; replaces?: UnitState };
+  /**
+   * A summon's own turn on the timeline (Jing Yuan's Lightning-Lord) starts / ends. Summon turns
+   * do NOT fire turnStart / turnEnd, so effects that count "turns" of characters never see them.
+   */
+  summonTurnStart: { unit: UnitState; owner: UnitState };
+  summonTurnEnd: { unit: UnitState; owner: UnitState };
   weaknessBreak: { target: UnitState; breaker: UnitState };
   buffApplied: { buff: BuffInstance };
   buffRemoved: { buff: BuffInstance; reason: 'expired' | 'dispelled' | 'removed' };
@@ -432,6 +438,30 @@ export interface QueueFollowUpOptions {
    * Everything else already in the queue stays ahead. No waiting extra turn = back of the line.
    */
   beforeExtraTurnsOf?: UnitState;
+}
+
+/**
+ * A summon: a unit with its own place on the Action Value timeline that belongs to a character
+ * (Jing Yuan's Lightning-Lord). It is not an ally for targeting: enemies cannot hit it, allies'
+ * buffs and Action Advance never pick it, and it never shows as a team member in the results.
+ * Its action is logged under its OWNER, so its damage counts toward the owner's damage per AV.
+ */
+export interface SummonDef {
+  /** Unique per owner, e.g. "jingyuan.lightningLord". */
+  id: string;
+  name: string;
+  /** Base SPD. A buff on the summon (spdFlat / spdPct) changes it like any unit. */
+  spd: number;
+  /** Timeline label of its action, e.g. "Jing Yuan Lightning-Lord". */
+  label: string;
+  /** Damage tags of its action (['followUp', 'talent'] for Lightning-Lord). */
+  tags?: DamageTag[];
+  /** Ability slot of the owner its action is logged as (default 'talent'). */
+  slot?: AbilitySlot;
+  /** What it does on its turn. Hits are usually dealt with the owner as `source`. */
+  onTurn: (summon: UnitState) => void;
+  /** Optional check before acting (false = the turn passes with no action). */
+  canAct?: (summon: UnitState) => boolean;
 }
 
 export interface BattleApi {
@@ -501,6 +531,12 @@ export interface BattleApi {
    */
   queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean }): void;
 
+  /**
+   * Put a summon on the timeline with a full Action Gauge (see SummonDef). Returns its unit;
+   * keep `unit.id` in the owner's data to find it again with api.unit(id).
+   */
+  addSummon(owner: UnitState, def: SummonDef): UnitState;
+
   /** Deterministic RNG (0..1). Use for "50% chance" effects. */
   rng(): number;
   /** Free-form note in the battle log. */
@@ -541,6 +577,12 @@ export interface KitContext {
    * Kits wrap their technique effects in `if (ctx.techniqueUsed)`.
    */
   techniqueUsed: boolean;
+  /**
+   * The character's EX Eidolon (game name: Affinitive Eidolon) is switched on
+   * (CharacterBuild.exEidolon). It works at any Eidolon level, so it is separate from `eidolon`.
+   * Always false for a kit without one.
+   */
+  exEidolon: boolean;
   /** Subscribe to an engine event. Handlers are removed automatically when the battle ends. */
   on<E extends BattleEventName>(event: E, handler: EventHandler<E>): void;
   /** Look up an ability's number at the unit's current level (E3/E5 already applied). */
@@ -593,6 +635,16 @@ export interface EidolonDef {
   levelBoosts?: Partial<Record<AbilitySlot, number>>;
 }
 
+/**
+ * EX Eidolon (in-game name: "Affinitive Eidolon"): an extra Eidolon that changes part of a kit and
+ * can be switched on at ANY Eidolon level (Jing Yuan's "One Quiet Cup of Thunder", 4.7). The kit
+ * reads `ctx.exEidolon` in its scripts; the UI shows a checkbox for kits that have one.
+ */
+export interface ExEidolonDef extends EidolonDef {
+  /** Game version it came out in, e.g. "4.7". */
+  releasedIn?: string;
+}
+
 export interface UltResource {
   /** 'energy' is the normal case. A custom key is used for Feixiao-type kits. */
   key: 'energy' | string;
@@ -633,6 +685,8 @@ export interface CharacterKit {
     a6: TraceDef;
   };
   eidolons: Record<1 | 2 | 3 | 4 | 5 | 6, EidolonDef>;
+  /** EX Eidolon / Affinitive Eidolon, if the character has one (see ExEidolonDef). */
+  exEidolon?: ExEidolonDef;
   /** Wire talents, traces, eidolons and technique to events. Runs once at battle start. */
   setup?: (ctx: KitContext) => void;
   /** Default AI. Engine falls back to "skill if SP else basic, ult when ready". */
@@ -733,6 +787,8 @@ export interface CharacterBuild {
   traces?: { a2: boolean; a4: boolean; a6: boolean };
   /** Was the Technique used before the fight? Default true. The UI shows this as a checkbox. */
   technique?: boolean;
+  /** Switch on the character's EX Eidolon (Affinitive Eidolon). Default false. Ignored if the kit has none. */
+  exEidolon?: boolean;
   lightCone?: { id: string; superimposition: 1 | 2 | 3 | 4 | 5 };
   /** e.g. [{id:'genius-of-brilliant-stars', pieces:4}, {id:'rutilant-arena', pieces:2}] */
   relicSets: { id: string; pieces: 2 | 4 }[];
