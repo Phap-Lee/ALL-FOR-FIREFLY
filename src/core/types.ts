@@ -225,7 +225,18 @@ export interface UnitState {
   toughness: number;
   maxToughness: number;
   broken: boolean;
+  /**
+   * Weaknesses right now. Kits may add to it (Silver Wolf's Weakness implant, 1.1); use the helpers
+   * in src/kits/weakness.ts so the implant can be undone when it ends.
+   */
   weaknesses: Element[];
+  /**
+   * Enemies only: the weaknesses the enemy was made with. An implanted weakness lets that element
+   * reduce Toughness, but the enemy keeps its normal RES to it (0% applies only to these).
+   */
+  readonly nativeWeaknesses?: readonly Element[];
+  /** Enemies only: fodder ('normal'), 'elite' or 'boss'. For "prioritize Elite-level and above". */
+  readonly rank?: 'normal' | 'elite' | 'boss';
   alive: boolean;
 
   buffs: BuffInstance[];

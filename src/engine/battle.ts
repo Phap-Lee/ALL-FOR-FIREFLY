@@ -320,6 +320,8 @@ export class Battle implements BattleApi {
       maxToughness: d.toughness,
       broken: false,
       weaknesses: [...d.weaknesses],
+      nativeWeaknesses: [...d.weaknesses],
+      rank: d.rank,
       alive: true,
       buffs: [],
       data: {},
@@ -1071,11 +1073,16 @@ export class Battle implements BattleApi {
 
   private currentRequest: DamageRequest | undefined;
 
-  /** Enemy RES to an element before RES PEN: weakness 0%, listed RES, else 20%, plus RES buffs/debuffs. */
+  /**
+   * Enemy RES to an element before RES PEN: native weakness 0%, listed RES, else 20%, plus RES
+   * buffs/debuffs. An implanted weakness (Silver Wolf) does NOT drop the RES to 0%: it only lets
+   * the element reduce Toughness, which is why her Skill also lowers that RES by 20% (GUESS, 1.1 batch).
+   */
   private resistance(target: UnitState, element: Element, hit: HitInfo): number {
     const def = this.meta(target).enemy;
     const listed = def?.res?.[element];
-    const base = listed !== undefined ? listed : target.weaknesses.includes(element) ? 0 : target.side === 'enemy' ? ENEMY_BASE_RES : 0;
+    const native = target.nativeWeaknesses ?? target.weaknesses;
+    const base = listed !== undefined ? listed : native.includes(element) ? 0 : target.side === 'enemy' ? ENEMY_BASE_RES : 0;
     return (
       base +
       this.getStat(target, 'allRes', hit) +

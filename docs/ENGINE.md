@@ -61,7 +61,7 @@ DMG = Base x CRIT x DMG% x DEF x RES x Vulnerability x Mitigation x Broken
 | CRIT | expected: `1 + min(CR,100%) x CD` | `critRate`, `critDmg` stats (5% / 50% base) |
 | DMG% | `1 + dmgBoost + <element>DmgBoost` (tag bonuses via HitFilter) | attacker stats |
 | DEF | `1 - DEF / (DEF + 200 + 10 x attacker level)`, enemy DEF = `(200 + 10 x level) x (1 + DEF% - reduction - ignore)` | `defReduction` on enemy, `defIgnore` on attacker |
-| RES | `1 - clamp(RES - PEN, -100%, 90%)` | enemy RES (0 if weak, 20% default), `resReduction`, `resPen` |
+| RES | `1 - clamp(RES - PEN, -100%, 90%)` | enemy RES (0 if natively weak, 20% default; an implanted weakness keeps the default, see kit-format.md 3b), `resReduction`, `resPen` |
 | Vulnerability | `1 + vulnerability` | enemy `vulnerability` stat |
 | Mitigation | product of `(1 - dmgReduction)` | enemy `dmgReduction` |
 | Broken | 0.9 with Toughness up, 1.0 when Broken | `target.broken` |

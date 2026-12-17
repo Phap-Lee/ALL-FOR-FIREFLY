@@ -232,6 +232,42 @@ export const timeWaitsForNoOne: LightConeDef = {
   },
 };
 
+// ───────────── 1.1 ─────────────
+
+export const echoesOfTheCoffin: LightConeDef = {
+  id: 'echoes-of-the-coffin',
+  name: 'Echoes of the Coffin',
+  rarity: 5,
+  path: 'abundance',
+  meta: lcMeta(23008, '1.1', [
+    'Energy: once per attack, 3 for every different enemy the attack hit (at most 3 enemies), boosted by Energy Regeneration Rate. Follow-ups and summon attacks count (the wiki notes Lingsha\'s Fuyuan does).',
+    'SPD +12 lasts for each ally\'s next turn (counts down at the end of that ally\'s turn).',
+  ]),
+  baseStats: { hp: 1164.24, atk: 582.12, def: 396.9 },
+  passive: {
+    name: 'Thorns',
+    text:
+      "Increases the wearer's ATK by 24%. After the wearer uses an attack, for each different enemy target the wearer hits, regenerates 3 Energy, up to 3 times per attack. " +
+      'After the wearer uses their Ultimate, all allies gain 12 SPD for 1 turn.',
+    params: { atk: [0.24, 0.28, 0.32, 0.36, 0.4], spd: [12, 14, 16, 18, 20], energy: [3, 3.5, 4, 4.5, 5], max: [3, 3, 3, 3, 3] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAttack', ({ unit, hits }) => {
+        if (unit.id !== self.id) return;
+        const n = Math.min(ctx.lc('max'), attackedEnemies(self, hits).length);
+        if (n > 0) api.gainEnergy(self, ctx.lc('energy') * n);
+      });
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || slot !== 'ult') return;
+        for (const u of api.allies(self)) {
+          api.addBuff(u, { id: 'lc.echoesOfTheCoffin', name: 'Thorns (SPD)', kind: 'buff', duration: 1, modifiers: [{ stat: 'spdFlat', value: ctx.lc('spd') }] }, { source: self });
+        }
+      });
+    },
+  },
+};
+
 export const ABUNDANCE_LIGHT_CONES: LightConeDef[] = [
   cornucopia,
   fineFruit,
@@ -242,4 +278,5 @@ export const ABUNDANCE_LIGHT_CONES: LightConeDef[] = [
   quidProQuo,
   warmthShortensColdNights,
   timeWaitsForNoOne,
+  echoesOfTheCoffin,
 ];
