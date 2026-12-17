@@ -116,9 +116,9 @@ export const xueyi: CharacterKit = {
       'Wiki hit split: Basic ATK 40% + 60%. Toughness: Basic 10, Skill 20 main / 10 adjacent, Ultimate 40 (ignores Weakness), Follow-Up 5 per hit x3.',
       'Wiki: A2 does not count Break Effect converted from another character\'s stats (read with excludeConversion).',
       'The Technique hit (80% ATK to all enemies) is simulated without its Toughness, like the other Technique hits in the sim.',
+      'Confirmed by lee 2026-12-17: Karma from her own attacks = all the Toughness the attack really removed (Broken targets give 0), added up, then 1 Karma per full 10; the rest is dropped.',
     ],
     guesses: [
-      'Karma from her own attacks: all the Toughness the attack really removed (Broken targets give 0) is added up, then 1 Karma per full 10; the rest is dropped.',
       'Teammates: +1 Karma per attack that really removed Toughness (not per hit).',
       'Ultimate DMG bonus counts whole steps of 10 Toughness (25 Toughness left = 2 steps = +30%). Break Efficiency raises the Toughness removed.',
       'At max Karma, all Karma is used up when the Follow-Up is queued; Karma gained before it plays counts toward the next one. The A6 tally comes back right after the Follow-Up.',

@@ -428,11 +428,11 @@ export const baptismOfPureThought: LightConeDef = {
   meta: lcMeta(
     23020,
     '1.6',
+    ['The per-debuff CRIT DMG counts the debuffs on the target of each hit, read at the hit.'],
     [
-      'Disputation is given when the Ultimate starts, so it already boosts that Ultimate\'s DMG.',
-      'The per-debuff CRIT DMG counts the debuffs on the target of each hit, read at the hit.',
+      'Confirmed by lee 2026-12-17: Disputation is given when the Ultimate starts, so it already boosts that Ultimate\'s DMG.',
+      'Wiki: if the Ultimate is used in the wearer\'s turn, Disputation does not count down at the end of that turn (engine rule).',
     ],
-    ['Wiki: if the Ultimate is used in the wearer\'s turn, Disputation does not count down at the end of that turn (engine rule).'],
   ),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
   passive: {

@@ -78,10 +78,10 @@ export const drratio: CharacterKit = {
       'The Follow-Up chance is a FIXED chance (Effect Hit Rate does not change it): 40% + 20% per debuff, so 3 debuffs = 100%.',
       'Wiseman\'s Folly is not a buff or a debuff (wiki: "Others"), so it does not count as a debuff.',
       'Toughness: Basic 10, Skill 20, Ultimate 30, Follow-Up 10. Single hits.',
+      'Confirmed by lee 2026-12-17: Summation stays for the whole fight; each Skill ADDS one stack per debuff on the target (counted when he uses it, before the hit), up to 6.',
+      'Confirmed by lee 2026-12-17: the Follow-Up chance counts the debuffs after the Skill hit, so his own A4 Effect RES debuff counts.',
     ],
     guesses: [
-      'Summation stays for the whole fight: each Skill ADDS one stack per debuff on the target (counted when he uses it, before the hit), up to 6. E1\'s 4 starting stacks only make sense this way.',
-      'The Follow-Up chance counts the debuffs after the Skill hit, so his own A4 Effect RES debuff counts.',
       'Wiseman\'s Folly: any teammate attack that hits the Folly enemy (follow-ups and Blast/AoE included) triggers 1 Follow-Up on it; each attack counts once. These Follow-Ups also give E4 Energy.',
       'E2 Additional DMG counts the debuffs on the target right after the Follow-Up hit.',
       'Technique: 100% base chance SPD -15% for 2 turns on every enemy (rolled vs Effect RES).',
