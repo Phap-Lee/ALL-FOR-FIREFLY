@@ -5,6 +5,11 @@
 import { DEFAULT_LEVELS, valueAt } from '../core/scaling';
 import type {
   AbilityContext,
+  AddBuffOptions,
+  BuffDef,
+  BuffInstance,
+  DamageResult,
+  Element,
   AbilityDef,
   AbilitySlot,
   BattleApi,
@@ -141,4 +146,118 @@ export function oncePerTurn(ctx: KitContext, key: string): () => boolean {
     ctx.self.data[flag] = true;
     return true;
   };
+}
+
+// ───────────────────────── Debuffs, Additional DMG, small checks ─────────────────────────
+
+/**
+ * Real chance for a debuff to land, from its base chance:
+ *   base x (1 + attacker Effect Hit Rate) x (1 - target Effect RES) x (1 - target Debuff RES).
+ */
+export function debuffChance(ctx: KitContext, target: UnitState, baseChance: number): number {
+  const ehr = ctx.api.getStat(ctx.self, 'effectHitRate');
+  const res = ctx.api.getStat(target, 'effectRes');
+  const debuffRes = ctx.api.getStat(target, 'debuffRes');
+  return baseChance * (1 + ehr) * (1 - res) * (1 - debuffRes);
+}
+
+export interface ApplyDebuffOptions extends Partial<AddBuffOptions> {
+  /** "Fixed chance": Effect Hit Rate and Effect RES do not change it. */
+  fixed?: boolean;
+}
+
+/**
+ * Apply a debuff that has a chance to land. Every chance is ROLLED with the battle's seeded RNG
+ * (rule from lee, 2026-12-17), so one seed always gives the same fight.
+ *  - "Base chance" (default): real chance = base x (1 + EHR) x (1 - Effect RES) x (1 - Debuff RES).
+ *  - "Fixed chance" (`fixed: true`): the chance as written.
+ * 100% or more never rolls. If it lands it lands in full: an older copy is replaced (so a new DoT
+ * multiplier applies), and a stacking debuff (Wind Shear) gains 1 stack. Returns the buff, or
+ * undefined if it missed.
+ */
+export function applyDebuff(
+  ctx: KitContext,
+  target: UnitState,
+  def: BuffDef,
+  baseChance: number,
+  opts: ApplyDebuffOptions = {},
+): BuffInstance | undefined {
+  if (!target.alive) return undefined;
+  const { fixed, ...rest } = opts;
+  const chance = fixed ? baseChance : debuffChance(ctx, target, baseChance);
+  if (!rolls(ctx, chance)) return undefined;
+  if ((def.maxStacks ?? 1) <= 1) ctx.api.removeBuff(target, def.id);
+  return ctx.api.addBuff(target, def, { source: ctx.self, ...rest });
+}
+
+/** Roll a chance (0..1) with the battle's seeded RNG. 100% or more never uses the RNG. */
+export function rolls(ctx: KitContext, chance: number): boolean {
+  if (chance >= 1) return true;
+  if (chance <= 0) return false;
+  return ctx.api.rng() < chance;
+}
+
+/** True if the unit has at least one debuff (Pela's Bash and Data Collecting). */
+export function isDebuffed(u: UnitState): boolean {
+  return u.buffs.some((b) => b.def.kind === 'debuff');
+}
+
+/** Frozen by a Weakness Break or by a kit (a debuff flagged 'frozen', e.g. March 7th's Ultimate). */
+export function isFrozen(u: UnitState): boolean {
+  return u.buffs.some((b) => b.def.id === 'break.freeze' || (b.def.kind === 'debuff' && !!b.def.flags?.includes('frozen')));
+}
+
+/** Slowed: any debuff flagged 'slow' (Dan Heng's Skill) counts. */
+export function isSlowed(u: UnitState): boolean {
+  return u.buffs.some((b) => b.def.kind === 'debuff' && !!b.def.flags?.includes('slow'));
+}
+
+/** Burned: any debuff flagged 'burn' (Hook, Asta, Himeko...) counts. */
+export function isBurned(u: UnitState): boolean {
+  return u.buffs.some((b) => b.def.kind === 'debuff' && !!b.def.flags?.includes('burn'));
+}
+
+/** A random living enemy ("deals DMG to a random enemy"), picked with the battle's seeded RNG. */
+export function randomEnemy(ctx: KitContext): UnitState | undefined {
+  const foes = ctx.api.enemies(ctx.self);
+  if (foes.length === 0) return undefined;
+  return foes[Math.min(foes.length - 1, Math.floor(ctx.api.rng() * foes.length))];
+}
+
+/**
+ * Additional DMG: extra damage that is not an attack (Serval's Talent, Tingyun's Benediction,
+ * Sushang's Sword Stance...). It can CRIT and reduces no Toughness. `source` defaults to ctx.self;
+ * Benediction passes the ally holding it, because that ally's stats are used.
+ */
+export function additionalDamage(
+  ctx: KitContext,
+  target: UnitState,
+  multiplier: number,
+  label: string,
+  opts: { element?: Element; source?: UnitState; scaling?: 'atk' | 'hp' | 'def' } = {},
+): DamageResult {
+  const source = opts.source ?? ctx.self;
+  return ctx.api.dealDamage({
+    source,
+    target,
+    label,
+    tags: ['additional'],
+    element: opts.element ?? source.element ?? 'physical',
+    scaling: opts.scaling ?? 'atk',
+    multiplier,
+  });
+}
+
+/** HP as a fraction of Max HP (0..1). */
+export function hpPct(ctx: KitContext, u: UnitState): number {
+  const max = ctx.api.maxHp(u);
+  return max > 0 ? u.hp / max : 0;
+}
+
+/**
+ * "At X% HP or lower, enemies are less likely to attack this unit" (Dan Heng / Sushang A2):
+ * tauntPct -cut while the unit's HP % is at or under the threshold, read live on every target pick.
+ */
+export function lowHpAggroCut(ctx: KitContext, id: string, threshold: number, cut: number): void {
+  ctx.api.addAura(ctx.self, id, (u) => u.id === ctx.self.id, [{ stat: 'tauntPct', value: () => (hpPct(ctx, ctx.self) <= threshold ? -cut : 0) }]);
 }

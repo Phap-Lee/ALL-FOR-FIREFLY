@@ -259,7 +259,11 @@ export interface BuffDef {
   maxStacks?: number;
   /** Modifiers applied per stack. */
   modifiers?: StatModifier[];
-  /** Free-form labels other kits can look for: 'amplification', 'dot', 'cc', 'shield', ... */
+  /**
+   * Free-form labels other kits can look for: 'amplification', 'dot', 'cc', 'shield', 'slow',
+   * 'frozen', ... One flag is read by the engine: 'skipTurn' = the holder loses its next real turn
+   * while it has this buff (March 7th's Freeze). Turn-start effects still happen first.
+   */
   flags?: string[];
   /** DoT payload; the engine triggers it at the holder's turn start. */
   dot?: { element: Element; multiplier: number; scaling: ScalingStat };
@@ -460,6 +464,11 @@ export interface BattleApi {
   dealDamage(req: DamageRequest): DamageResult;
   /** Heal `amount` (before the source's Outgoing Healing, which the engine adds). Emits `healed`. */
   heal(source: UnitState, target: UnitState, amount: number, label: string): void;
+  /**
+   * Pay HP as a cost (Arlan's Skill). Not damage: nothing can block it and it cannot kill; HP stops
+   * at 1. Returns the HP actually lost.
+   */
+  consumeHp(unit: UnitState, amount: number, label: string): number;
 
   addBuff(target: UnitState, def: BuffDef, opts: AddBuffOptions): BuffInstance;
   removeBuff(target: UnitState, buffId: string): void;
@@ -563,6 +572,11 @@ export interface AbilityDef {
   params: Record<string, Scaling>;
   /** What happens when the ability is used. Omit for passive talents (use CharacterKit.setup). */
   run?: (ctx: AbilityContext) => void;
+  /**
+   * false = using this does not end the turn: the unit picks another action right away, in the
+   * same turn (Qingque's Skill). Default true.
+   */
+  endsTurn?: boolean;
   /** Extra usability check (e.g. Feixiao's ult needs 6 Flying Aureus). */
   canUse?: (ctx: KitContext) => boolean;
 }

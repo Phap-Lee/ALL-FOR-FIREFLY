@@ -72,6 +72,26 @@ resolves after the current action), `queueExtraTurn`, `getStat`, `total`,
 single-target attack, following the fight's "Single-target focus"), `rng`.
 When a kit has to pick a target itself, use `autoTargetEnemy(ctx)` from `runtime.ts`
 rather than hard-coding "lowest HP".
+`consumeHp(unit, amount, label)` pays HP as a cost (never below 1, not damage).
+
+Helpers in `runtime.ts` added with the 1.0 4-star batch:
+- `applyDebuff(ctx, target, def, baseChance, { fixed? })`: a debuff with a chance to land.
+  **Every chance is rolled** with the battle's seeded RNG (rule from lee, 2026-12-17), so one seed
+  always replays the same fight. A base chance becomes
+  base x (1 + Effect Hit Rate) x (1 - Effect RES) x (1 - Debuff RES); `fixed: true` uses the
+  chance as written. 100%+ never rolls. A landed debuff is applied in full and replaces an older
+  copy (a stacking one gains 1 stack).
+- `rolls(ctx, chance)`: the same roll for any other chance effect (Sushang's 33% Sword Stance,
+  Dan Heng's 50% A4, Qingque's 24% E4). Crits are the exception: the engine averages them
+  unless the fight uses rolled crits.
+- `isDebuffed`, `isFrozen`, `isSlowed`, `isBurned`: checks for "vs debuffed / Frozen / ..." bonuses.
+- `additionalDamage(ctx, target, mult, label, { element?, source? })`: Additional DMG (tag
+  `'additional'`, can CRIT, no Toughness). `source` lets Tingyun's Benediction use the ally's stats.
+- `randomEnemy`, `hpPct`.
+
+Two ability/buff switches the engine reads:
+- `AbilityDef.endsTurn: false`: using it does not end the turn (Qingque's Skill).
+- `BuffDef.flags: ['skipTurn']`: the holder loses its next real turn (March 7th's Freeze).
 
 ## 4. Stats and buffs
 
@@ -119,7 +139,10 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
 
 1. Copy the closest sample: `seele.ts` (DPS, extra turns), `bronya.ts` (buffer,
    ally-target skill, snapshot buff, aura), `feixiao.ts` (follow-ups, custom
-   ult resource).
+   ult resource). From the 1.0 batch: `tingyun.ts` (capped ATK buff, Additional DMG
+   with an ally's stats), `serval.ts`/`hook.ts`/`sampo.ts` (DoTs), `qingque.ts`
+   (turn that does not end, Enhanced Basic), `hook.ts` (Enhanced Skill), `herta.ts`
+   (HP-threshold follow-up), `march7th.ts` (Freeze), `arlan.ts` (HP cost).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);
@@ -202,6 +225,23 @@ characters are added, so these light cones and relics see them. Shields are buff
 - Super Break: in `afterHit`, if `target.broken && !result.causedBreak`, deal
   `{ tags: ['superBreak'], toughness: result.toughnessDealt, multiplier }`.
   A `'break'`-tagged request deals `multiplier` x one full Break DMG.
+
+## 8a. Shields, taunt, Counters and "when attacked"
+
+Enemies hit allies (HP never drops below 1), so defensive kit text now does something:
+
+- **Shield**: a buff flagged `'shield'` with the amount in `data.shield`. The engine drains the
+  biggest Shield first and removes it at 0 (March 7th's Skill).
+- **Taunt / aggro**: enemies pick a target with weight Path aggro x (1 + `tauntPct`). March 7th's
+  Skill puts a live `tauntPct` +5 (+500%) on the Shielded ally while their HP is 30% or more;
+  `lowHpAggroCut` in `runtime.ts` gives -50% at 50% HP or lower (Dan Heng, Sushang A2).
+- **"After being attacked"**: listen to the `attacked` event `{ attacker, target, damage, hpLost }`
+  (Natasha E1/E4, Arlan A6). It fires after the hit, so a Shield the hit broke is already gone:
+  March 7th reads "Shielded" when the enemy's turn starts instead.
+- **Counter**: a Follow-Up ATK. Queue it from `attacked` with `api.queueFollowUp`, tags
+  `['followUp', 'counter']`; it plays right after the enemy's attack ends.
+- **Heals**: `api.heal` adds the healer's Outgoing Healing itself. Only pass extra bonuses that
+  depend on the target (Natasha's Talent) by scaling the amount.
 
 ## 9. Rules of thumb
 
