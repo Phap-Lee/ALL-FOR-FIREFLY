@@ -142,6 +142,29 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
 - **Enhanced Basic / Enhanced Skill levels** follow the Basic ATK / Skill level, eidolon boosts
   included (E5 "Basic ATK +1" also raises Sky-Shatter Fist).
 
+## 3d. Damage sharing, HP loss, heal-over-time and Skill Point stocks (added with the 1.3 batch)
+
+- **Damage distribution** (Fu Xuan's Matrix of Prescience): put `distribute: 0.65` on a buff you
+  give to each teammate, with Fu Xuan as its `source`. 65% of every enemy hit on that teammate is
+  split off BEFORE DEF, DMG reduction and shields and is taken by the source with her own DEF and
+  shields. She gets no Energy and no `attacked` event for it.
+- **`hpReduced`** fires whenever an ally's HP actually goes down: `cause` is `'hit'`,
+  `'distributed'` or `'cost'` (paying HP), and `wouldKill` says the hit would have downed them if
+  HP did not stop at 1 (a "killing blow"). Use it for "when the wearer's HP is reduced" (She Already
+  Shut Her Eyes), "when HP drops to 50%" (Fu Xuan's HP Restore) and "tally of HP lost" (Fu Xuan E6).
+- **Heal-over-time** (Lynx's continuous healing): a buff with `tick: 'holderTurnStart'` and a
+  `turnStart` listener that heals the holder. `turnStart` fires before that countdown, so a
+  2-turn buff heals at the start of the next 2 real turns (extra turns never heal).
+- **One Enhanced Basic slot with several versions** (Imbibitor Lunae): the policy stores the wanted
+  level in `self.data`, `canUse` checks it can be paid, `run` pays the Skill Points itself
+  (`sp: 0`, then `api.gainSP(-n, self)`) and gives the Energy itself (`energy: 0`, then
+  `api.gainEnergy`). A stock that pays for Skill Points first (Squama Sacrosancta) is a neutral buff
+  with stacks.
+- **Multi-hit attacks with a hit split**: loop over the split, hit with `multiplier x part` and
+  `toughness x part`, and add per-hit stacks between hits. Splits come from each ability page on the
+  wiki (`hitsplit` in the infobox, or "DMG distribution across hits" in Gameplay Notes).
+- `helpers.hasDotFrom(enemy, unitId)`: the enemy has a DoT from that unit (kit DoT or Break DoT).
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:

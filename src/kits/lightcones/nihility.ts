@@ -1,6 +1,6 @@
 /** Nihility light cones. Layout explained at the top of hunt.ts. */
 import type { LightConeDef } from '../../core/types';
-import { attackedEnemies, countDebuffs, duringOwnAction, hasDebuff, hasStatus, isDefReduced, pickRandom, tryDebuff } from '../helpers';
+import { attackedEnemies, countDebuffs, duringOwnAction, hasDebuff, hasDotFrom, hasStatus, isDefReduced, pickRandom, tryDebuff } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta } from './common';
 
 // ───────────── 3 stars ─────────────
@@ -324,6 +324,44 @@ export const patienceIsAllYouNeed: LightConeDef = {
   },
 };
 
+// ───────────── Version 1.3 ─────────────
+
+export const solitaryHealing: LightConeDef = {
+  id: 'solitary-healing',
+  name: 'Solitary Healing',
+  rarity: 5,
+  path: 'nihility',
+  meta: lcMeta(24003, '1.3', [
+    'The DoT bonus counts on the wearer\'s turns (2 turns; the Ultimate is cast between turns, so it covers the next 2 turns of the wearer).',
+    '"An enemy suffering from DoT imposed by the wearer" = it still had one of the wearer\'s DoTs when it was defeated (kit DoTs and Break Bleed / Burn / Shock / Wind Shear), whoever landed the kill.',
+    'The Energy is ERR-boosted (lee\'s rule for light cones that "regenerate" Energy).',
+  ]),
+  baseStats: { hp: 1058.4, atk: 529.2, def: 396.9 },
+  passive: {
+    name: 'Chaos Elixir',
+    text:
+      "Increases the wearer's Break Effect by 20%. When the wearer uses their Ultimate, increases DoT dealt by the wearer by 24% for 2 turns. " +
+      'When an enemy suffering from DoT imposed by the wearer is defeated, the wearer regenerates 4 Energy.',
+    params: {
+      be: [0.2, 0.25, 0.3, 0.35, 0.4],
+      dot: [0.24, 0.3, 0.36, 0.42, 0.48],
+      turns: [2, 2, 2, 2, 2],
+      energy: [4, 4.5, 5, 5.5, 6],
+    },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        buffSelf(ctx, { id: 'lc.solitaryHealing', name: 'Chaos Elixir', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dot'), when: { tags: ['dot'] } }] });
+      });
+      ctx.on('unitDefeated', ({ unit }) => {
+        if (unit.side !== self.side && hasDotFrom(unit, self.id)) api.gainEnergy(self, ctx.lc('energy'));
+      });
+    },
+  },
+};
+
 export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   voidLightCone,
   loop,
@@ -337,4 +375,5 @@ export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   beforeTheTutorialMissionStarts,
   incessantRain,
   patienceIsAllYouNeed,
+  solitaryHealing,
 ];

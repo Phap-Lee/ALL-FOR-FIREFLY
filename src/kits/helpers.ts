@@ -146,3 +146,12 @@ export function isDefReduced(u: UnitState): boolean {
     return mods.some((m) => m.stat === 'defReduction' && (typeof m.value !== 'number' || m.value > 0));
   });
 }
+
+/**
+ * Does the unit have a DoT that `sourceId` put on it? Kit DoTs (BuffDef.dot or the 'dot' flag)
+ * and the Break DoTs (Bleed, Burn, Shock, Wind Shear) count. Added with the 1.3 batch
+ * (Solitary Healing: "an enemy suffering from DoT imposed by the wearer").
+ */
+export function hasDotFrom(u: UnitState, sourceId: string): boolean {
+  return u.buffs.some((b) => isDebuff(b) && b.sourceId === sourceId && (!!b.def.dot || !!b.def.flags?.includes('dot')));
+}

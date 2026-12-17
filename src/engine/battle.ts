@@ -883,9 +883,10 @@ export class Battle implements BattleApi {
       const m =
         kind === 'aoe' ? (mult.aoe ?? 1) : kind === 'blast' ? (u === main ? (mult.blast ?? 1.5) : (mult.blastAdjacent ?? 0.75)) : (mult.single ?? 2.5);
       const r = this.enemyHitAlly(enemy, u, m, def?.attackElement ?? 'physical');
-      taken[u.id] = r.hpLost;
+      taken[u.id] = (taken[u.id] ?? 0) + r.hpLost;
+      if (r.distributed) taken[r.distributed.to.id] = (taken[r.distributed.to.id] ?? 0) + r.distributed.hpLost;
       this.gainEnergy(u, energy);
-      this.emit('attacked', { attacker: enemy, target: u, ...r });
+      this.emit('attacked', { attacker: enemy, target: u, damage: r.damage, hpLost: r.hpLost });
     }
     this.current!.event.damageTaken = taken;
   }
@@ -897,17 +898,41 @@ export class Battle implements BattleApi {
    *   RES multiplier = 1 - (All-Type RES + element RES - RES reduction), between -100% and 90%
    * Shields (buffs flagged 'shield', amount in data.shield) absorb first, the biggest first.
    * HP never drops below 1 (rule from lee, 2026-12-17), so allies are never downed.
+   *
+   * Damage distribution (Fu Xuan's Matrix of Prescience, 1.3): if the target has a buff with
+   * `distribute`, that fraction of the hit is split off BEFORE DEF, RES, DMG reduction and shields
+   * and goes to the buff's source, who takes it with their own DEF, RES, reduction and shields.
+   * The source gets no Energy and no `attacked` event for it (wiki gameplay notes), only `hpReduced`.
    */
-  private enemyHitAlly(enemy: UnitState, target: UnitState, multiplier: number, element: Element): { damage: number; hpLost: number } {
+  private enemyHitAlly(
+    enemy: UnitState,
+    target: UnitState,
+    multiplier: number,
+    element: Element,
+  ): { damage: number; hpLost: number; distributed?: { to: UnitState; damage: number; hpLost: number } } {
+    const dmgBoost = this.getStat(enemy, 'dmgBoost', { attacker: enemy, target, tags: [], element }) + this.getStat(enemy, `${element}DmgBoost`, { attacker: enemy, target, tags: [], element });
+    const raw = Math.max(0, this.total(enemy, 'atk') * multiplier * (1 + dmgBoost));
+
+    const dist = target.buffs.find((b) => (b.def.distribute ?? 0) > 0 && b.sourceId !== target.id && this.unit(b.sourceId)?.alive);
+    const receiver = dist ? this.unit(dist.sourceId)! : undefined;
+    const share = dist ? Math.min(1, dist.def.distribute!) : 0;
+
+    const own = this.takeEnemyDamage(enemy, target, raw * (1 - share), element, 'hit');
+    if (!receiver || share <= 0) return own;
+    const moved = this.takeEnemyDamage(enemy, receiver, raw * share, element, 'distributed');
+    return { ...own, distributed: { to: receiver, ...moved } };
+  }
+
+  /** Mitigation, shields and HP loss for `raw` enemy damage on one ally (see enemyHitAlly). */
+  private takeEnemyDamage(enemy: UnitState, target: UnitState, raw: number, element: Element, cause: 'hit' | 'distributed'): { damage: number; hpLost: number } {
     const hit: HitInfo = { attacker: enemy, target, tags: [], element };
-    const dmgBoost = this.getStat(enemy, 'dmgBoost', hit) + this.getStat(enemy, `${element}DmgBoost`, hit);
     const baseDef = this.meta(target).base.def;
     const def = Math.max(0, this.total(target, 'def') - baseDef * this.getStat(target, 'defReduction', hit));
     const defMult = 1 - def / (def + 200 + 10 * this.meta(enemy).level);
     const res = Math.min(0.9, Math.max(-1, this.getStat(target, 'allRes', hit) + this.getStat(target, `${element}Res`, hit) - this.getStat(target, 'resReduction', hit)));
     const vuln = 1 + this.getStat(target, 'vulnerability', hit);
     const reduction = 1 - Math.min(1, this.getStat(target, 'dmgReduction', hit));
-    const damage = Math.max(0, this.total(enemy, 'atk') * multiplier * (1 + dmgBoost) * defMult * (1 - res) * vuln * reduction);
+    const damage = Math.max(0, raw * defMult * (1 - res) * vuln * reduction);
 
     let left = damage;
     const shields = target.buffs.filter((b) => b.def.flags?.includes('shield') && (b.data.shield ?? 0) > 0).sort((a, b) => b.data.shield! - a.data.shield!);
@@ -920,7 +945,9 @@ export class Battle implements BattleApi {
     }
     const hpLost = Math.min(left, Math.max(0, target.hp - 1));
     target.hp -= hpLost;
-    this.log.push({ type: 'note', av: this.av, unitId: target.id, text: `Hit by ${enemy.name}: ${Math.round(damage)} DMG, ${Math.round(hpLost)} HP lost (HP ${Math.round(target.hp)})` });
+    const what = cause === 'hit' ? `Hit by ${enemy.name}` : `Took distributed DMG from ${enemy.name}`;
+    this.log.push({ type: 'note', av: this.av, unitId: target.id, text: `${what}: ${Math.round(damage)} DMG, ${Math.round(hpLost)} HP lost (HP ${Math.round(target.hp)})` });
+    if (hpLost > 0) this.emit('hpReduced', { unit: target, amount: hpLost, cause, by: enemy, wouldKill: left >= target.hp + hpLost });
     return { damage, hpLost };
   }
 
@@ -1628,6 +1655,7 @@ export class Battle implements BattleApi {
     const lost = before - unit.hp;
     if (lost > 0) this.note(unit, `${label}: consumed ${Math.round(lost)} HP`);
     this.emit('hpConsumed', { unit, amount: lost, by, label });
+    if (lost > 0) this.emit('hpReduced', { unit, amount: lost, cause: 'cost', by, wouldKill: false });
     return lost;
   }
 

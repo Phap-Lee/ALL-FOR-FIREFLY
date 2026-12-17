@@ -290,6 +290,12 @@ export interface BuffDef {
    * ability that does not end the turn, like Blade's Hellscape: "3 turns" includes the turn of the Skill.
    */
   countsApplyTurn?: boolean;
+  /**
+   * Damage distribution (Fu Xuan's Matrix of Prescience, 1.3): this fraction of every enemy hit on
+   * the HOLDER is taken by the buff's SOURCE instead, split off before DEF, DMG reduction and
+   * shields. Ignored when the holder is the source.
+   */
+  distribute?: number;
 }
 
 export interface BuffInstance {
@@ -438,6 +444,13 @@ export interface BattleEvents {
    * `amount` is the HP actually lost and can be 0 when the unit is already at 1 HP.
    */
   hpConsumed: { unit: UnitState; amount: number; by: UnitState; label: string };
+  /**
+   * `unit` lost HP for any reason (1.3): an enemy hit ('hit'), damage distributed to it by Fu Xuan's
+   * Matrix of Prescience ('distributed'), or paying HP ('cost', also fires hpConsumed). Fires only
+   * when HP actually went down. `wouldKill`: the hit would have downed the unit if HP did not stop
+   * at 1 (a "killing blow"). For "when the wearer's HP is reduced" and "tally of HP lost".
+   */
+  hpReduced: { unit: UnitState; amount: number; cause: 'hit' | 'distributed' | 'cost'; by?: UnitState; wouldKill: boolean };
 }
 export type BattleEventName = keyof BattleEvents;
 export type EventHandler<E extends BattleEventName> = (ev: BattleEvents[E]) => void;

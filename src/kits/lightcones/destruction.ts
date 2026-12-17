@@ -260,6 +260,47 @@ export const theUnreachableSide: LightConeDef = {
   },
 };
 
+// ───────────── Version 1.3 ─────────────
+
+export const brighterThanTheSun: LightConeDef = {
+  id: 'brighter-than-the-sun',
+  name: 'Brighter Than the Sun',
+  rarity: 5,
+  path: 'destruction',
+  meta: lcMeta(23015, '1.3', [
+    'The Dragon\'s Call stack is added right after the Basic ATK ends (afterAction), so it helps the NEXT attacks, not the one that gave it, and the Energy of that Basic ATK is not boosted by it.',
+    'Every Basic ATK counts, Enhanced ones included (Imbibitor Lunae\'s Transcendence, Divine Spear, Fulgurant Leap). His EX Follow-Up "counts as Basic ATK DMG" but is not a use of the Basic ATK, so it gives no stack.',
+    'Each new stack refreshes the duration of all stacks (2 of the wearer\'s turns; given in the wearer\'s own turn, that turn does not count).',
+  ]),
+  baseStats: { hp: 1058.4, atk: 635.04, def: 396.9 },
+  passive: {
+    name: 'Defiant Till Death',
+    text:
+      "Increases the wearer's CRIT Rate by 18%. When the wearer uses their Basic ATK, they gain 1 stack of Dragon's Call for 2 turns. Each stack increases " +
+      "the wearer's ATK by 18% and Energy Regeneration Rate by 6%. Max 2 stacks.",
+    params: {
+      cr: [0.18, 0.21, 0.24, 0.27, 0.3],
+      turns: [2, 2, 2, 2, 2],
+      stacks: [2, 2, 2, 2, 2],
+      atk: [0.18, 0.21, 0.24, 0.27, 0.3],
+      err: [0.06, 0.07, 0.08, 0.09, 0.1],
+    },
+    stats: (lc) => [{ stat: 'critRate', value: lc('cr') }],
+    setup(ctx) {
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== ctx.self.id || !slot || !BASIC_SLOTS.includes(slot)) return;
+        buffSelf(ctx, {
+          id: 'lc.brighterThanTheSun', name: "Dragon's Call", kind: 'buff', duration: ctx.lc('turns'), maxStacks: ctx.lc('stacks'),
+          modifiers: [
+            { stat: 'atkPct', value: ctx.lc('atk') },
+            { stat: 'energyRegen', value: ctx.lc('err') },
+          ],
+        });
+      });
+    },
+  },
+};
+
 export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   collapsingSky,
   shatteredHome,
@@ -272,4 +313,5 @@ export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   somethingIrreplaceable,
   onTheFallOfAnAeon,
   theUnreachableSide,
+  brighterThanTheSun,
 ];
