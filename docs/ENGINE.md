@@ -134,8 +134,12 @@ A follow-up counts as an automatic attack in an extra turn.
 - A unit has at most one Ult waiting. A queued Ult is checked again when its turn comes
   (alive, still full, not locked, policy still wants it); if not, it is dropped and pressed again
   later, at the back of the line.
-- `allowUlt: false` (Seele's Resurgence) locks the Ult from the moment the extra turn is queued
-  until it ends, even if the Ult was pressed just before; it is pressed again right after.
+- Seele's Resurgence follows these same rules: an Ult pressed during Resurgence waits for it to
+  end; an Ult pressed before the kill plays first, and if it kills, its Resurgence queues behind
+  the first one (see `src/kits/__tests__/seele-queue.test.ts`).
+- Optional, not used by any kit now: `queueExtraTurn(unit, { allowUlt: false })` locks that
+  unit's Ult from the moment the extra turn is queued until it ends, even if the Ult was pressed
+  just before; it is pressed again right after.
 
 Examples live in `src/engine/queue.test.ts`.
 
@@ -204,9 +208,9 @@ Confirmed by lee on 2026-12-16 (no longer guesses):
   Techniques or other battle-start effects.
 - (2026-12-17) Follow-ups, extra turns and Ultimates share one first-in, first-out queue
   (section 5a). This replaced the old "follow-ups, then Ults, then extra turns" guess.
-- (2026-12-17) Seele cannot use her Ultimate during Resurgence (`queueExtraTurn` with
-  `allowUlt: false` locks it from the kill until the extra turn ends); an Ult kill still
-  triggers Resurgence.
+- (2026-12-17) Seele's Resurgence uses the shared queue (no special Ult lock any more): an Ult
+  pressed during Resurgence waits until it ends, one pressed before the kill plays first. An Ult
+  kill always triggers Resurgence, which queues behind any Resurgence already waiting.
 
 If you find the real answer for one of these, change the constant or the commented line,
 then update the matching test.

@@ -93,7 +93,7 @@ describe('respawning enemies', () => {
   });
 });
 
-describe('extra turns that lock the Ultimate (Seele Resurgence)', () => {
+describe('extra turns that lock the Ultimate (optional allowUlt: false)', () => {
   // A kit that gets one extra turn after its first action. Energy starts at 80, so the kill
   // (+10) and the Skill (+30) have filled it to 120 by the time the extra turn is granted.
   // The Ult is already full before the trigger, so without a lock it goes in front of it.
