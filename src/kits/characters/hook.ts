@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { additionalDamage, autoTargetEnemy, randomEnemy, tryDebuff } from '../runtime';
+import { additionalDamage, applyDebuff, autoTargetEnemy, burnedChance, randomEnemy } from '../runtime';
 
 const BURN = 'hook.burn';
 const BURN_DOT = table([0.25, 0.275, 0.3, 0.325, 0.35, 0.3875, 0.4375, 0.5, 0.575, 0.65, 0.6825, 0.715, 0.7475, 0.78, 0.8125]);
@@ -15,12 +15,11 @@ function burnDef(multiplier: number, turns: number): BuffDef {
   return { id: BURN, name: 'Burn (Hook)', kind: 'debuff', duration: turns, flags: ['dot', 'burn'], dot: { element: 'fire', multiplier, scaling: 'atk' } };
 }
 
-const isBurned = (u: UnitState) => u.buffs.some((b) => b.def.kind === 'debuff' && b.def.flags?.includes('burn'));
 
 /** The Skill's Burn: 100% base chance, 2 turns (+1 at E2), DoT 65% ATK. */
 function skillBurn(ctx: KitContext, target: UnitState, slot: 'skill' | 'enhancedSkill'): void {
   const turns = ctx.param(slot, 'turns') + (ctx.eidolon >= 2 ? 1 : 0);
-  tryDebuff(ctx, target, burnDef(ctx.param(slot, 'dot'), turns), ctx.param(slot, 'chance'), { replace: true });
+  applyDebuff(ctx, target, burnDef(ctx.param(slot, 'dot'), turns), ctx.param(slot, 'chance'));
 }
 
 export const hook: CharacterKit = {
@@ -36,11 +35,11 @@ export const hook: CharacterKit = {
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Burn from the Technique (50% ATK) and from the Skill (65% ATK) are the same status: the newer one replaces the older.',
+      'Chance effects are averaged (lee, 2026-12-17): Burn at a 70% real chance does 70% of its DoT, and the Talent/E6 vs Burned enemies scale with that chance.',
+      'Confirmed by lee: the Talent checks only the main target, before the hit lands.',
     ],
     guesses: [
-      'Talent (Additional DMG + 5 Energy) triggers once per attack, on the main target only, if it is Burned (by anyone) when she attacks.',
       'E4 Burns the adjacent enemies right after the Talent triggers.',
-      'The Burned check happens before the attack lands, so a Skill on an enemy that is not Burned yet does not trigger the Talent.',
     ],
   },
   baseStats: { hp: 1340.64, atk: 617.4, def: 352.8, spd: 94 },
@@ -146,7 +145,7 @@ export const hook: CharacterKit = {
 
     if (ctx.eidolon >= 6) {
       api.addAura(self, 'hook.e6', (u) => u.id === self.id, [
-        { stat: 'dmgBoost', value: 0.2, when: { custom: (q) => !!q.hit && isBurned(q.hit.target) } },
+        { stat: 'dmgBoost', value: (q) => (q.hit ? 0.2 * burnedChance(q.hit.target) : 0) },
       ]);
     }
 
@@ -155,7 +154,7 @@ export const hook: CharacterKit = {
       const t = randomEnemy(ctx);
       if (t) api.dealDamage({ source: self, target: t, label: 'Hook Ack! Look at This Mess!', tags: ['technique'], element: 'fire', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });
       for (const e of api.enemies(self)) {
-        tryDebuff(ctx, e, burnDef(ctx.param('technique', 'dot'), ctx.param('technique', 'turns')), ctx.param('technique', 'chance'), { replace: true });
+        applyDebuff(ctx, e, burnDef(ctx.param('technique', 'dot'), ctx.param('technique', 'turns')), ctx.param('technique', 'chance'));
       }
     });
 
@@ -163,16 +162,20 @@ export const hook: CharacterKit = {
     ctx.on('beforeAttack', (info) => {
       if (info.unit.id !== self.id) return;
       const main = info.targets[0];
-      self.data.talentTarget = main && main.side !== self.side && isBurned(main) ? main.id : undefined;
+      const chance = main && main.side !== self.side ? burnedChance(main) : 0;
+      self.data.talentTarget = chance > 0 ? main!.id : undefined;
+      self.data.talentChance = chance;
     });
     ctx.on('afterAttack', (info) => {
       if (info.unit.id !== self.id || !self.data.talentTarget) return;
       const main = api.unit(self.data.talentTarget as string);
       self.data.talentTarget = undefined;
       if (!main) return;
-      if (main.alive) additionalDamage(ctx, main, ctx.param('talent', 'dmg'), 'Hook Oil to the Flames', { element: 'fire' });
-      api.gainEnergy(self, ctx.param('talent', 'energy'));
-      if (ctx.traces.a2) api.heal(self, self, 0.05 * api.maxHp(self), 'Hook Innocence');
+      // Averaged: everything x the chance the target really was Burned.
+      const c = (self.data.talentChance as number) ?? 1;
+      if (main.alive) additionalDamage(ctx, main, ctx.param('talent', 'dmg') * c, 'Hook Oil to the Flames', { element: 'fire' });
+      api.gainEnergy(self, ctx.param('talent', 'energy') * c);
+      if (ctx.traces.a2) api.heal(self, self, 0.05 * c * api.maxHp(self), 'Hook Innocence');
       if (ctx.eidolon >= 4) for (const t of api.adjacent(main)) skillBurn(ctx, t, 'skill');
     });
   },

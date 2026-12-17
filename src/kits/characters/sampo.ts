@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { randomEnemy, tryDebuff } from '../runtime';
+import { randomEnemy, applyDebuff } from '../runtime';
 
 const WIND_SHEAR = 'sampo.windShear';
 
@@ -25,7 +25,7 @@ function windShearDef(ctx: KitContext): BuffDef {
 
 /** Talent: each hit has a 65% base chance to add 1 stack of Wind Shear. */
 function rollWindShear(ctx: KitContext, target: UnitState): void {
-  tryDebuff(ctx, target, windShearDef(ctx), ctx.param('talent', 'chance'));
+  applyDebuff(ctx, target, windShearDef(ctx), ctx.param('talent', 'chance'));
 }
 
 const stacksOf = (u: UnitState) => u.buffs.find((b) => b.def.id === WIND_SHEAR)?.stacks ?? 0;
@@ -43,9 +43,10 @@ export const sampo: CharacterKit = {
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'A6 (enemies with Wind Shear deal 15% less DMG to Sampo) is not modelled: enemy attacks do not deal damage yet.',
+      'Chance effects are averaged (lee, 2026-12-17): each hit adds (real chance) stacks of Wind Shear, e.g. 0.6 of a stack, up to 5. Skill bounce targets are still random.',
     ],
     guesses: [
-      'Wind Shear rolls once per hit (each Skill bounce rolls), and a new stack refreshes the duration of all stacks.',
+      'Wind Shear is tried once per hit (each Skill bounce), and a new stack refreshes the duration of all stacks.',
       'Technique: every fight is assumed to start by attacking a Blinded enemy, so all enemies are delayed 25%.',
       'E4 ("8% of current Wind Shear DMG") is a DoT-tagged hit of 8% x stacks x the Wind Shear multiplier.',
     ],
@@ -109,7 +110,7 @@ export const sampo: CharacterKit = {
       run(a) {
         for (const e of a.api.enemies(a.self)) {
           a.hit(e, a.param('ult', 'dmg'), { toughness: 20 });
-          tryDebuff(
+          applyDebuff(
             a, e,
             {
               id: 'sampo.surprisePresent', name: 'Surprise Present', kind: 'debuff', duration: a.param('ult', 'turns'),
@@ -170,7 +171,7 @@ export const sampo: CharacterKit = {
     if (ctx.eidolon >= 2) {
       ctx.on('unitDefeated', ({ unit }) => {
         if (unit.side === self.side || !unit.buffs.some((b) => b.def.id === WIND_SHEAR)) return;
-        for (const e of api.enemies(self)) tryDebuff(ctx, e, windShearDef(ctx), 1);
+        for (const e of api.enemies(self)) applyDebuff(ctx, e, windShearDef(ctx), 1);
       });
     }
   },

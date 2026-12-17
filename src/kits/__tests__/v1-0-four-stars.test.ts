@@ -10,12 +10,15 @@ import { danHeng } from '../characters/danheng';
 import { herta } from '../characters/herta';
 import { hook } from '../characters/hook';
 import { march7th } from '../characters/march7th';
+import { pela } from '../characters/pela';
+import { sushang } from '../characters/sushang';
 import { qingque } from '../characters/qingque';
 import { sampo } from '../characters/sampo';
 import { serval } from '../characters/serval';
 import { tingyun } from '../characters/tingyun';
 import { V1_0_FOUR_STARS } from '../characters/v1-0-four-stars';
 import { CHARACTERS } from '../index';
+import { applyDebuff, createKitContext } from '../runtime';
 
 const build = (id: string, extra: Partial<CharacterBuild> = {}): CharacterBuild => ({ ...simpleBuild(id), ...extra });
 
@@ -91,7 +94,7 @@ describe('engine pieces added for this batch', () => {
     expect(skills.at(-1)!).toBeGreaterThan(skills[0]! * 1.5);
   });
 
-  it('follow-ups now count as attacks (Herta FUA triggers Serval\'s Talent-free check via afterAttack)', () => {
+  it('follow-ups now count as attacks (Herta\'s follow-up fires afterAttack)', () => {
     const b = new Battle({ maxAv: 200 });
     const h = b.addCharacter({ kit: herta, build: build('herta') });
     b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 3000, atk: 1, spd: 50 } }) });
@@ -168,5 +171,51 @@ describe('kit mechanics', () => {
     expect(b.getStat(d, 'windResPen')).toBeCloseTo(0.36);
     b.performAbility(d, 'basic', undefined, 'turn');
     expect(b.getStat(d, 'windResPen')).toBe(0);
+  });
+});
+
+describe("lee's rulings (2026-12-17)", () => {
+  it('Tingyun: Benediction counts down on the holder\'s turns and she re-casts it once it is gone', () => {
+    const b = new Battle({ maxAv: 1000 });
+    const t = b.addCharacter({ kit: tingyun, build: build('tingyun') });
+    const s = b.addCharacter({ kit: serval, build: build('serval') });
+    b.addEnemy({ def: bigDummy() });
+    // Holder turns between Tingyun's Skills: Serval's turns that started while Benediction was up.
+    const skillsAt: number[] = [];
+    const servalTurnsAt: number[] = [];
+    b.on('afterAction', (i) => { if (i.unit === t && i.slot === 'skill') skillsAt.push(b.av); });
+    b.on('turnStart', ({ unit }) => { if (unit === s) servalTurnsAt.push(b.av); });
+    b.run();
+    expect(skillsAt.length).toBeGreaterThan(2);
+    for (let i = 0; i + 1 < skillsAt.length; i++) {
+      const between = servalTurnsAt.filter((av) => av > skillsAt[i]! && av < skillsAt[i + 1]!).length;
+      expect(between).toBeGreaterThanOrEqual(3); // lasts 3 of Serval's turns before she re-casts
+    }
+  });
+
+  it('chance effects are averaged: a 70% debuff lands at 70% strength, repeats combine', () => {
+    const b = new Battle({ maxAv: 1 });
+    const p = b.addCharacter({ kit: pela, build: build('pela', { technique: false, traces: { a2: false, a4: false, a6: false } }) });
+    const e = b.addEnemy({ def: bigDummy({ effectRes: 0.3 }) });
+    b.start();
+    const ctx = createKitContext(b, p, pela, build('pela'), () => {});
+    const def = { id: 'test.def', name: 'test', kind: 'debuff' as const, duration: 2, modifiers: [{ stat: 'defReduction' as const, value: 0.4 }] };
+    const ehr = b.getStat(p, 'effectHitRate');
+    const chance = (1 + ehr) * 0.7;
+    applyDebuff(ctx, e, def, 1);
+    expect(b.getStat(e, 'defReduction')).toBeCloseTo(0.4 * chance);
+    applyDebuff(ctx, e, def, 1);
+    expect(b.getStat(e, 'defReduction')).toBeCloseTo(0.4 * (1 - (1 - chance) ** 2));
+  });
+
+  it('Sushang: Sword Stance on an unbroken enemy deals 33% of its DMG every time (no dice)', () => {
+    const b = new Battle({ maxAv: 1 });
+    const su = b.addCharacter({ kit: sushang, build: build('sushang') });
+    b.addEnemy({ def: bigDummy() });
+    b.start();
+    b.performAbility(su, 'skill', undefined, 'turn');
+    const stance = b.log.find((l) => l.type === 'damage' && l.label === 'Sushang Sword Stance');
+    expect(stance).toBeDefined();
+    expect(b.getBuff(su, 'sushang.riposte')?.stacks).toBeCloseTo(0.33);
   });
 });

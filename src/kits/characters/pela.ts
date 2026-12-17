@@ -1,12 +1,12 @@
 /**
  * Pela — 4★ Nihility, Ice. Archetype: DEF shred debuffer.
  *
- * Shows: debuffs with a base chance (tryDebuff: Effect Hit Rate vs Effect RES), dispelling enemy
+ * Shows: debuffs with a base chance (applyDebuff: Effect Hit Rate vs Effect RES), dispelling enemy
  * buffs, a "next attack" buff that is used up, and conditions on "the target is debuffed".
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit } from '../../core/types';
-import { additionalDamage, isDebuffed, randomEnemy, tryDebuff } from '../runtime';
+import { additionalDamage, applyDebuff, debuffedChance, randomEnemy } from '../runtime';
 
 function exposed(defDown: number, turns: number, id = 'pela.exposed', name = 'Exposed'): BuffDef {
   return { id, name, kind: 'debuff', duration: turns, modifiers: [{ stat: 'defReduction', value: defDown }] };
@@ -22,9 +22,12 @@ export const pela: CharacterKit = {
     gameVersion: '4.7',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1106', 'https://honkai-star-rail.fandom.com/wiki/Pela'],
-    notes: ['Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.'],
+    notes: [
+      'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
+      'Chance effects are averaged (lee, 2026-12-17): a debuff with a 70% real chance lands at 70% strength.',
+    ],
     guesses: [
-      'Talent Energy and E6 check every enemy the attack hit: if any is debuffed, she gets the Energy once (E6 adds its hit on each debuffed target).',
+      'Talent Energy and E6 check every enemy the attack hit: if any is debuffed, she gets the Energy once (E6 adds its hit on each debuffed target). Averaged by the chance the debuffs really landed.',
       'The Technique\'s DEF -20% is a different debuff from the Ultimate\'s Exposed, so both can be up at once.',
       'A6 "next attack" DMG +20% is for the attack AFTER the Skill that dispelled (the Skill itself does not get it), and is used up by her next attack of any kind.',
     ],
@@ -70,7 +73,7 @@ export const pela: CharacterKit = {
         }
         // E4: 100% base chance, Ice RES -12% for 2 turns.
         if (a.eidolon >= 4) {
-          tryDebuff(a, target, { id: 'pela.e4', name: 'Full Analysis', kind: 'debuff', duration: 2, modifiers: [{ stat: 'iceRes', value: -0.12 }] }, 1);
+          applyDebuff(a, target, { id: 'pela.e4', name: 'Full Analysis', kind: 'debuff', duration: 2, modifiers: [{ stat: 'iceRes', value: -0.12 }] }, 1);
         }
       },
     },
@@ -90,7 +93,7 @@ export const pela: CharacterKit = {
       run(a) {
         for (const e of a.api.enemies(a.self)) {
           a.hit(e, a.param('ult', 'dmg'), { toughness: 20 });
-          tryDebuff(a, e, exposed(a.param('ult', 'def'), a.param('ult', 'turns')), a.param('ult', 'chance'));
+          applyDebuff(a, e, exposed(a.param('ult', 'def'), a.param('ult', 'turns')), a.param('ult', 'chance'));
         }
       },
     },
@@ -132,7 +135,8 @@ export const pela: CharacterKit = {
     // A2: +20% DMG vs debuffed enemies. A4: all allies' Effect Hit Rate +10%.
     if (ctx.traces.a2) {
       api.addAura(self, 'pela.bash', (u) => u.id === self.id, [
-        { stat: 'dmgBoost', value: 0.2, when: { custom: (q) => !!q.hit && isDebuffed(q.hit.target) } },
+        // Averaged: +20% x the chance the target really has a debuff.
+        { stat: 'dmgBoost', value: (q) => (q.hit ? 0.2 * debuffedChance(q.hit.target) : 0) },
       ]);
     }
     if (ctx.traces.a4) api.addAura(self, 'pela.secretStrategy', (u) => u.side === self.side, [{ stat: 'effectHitRate', value: 0.1 }]);
@@ -144,17 +148,24 @@ export const pela: CharacterKit = {
         api.dealDamage({ source: self, target: t, label: 'Pela Preemptive Strike', tags: ['technique'], element: 'ice', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });
       }
       for (const e of api.enemies(self)) {
-        tryDebuff(ctx, e, exposed(ctx.param('technique', 'def'), ctx.param('technique', 'turns'), 'pela.technique', 'Preemptive Strike'), 1);
+        applyDebuff(ctx, e, exposed(ctx.param('technique', 'def'), ctx.param('technique', 'turns'), 'pela.technique', 'Preemptive Strike'), 1);
       }
     });
 
     ctx.on('afterAttack', (info) => {
       if (info.unit.id !== self.id) return;
-      const debuffed = info.targets.filter((t) => t.side !== self.side && isDebuffed(t));
-      // Talent: once per attack, if any enemy is debuffed afterwards.
-      if (debuffed.length) api.gainEnergy(self, ctx.param('talent', 'energy'));
-      // E6: Additional DMG on each debuffed target.
-      if (ctx.eidolon >= 6) for (const t of debuffed) if (t.alive) additionalDamage(ctx, t, 0.4, 'Pela Feeble Pursuit', { element: 'ice' });
+      const foes = info.targets.filter((t) => t.side !== self.side);
+      // Talent: once per attack, if any enemy is debuffed afterwards. Averaged: Energy x the chance
+      // that at least one of them really is.
+      const none = foes.reduce((n, t) => n * (1 - debuffedChance(t)), 1);
+      if (none < 1) api.gainEnergy(self, ctx.param('talent', 'energy') * (1 - none));
+      // E6: Additional DMG on each debuffed target, x the chance it is debuffed.
+      if (ctx.eidolon >= 6) {
+        for (const t of foes) {
+          const c = debuffedChance(t);
+          if (t.alive && c > 0) additionalDamage(ctx, t, 0.4 * c, 'Pela Feeble Pursuit', { element: 'ice' });
+        }
+      }
       // A6: the bonus is used up by the attack after the Skill that set it.
       if (self.data.wipeOutJustSet) self.data.wipeOutJustSet = false;
       else api.removeBuff(self, 'pela.wipeOut');

@@ -1,22 +1,22 @@
 /**
  * Dan Heng — 4★ Hunt, Wind. Archetype: single-target attacker that Slows.
  *
- * Shows: an effect that needs a CRIT (with averaged crits, the chance is rolled from CRIT Rate),
+ * Shows: an effect that needs a CRIT (with averaged crits it lands at CRIT Rate x its chance),
  * a Slow debuff other kits can recognise (flag 'slow'), an Ultimate that is stronger vs Slowed
  * enemies, a "next attack" buff with a cooldown, and an extra turn on an Ultimate kill (E4).
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { CharacterKit, DamageResult, KitContext, UnitState } from '../../core/types';
-import { autoTargetEnemy, hpPct, isSlowed, tryDebuff } from '../runtime';
+import { applyDebuff, autoTargetEnemy, hpPct, slowedChance } from '../runtime';
 
 const TALENT = 'danheng.superiorityOfReach';
 
-/** Did this hit CRIT? With averaged crits ('expected'), roll against the CRIT Rate it had. */
-function didCrit(ctx: KitContext, r: DamageResult): boolean {
-  if (r.isCrit !== 'expected') return r.isCrit;
+/** Chance this hit CRIT: 1 or 0 with rolled crits; its CRIT Rate (max 100%) with averaged crits. */
+function critChance(ctx: KitContext, r: DamageResult): number {
+  if (r.isCrit !== 'expected') return r.isCrit ? 1 : 0;
   const q = r.request;
   const cr = ctx.api.getStat(ctx.self, 'critRate', { attacker: q.source, target: q.target, tags: q.tags, element: q.element, slot: q.slot });
-  return ctx.api.rng() < cr;
+  return Math.min(1, Math.max(0, cr));
 }
 
 export const danHeng: CharacterKit = {
@@ -31,7 +31,7 @@ export const danHeng: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1002', 'https://honkai-star-rail.fandom.com/wiki/Dan_Heng'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'With averaged crits, "when the Skill CRITs" is rolled against his CRIT Rate for that hit with the seeded RNG.',
+      'Chance effects are averaged (lee, 2026-12-17): the Slow lands at CRIT Rate x its real chance strength, the Ultimate and A6 bonuses vs Slowed enemies scale with the chance the Slow is there, and A4 (50% chance of SPD +20%) is SPD +10%.',
     ],
     guesses: [
       'Talent triggers when an ally\'s ability targets him, including all-ally abilities (Asta\'s Ultimate). Its cooldown counts 2 of his real turns from the turn after it triggers.',
@@ -53,7 +53,8 @@ export const danHeng: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        const slowBonus = a.traces.a6 && isSlowed(a.target) ? [{ stat: 'dmgBoost' as const, value: 0.4 }] : [];
+        const slow = a.traces.a6 ? slowedChance(a.target) : 0;
+        const slowBonus = slow > 0 ? [{ stat: 'dmgBoost' as const, value: 0.4 * slow }] : [];
         a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10, extraModifiers: slowBonus });
       },
     },
@@ -67,13 +68,14 @@ export const danHeng: CharacterKit = {
       params: { dmg: skill(2.6), slow: flat(0.12), turns: flat(2), chance: flat(1) },
       run(a) {
         const r = a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
-        if (!a.target.alive || !didCrit(a, r)) return;
+        const crit = critChance(a, r);
+        if (!a.target.alive || crit <= 0) return;
         const slow = a.param('skill', 'slow') + (a.eidolon >= 6 ? 0.08 : 0);
-        tryDebuff(
+        applyDebuff(
           a,
           a.target,
           { id: 'danheng.slow', name: 'Slow (Dan Heng)', kind: 'debuff', duration: a.param('skill', 'turns'), flags: ['slow'], modifiers: [{ stat: 'spdPct', value: -slow }] },
-          a.param('skill', 'chance'),
+          crit * a.param('skill', 'chance'),
         );
       },
     },
@@ -86,7 +88,7 @@ export const danHeng: CharacterKit = {
       toughness: { main: 30 },
       params: { dmg: ult(4.0), slowBonus: ult(1.2) },
       run(a) {
-        const mult = a.param('ult', 'dmg') + (isSlowed(a.target) ? a.param('ult', 'slowBonus') : 0);
+        const mult = a.param('ult', 'dmg') + slowedChance(a.target) * a.param('ult', 'slowBonus');
         const r = a.hit(a.target, mult, { toughness: 30 });
         if (r.killed && a.eidolon >= 4) a.api.queueExtraTurn(a.self, { label: 'Roaring Dragon and Soaring Sun' });
       },
@@ -164,9 +166,9 @@ export const danHeng: CharacterKit = {
     ctx.on('afterAttack', (info) => {
       if (info.unit.id !== self.id) return;
       api.removeBuff(self, TALENT);
-      // A4: 50% fixed chance of SPD +20% for 2 turns.
-      if (ctx.traces.a4 && api.rng() < 0.5) {
-        api.addBuff(self, { id: 'danheng.a4', name: 'Faster Than Light', kind: 'buff', duration: 2, modifiers: [{ stat: 'spdPct', value: 0.2 }] }, { source: self });
+      // A4: 50% fixed chance of SPD +20% for 2 turns, averaged to SPD +10%.
+      if (ctx.traces.a4) {
+        api.addBuff(self, { id: 'danheng.a4', name: 'Faster Than Light', kind: 'buff', duration: 2, modifiers: [{ stat: 'spdPct', value: 0.5 * 0.2 }] }, { source: self });
       }
     });
   },

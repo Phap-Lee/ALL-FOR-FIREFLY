@@ -12,9 +12,13 @@ const ULT_BUFF = 'sushang.dawnHerald';
 const RIPOSTE = 'sushang.riposte';
 const TALENT_SPD = 'sushang.dancingBlade';
 
-/** Sword Stance: Physical Additional DMG. `share` = 1 for the normal one, 0.5 for the Ultimate's extra ones. */
-function swordStance(ctx: KitContext, target: UnitState, share: number): void {
-  if (!target.alive) return;
+/**
+ * Sword Stance: Physical Additional DMG. `share` = 1 for the normal one, 0.5 for the Ultimate's
+ * extra ones. `chance` = how likely it triggers; averaged (rule from lee), so the hit deals
+ * chance x its DMG and A4 gains `chance` of a stack.
+ */
+function swordStance(ctx: KitContext, target: UnitState, share: number, chance: number): void {
+  if (!target.alive || chance <= 0) return;
   const riposte = ctx.api.getBuff(ctx.self, RIPOSTE)?.stacks ?? 0;
   ctx.api.dealDamage({
     source: ctx.self,
@@ -23,12 +27,12 @@ function swordStance(ctx: KitContext, target: UnitState, share: number): void {
     tags: ['additional'],
     element: 'physical',
     scaling: 'atk',
-    multiplier: ctx.param('skill', 'stance') * share,
+    multiplier: ctx.param('skill', 'stance') * share * chance,
     // A4: +2.5% Sword Stance DMG per earlier trigger (max 10 stacks).
     extraModifiers: riposte ? [{ stat: 'dmgBoost', value: 0.025 * riposte }] : [],
   });
   if (ctx.traces.a4) {
-    ctx.api.addBuff(ctx.self, { id: RIPOSTE, name: 'Riposte', kind: 'buff', maxStacks: 10, dispellable: false }, { source: ctx.self });
+    ctx.api.addBuff(ctx.self, { id: RIPOSTE, name: 'Riposte', kind: 'buff', maxStacks: 10, dispellable: false }, { source: ctx.self, stacks: chance });
   }
   if (ctx.eidolon >= 2) {
     ctx.api.addBuff(
@@ -74,10 +78,10 @@ export const sushang: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1206', 'https://honkai-star-rail.fandom.com/wiki/Sushang'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Chance effects (Sword Stance 33%) are rolled with the battle\'s seeded RNG, not averaged.',
+      'Chance effects are averaged (lee, 2026-12-17): Sword Stance on an unbroken enemy deals 33% of its DMG and adds 0.33 of an A4 stack; on a Broken enemy it is always full.',
     ],
     guesses: [
-      'Each of the Ultimate\'s 2 extra Sword Stance chances rolls 33% separately (guaranteed on a Broken target), at 50% DMG.',
+      'Each of the Ultimate\'s 2 extra Sword Stance chances is its own 33% (guaranteed on a Broken target), at 50% DMG.',
       'The Skill checks Broken after its own hit, so a Skill that breaks the enemy gets a guaranteed Sword Stance.',
       'A4 stacks last the whole battle and each Sword Stance uses the stacks from before it.',
       'A6 looks for any Broken enemy after the action ends.',
@@ -114,11 +118,11 @@ export const sushang: CharacterKit = {
         const { api, self } = a;
         const t = a.target;
         a.hit(t, a.param('skill', 'dmg'), { toughness: 20 });
-        const roll = () => t.broken || api.rng() < a.param('skill', 'chance');
-        if (roll()) swordStance(a, t, 1);
+        const chance = t.broken ? 1 : a.param('skill', 'chance');
+        swordStance(a, t, 1, chance);
         // Ultimate: 2 extra chances at 50% of the original DMG.
         if (api.getBuff(self, ULT_BUFF)) {
-          for (let i = 0; i < 2; i++) if (roll()) swordStance(a, t, a.param('ult', 'extraShare'));
+          for (let i = 0; i < 2; i++) swordStance(a, t, a.param('ult', 'extraShare'), chance);
         }
         // E1: Skill on a Broken enemy refunds 1 Skill Point.
         if (a.eidolon >= 1 && t.broken) api.gainSP(1, self);

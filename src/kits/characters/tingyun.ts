@@ -1,9 +1,8 @@
 /**
  * Tingyun — 4★ Harmony, Lightning. Archetype: ATK buffer and Energy battery.
  *
- * Shows: a buff whose value is capped by the caster's live stat (Benediction), a buff that counts
- * down on the CASTER's turns (tick: 'sourceTurnStart'), Additional DMG dealt with another unit's
- * stats, and an Ultimate that targets an ally and gives fixed Energy.
+ * Shows: a buff whose value is capped by the caster's live stat (Benediction), Additional DMG dealt
+ * with another unit's stats, and an Ultimate that targets an ally and gives fixed Energy.
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
@@ -28,7 +27,7 @@ function benedictionHolder(ctx: KitContext): UnitState | undefined {
   return u && u.alive && ctx.api.getBuff(u, BENEDICTION) ? u : undefined;
 }
 
-/** Skill when no Benediction is up, Basic otherwise (her usual Skill-Basic-Basic loop). */
+/** Skill as soon as Benediction has run out (and there is SP), Basic otherwise. */
 const tingyunPolicy: RotationPolicy = {
   chooseAction(ctx) {
     const target = supportTarget(ctx);
@@ -51,9 +50,9 @@ export const tingyun: CharacterKit = {
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Benediction ATK = min(50% of the ally\'s base ATK, 25% of Tingyun\'s current ATK), read live, so Tingyun\'s own buffs raise the cap right away.',
+      'Confirmed by lee (2026-12-17): Benediction counts down on the turns of the ally who has it; once it is gone, Tingyun re-casts her Skill on that ally if there is a Skill Point.',
     ],
     guesses: [
-      'Benediction\'s 3 turns count down at the start of TINGYUN\'s turns (so she re-casts it every 3rd turn), not on the holder\'s turns.',
       'Benediction\'s Additional DMG on the holder\'s attack hits the attack\'s main target; Follow-ups count as attacks.',
       'Technique Energy (50) and Ultimate Energy (50) are fixed amounts, not raised by Energy Regeneration Rate. A6 (+5 at turn start) is raised by it.',
       'The Ultimate goes to the same ally as the Skill (the UI pick, else the highest ATK teammate).',
@@ -105,7 +104,8 @@ export const tingyun: CharacterKit = {
         const value = t.id === self.id ? selfSnapshot : () => Math.min(atkPct * baseAtk, cap * api.total(self, 'atk'));
         api.addBuff(
           t,
-          { id: BENEDICTION, name: 'Benediction', kind: 'buff', duration: a.param('skill', 'turns'), tick: 'sourceTurnStart' },
+          // Counts down at the end of the holder's own turns, like most buffs (confirmed by lee).
+          { id: BENEDICTION, name: 'Benediction', kind: 'buff', duration: a.param('skill', 'turns') },
           { source: self, modifiers: [{ stat: 'atkFlat', value }], data: { baseAtk } },
         );
         self.data.benedictionHolderId = t.id;

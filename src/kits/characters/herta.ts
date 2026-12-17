@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext } from '../../core/types';
-import { additionalDamage, hpPct, isFrozen } from '../runtime';
+import { additionalDamage, frozenChance, hpPct } from '../runtime';
 
 /** Talent follow-up: 40% ATK Ice to all enemies, 5 Toughness each, +5 Energy. */
 function talentFollowUp(ctx: KitContext): void {
@@ -40,7 +40,7 @@ export const herta: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1013', 'https://honkai-star-rail.fandom.com/wiki/Herta'],
     notes: ['Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.'],
     guesses: [
-      'Talent: one follow-up for EACH enemy that drops from above 50% to 50% or lower, by any ally hit except DoT/Break DMG (her own follow-up counts too).',
+      'Confirmed by lee: one follow-up for EACH enemy that drops from above 50% to 50% or lower, by any ally hit except DoT/Break DMG (her own follow-up counts too).',
       'The follow-up gives her 5 Energy (the Talent\'s Energy value on nanoka.cc).',
       'E2 CRIT Rate stacks last the whole battle.',
     ],
@@ -89,8 +89,9 @@ export const herta: CharacterKit = {
       params: { dmg: ult(2.0) },
       run(a) {
         for (const e of a.api.enemies(a.self)) {
-          const frozen = a.traces.a6 && isFrozen(e);
-          a.hit(e, a.param('ult', 'dmg'), { toughness: 20, extraModifiers: frozen ? [{ stat: 'dmgBoost', value: 0.2 }] : [] });
+          // A6, averaged: +20% x the chance the enemy is really Frozen.
+          const frozen = a.traces.a6 ? frozenChance(e) : 0;
+          a.hit(e, a.param('ult', 'dmg'), { toughness: 20, extraModifiers: frozen > 0 ? [{ stat: 'dmgBoost', value: 0.2 * frozen }] : [] });
         }
         if (a.eidolon >= 6) {
           a.api.addBuff(a.self, { id: 'herta.e6', name: 'No One Can Betray Me', kind: 'buff', duration: 1, modifiers: [{ stat: 'atkPct', value: 0.25 }] }, { source: a.self });

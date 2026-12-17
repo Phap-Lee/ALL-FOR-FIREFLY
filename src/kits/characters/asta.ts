@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { randomEnemy, tryDebuff } from '../runtime';
+import { randomEnemy, applyDebuff } from '../runtime';
 
 const CHARGING = 'asta.charging';
 
@@ -37,7 +37,10 @@ export const asta: CharacterKit = {
     gameVersion: '4.7',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1009', 'https://honkai-star-rail.fandom.com/wiki/Asta'],
-    notes: ['Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.'],
+    notes: [
+      'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
+      'Chance effects are averaged (lee, 2026-12-17): A2 Burn at a 70% real chance does 70% of its DoT. Skill bounce targets are still picked at random.',
+    ],
     guesses: [
       'Her Technique damage counts as hitting enemies, so it gives Charging stacks at battle start.',
       'A2 Burn ("50% of the DMG dealt by Basic ATK") is modelled as a DoT of 50% x the Basic ATK multiplier of her ATK, worked out at each tick.',
@@ -60,7 +63,7 @@ export const asta: CharacterKit = {
       run(a) {
         a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
         if (a.traces.a2) {
-          tryDebuff(
+          applyDebuff(
             a,
             a.target,
             {
@@ -72,7 +75,6 @@ export const asta: CharacterKit = {
               dot: { element: 'fire', multiplier: 0.5 * a.param('basic', 'dmg'), scaling: 'atk' },
             },
             0.8,
-            { replace: true },
           );
         }
         gainCharging(a, [a.target]);

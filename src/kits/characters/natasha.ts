@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { autoTargetEnemy, hpPct, randomEnemy, tryDebuff } from '../runtime';
+import { autoTargetEnemy, hpPct, randomEnemy, applyDebuff } from '../runtime';
 
 const HOT = 'natasha.hot';
 const E2_HOT = 'natasha.e2';
@@ -35,6 +35,7 @@ export const natasha: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1105', 'https://honkai-star-rail.fandom.com/wiki/Natasha'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
+      'Chance effects are averaged (lee, 2026-12-17).',
       'Not modelled until enemies deal damage: E1 and E4 (after being attacked), the Technique\'s Weaken effect on enemy damage (the debuff is applied so debuff-counting kits see it).',
     ],
     guesses: [
@@ -144,7 +145,7 @@ export const natasha: CharacterKit = {
       const t = randomEnemy(ctx);
       if (t) api.dealDamage({ source: self, target: t, label: 'Natasha Hypnosis Research', tags: ['technique'], element: 'physical', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });
       for (const e of api.enemies(self)) {
-        tryDebuff(ctx, e, { id: 'natasha.weaken', name: 'Weaken', kind: 'debuff', duration: ctx.param('technique', 'turns'), flags: ['weaken'] }, ctx.param('technique', 'chance'));
+        applyDebuff(ctx, e, { id: 'natasha.weaken', name: 'Weaken', kind: 'debuff', duration: ctx.param('technique', 'turns'), flags: ['weaken'] }, ctx.param('technique', 'chance'));
       }
     });
 

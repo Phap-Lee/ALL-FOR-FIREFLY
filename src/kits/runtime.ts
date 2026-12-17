@@ -161,48 +161,82 @@ export function debuffChance(ctx: KitContext, target: UnitState, baseChance: num
   return baseChance * (1 + ehr) * (1 - res) * (1 - debuffRes);
 }
 
-export interface TryDebuffOptions extends Partial<AddBuffOptions> {
+export interface ApplyDebuffOptions extends Partial<AddBuffOptions> {
   /** "Fixed chance": Effect Hit Rate and Effect RES do not change it. */
   fixed?: boolean;
-  /**
-   * Remove an existing copy first, so a new DoT multiplier or new modifiers take effect
-   * (e.g. Hook's Skill Burn replacing her weaker Technique Burn). Only if the new one lands.
-   */
-  replace?: boolean;
+}
+
+/** How likely a debuff instance is to really be on its holder (1 = surely). See applyDebuff. */
+export function potencyOf(b: BuffInstance): number {
+  return b.data.potency ?? 1;
 }
 
 /**
- * Roll a "X% base chance to inflict ..." debuff. Uses the battle's seeded RNG, so a given seed
- * always gives the same fight. A chance of 100% or more never rolls. Returns the buff if it landed.
+ * Apply a "X% base chance to inflict ..." debuff as an AVERAGE (rule from lee, 2026-12-17: chance
+ * effects are averaged so scenarios compare evenly). With a real chance p below 100%:
+ *  - a single-stack debuff lands with its effect scaled by p (DEF -40% at 70% chance = DEF -28%,
+ *    a DoT does 70% of its damage), and data.potency = p records how likely it is to be there.
+ *    Applying it again combines the chances: 1 - (1 - old)(1 - p).
+ *  - a stacking debuff (Wind Shear) gains p stacks instead of 1 (stacks may be fractions).
+ * At 100% or more it lands normally. Returns the buff, or undefined if the chance is 0.
  */
-export function tryDebuff(
+export function applyDebuff(
   ctx: KitContext,
   target: UnitState,
   def: BuffDef,
   baseChance: number,
-  opts: TryDebuffOptions = {},
+  opts: ApplyDebuffOptions = {},
 ): BuffInstance | undefined {
   if (!target.alive) return undefined;
-  const chance = opts.fixed ? baseChance : debuffChance(ctx, target, baseChance);
-  if (chance < 1 && ctx.api.rng() >= chance) return undefined;
-  if (opts.replace) ctx.api.removeBuff(target, def.id);
-  const { fixed: _f, replace: _r, ...addOpts } = opts;
-  return ctx.api.addBuff(target, def, { source: ctx.self, ...addOpts });
+  const p = Math.min(1, Math.max(0, opts.fixed ? baseChance : debuffChance(ctx, target, baseChance)));
+  if (p <= 0) return undefined;
+  const { fixed: _f, ...rest } = opts;
+  const addOpts: AddBuffOptions = { source: ctx.self, ...rest };
+  if ((def.maxStacks ?? 1) > 1) return ctx.api.addBuff(target, def, { ...addOpts, stacks: (opts.stacks ?? 1) * p });
+
+  const existing = ctx.api.getBuff(target, def.id);
+  const oldP = existing ? potencyOf(existing) : 0;
+  const newP = 1 - (1 - oldP) * (1 - p);
+  // Expected DoT: the new one with chance p, otherwise whatever (already averaged) DoT was there.
+  const oldDot = existing?.def.dot?.multiplier ?? 0;
+  const scaledDef: BuffDef = def.dot ? { ...def, dot: { ...def.dot, multiplier: p * def.dot.multiplier + (1 - p) * oldDot } } : def;
+  const mods = (opts.modifiers ?? def.modifiers)?.map((m) => ({
+    ...m,
+    value: typeof m.value === 'function' ? (q: Parameters<typeof m.value>[0]) => (m.value as (x: typeof q) => number)(q) * newP : m.value * newP,
+  }));
+  if (existing) ctx.api.removeBuff(target, def.id);
+  return ctx.api.addBuff(target, scaledDef, {
+    ...addOpts,
+    ...(mods ? { modifiers: mods } : {}),
+    data: { ...(opts.data ?? {}), potency: newP },
+  });
 }
 
-/** True if the unit has at least one debuff (Pela, Bash and Data Collecting). */
-export function isDebuffed(u: UnitState): boolean {
-  return u.buffs.some((b) => b.def.kind === 'debuff');
+/** Chance that at least one of the unit's debuffs (matching `pick`) is really on it, 0..1. */
+export function debuffPotency(u: UnitState, pick: (b: BuffInstance) => boolean = () => true): number {
+  let none = 1;
+  for (const b of u.buffs) if (b.def.kind === 'debuff' && pick(b)) none *= 1 - potencyOf(b);
+  return 1 - none;
 }
 
-/** Frozen by a Weakness Break or by a kit (a buff flagged 'frozen', e.g. March 7th's Ultimate). */
-export function isFrozen(u: UnitState): boolean {
-  return u.buffs.some((b) => b.def.id === 'break.freeze' || b.def.flags?.includes('frozen'));
+/** Chance the unit has at least one debuff (Pela's Bash and Data Collecting), 0..1. */
+export function debuffedChance(u: UnitState): number {
+  return debuffPotency(u);
 }
 
-/** Slowed: any debuff flagged 'slow' (Dan Heng's Skill) counts. */
-export function isSlowed(u: UnitState): boolean {
-  return u.buffs.some((b) => b.def.kind === 'debuff' && b.def.flags?.includes('slow'));
+/** Chance the unit is Frozen, by a Weakness Break or by a kit (debuff flagged 'frozen'), 0..1. */
+export function frozenChance(u: UnitState): number {
+  return debuffPotency(u, (b) => b.def.id === 'break.freeze' || !!b.def.flags?.includes('frozen'));
+}
+
+/** Chance the unit is Slowed (any debuff flagged 'slow', e.g. Dan Heng's Skill), 0..1. */
+export function slowedChance(u: UnitState): number {
+  return debuffPotency(u, (b) => !!b.def.flags?.includes('slow'));
+}
+
+/** Chance the unit is Burned (any debuff flagged 'burn'), 0..1. */
+export function burnedChance(u: UnitState): number {
+  return debuffPotency(u, (b) => !!b.def.flags?.includes('burn'));
 }
 
 /** A random living enemy ("deals DMG to a random enemy"), picked with the battle's seeded RNG. */
