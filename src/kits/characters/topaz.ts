@@ -108,11 +108,11 @@ export const topaz: CharacterKit = {
       'Confirmed by lee 2026-12-17: A6 Stonks Market (+10 Energy) triggers on Numby\'s turns AND on her Skill in Windfall Bonanza!; E2 (+5 Energy) only on Numby\'s turns.',
       'Confirmed by lee 2026-12-17: the two Numby advances add up: a Follow-Up ATK on the Proof of Debt enemy gives 50% (Talent) and, in Windfall Bonanza!, a Basic ATK / Skill / Ultimate on it gives another 50%, so her Skill and A2 Basic ATK give 100% then.',
       'Confirmed by lee 2026-12-17: Technique Energy comes after Numby\'s first attack, Skill or turn. Default policy: Skill when there is a Skill Point (on the Proof of Debt enemy when there is one), else Basic ATK; Ultimate when ready and not already in Windfall Bonanza!.',
+      'Confirmed by lee 2026-12-17: E6 Fire RES PEN +10% applies to all of Numby\'s attacks (Skill and turns).',
     ],
     guesses: [
       'Each attack advances Numby at most once per source (Talent / Windfall), after the attack, whatever its number of hits.',
       'E1 Debtor: +1 stack after a Follow-Up ATK on the Proof of Debt enemy (once per attack), so it helps the next attacks. E1 and Worrisome, Blissful\'s Tame raise CRIT DMG only for hits on that enemy.',
-      'E6 Fire RES PEN +10% applies to all of Numby\'s attacks (Skill and turns).',
       'Proof of Debt is a debuff (counts for "debuffed enemy" effects) that cannot be dispelled.',
     ],
   },
