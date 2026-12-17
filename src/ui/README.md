@@ -169,6 +169,17 @@ How it is built:
   in `gear.ts`, copy it in `buildFromSlot()` and compare it in `sameBuild()` in
   `presets.ts`. The TypeScript check fails until `buildFromSlot()` has it.
 
+## Starting Eidolon and Superimposition
+
+Picking a 4★ character puts the slot at **E6**; picking a 3★ or 4★ light cone
+puts it at **S5**. 5★ picks start at E0 / S1, so a leftover E6 or S5 from a
+4★ in the same slot doesn't carry over. You can still change both by hand.
+
+- The numbers live in `rarityDefaults.ts` (`defaultEidolon`, `defaultSuperimposition`).
+  Change them there; `__tests__/rarityDefaults.test.ts` checks them.
+- `switchCharacter()` and `switchLightCone()` in `presets.ts` apply them.
+  A character's **default preset wins**: if you saved one, its Eidolon loads instead.
+
 ## Common tweaks
 
 - **Add a filter row to the character picker** (say, "unreleased only"): add

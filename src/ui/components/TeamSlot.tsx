@@ -10,7 +10,7 @@ import { CharacterPicker } from "./CharacterPicker";
 import { Picker, type PickerOption } from "./Picker";
 import { ElementTag, PathTag, Stars, Thumb } from "./Badges";
 import { PresetBar } from "./PresetBar";
-import { switchCharacter, type PresetStore } from "../presets";
+import { switchCharacter, switchLightCone, type PresetStore } from "../presets";
 import {
   formatStat,
   MAIN_STAT_OPTIONS,
@@ -52,7 +52,8 @@ export function TeamSlot({ index, color, slot, catalog, onChange, presets, onPre
           value={slot.characterId}
           characters={catalog.characters}
           // Picking a character loads its default preset, if it has one (presets.ts).
-          onChange={(id) => onChange(switchCharacter(slot, id, presets))}
+          // With no preset, the Eidolon starts at the rarity default: 4★ = E6, 5★ = E0 (rarityDefaults.ts).
+          onChange={(id) => onChange(switchCharacter(slot, id, presets, catalog.characters.find((c) => c.id === id)?.rarity))}
           ariaLabel={`Character in slot ${index + 1}`}
         />
       </header>
@@ -127,7 +128,8 @@ export function TeamSlot({ index, color, slot, catalog, onChange, presets, onPre
                   <Picker
                     value={slot.lightConeId}
                     options={lightConeOptions(catalog, char.path)}
-                    onChange={(id) => set("lightConeId", id)}
+                    // 3★/4★ light cones start at S5, 5★ at S1 (rarityDefaults.ts).
+                    onChange={(id) => onChange(switchLightCone(slot, id, catalog.lightCones.find((l) => l.id === id)?.rarity))}
                     emptyLabel="(none)"
                     ariaLabel={`Light cone in slot ${index + 1}`}
                     searchPlaceholder="Search light cones"
