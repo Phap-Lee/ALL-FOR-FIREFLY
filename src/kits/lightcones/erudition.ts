@@ -223,6 +223,31 @@ export const beforeDawn: LightConeDef = {
   },
 };
 
+// ───────────── Version 1.5 ─────────────
+
+export const anInstantBeforeAGaze: LightConeDef = {
+  id: 'an-instant-before-a-gaze',
+  name: 'An Instant Before A Gaze',
+  rarity: 5,
+  path: 'erudition',
+  meta: lcMeta(23018, '1.5', [
+    'Reads the wearer\'s MAX Energy (180 for Argenti, so +64.8% at S1), not the Energy they have when they cast.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
+  passive: {
+    name: "A Knight's Pilgrimage",
+    text: "Increases the wearer's CRIT DMG by 36%. The wearer's Ultimate DMG increases by 0.36% for each point of their Max Energy, counting at most 180.",
+    params: { cd: [0.36, 0.42, 0.48, 0.54, 0.6], perEnergy: [0.0036, 0.0042, 0.0048, 0.0054, 0.006], cap: [180, 180, 180, 180, 180] },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      api.addAura(self, 'lc.anInstantBeforeAGaze', (u) => u.id === self.id, [
+        { stat: 'dmgBoost', value: () => ctx.lc('perEnergy') * Math.min(ctx.lc('cap'), api.maxEnergy(self)), when: { tags: ['ult'] } },
+      ]);
+    },
+  },
+};
+
 export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   dataBank,
   passkey,
@@ -234,4 +259,5 @@ export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   todayIsAnotherPeacefulDay,
   nightOnTheMilkyWay,
   beforeDawn,
+  anInstantBeforeAGaze,
 ];

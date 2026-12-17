@@ -4,7 +4,7 @@
  * A 4-piece wearer also has the 2-piece bonus (the engine runs both).
  */
 import type { KitContext, RelicSetDef } from '../../core/types';
-import { hasDebuff, hasStatus, hpPct } from '../helpers';
+import { countDots, hasDebuff, hasStatus, hpPct } from '../helpers';
 import { NANOKA_RELICS, relicMeta } from './common';
 
 const isSkill = (slot?: string) => slot === 'skill' || slot === 'enhancedSkill';
@@ -328,6 +328,58 @@ export const windSoaringValorous: RelicSetDef = {
   },
 };
 
+// ───────────── Version 1.5 ─────────────
+
+export const ashblazingGrandDuke: RelicSetDef = {
+  id: 'the-ashblazing-grand-duke',
+  name: 'The Ashblazing Grand Duke',
+  kind: 'relic',
+  meta: relicMeta(115, '1.5', [
+    'ATK stacks are gained hit by hit during the Follow-Up ATK, so each hit is boosted by the hits before it. The old stacks go away at the first hit of the next Follow-Up ATK.',
+    'Any attack tagged as a Follow-Up ATK counts, e.g. Topaz\'s Skill and Numby\'s turns.',
+  ], ['Confirmed by lee 2026-12-17: every enemy damaged counts, so one hit on 3 enemies gives 3 stacks.']),
+  bonuses: {
+    2: { text: 'Increases the DMG dealt by Follow-Up ATK by 20%.', modifiers: [{ stat: 'dmgBoost', value: 0.2, when: { tags: ['followUp'] } }] },
+    4: {
+      text: "When the wearer uses a Follow-Up ATK, the wearer's ATK +6% for every time the Follow-Up ATK deals DMG, max 8 stacks, for 3 turns. Removed the next time the wearer uses a Follow-Up ATK.",
+      setup(ctx) {
+        const { api, self } = ctx;
+        const id = 'relic.ashblazing';
+        let fresh = true; // no Follow-Up hit yet in the current action
+        ctx.on('beforeAction', () => {
+          fresh = true;
+        });
+        // Every enemy damaged counts: a hit on 3 enemies gives 3 stacks (lee 2026-12-17).
+        ctx.on('afterHit', ({ result }) => {
+          const q = result.request;
+          if (q.source.id !== self.id || !q.tags.includes('followUp') || q.tags.includes('additional')) return;
+          if (fresh) {
+            api.removeBuff(self, id);
+            fresh = false;
+          }
+          api.addBuff(self, { id, name: 'The Ashblazing Grand Duke', kind: 'buff', duration: 3, maxStacks: 8, modifiers: [{ stat: 'atkPct', value: 0.06 }] }, { source: self, stacks: 1 });
+        });
+      },
+    },
+  },
+};
+
+export const prisonerInDeepConfinement: RelicSetDef = {
+  id: 'prisoner-in-deep-confinement',
+  name: 'Prisoner in Deep Confinement',
+  kind: 'relic',
+  meta: relicMeta(116, '1.5', [
+    'DoTs counted: kit DoTs from anyone and the Break DoTs (Bleed, Burn, Shock, Wind Shear). Wind Shear counts once however many stacks. Freeze and Entanglement are not DoTs.',
+  ]),
+  bonuses: {
+    2: { text: 'Increases ATK by 12%.', modifiers: [{ stat: 'atkPct', value: 0.12 }] },
+    4: {
+      text: 'For every DoT the enemy is afflicted with, the wearer ignores 6% of its DEF when dealing DMG to it, for up to 3 DoTs.',
+      modifiers: [{ stat: 'defIgnore', value: (q) => (q.hit ? 0.06 * Math.min(3, countDots(q.hit.target)) : 0) }],
+    },
+  },
+};
+
 export const CAVERN_RELICS: RelicSetDef[] = [
   passerbyOfWanderingCloud,
   musketeerOfWildWheat,
@@ -344,4 +396,6 @@ export const CAVERN_RELICS: RelicSetDef[] = [
   longevousDisciple,
   messengerTraversingHackerspace,
   windSoaringValorous,
+  ashblazingGrandDuke,
+  prisonerInDeepConfinement,
 ];

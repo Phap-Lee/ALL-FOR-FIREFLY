@@ -171,3 +171,14 @@ export function snapshotMaxHp(api: BattleApi, u: UnitState): number {
   }
   return api.maxHp(u) - buffFlat;
 }
+
+/** Break DoT debuff ids (Bleed, Burn, Shock, Wind Shear). Freeze and Entanglement are not DoTs. */
+const BREAK_DOT_IDS = ['break.bleed', 'break.burn', 'break.shock', 'break.windShear'];
+
+/**
+ * Number of different DoTs on a unit (Prisoner in Deep Confinement, 1.5): kit DoTs (BuffDef.dot or
+ * the 'dot' flag) and the Break DoTs. A stacking DoT (Wind Shear) counts once.
+ */
+export function countDots(u: UnitState): number {
+  return u.buffs.filter((b) => isDebuff(b) && (!!b.def.dot || !!b.def.flags?.includes('dot') || BREAK_DOT_IDS.includes(b.def.id))).length;
+}

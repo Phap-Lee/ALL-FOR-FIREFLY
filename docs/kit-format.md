@@ -190,6 +190,33 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
   fires for every DoT trigger, Break DoTs and detonations included. Check `buff.def.id === 'break.burn'`
   or `buff.def.flags` for `'burn'`. Burn-only detonation: `detonateDots(e, 0.92, { by, filter })`.
 
+## 3f. Two Ultimates on one bar, action counters and heals on ally turns (added with the 1.5 batch)
+
+- **Two Ultimates sharing one Energy bar** (Argenti: 90 and 180 Energy, max 180): set
+  `ultResource: { cost: 90, max: 180 }` so the engine allows the Ultimate from 90. In `ult.run`, if
+  90 or more Energy is still left after the engine took 90, he was at 180: pay the rest with
+  `api.gainEnergy(self, -90, { fixed: true })` and run the big version. The policy's `wantsUlt`
+  decides when to press it (default: only at 180).
+- **"For every enemy hit"** (Argenti's Talent): in `afterAttack`, count the DIFFERENT enemies in
+  `hits` (`attackedEnemies(self, hits)` in helpers.ts), then give Energy and stacks once for that
+  number. Hitting the same enemy again (his bounces) adds nothing (lee 2026-12-17).
+- **"When an enemy enters the fight"** (Argenti A4): `battleStart` for the first enemies, plus the
+  `unitSpawned` event for respawns.
+- **A debuff that counts the team's actions** (Hanya's Burden): keep the counts on the buff instance
+  (`addBuff(..., { data: { uses, triggers } })`, then `api.getBuff(enemy, id).data`). Count in
+  `afterAttack` with `slot` (Basic ATK / Skill / Ultimate) and the `hits` on that enemy; give a buff
+  "for the attack that triggers it" in `beforeAttack` (its `targets` list is known there).
+- **A buff whose SPD is a share of the caster's SPD** (Hanya's Ultimate): read
+  `api.total(self, 'spd')` at cast and put it in a per-instance `spdFlat` modifier (a snapshot).
+- **Heals on other allies' turn starts and Ultimates** (Huohuo's Divine Provision): listen to
+  `turnStart` (real turns only, so extra turns and summon turns never trigger it) and `ultUsed`.
+  A "duration that counts down on HER turns only" is kept as buff stacks and lowered in her own
+  `turnStart`, so the order (heal first, then count down) is under the kit's control.
+- **Energy as a share of each ally's own Max Energy** (Huohuo's Ultimate):
+  `api.gainEnergy(u, pct * api.maxEnergy(u), { fixed: true })`.
+- **Counting DoTs on a target** (Prisoner in Deep Confinement): `countDots(u)` in `helpers.ts` counts
+  kit DoTs and Break DoTs (Bleed, Burn, Shock, Wind Shear); Wind Shear counts once.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
