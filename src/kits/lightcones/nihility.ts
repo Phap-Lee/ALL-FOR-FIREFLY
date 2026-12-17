@@ -1,0 +1,210 @@
+/** Nihility light cones. Layout explained at the top of hunt.ts. */
+import type { LightConeDef } from '../../core/types';
+import { attackedEnemies, countDebuffs, duringOwnAction, hasDebuff, hasStatus, pickRandom, tryDebuff } from '../helpers';
+import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta } from './common';
+
+// ───────────── 3 stars ─────────────
+
+export const voidLightCone: LightConeDef = {
+  id: 'void',
+  name: 'Void',
+  rarity: 3,
+  path: 'nihility',
+  meta: lcMeta(20004, '1.0'),
+  baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
+  passive: {
+    name: 'Fallen',
+    text: "At the start of the battle, the wearer's Effect Hit Rate increases by 20% for 3 turn(s).",
+    params: { ehr: [0.2, 0.25, 0.3, 0.35, 0.4] },
+    setup(ctx) {
+      ctx.on('battleStart', () =>
+        buffSelf(ctx, { id: 'lc.void', name: 'Fallen', kind: 'buff', duration: 3, modifiers: [{ stat: 'effectHitRate', value: ctx.lc('ehr') }] }),
+      );
+    },
+  },
+};
+
+export const loop: LightConeDef = {
+  id: 'loop',
+  name: 'Loop',
+  rarity: 3,
+  path: 'nihility',
+  meta: lcMeta(20011, '1.0', ['"Slowed" = any debuff that lowers SPD (Imprisonment included) or is flagged \'slow\'.']),
+  baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
+  passive: {
+    name: 'Pursuit',
+    text: 'Increases DMG dealt from its wearer to Slowed enemies by 24%.',
+    params: { dmg: [0.24, 0.3, 0.36, 0.42, 0.48] },
+    stats: (lc) => [{ stat: 'dmgBoost', value: lc('dmg'), when: { custom: (q) => !!q.hit && hasStatus(q.hit.target, 'slow') } }],
+  },
+};
+
+export const hiddenShadow: LightConeDef = {
+  id: 'hidden-shadow',
+  name: 'Hidden Shadow',
+  rarity: 3,
+  path: 'nihility',
+  meta: lcMeta(20018, '1.0', ['The Additional DMG hits the main target of that Basic ATK and has the wearer\'s element.']),
+  baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
+  passive: {
+    name: 'Mechanism',
+    text: "After using Skill, the wearer's next Basic ATK deals Additional DMG equal to 60% of ATK to the target enemy.",
+    params: { dmg: [0.6, 0.75, 0.9, 1.05, 1.2] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id === self.id && slot && SKILL_SLOTS.includes(slot)) self.data.hiddenShadowReady = true;
+      });
+      ctx.on('afterAttack', ({ unit, slot, targets }) => {
+        if (unit.id !== self.id || !slot || !BASIC_SLOTS.includes(slot) || !self.data.hiddenShadowReady) return;
+        self.data.hiddenShadowReady = false;
+        const target = targets.find((t) => t.side !== self.side && t.alive);
+        if (!target || !self.element) return;
+        api.dealDamage({ source: self, target, label: 'Hidden Shadow', tags: ['additional'], element: self.element, scaling: 'atk', multiplier: ctx.lc('dmg') });
+      });
+    },
+  },
+};
+
+// ───────────── 4 stars ─────────────
+
+export const goodNightAndSleepWell: LightConeDef = {
+  id: 'good-night-and-sleep-well',
+  name: 'Good Night and Sleep Well',
+  rarity: 4,
+  path: 'nihility',
+  meta: lcMeta(21001, '1.0', ['Each debuff counts once whatever its stacks (Wind Shear x5 = 1).']),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Toiler',
+    text: 'For every debuff the target enemy has, the DMG dealt by the wearer increases by 12%, stacking up to 3 time(s). This effect also applies to DoT.',
+    params: { dmg: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    stats: (lc) => [{ stat: 'dmgBoost', value: (q) => (q.hit ? Math.min(3, countDebuffs(q.hit.target)) * lc('dmg') : 0) }],
+  },
+};
+
+export const eyesOfThePrey: LightConeDef = {
+  id: 'eyes-of-the-prey',
+  name: 'Eyes of the Prey',
+  rarity: 4,
+  path: 'nihility',
+  meta: lcMeta(21008, '1.0'),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Self-Confidence',
+    text: "Increases the wearer's Effect Hit Rate by 20% and increases DoT by 24%.",
+    params: { ehr: [0.2, 0.25, 0.3, 0.35, 0.4], dot: [0.24, 0.3, 0.36, 0.42, 0.48] },
+    stats: (lc) => [
+      { stat: 'effectHitRate', value: lc('ehr') },
+      { stat: 'dmgBoost', value: lc('dot'), when: { tags: ['dot'] } },
+    ],
+  },
+};
+
+export const resolutionShinesAsPearlsOfSweat: LightConeDef = {
+  id: 'resolution-shines-as-pearls-of-sweat',
+  name: 'Resolution Shines As Pearls of Sweat',
+  rarity: 4,
+  path: 'nihility',
+  meta: lcMeta(21015, '1.0', [], ['Wiki gameplay notes: Ensnare lands after the first hit, so that hit does not get the DEF reduction.']),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Glance Back',
+    text:
+      'When the wearer hits an enemy and if the hit enemy is not already "Ensnared," then there is a 60% base chance to "Ensnare" the hit enemy. ' +
+      '"Ensnared" enemies\' DEF decreases by 12% for 1 turn(s).',
+    params: { chance: [0.6, 0.7, 0.8, 0.9, 1], def: [0.12, 0.13, 0.14, 0.15, 0.16] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      const id = 'lc.ensnared';
+      ctx.on('afterHit', ({ result }) => {
+        const t = result.request.target;
+        if (result.request.source.id !== self.id || t.side === self.side || !t.alive) return;
+        if (result.request.tags.includes('dot') || api.getBuff(t, id)) return;
+        tryDebuff(ctx, t, { id, name: 'Ensnared', kind: 'debuff', duration: 1, modifiers: [{ stat: 'defReduction', value: ctx.lc('def') }] }, ctx.lc('chance'));
+      });
+    },
+  },
+};
+
+export const fermata: LightConeDef = {
+  id: 'fermata',
+  name: 'Fermata',
+  rarity: 4,
+  path: 'nihility',
+  meta: lcMeta(21022, '1.0'),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Semibreve Rest',
+    text: "Increases the wearer's Break Effect by 16%, and increases their DMG to enemies afflicted with Shock or Wind Shear by 16%. This also applies to DoT.",
+    params: { be: [0.16, 0.2, 0.24, 0.28, 0.32], dmg: [0.16, 0.2, 0.24, 0.28, 0.32] },
+    stats: (lc) => [
+      { stat: 'breakEffect', value: lc('be') },
+      { stat: 'dmgBoost', value: lc('dmg'), when: { custom: (q) => !!q.hit && (hasStatus(q.hit.target, 'shock') || hasStatus(q.hit.target, 'windShear')) } },
+    ],
+  },
+};
+
+export const weWillMeetAgain: LightConeDef = {
+  id: 'we-will-meet-again',
+  name: 'We Will Meet Again',
+  rarity: 4,
+  path: 'nihility',
+  meta: lcMeta(21029, '1.0', ['The Additional DMG has the wearer\'s element.']),
+  baseStats: { hp: 846.72, atk: 529.2, def: 330.75 },
+  passive: {
+    name: 'A Discourse in Arms',
+    text: "After the wearer uses Basic ATK or Skill, deals Additional DMG equal to 48% of the wearer's ATK to a random enemy that has been attacked.",
+    params: { dmg: [0.48, 0.6, 0.72, 0.84, 0.96] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAttack', ({ unit, slot, hits }) => {
+        if (unit.id !== self.id || !slot || ![...BASIC_SLOTS, ...SKILL_SLOTS].includes(slot) || !self.element) return;
+        const target = pickRandom(api, attackedEnemies(self, hits).filter((t) => t.alive));
+        if (!target) return;
+        api.dealDamage({ source: self, target, label: 'We Will Meet Again', tags: ['additional'], element: self.element, scaling: 'atk', multiplier: ctx.lc('dmg') });
+      });
+    },
+  },
+};
+
+// ───────────── 5 stars ─────────────
+
+export const inTheNameOfTheWorld: LightConeDef = {
+  id: 'in-the-name-of-the-world',
+  name: 'In the Name of the World',
+  rarity: 5,
+  path: 'nihility',
+  meta: lcMeta(23004, '1.0'),
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
+  passive: {
+    name: 'Inheritor',
+    text:
+      "Increases the wearer's DMG to debuffed enemies by 24%. When the wearer uses their Skill, the Effect Hit Rate for this attack increases by 18%, and ATK increases by 24%.",
+    params: { dmg: [0.24, 0.28, 0.32, 0.36, 0.4], ehr: [0.18, 0.21, 0.24, 0.27, 0.3], atk: [0.24, 0.28, 0.32, 0.36, 0.4] },
+    stats: (lc) => [{ stat: 'dmgBoost', value: lc('dmg'), when: { custom: (q) => !!q.hit && hasDebuff(q.hit.target) } }],
+    setup(ctx) {
+      duringOwnAction(ctx, SKILL_SLOTS, {
+        id: 'lc.inheritor',
+        name: 'Inheritor (Skill)',
+        kind: 'buff',
+        modifiers: [
+          { stat: 'effectHitRate', value: ctx.lc('ehr') },
+          { stat: 'atkPct', value: ctx.lc('atk') },
+        ],
+      });
+    },
+  },
+};
+
+export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
+  voidLightCone,
+  loop,
+  hiddenShadow,
+  goodNightAndSleepWell,
+  eyesOfThePrey,
+  resolutionShinesAsPearlsOfSweat,
+  fermata,
+  weWillMeetAgain,
+  inTheNameOfTheWorld,
+];

@@ -1,0 +1,147 @@
+/**
+ * Small helpers that light cone, relic and character scripts share. They only read UnitState
+ * and call BattleApi, so they work in the real engine and in MockBattle alike.
+ *
+ * Status names follow the game: a target is "Burned" by the Fire Break effect OR by any kit
+ * debuff flagged 'burn' (Trend of the Universal Market, Himeko later, ...). Flag your own DoTs
+ * and crowd control with these names so every "vs Burned / Shocked / Slowed enemies" effect
+ * picks them up.
+ */
+import type { BattleApi, BuffDef, BuffInstance, DamageResult, KitContext, UnitState } from '../core/types';
+
+export type StatusName =
+  | 'burn'
+  | 'bleed'
+  | 'shock'
+  | 'windShear'
+  | 'freeze'
+  | 'entanglement'
+  | 'imprisonment'
+  | 'slow';
+
+/** Buff ids the engine gives the Weakness Break debuffs (see docs/kit-format.md section 8). */
+const BREAK_IDS: Partial<Record<StatusName, string>> = {
+  bleed: 'break.bleed',
+  burn: 'break.burn',
+  shock: 'break.shock',
+  windShear: 'break.windShear',
+  freeze: 'break.freeze',
+  entanglement: 'break.entanglement',
+  imprisonment: 'break.imprisonment',
+};
+
+const isDebuff = (b: BuffInstance) => b.def.kind === 'debuff';
+
+/** Number of debuffs on a unit. Each debuff counts once, whatever its stacks. */
+export function countDebuffs(u: UnitState): number {
+  return u.buffs.filter(isDebuff).length;
+}
+
+export function hasDebuff(u: UnitState): boolean {
+  return u.buffs.some(isDebuff);
+}
+
+/**
+ * Is the unit under this status? Break debuffs count, and so does any debuff flagged with the
+ * status name. "Slow" also matches any debuff that lowers SPD (Imprisonment does).
+ */
+export function hasStatus(u: UnitState, status: StatusName): boolean {
+  const breakId = BREAK_IDS[status];
+  return u.buffs.some((b) => {
+    if (!isDebuff(b)) return false;
+    if (breakId && b.def.id === breakId) return true;
+    if (b.def.flags?.includes(status)) return true;
+    if (status === 'slow') {
+      const mods = b.modifiers ?? b.def.modifiers ?? [];
+      return mods.some((m) => (m.stat === 'spdPct' || m.stat === 'spdFlat') && typeof m.value === 'number' && m.value < 0);
+    }
+    return false;
+  });
+}
+
+export function hpPct(api: BattleApi, u: UnitState): number {
+  const max = api.maxHp(u);
+  return max > 0 ? u.hp / max : 0;
+}
+
+/**
+ * Try to inflict a debuff with a base chance (the usual HSR roll):
+ *   real chance = base x (1 + attacker Effect Hit Rate) x (1 - target Effect RES) x (1 - target debuff RES)
+ * Returns true if it landed. Uses the battle's seeded RNG, so a run is repeatable.
+ * `fixed: true` is for "fixed chance" effects, which ignore Effect Hit Rate and Effect RES.
+ */
+export function tryDebuff(
+  ctx: KitContext,
+  target: UnitState,
+  def: BuffDef,
+  baseChance: number,
+  opts: { fixed?: boolean; duration?: number; stacks?: number; data?: Record<string, number> } = {},
+): boolean {
+  const { api, self } = ctx;
+  const chance = opts.fixed
+    ? baseChance
+    : baseChance *
+      (1 + api.getStat(self, 'effectHitRate')) *
+      (1 - api.getStat(target, 'effectRes')) *
+      (1 - api.getStat(target, 'debuffRes'));
+  if (chance < 1 && api.rng() >= chance) return false;
+  api.addBuff(target, def, { source: self, duration: opts.duration, stacks: opts.stacks, data: opts.data });
+  return true;
+}
+
+/**
+ * Did this hit crit? In 'rolled' mode the engine knows. In 'expected' mode crits are averaged,
+ * so there is no yes/no; we roll once here with the attacker's CRIT Rate for that hit, so
+ * "on CRIT" / "on no CRIT" effects still trigger about as often as in the game.
+ */
+export function didCrit(api: BattleApi, r: DamageResult): boolean {
+  if (r.isCrit !== 'expected') return r.isCrit;
+  const q = r.request;
+  const rate = api.getStat(q.source, 'critRate', { attacker: q.source, target: q.target, tags: q.tags, element: q.element, slot: q.slot });
+  return api.rng() < rate;
+}
+
+/**
+ * "This effect cannot be repeatedly triggered in a single turn" where the turn is ANYONE's turn
+ * (Meshing Cogs: getting hit on two enemy turns gives Energy twice). Resets when any unit starts
+ * a real turn; extra turns do not reset it (lee's standing rule).
+ * Compare oncePerTurn() in runtime.ts, which resets only on the wearer's own turn.
+ */
+export function oncePerAnyTurn(ctx: KitContext, key: string): () => boolean {
+  const flag = `oncePerAnyTurn:${key}`;
+  ctx.on('turnStart', () => {
+    ctx.self.data[flag] = false;
+  });
+  return () => {
+    if (ctx.self.data[flag]) return false;
+    ctx.self.data[flag] = true;
+    return true;
+  };
+}
+
+/**
+ * A buff that is on only while the wearer performs certain abilities ("When the wearer uses
+ * their Skill, ATK +24% for this attack"). Added at beforeAction, removed at afterAction, so
+ * ATK, Effect Hit Rate or Outgoing Healing read during that action include it.
+ */
+export function duringOwnAction(ctx: KitContext, slots: string[], def: BuffDef): void {
+  ctx.on('beforeAction', ({ unit, slot }) => {
+    if (unit.id !== ctx.self.id || !slot || !slots.includes(slot)) return;
+    ctx.api.addBuff(ctx.self, { dispellable: false, ...def }, { source: ctx.self });
+  });
+  ctx.on('afterAction', ({ unit, slot }) => {
+    if (unit.id !== ctx.self.id || !slot || !slots.includes(slot)) return;
+    ctx.api.removeBuff(ctx.self, def.id);
+  });
+}
+
+/** Random element of a list using the battle's seeded RNG. */
+export function pickRandom<T>(api: BattleApi, list: readonly T[]): T | undefined {
+  if (list.length === 0) return undefined;
+  return list[Math.min(list.length - 1, Math.floor(api.rng() * list.length))];
+}
+
+/** Enemies hit by an attack, without repeats (for "a random attacked enemy"). */
+export function attackedEnemies(self: UnitState, hits: readonly DamageResult[]): UnitState[] {
+  return [...new Set(hits.map((h) => h.request.target))].filter((t) => t.side !== self.side);
+}

@@ -1,0 +1,236 @@
+/** Erudition light cones. Layout explained at the top of hunt.ts. */
+import type { LightConeDef } from '../../core/types';
+import { hpPct, oncePerAnyTurn } from '../helpers';
+import { SKILL_SLOTS, buffSelf, lcMeta, onKill } from './common';
+
+// ───────────── 3 stars ─────────────
+
+export const dataBank: LightConeDef = {
+  id: 'data-bank',
+  name: 'Data Bank',
+  rarity: 3,
+  path: 'erudition',
+  meta: lcMeta(20006, '1.0'),
+  baseStats: { hp: 740.88, atk: 370.44, def: 264.6 },
+  passive: {
+    name: 'Learned',
+    text: "Increases DMG dealt by the wearer's Ultimate by 28%.",
+    params: { dmg: [0.28, 0.35, 0.42, 0.49, 0.56] },
+    stats: (lc) => [{ stat: 'dmgBoost', value: lc('dmg'), when: { tags: ['ult'] } }],
+  },
+};
+
+export const passkey: LightConeDef = {
+  id: 'passkey',
+  name: 'Passkey',
+  rarity: 3,
+  path: 'erudition',
+  meta: lcMeta(20013, '1.0', ['"Once per turn" means once per any unit\'s turn (see helpers.oncePerAnyTurn).']),
+  baseStats: { hp: 740.88, atk: 370.44, def: 264.6 },
+  passive: {
+    name: 'Epiphany',
+    text: 'After the wearer uses their Skill, additionally regenerates 8 Energy. This effect cannot be repeatedly triggered in a single turn.',
+    params: { energy: [8, 9, 10, 11, 12] },
+    setup(ctx) {
+      const once = oncePerAnyTurn(ctx, 'passkey');
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== ctx.self.id || !slot || !SKILL_SLOTS.includes(slot)) return;
+        if (once()) ctx.api.gainEnergy(ctx.self, ctx.lc('energy'));
+      });
+    },
+  },
+};
+
+export const sagacity: LightConeDef = {
+  id: 'sagacity',
+  name: 'Sagacity',
+  rarity: 3,
+  path: 'erudition',
+  meta: lcMeta(20020, '1.0', ['The ATK buff is gained as the Ultimate starts, so it already boosts that Ultimate.']),
+  baseStats: { hp: 740.88, atk: 370.44, def: 264.6 },
+  passive: {
+    name: 'Genius',
+    text: 'When the wearer uses their Ultimate, increases ATK by 24% for 2 turn(s).',
+    params: { atk: [0.24, 0.3, 0.36, 0.42, 0.48] },
+    setup(ctx) {
+      // beforeAction so the Ultimate itself already has the ATK.
+      ctx.on('beforeAction', ({ unit, slot }) => {
+        if (unit.id !== ctx.self.id || slot !== 'ult') return;
+        buffSelf(ctx, { id: 'lc.sagacity', name: 'Genius', kind: 'buff', duration: 2, modifiers: [{ stat: 'atkPct', value: ctx.lc('atk') }] });
+      });
+    },
+  },
+};
+
+// ───────────── 4 stars ─────────────
+
+export const theBirthOfTheSelf: LightConeDef = {
+  id: 'the-birth-of-the-self',
+  name: 'The Birth of the Self',
+  rarity: 4,
+  path: 'erudition',
+  meta: lcMeta(21006, '1.0'),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'The Maiden in the Painting',
+    text:
+      "Increases DMG dealt by the wearer's Follow-Up ATKs by 24%. If the current HP percentage of the enemy target is below or equal to 50%, " +
+      'increases DMG dealt by Follow-Up ATKs by an extra 24%.',
+    params: { dmg: [0.24, 0.3, 0.36, 0.42, 0.48], lowHpDmg: [0.24, 0.3, 0.36, 0.42, 0.48] },
+    stats: (lc) => [
+      { stat: 'dmgBoost', value: lc('dmg'), when: { tags: ['followUp'] } },
+      { stat: 'dmgBoost', value: lc('lowHpDmg'), when: { tags: ['followUp'], custom: (q) => !!q.hit && hpPct(q.api, q.hit.target) <= 0.5 } },
+    ],
+  },
+};
+
+export const makeTheWorldClamor: LightConeDef = {
+  id: 'make-the-world-clamor',
+  name: 'Make the World Clamor',
+  rarity: 4,
+  path: 'erudition',
+  meta: lcMeta(21013, '1.0', ['The battle-start Energy is boosted by Energy Regeneration Rate (the text does not say "fixed").']),
+  baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'The Power of Sound',
+    text: "The wearer regenerates 20 Energy immediately upon entering battle, and increases DMG dealt by the wearer's Ultimate by 32%.",
+    params: { dmg: [0.32, 0.4, 0.48, 0.56, 0.64], energy: [20, 23, 26, 29, 32] },
+    stats: (lc) => [{ stat: 'dmgBoost', value: lc('dmg'), when: { tags: ['ult'] } }],
+    setup(ctx) {
+      ctx.on('battleStart', () => ctx.api.gainEnergy(ctx.self, ctx.lc('energy')));
+    },
+  },
+};
+
+export const geniusesRepose: LightConeDef = {
+  id: 'geniuses-repose',
+  name: "Geniuses' Repose",
+  rarity: 4,
+  path: 'erudition',
+  meta: lcMeta(21020, '1.0'),
+  baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Each Now Has a Role to Play',
+    text: "Increases the wearer's ATK by 16%. When the wearer defeats an enemy, the wearer's CRIT DMG increases by 24% for 3 turn(s).",
+    params: { atk: [0.16, 0.2, 0.24, 0.28, 0.32], critDmg: [0.24, 0.3, 0.36, 0.42, 0.48] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      onKill(ctx, () =>
+        buffSelf(ctx, { id: 'lc.geniusesRepose', name: 'Each Now Has a Role to Play', kind: 'buff', duration: 3, modifiers: [{ stat: 'critDmg', value: ctx.lc('critDmg') }] }),
+      );
+    },
+  },
+};
+
+export const theSeriousnessOfBreakfast: LightConeDef = {
+  id: 'the-seriousness-of-breakfast',
+  name: 'The Seriousness of Breakfast',
+  rarity: 4,
+  path: 'erudition',
+  meta: lcMeta(21027, '1.0'),
+  baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Get Ready',
+    text: "Increases the wearer's DMG by 12%. For every enemy defeated by the wearer, the wearer's ATK increases by 4%, stacking up to 3 time(s).",
+    params: { dmg: [0.12, 0.15, 0.18, 0.21, 0.24], atk: [0.04, 0.05, 0.06, 0.07, 0.08] },
+    stats: (lc) => [{ stat: 'dmgBoost', value: lc('dmg') }],
+    setup(ctx) {
+      onKill(ctx, () =>
+        buffSelf(ctx, { id: 'lc.breakfast', name: 'Get Ready', kind: 'buff', maxStacks: 3, dispellable: false, modifiers: [{ stat: 'atkPct', value: ctx.lc('atk') }] }),
+      );
+    },
+  },
+};
+
+export const todayIsAnotherPeacefulDay: LightConeDef = {
+  id: 'today-is-another-peaceful-day',
+  name: 'Today Is Another Peaceful Day',
+  rarity: 4,
+  path: 'erudition',
+  meta: lcMeta(21034, '1.0'),
+  baseStats: { hp: 846.72, atk: 529.2, def: 330.75 },
+  passive: {
+    name: 'A Storm Is Coming',
+    text:
+      "After entering battle, increases the wearer's DMG based on their Max Energy. Each point of Energy increases DMG by 0.2%. " +
+      'A max of 160 Energy will be taken into account for this.',
+    params: { perEnergy: [0.002, 0.0025, 0.003, 0.0035, 0.004] },
+    stats: (lc) => [{ stat: 'dmgBoost', value: (q) => Math.min(160, q.api.maxEnergy(q.holder)) * lc('perEnergy') }],
+  },
+};
+
+// ───────────── 5 stars ─────────────
+
+export const nightOnTheMilkyWay: LightConeDef = {
+  id: 'night-on-the-milky-way',
+  name: 'Night on the Milky Way',
+  rarity: 5,
+  path: 'erudition',
+  meta: lcMeta(23000, '1.0', ['Any Weakness Break on any enemy (by anyone) triggers the DMG buff.']),
+  baseStats: { hp: 1164.24, atk: 582.12, def: 396.9 },
+  passive: {
+    name: 'Meteor Swarm',
+    text:
+      "For every enemy on the field, increases the wearer's ATK by 9.0%, up to 5 stacks. When an enemy is inflicted with Weakness Break, " +
+      'the DMG dealt by the wearer increases by 30% for 1 turn.',
+    params: { dmg: [0.3, 0.35, 0.4, 0.45, 0.5], atkPerEnemy: [0.09, 0.105, 0.12, 0.135, 0.15] },
+    stats: (lc) => [{ stat: 'atkPct', value: (q) => Math.min(5, q.api.enemies(q.holder).length) * lc('atkPerEnemy') }],
+    setup(ctx) {
+      ctx.on('weaknessBreak', ({ target }) => {
+        if (target.side === ctx.self.side) return;
+        buffSelf(ctx, { id: 'lc.milkyWay', name: 'Meteor Swarm', kind: 'buff', duration: 1, modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] });
+      });
+    },
+  },
+};
+
+export const beforeDawn: LightConeDef = {
+  id: 'before-dawn',
+  name: 'Before Dawn',
+  rarity: 5,
+  path: 'erudition',
+  meta: lcMeta(23010, '1.0'),
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
+  passive: {
+    name: 'Long Night',
+    text:
+      "Increases the wearer's CRIT DMG by 36%. Increases DMG dealt by the wearer's Skill and Ultimate by 18%. After the wearer uses Skill or " +
+      'Ultimate, gains "Somnus Corpus." Upon triggering a Follow-Up ATK, consumes "Somnus Corpus," and increases DMG dealt by Follow-Up ATK by 48%.',
+    params: { critDmg: [0.36, 0.42, 0.48, 0.54, 0.6], dmg: [0.18, 0.21, 0.24, 0.27, 0.3], fuaDmg: [0.48, 0.56, 0.64, 0.72, 0.8] },
+    stats: (lc) => [
+      { stat: 'critDmg', value: lc('critDmg') },
+      { stat: 'dmgBoost', value: lc('dmg'), when: { tags: ['skill', 'ult'] } },
+    ],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const id = 'lc.somnusCorpus';
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || (slot !== 'ult' && !(slot && SKILL_SLOTS.includes(slot)))) return;
+        buffSelf(ctx, {
+          id,
+          name: 'Somnus Corpus',
+          kind: 'buff',
+          dispellable: false,
+          modifiers: [{ stat: 'dmgBoost', value: ctx.lc('fuaDmg'), when: { tags: ['followUp'] } }],
+        });
+      });
+      // Consumed by the first follow-up after it was gained (it boosts that follow-up's hits).
+      ctx.on('afterAttack', ({ unit, tags }) => {
+        if (unit.id === self.id && tags.includes('followUp')) api.removeBuff(self, id);
+      });
+    },
+  },
+};
+
+export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
+  dataBank,
+  passkey,
+  sagacity,
+  theBirthOfTheSelf,
+  makeTheWorldClamor,
+  geniusesRepose,
+  theSeriousnessOfBreakfast,
+  todayIsAnotherPeacefulDay,
+  nightOnTheMilkyWay,
+  beforeDawn,
+];

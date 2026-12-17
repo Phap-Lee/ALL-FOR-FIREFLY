@@ -86,11 +86,19 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
                   Light cone
                   <select value={slot.lightConeId ?? ""} onChange={(e) => set("lightConeId", e.target.value || null)}>
                     <option value="">(none)</option>
-                    {catalog.lightCones.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.name}
-                        {l.path !== char.path ? " (other Path, passive off)" : ""}
-                      </option>
+                    {/* Same Path first (the passive only works there), best rarity first, A to Z. */}
+                    {[true, false].map((same) => (
+                      <optgroup key={String(same)} label={same ? `${char.path} light cones` : "Other Paths (passive off)"}>
+                        {catalog.lightCones
+                          .filter((l) => (l.path === char.path) === same)
+                          .sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name))
+                          .map((l) => (
+                            <option key={l.id} value={l.id}>
+                              {"★".repeat(l.rarity)} {l.name}
+                              {same ? "" : ` (${l.path})`}
+                            </option>
+                          ))}
+                      </optgroup>
                     ))}
                   </select>
                 </label>
@@ -107,14 +115,14 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
                   Relic set (4pc)
                   <select value={slot.relicSet ?? ""} onChange={(e) => set("relicSet", e.target.value || null)}>
                     <option value="">(none)</option>
-                    {catalog.relicSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    {[...catalog.relicSets].sort((a, b) => a.name.localeCompare(b.name)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </label>
                 <label className="grow">
                   Planar set
                   <select value={slot.planarSet ?? ""} onChange={(e) => set("planarSet", e.target.value || null)}>
                     <option value="">(none)</option>
-                    {catalog.planarSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    {[...catalog.planarSets].sort((a, b) => a.name.localeCompare(b.name)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </label>
               </div>

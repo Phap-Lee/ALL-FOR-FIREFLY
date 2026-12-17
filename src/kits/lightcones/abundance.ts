@@ -1,0 +1,241 @@
+/**
+ * Abundance light cones. Layout explained at the top of hunt.ts.
+ *
+ * Healing: api.heal(source, target, amount) adds the source's Outgoing Healing (healBoost) and
+ * emits a `healed` event. Enemy attacks do not deal damage yet, so heals mostly overheal today;
+ * Time Waits for No One counts the full heal, overheal included.
+ */
+import type { LightConeDef } from '../../core/types';
+import { attackedEnemies, duringOwnAction, oncePerAnyTurn, pickRandom } from '../helpers';
+import { BASIC_SLOTS, SKILL_SLOTS, lcMeta } from './common';
+
+// ───────────── 3 stars ─────────────
+
+export const cornucopia: LightConeDef = {
+  id: 'cornucopia',
+  name: 'Cornucopia',
+  rarity: 3,
+  path: 'abundance',
+  meta: lcMeta(20001, '1.0'),
+  baseStats: { hp: 952.56, atk: 264.6, def: 264.6 },
+  passive: {
+    name: 'Prosperity',
+    text: 'When the wearer uses their Skill or Ultimate, their Outgoing Healing increases by 12%.',
+    params: { heal: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    setup(ctx) {
+      duringOwnAction(ctx, [...SKILL_SLOTS, 'ult'], { id: 'lc.cornucopia', name: 'Prosperity', kind: 'buff', modifiers: [{ stat: 'healBoost', value: ctx.lc('heal') }] });
+    },
+  },
+};
+
+export const fineFruit: LightConeDef = {
+  id: 'fine-fruit',
+  name: 'Fine Fruit',
+  rarity: 3,
+  path: 'abundance',
+  meta: lcMeta(20008, '1.0', ['The Energy is boosted by each ally\'s Energy Regeneration Rate (the text does not say "fixed").']),
+  baseStats: { hp: 952.56, atk: 317.52, def: 198.45 },
+  passive: {
+    name: 'Savor',
+    text: 'At the start of the battle, immediately regenerates 6 Energy for all allies.',
+    params: { energy: [6, 7.5, 9, 10.5, 12] },
+    setup(ctx) {
+      ctx.on('battleStart', () => {
+        for (const ally of ctx.api.allies(ctx.self)) ctx.api.gainEnergy(ally, ctx.lc('energy'));
+      });
+    },
+  },
+};
+
+export const multiplication: LightConeDef = {
+  id: 'multiplication',
+  name: 'Multiplication',
+  rarity: 3,
+  path: 'abundance',
+  meta: lcMeta(20015, '1.0'),
+  baseStats: { hp: 952.56, atk: 317.52, def: 198.45 },
+  passive: {
+    name: 'Denizens of Abundance',
+    text: "After the wearer uses their Basic ATK, their next action will be Advanced Forward by 12%.",
+    params: { advance: [0.12, 0.14, 0.16, 0.18, 0.2] },
+    setup(ctx) {
+      // The gauge resets when a turn begins, so advancing after the Basic ATK moves the NEXT turn.
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id === ctx.self.id && slot && BASIC_SLOTS.includes(slot)) ctx.api.advanceAction(ctx.self, ctx.lc('advance'), ctx.self);
+      });
+    },
+  },
+};
+
+// ───────────── 4 stars ─────────────
+
+export const postOpConversation: LightConeDef = {
+  id: 'post-op-conversation',
+  name: 'Post-Op Conversation',
+  rarity: 4,
+  path: 'abundance',
+  meta: lcMeta(21000, '1.0'),
+  baseStats: { hp: 1058.4, atk: 423.36, def: 330.75 },
+  passive: {
+    name: 'Mutual Healing',
+    text: "Increases the wearer's Energy Regeneration Rate by 8% and increases Outgoing Healing when they use their Ultimate by 12%.",
+    params: { err: [0.08, 0.1, 0.12, 0.14, 0.16], heal: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    stats: (lc) => [{ stat: 'energyRegen', value: lc('err') }],
+    setup(ctx) {
+      duringOwnAction(ctx, ['ult'], { id: 'lc.postOp', name: 'Mutual Healing', kind: 'buff', modifiers: [{ stat: 'healBoost', value: ctx.lc('heal') }] });
+    },
+  },
+};
+
+export const sharedFeeling: LightConeDef = {
+  id: 'shared-feeling',
+  name: 'Shared Feeling',
+  rarity: 4,
+  path: 'abundance',
+  meta: lcMeta(21007, '1.0', ['The Energy is boosted by each ally\'s Energy Regeneration Rate (the text does not say "fixed").']),
+  baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
+  passive: {
+    name: 'Cure and Repair',
+    text: "Increases the wearer's Outgoing Healing by 10%. When using Skill, regenerates 2.0 Energy for all allies.",
+    params: { heal: [0.1, 0.125, 0.15, 0.175, 0.2], energy: [2, 2.5, 3, 3.5, 4] },
+    stats: (lc) => [{ stat: 'healBoost', value: lc('heal') }],
+    setup(ctx) {
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== ctx.self.id || !slot || !SKILL_SLOTS.includes(slot)) return;
+        for (const ally of ctx.api.allies(ctx.self)) ctx.api.gainEnergy(ally, ctx.lc('energy'));
+      });
+    },
+  },
+};
+
+export const perfectTiming: LightConeDef = {
+  id: 'perfect-timing',
+  name: 'Perfect Timing',
+  rarity: 4,
+  path: 'abundance',
+  meta: lcMeta(21014, '1.0'),
+  baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
+  passive: {
+    name: 'Refraction of Sightline',
+    text:
+      "Increases the wearer's Effect RES by 16% and increases Outgoing Healing by an amount that is equal to 33% of Effect RES. Outgoing Healing can be increased this way by up to 15%.",
+    params: { effectRes: [0.16, 0.2, 0.24, 0.28, 0.32], ratio: [0.33, 0.36, 0.39, 0.42, 0.45], cap: [0.15, 0.18, 0.21, 0.24, 0.27] },
+    stats: (lc) => [
+      { stat: 'effectRes', value: lc('effectRes') },
+      { stat: 'healBoost', value: (q) => Math.min(lc('cap'), q.api.getStat(q.holder, 'effectRes') * lc('ratio')) },
+    ],
+  },
+};
+
+export const quidProQuo: LightConeDef = {
+  id: 'quid-pro-quo',
+  name: 'Quid Pro Quo',
+  rarity: 4,
+  path: 'abundance',
+  meta: lcMeta(21021, '1.0', [
+    'Only allies that use Energy can be picked (the wiki says the game may pick a no-Energy ally and waste it; we skip them).',
+  ]),
+  baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
+  passive: {
+    name: 'Enjoy With Rapture',
+    text: "At the start of the wearer's turn, regenerates 8 Energy for a randomly chosen ally (excluding the wearer) whose current Energy is lower than 50%.",
+    params: { energy: [8, 10, 12, 14, 16] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('turnStart', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        const low = api.allies(self).filter((a) => a.id !== self.id && api.maxEnergy(a) > 0 && a.energy < api.maxEnergy(a) * 0.5);
+        const pick = pickRandom(api, low);
+        if (pick) api.gainEnergy(pick, ctx.lc('energy'));
+      });
+    },
+  },
+};
+
+export const warmthShortensColdNights: LightConeDef = {
+  id: 'warmth-shortens-cold-nights',
+  name: 'Warmth Shortens Cold Nights',
+  rarity: 4,
+  path: 'abundance',
+  meta: lcMeta(21028, '1.0'),
+  baseStats: { hp: 1058.4, atk: 370.44, def: 396.9 },
+  passive: {
+    name: 'Tiny Light',
+    text: "Increases the wearer's Max HP by 16%. When using Basic ATK or Skill, restores all allies' HP by an amount equal to 2.0% of their respective Max HP.",
+    params: { hp: [0.16, 0.2, 0.24, 0.28, 0.32], heal: [0.02, 0.025, 0.03, 0.035, 0.04] },
+    stats: (lc) => [{ stat: 'hpPct', value: lc('hp') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || !slot || ![...BASIC_SLOTS, ...SKILL_SLOTS].includes(slot)) return;
+        for (const ally of api.allies(self)) api.heal(self, ally, api.maxHp(ally) * ctx.lc('heal'), 'Warmth Shortens Cold Nights');
+      });
+    },
+  },
+};
+
+// ───────────── 5 stars ─────────────
+
+export const timeWaitsForNoOne: LightConeDef = {
+  id: 'time-waits-for-no-one',
+  name: 'Time Waits for No One',
+  rarity: 5,
+  path: 'abundance',
+  meta: lcMeta(23013, '1.0', [
+    'The record adds up every heal (overheal included) and is emptied each time it deals its Additional DMG.',
+    '"1 time per turn" means once per any unit\'s turn (see helpers.oncePerAnyTurn).',
+    '"Not affected by other buffs": no DMG Boost, CRIT, DEF ignore or RES PEN; enemy DEF, RES, Vulnerability and Broken still apply.',
+  ]),
+  baseStats: { hp: 1270.08, atk: 476.28, def: 463.05 },
+  passive: {
+    name: 'Morn, Noon, Dusk, and Night',
+    text:
+      "Increases the wearer's Max HP by 18% and Outgoing Healing by 12%. When the wearer heals allies, record the amount of Outgoing Healing. When any ally launches an attack, " +
+      "a random attacked enemy takes Additional DMG equal to 36% of the recorded Outgoing Healing value. The type of this Additional DMG is of the same Type as the wearer's. " +
+      'This Additional DMG is not affected by other buffs, and can only occur 1 time per turn.',
+    params: { hp: [0.18, 0.21, 0.24, 0.27, 0.3], heal: [0.12, 0.14, 0.16, 0.18, 0.2], dmg: [0.36, 0.42, 0.48, 0.54, 0.6] },
+    stats: (lc) => [
+      { stat: 'hpPct', value: lc('hp') },
+      { stat: 'healBoost', value: lc('heal') },
+    ],
+    setup(ctx) {
+      const { api, self } = ctx;
+      self.data.twfnoRecord = 0;
+      const once = oncePerAnyTurn(ctx, 'twfno');
+      ctx.on('healed', ({ source, target, amount }) => {
+        if (source.id === self.id && target.side === self.side) self.data.twfnoRecord = (self.data.twfnoRecord as number) + amount;
+      });
+      ctx.on('afterAttack', ({ unit, hits }) => {
+        if (unit.side !== self.side || !self.element) return;
+        const record = self.data.twfnoRecord as number;
+        if (record <= 0) return;
+        const target = pickRandom(api, attackedEnemies(unit, hits).filter((t) => t.alive));
+        if (!target || !once()) return;
+        self.data.twfnoRecord = 0;
+        api.dealDamage({
+          source: self,
+          target,
+          label: 'Time Waits for No One',
+          tags: ['additional'],
+          element: self.element,
+          scaling: 'hp',
+          multiplier: 0,
+          flat: record * ctx.lc('dmg'),
+          noAttackerBuffs: true,
+        });
+      });
+    },
+  },
+};
+
+export const ABUNDANCE_LIGHT_CONES: LightConeDef[] = [
+  cornucopia,
+  fineFruit,
+  multiplication,
+  postOpConversation,
+  sharedFeeling,
+  perfectTiming,
+  quidProQuo,
+  warmthShortensColdNights,
+  timeWaitsForNoOne,
+];
