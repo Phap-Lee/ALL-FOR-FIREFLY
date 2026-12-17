@@ -115,6 +115,15 @@ complete working example in `battle.test.ts` ("a kit can add Super Break").
   turn in the queue comes, the cost is paid, then the Ult runs, then it refunds 5 Energy.
 - Enemies without a script just "attack": the team gains the enemy's `hitEnergy` (5, 10, 15, 20
   or 25 depending on the attack; default 10, which is the training dummy's value), split by taunt share.
+- That attack also fires the `attacked` event for ONE ally, picked by taunt-weighted chance with
+  the seeded RNG (in 'expected' mode too, while the Energy stays split). Gear that reacts to
+  "when hit" (Meshing Cogs, Champion of Streetwise Boxing, Trend of the Universal Market, ...)
+  listens to it. The attack still deals no damage to allies.
+- `heal()` multiplies the amount by the healer's Outgoing Healing (`healBoost`) and fires `healed`.
+- Follow-ups that hit an enemy fire `afterAttack` like any other attack (added 2026-12-17; before
+  that, "after a Follow-up ATK" gear such as Wind-Soaring Valorous and Duran never triggered).
+- `DamageRequest.noAttackerBuffs` ("not affected by other buffs", Time Waits for No One): no DMG
+  Boost, CRIT, DEF ignore or RES PEN from the attacker; target DEF/RES/Vulnerability still count.
 
 ## 5a. The action queue (follow-ups, extra turns, Ultimates)
 
@@ -195,6 +204,9 @@ and skip their technique effects when it is `false`. In the UI it is the
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:
+
+- Enemy attacks pick one ally for "when hit" effects by taunt-weighted chance even in 'expected'
+  mode (asked lee 2026-12-17).
 
 - Blast: "biggest enemy" is read from rank (Elite/Boss over Normal), not raw HP.
 - Single-target auto target: lowest HP % by default (only the Blast rule is confirmed).

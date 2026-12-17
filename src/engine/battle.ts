@@ -694,6 +694,15 @@ export class Battle implements BattleApi {
     this.emit('beforeAction', info);
     action.run();
     this.bumpEntanglement();
+    // A follow-up that hit an enemy is an attack: "after the wearer attacks" / "after a
+    // Follow-up ATK" effects (Wind-Soaring Valorous, Duran, Feixiao's Flying Aureus, ...) see it.
+    // Added by the kit thread 2026-12-17: before this, follow-ups never fired afterAttack.
+    const hits = this.current.hits;
+    const hitFoes = [...this.current.hitTargets];
+    if (hitFoes.length > 0) {
+      const tags = [...new Set([...(action.tags ?? []), ...hits.flatMap((h) => h.request.tags)])];
+      this.emit('afterAttack', { ...info, targets: hitFoes, tags, hits });
+    }
     this.emit('afterAction', info);
     this.finishRecord();
     this.current = prev;
@@ -834,16 +843,22 @@ export class Battle implements BattleApi {
     const energy = this.meta(enemy).enemy?.hitEnergy ?? ENEMY_HIT_ENERGY;
     const taunts = team.map((u) => this.meta(u).taunt * (1 + this.getStat(u, 'tauntPct')));
     const total = taunts.reduce((a, b) => a + b, 0);
+    // Who the attack lands on, picked by taunt-weighted chance. In 'rolled' mode that ally gets
+    // all the Energy; in 'expected' mode the Energy stays split by taunt share (the average), but
+    // "when hit" triggers (Meshing Cogs, Champion of Streetwise Boxing, ...) still need ONE
+    // target, so the same roll picks it.
+    // GUESS (kit thread, 2026-12-17): asking lee whether expected mode should do this.
+    let roll = this.random() * total;
+    const idx = taunts.findIndex((t) => (roll -= t) < 0);
+    const hit = team[idx === -1 ? team.length - 1 : idx]!;
     if (this.critMode === 'expected') {
       team.forEach((u, i) => this.gainEnergy(u, (energy * taunts[i]!) / total));
       this.current!.event.targetIds = team.map((u) => u.id);
     } else {
-      let roll = this.random() * total;
-      const idx = taunts.findIndex((t) => (roll -= t) < 0);
-      const hit = team[idx === -1 ? team.length - 1 : idx]!;
       this.gainEnergy(hit, energy);
       this.current!.event.targetIds = [hit.id];
     }
+    this.emit('attacked', { attacker: enemy, target: hit });
   }
 
   private enemyContext(unit: UnitState): KitContext {
@@ -953,6 +968,11 @@ export class Battle implements BattleApi {
     return this.total(unit, 'hp');
   }
 
+  maxEnergy(unit: UnitState): number {
+    const r = this.internal.get(unit.id)?.kit?.ultResource;
+    return r && r.key === 'energy' ? r.max : 0;
+  }
+
   // =====================================================================
   // BattleApi: damage
   // =====================================================================
@@ -1017,6 +1037,8 @@ export class Battle implements BattleApi {
 
     const hit: HitInfo = { attacker: source, target, tags: req.tags, element: req.element, slot: req.slot };
     const zones = this.defenderZones(source, target, req.element, hit);
+    // "Not affected by other buffs": drop the attacker's side, keep the target's.
+    if (req.noAttackerBuffs) Object.assign(zones, { defIgnore: 0, resPen: 0 });
     const be = this.getStat(source, 'breakEffect', hit);
 
     if (req.fixedDamage !== undefined) {
@@ -1047,7 +1069,7 @@ export class Battle implements BattleApi {
       const critRate = this.getStat(source, 'critRate', hit);
       const critDmg = this.getStat(source, 'critDmg', hit);
       let critMode: CritMode = this.critMode;
-      if (isDot) critMode = 'noCrit';
+      if (isDot || req.noAttackerBuffs) critMode = 'noCrit';
       else if (critMode === 'crit') critMode = this.random() < critRate ? 'crit' : 'noCrit';
       const h = computeHit({
         ...zones,
@@ -1057,10 +1079,10 @@ export class Battle implements BattleApi {
         critRate,
         critDmg,
         critMode,
-        dmgBonus: this.getStat(source, 'dmgBoost', hit) + this.getStat(source, `${req.element}DmgBoost`, hit),
+        dmgBonus: req.noAttackerBuffs ? 0 : this.getStat(source, 'dmgBoost', hit) + this.getStat(source, `${req.element}DmgBoost`, hit),
       });
       result.damage = h.damage;
-      result.isCrit = isDot ? false : critMode === 'expected' ? 'expected' : critMode === 'crit';
+      result.isCrit = isDot || req.noAttackerBuffs ? false : critMode === 'expected' ? 'expected' : critMode === 'crit';
       result.breakdown = {
         base: h.zones.base,
         dmgBoostMult: h.zones.dmgBonus,
@@ -1388,10 +1410,13 @@ export class Battle implements BattleApi {
     this.log.push({ type: 'note', av: this.av, unitId: unit.id, text });
   }
 
-  heal(_source: UnitState, target: UnitState, amount: number, label: string): void {
-    // Incoming enemy damage is not simulated yet, so healing only matters for logs.
-    target.hp = Math.min(this.maxHp(target), target.hp + amount);
-    this.note(target, `${label}: healed ${Math.round(amount)}`);
+  heal(source: UnitState, target: UnitState, amount: number, label: string): void {
+    // Incoming enemy damage is not simulated yet, so healing mostly matters for logs and for
+    // effects that count Outgoing Healing (Time Waits for No One counts overheal too).
+    const full = amount * (1 + this.getStat(source, 'healBoost'));
+    target.hp = Math.min(this.maxHp(target), target.hp + full);
+    this.note(target, `${label}: healed ${Math.round(full)}`);
+    this.emit('healed', { source, target, amount: full, label });
   }
 
   // =====================================================================
