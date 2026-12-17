@@ -5,7 +5,7 @@
  */
 import type { KitContext, RelicSetDef } from '../../core/types';
 import { hasDebuff, hasStatus, hpPct } from '../helpers';
-import { relicMeta } from './common';
+import { NANOKA_RELICS, relicMeta } from './common';
 
 const isSkill = (slot?: string) => slot === 'skill' || slot === 'enhancedSkill';
 const buffSelf = (ctx: KitContext, def: Parameters<KitContext['api']['addBuff']>[1]) => ctx.api.addBuff(ctx.self, def, { source: ctx.self });
@@ -150,7 +150,7 @@ export const geniusOfBrilliantStars: RelicSetDef = {
   id: 'genius-of-brilliant-stars',
   name: 'Genius of Brilliant Stars',
   kind: 'relic',
-  meta: { ...relicMeta(108, '1.0'), sources: ['https://honkai-star-rail.fandom.com/wiki/Genius_of_Brilliant_Stars', 'https://static.nanoka.cc/hsr/4.7/relicset.json'] },
+  meta: { ...relicMeta(108, '1.0'), sources: ['https://honkai-star-rail.fandom.com/wiki/Genius_of_Brilliant_Stars', `${NANOKA_RELICS}#108`] },
   bonuses: {
     2: { text: 'Quantum DMG +10%.', modifiers: [{ stat: 'quantumDmgBoost', value: 0.1 }] },
     4: {

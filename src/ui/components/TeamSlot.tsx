@@ -4,8 +4,11 @@
  * every change through onChange; App.tsx owns the state.
  */
 import { useState } from "react";
-import type { Catalog } from "../contract";
+import type { Catalog, CatalogSet } from "../contract";
 import { statsForSlot } from "../adapter";
+import { CharacterPicker } from "./CharacterPicker";
+import { Picker, type PickerOption } from "./Picker";
+import { ElementTag, PathTag, Stars, Thumb } from "./Badges";
 import {
   MAIN_STAT_OPTIONS,
   PERCENT_STATS,
@@ -35,29 +38,32 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
       <header className="slot-head">
         <span className="slot-key" style={{ background: color }} aria-hidden />
         <span className="slot-num">Slot {index + 1}</span>
-        <select
-          value={slot.characterId ?? ""}
-          onChange={(e) => set("characterId", e.target.value || null)}
-          aria-label={`Character in slot ${index + 1}`}
-        >
-          <option value="">(empty)</option>
-          {catalog.characters.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name} · {c.path} · {c.element}
-              {c.unreleased ? " · unreleased" : ""}
-            </option>
-          ))}
-        </select>
+        <CharacterPicker
+          value={slot.characterId}
+          characters={catalog.characters}
+          onChange={(id) => set("characterId", id)}
+          ariaLabel={`Character in slot ${index + 1}`}
+        />
       </header>
 
       {char && stats && (
         <>
-          <div className="slot-stats">
-            <Stat label="ATK" value={stats.atk.toFixed(0)} />
-            <Stat label="SPD" value={stats.spd.toFixed(1)} />
-            <Stat label="CR" value={pct(stats.critRate)} />
-            <Stat label="CD" value={pct(stats.critDmg)} />
-            <Stat label="ER" value={pct(stats.energyRegen)} />
+          <div className="slot-hero">
+            <Thumb src={char.image} alt={char.name} shape="portrait" rarity={char.rarity} size={64} />
+            <div className="slot-hero-info">
+              <div className="slot-hero-tags">
+                <Stars rarity={char.rarity} />
+                <ElementTag element={char.element} />
+                <PathTag path={char.path} />
+              </div>
+              <div className="slot-stats">
+                <Stat label="ATK" value={stats.atk.toFixed(0)} />
+                <Stat label="SPD" value={stats.spd.toFixed(1)} />
+                <Stat label="CR" value={pct(stats.critRate)} />
+                <Stat label="CD" value={pct(stats.critDmg)} />
+                <Stat label="ER" value={pct(stats.energyRegen)} />
+              </div>
+            </div>
           </div>
 
           <label className="check">
@@ -94,26 +100,19 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
                     {[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>E{n}</option>)}
                   </select>
                 </label>
-                <label className="grow">
-                  Light cone
-                  <select value={slot.lightConeId ?? ""} onChange={(e) => set("lightConeId", e.target.value || null)}>
-                    <option value="">(none)</option>
-                    {/* Same Path first (the passive only works there), best rarity first, A to Z. */}
-                    {[true, false].map((same) => (
-                      <optgroup key={String(same)} label={same ? `${char.path} light cones` : "Other Paths (passive off)"}>
-                        {catalog.lightCones
-                          .filter((l) => (l.path === char.path) === same)
-                          .sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name))
-                          .map((l) => (
-                            <option key={l.id} value={l.id}>
-                              {"★".repeat(l.rarity)} {l.name}
-                              {same ? "" : ` (${l.path})`}
-                            </option>
-                          ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                </label>
+                {/* A <div>, not a <label>: a label would re-click the picker button when an option is clicked. */}
+                <div className="field grow">
+                  <span>Light cone</span>
+                  {/* Same Path first (the passive only works there), best rarity first, A to Z. */}
+                  <Picker
+                    value={slot.lightConeId}
+                    options={lightConeOptions(catalog, char.path)}
+                    onChange={(id) => set("lightConeId", id)}
+                    emptyLabel="(none)"
+                    ariaLabel={`Light cone in slot ${index + 1}`}
+                    searchPlaceholder="Search light cones"
+                  />
+                </div>
                 <label>
                   Superimp.
                   <select value={slot.superimposition} onChange={(e) => set("superimposition", Number(e.target.value))}>
@@ -123,20 +122,28 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
               </div>
 
               <div className="row">
-                <label className="grow">
-                  Relic set (4pc)
-                  <select value={slot.relicSet ?? ""} onChange={(e) => set("relicSet", e.target.value || null)}>
-                    <option value="">(none)</option>
-                    {[...catalog.relicSets].sort((a, b) => a.name.localeCompare(b.name)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
-                </label>
-                <label className="grow">
-                  Planar set
-                  <select value={slot.planarSet ?? ""} onChange={(e) => set("planarSet", e.target.value || null)}>
-                    <option value="">(none)</option>
-                    {[...catalog.planarSets].sort((a, b) => a.name.localeCompare(b.name)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
-                </label>
+                <div className="field grow">
+                  <span>Relic set (4pc)</span>
+                  <Picker
+                    value={slot.relicSet}
+                    options={setOptions(catalog.relicSets)}
+                    onChange={(id) => set("relicSet", id)}
+                    emptyLabel="(none)"
+                    ariaLabel={`Relic set in slot ${index + 1}`}
+                    searchPlaceholder="Search relic sets"
+                  />
+                </div>
+                <div className="field grow">
+                  <span>Planar set</span>
+                  <Picker
+                    value={slot.planarSet}
+                    options={setOptions(catalog.planarSets)}
+                    onChange={(id) => set("planarSet", id)}
+                    emptyLabel="(none)"
+                    ariaLabel={`Planar set in slot ${index + 1}`}
+                    searchPlaceholder="Search planar sets"
+                  />
+                </div>
               </div>
 
               <fieldset>
@@ -209,6 +216,34 @@ function Stat({ label, value }: { label: string; value: string }) {
       <span className="stat-label">{label}</span> {value}
     </span>
   );
+}
+
+/** Light cones: same Path as the character first (passive works), then the rest; each part 5★ first, A to Z. */
+function lightConeOptions(catalog: Catalog, path: string): PickerOption[] {
+  const sorted = [...catalog.lightCones].sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name));
+  return [true, false].flatMap((same) =>
+    sorted
+      .filter((l) => (l.path === path) === same)
+      .map((l) => ({
+        id: l.id,
+        label: l.name,
+        thumb: { src: l.image, shape: "cone" as const, rarity: l.rarity },
+        detail: (
+          <>
+            <Stars rarity={l.rarity} />
+            {!same && <PathTag path={l.path} iconOnly />}
+          </>
+        ),
+        group: same ? `${path} light cones` : "Other Paths (passive off)",
+      })),
+  );
+}
+
+/** Relic and planar sets, A to Z, on a 5★ card (every set here drops up to 5★, like in game). */
+function setOptions(sets: CatalogSet[]): PickerOption[] {
+  return [...sets]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((s) => ({ id: s.id, label: s.name, thumb: { src: s.image, shape: "square" as const, rarity: 5 } }));
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
