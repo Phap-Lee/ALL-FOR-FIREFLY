@@ -9,7 +9,7 @@
  *   - passive.setup: event scripts for anything conditional ("when the wearer defeats ...").
  */
 import type { LightConeDef, StatQuery } from '../../core/types';
-import { didCrit, hpPct } from '../helpers';
+import { countDebuffs, didCrit, hpPct } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onAttacked, onKill } from './common';
 
 /** Stacks of "for every 10 SPD over 100", max 6. */
@@ -420,6 +420,51 @@ export const worrisomeBlissful: LightConeDef = {
   },
 };
 
+export const baptismOfPureThought: LightConeDef = {
+  id: 'baptism-of-pure-thought',
+  name: 'Baptism of Pure Thought',
+  rarity: 5,
+  path: 'hunt',
+  meta: lcMeta(
+    23020,
+    '1.6',
+    ['The per-debuff CRIT DMG counts the debuffs on the target of each hit, read at the hit.'],
+    [
+      'Confirmed by lee 2026-12-17: Disputation is given when the Ultimate starts, so it already boosts that Ultimate\'s DMG.',
+      'Wiki: if the Ultimate is used in the wearer\'s turn, Disputation does not count down at the end of that turn (engine rule).',
+    ],
+  ),
+  baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
+  passive: {
+    name: 'Mental Training',
+    text:
+      "Increases the wearer's CRIT DMG by 20%. For every debuff on the target, the wearer's CRIT DMG against it +8%, up to 3 times. When the wearer uses their Ultimate on an enemy, " +
+      'they get Disputation for 2 turns: DMG +36%, and their Follow-Up ATKs ignore 24% of the target\'s DEF.',
+    params: {
+      cd: [0.2, 0.23, 0.26, 0.29, 0.32],
+      perDebuff: [0.08, 0.09, 0.1, 0.11, 0.12],
+      maxDebuffs: [3, 3, 3, 3, 3],
+      dmg: [0.36, 0.42, 0.48, 0.54, 0.6],
+      defIgnore: [0.24, 0.28, 0.32, 0.36, 0.4],
+      turns: [2, 2, 2, 2, 2],
+    },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      api.addAura(self, 'lc.baptismOfPureThought', (u) => u.id === self.id, [
+        { stat: 'critDmg', value: (q) => (q.hit ? Math.min(ctx.lc('maxDebuffs'), countDebuffs(q.hit.target)) * ctx.lc('perDebuff') : 0) },
+      ]);
+      ctx.on('beforeAttack', ({ unit, slot, targets }) => {
+        if (unit.id !== self.id || slot !== 'ult' || !targets.some((t) => t.side !== self.side)) return;
+        buffSelf(ctx, {
+          id: 'lc.disputation', name: 'Disputation', kind: 'buff', duration: ctx.lc('turns'),
+          modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }, { stat: 'defIgnore', value: ctx.lc('defIgnore'), when: { tags: ['followUp'] } }],
+        });
+      });
+    },
+  },
+};
+
 export const HUNT_LIGHT_CONES: LightConeDef[] = [
   arrows,
   dartingArrow,
@@ -434,4 +479,5 @@ export const HUNT_LIGHT_CONES: LightConeDef[] = [
   cruisingInTheStellarSea,
   iVentureForthToHunt,
   worrisomeBlissful,
+  baptismOfPureThought,
 ];

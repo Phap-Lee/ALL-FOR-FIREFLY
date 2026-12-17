@@ -825,15 +825,29 @@ export class Battle implements BattleApi {
 
     // 2) Recover from Weakness Break: Toughness refills (a turn-start effect, so not in extra turns).
     //    This happens after the DoTs above, so they still get the Broken 1.0 multiplier (confirmed by lee).
+    //    Kits can stop it with the breakRecover event (Ruan Mei's Thanatoplum Rebloom, 1.6): the enemy
+    //    stays Broken and loses this turn, like a Freeze.
+    let rebloomed = false;
     if (unit.broken && !extra) {
-      unit.broken = false;
-      unit.toughness = unit.maxToughness;
-      this.note(unit, 'Recovered from Weakness Break');
+      const outcome = { prevent: false };
+      this.emit('breakRecover', { unit, frozenTurn: skip, outcome });
+      if (!unit.alive) return;
+      if (outcome.prevent) {
+        rebloomed = !skip;
+      } else {
+        unit.broken = false;
+        unit.toughness = unit.maxToughness;
+        this.note(unit, 'Recovered from Weakness Break');
+      }
     }
 
     if (skip) {
       this.note(unit, 'Frozen: turn skipped');
       this.advanceAction(unit, FREEZE_THAW_ADVANCE);
+      return;
+    }
+    if (rebloomed) {
+      this.note(unit, 'Still Weakness Broken: turn skipped');
       return;
     }
     // Kit crowd control (March 7th's Freeze): a buff flagged 'skipTurn' costs the holder this turn.
@@ -1121,6 +1135,16 @@ export class Battle implements BattleApi {
     return stat === 'spd' ? Math.max(1, v) : Math.max(0, v);
   }
 
+  /**
+   * Like total(), but conditional modifiers (StatModifier.when) for this hit count too, e.g.
+   * "ATK +40% when dealing DMG to Weakness Broken enemies" (Ruan Mei E2, 1.6). Used for the
+   * scaling stat of a hit.
+   */
+  private totalForHit(unit: UnitState, stat: 'hp' | 'atk' | 'def', hit: HitInfo): number {
+    const base = this.meta(unit).base[stat];
+    return Math.max(0, base * (1 + this.getStat(unit, `${stat}Pct`, hit)) + this.getStat(unit, `${stat}Flat`, hit));
+  }
+
   maxHp(unit: UnitState): number {
     return this.total(unit, 'hp');
   }
@@ -1236,7 +1260,8 @@ export class Battle implements BattleApi {
       const h = computeHit({
         ...zones,
         multiplier: req.multiplier,
-        scalingStat: this.total(source, req.scaling),
+        // ATK/HP/DEF read with the hit, so "ATK +X% vs Weakness Broken enemies" counts (Ruan Mei E2, 1.6).
+        scalingStat: this.totalForHit(source, req.scaling, hit),
         flatExtra: req.flat ?? 0,
         critRate,
         critDmg,
