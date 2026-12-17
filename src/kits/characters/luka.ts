@@ -67,14 +67,15 @@ export const luka: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1111', 'https://honkai-star-rail.fandom.com/wiki/Luka'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version and no EX Eidolon, same numbers in both.',
+      'Enhanced Basic Toughness 20 (lee 2026-12-17): the 3 Direct Punches share 10 (10/3 each), Rising Uppercut deals 10.',
       'Base-chance effects (Bleed, Ultimate vulnerability) are rolled against Effect Hit Rate and Effect RES with the seeded RNG; the A6 extra punch is a fixed 50% chance, also rolled.',
+      'Confirmed by lee 2026-12-17: Fighting Will "obtained" (A4 Energy, E4 ATK) only counts stacks actually gained: at 4/4 a new stack gives nothing.',
+      'Confirmed by lee 2026-12-17: The Enhanced Basic ATK (Sky-Shatter Fist) does not give Fighting Will: the Talent names only "Direct Punch" and the Skill.',
+      'Confirmed by lee 2026-12-17: A6 extra punches deal damage only, no Toughness.',
+      'Confirmed by lee 2026-12-17: Rising Uppercut detonates every Bleed on the target (Luka\'s, the Physical Break Bleed and other allies\' Bleeds) at 85%. E6 adds ONE more detonation of 8% x the number of Direct Punch hits, A6 extra punches included.',
     ],
     guesses: [
       'Bleed is worth 24% of the enemy\'s Max HP capped at 338% of Luka\'s ATK (the cap is reached against almost every real enemy). Same % against Elites and Bosses (the text has no lower % for them).',
-      'Fighting Will "obtained" (A4 Energy, E4 ATK) only counts stacks actually gained: at 4/4 a new stack gives nothing.',
-      'The Enhanced Basic ATK (Sky-Shatter Fist) does not give Fighting Will: the Talent names only "Direct Punch" and the Skill.',
-      'Enhanced Basic Toughness (20) is split by damage share: 20/7 per Direct Punch hit, 80/7 for Rising Uppercut. A6 extra punches deal damage only, no Toughness.',
-      'Rising Uppercut detonates every Bleed on the target (Luka\'s, the Physical Break Bleed and other allies\' Bleeds) at 85%. E6 adds ONE more detonation of 8% x the number of Direct Punch hits, A6 extra punches included.',
       'E1 checks the target for Bleed before the action (lee\'s rule for "hits a debuffed enemy").',
       'Default policy: Skill if the target has no Bleed from Luka and there is a Skill Point, else Enhanced Basic with 2+ Fighting Will, else Skill if there is a Skill Point, else Basic. Ultimate whenever it is ready.',
     ],
@@ -113,7 +114,7 @@ export const luka: CharacterKit = {
         let punches = 0;
         for (let i = 0; i < 3; i++) {
           if (!a.target.alive) break;
-          a.hit(a.target, a.param('enhancedBasic', 'punch'), { toughness: 20 / 7, label: 'Luka Direct Punch' });
+          a.hit(a.target, a.param('enhancedBasic', 'punch'), { toughness: 10 / 3, label: 'Luka Direct Punch' });
           punches++;
           // A6: each of the 3 punches has a 50% fixed chance of 1 extra punch (extras do not roll again).
           if (a.traces.a6 && a.target.alive && rolls(a, 0.5)) {
@@ -122,7 +123,7 @@ export const luka: CharacterKit = {
           }
         }
         if (!a.target.alive) return;
-        a.hit(a.target, a.param('enhancedBasic', 'uppercut'), { toughness: 80 / 7, label: 'Luka Rising Uppercut' });
+        a.hit(a.target, a.param('enhancedBasic', 'uppercut'), { toughness: 10, label: 'Luka Rising Uppercut' });
         if (!a.target.alive || !hasStatus(a.target, 'bleed')) return;
         api.detonateDots(a.target, a.param('talent', 'detonate'), { by: self, label: 'Luka Rising Uppercut', filter: isBleed });
         if (a.eidolon >= 6) api.detonateDots(a.target, 0.08 * punches, { by: self, label: 'Luka E6', filter: isBleed });

@@ -26,6 +26,15 @@ function shockDef(ctx: KitContext): BuffDef {
   };
 }
 
+/** E1: DoT taken +30% for 2 turns, 100% base chance, on every enemy her attack is about to hit. */
+function e1Vuln(ctx: KitContext, targets: UnitState[]): void {
+  if (ctx.eidolon < 1) return;
+  for (const t of targets) {
+    if (t.side === ctx.self.side || !t.alive) continue;
+    applyDebuff(ctx, t, { id: 'kafka.e1', name: 'Da Capo', kind: 'debuff', duration: 2, modifiers: [{ stat: 'vulnerability', value: 0.3, when: { tags: ['dot'] } }] }, 1);
+  }
+}
+
 const fuaLeft = (self: UnitState) => (self.data[FUA_LEFT] as number | undefined) ?? 0;
 
 /** Talent Follow-Up ATK on `target`: 140% ATK, Shock, A6 detonation at 80%. */
@@ -33,6 +42,8 @@ function talentFollowUp(ctx: KitContext, wanted: UnitState): void {
   const { api, self } = ctx;
   const target = wanted.alive ? wanted : api.autoTarget(self);
   if (!target) return;
+  // Queued follow-ups do not fire beforeAttack, so E1 is applied here, before the hit.
+  e1Vuln(ctx, [target]);
   api.dealDamage({
     source: self, target, label: 'Kafka Gentle but Cruel', slot: 'talent', tags: ['followUp'],
     element: 'lightning', scaling: 'atk', multiplier: ctx.param('talent', 'dmg'), toughness: 10,
@@ -56,15 +67,15 @@ export const kafka: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1005', 'https://honkai-star-rail.fandom.com/wiki/Kafka'],
     notes: [
       'Uses her reworked kit (nanoka enhanced["1"], the wiki\'s "Enhanced" tab): Skill detonates DoTs on all its targets, the Follow-Up ATK has 2 uses and also detonates (A6), A2 gives allies with 75%+ Effect Hit Rate +100% ATK. Same numbers in 4.7 live and 4.7.55 beta. No EX Eidolon.',
+      'Confirmed by lee 2026-12-17: Ultimate = hit, then Shock, then every DoT on each enemy hit goes off at 120% (the new Shock too). E1 lands on every enemy her Skill, Ultimate and Follow-Up hit BEFORE the hits and detonations.',
       'Detonated DoT damage uses each DoT owner\'s stats and is credited to that owner (Sampo\'s Wind Shear detonated by Kafka shows as Sampo\'s DoT damage).',
       'Base-chance effects (Shock, E1) are rolled against Effect Hit Rate and Effect RES with the seeded RNG.',
+      'Confirmed by lee 2026-12-17: Talent: only TEAMMATES\' attacks trigger it, not Kafka\'s own. Any attack counts (Basic, Skill, Ultimate, Follow-Up, summon attacks logged as the owner\'s). One Follow-Up per teammate attack, on that attack\'s main target (or the auto-battle target if it died).',
     ],
     guesses: [
-      'Talent: only TEAMMATES\' attacks trigger it, not Kafka\'s own. Any attack counts (Basic, Skill, Ultimate, Follow-Up, summon attacks logged as the owner\'s). One Follow-Up per teammate attack, on that attack\'s main target (or the auto-battle target if it died).',
       'Talent uses: she starts the battle with 2. Her real turn end gives 1 back (max 2); the A6 refund after her Ultimate is also capped at 2.',
-      'Ultimate order: hit, then Shock, then all DoTs on every enemy hit go off at 120% (even if the Shock roll failed), so the new Shock is detonated too.',
+      'If an enemy resists the Ultimate\'s Shock, its other DoTs still go off at 120%.',
       'Skill: the DoTs go off after the Skill\'s hits (main target 75%, adjacent 50%).',
-      'E1: every enemy hit by her attack gets the DoT vulnerability, applied when the attack starts, so that attack\'s own detonations already get it.',
       'A4 counts any Shock (Kafka\'s, Serval\'s, the Lightning Break Shock, Patience Is All You Need\'s Erode).',
       'Default policy: Skill when there is a Skill Point, else Basic ATK. Ultimate whenever it is ready.',
     ],
@@ -209,14 +220,11 @@ export const kafka: CharacterKit = {
       if (unit.id === self.id) self.data[FUA_LEFT] = Math.min(ctx.param('talent', 'uses'), fuaLeft(self) + ctx.param('talent', 'refill'));
     });
 
-    // E1: DoT vulnerability on every enemy her attack will hit, before the hits.
+    // E1: DoT vulnerability on every enemy her Basic/Skill/Ult will hit, before the hits
+    // (her Follow-Up applies it in talentFollowUp).
     if (ctx.eidolon >= 1) {
       ctx.on('beforeAttack', ({ unit, targets }) => {
-        if (unit.id !== self.id) return;
-        for (const t of targets) {
-          if (t.side === self.side || !t.alive) continue;
-          applyDebuff(ctx, t, { id: 'kafka.e1', name: 'Da Capo', kind: 'debuff', duration: 2, modifiers: [{ stat: 'vulnerability', value: 0.3, when: { tags: ['dot'] } }] }, 1);
-        }
+        if (unit.id === self.id) e1Vuln(ctx, targets);
       });
     }
 

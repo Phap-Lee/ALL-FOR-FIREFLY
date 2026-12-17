@@ -162,6 +162,17 @@ describe('Blade', () => {
     expect(hit?.type === 'damage' && hit.breakdown?.base).toBeCloseTo(1.5 * b.maxHp(bl) + 1.2 * t);
   });
 
+  it('no Charge when no HP is actually lost (at 1 HP) (lee 2026-12-17)', () => {
+    const { b, units } = setup([{ kit: blade, build: build('blade') }], [{ def: sleepy() }]);
+    const bl = units[0]!;
+    bl.hp = 1;
+    b.consumeHp(bl, 100, 'test');
+    expect(b.getBuff(bl, 'blade.charge')).toBeUndefined();
+    bl.hp = 500;
+    b.consumeHp(bl, 100, 'test');
+    expect(b.getBuff(bl, 'blade.charge')?.stacks).toBe(1);
+  });
+
   it('Hellscape makes enemies go for Blade (+1000% Aggro)', () => {
     const { b, units } = setup([{ kit: blade, build: build('blade') }], [{ def: sleepy() }]);
     b.performAbility(units[0]!, 'skill', units[0], 'turn');
@@ -224,6 +235,27 @@ describe('Luka', () => {
     expect(det).toHaveLength(1);
     expect(det[0]!.type === 'damage' && det[0]!.damage).toBeCloseTo(full * 0.85);
     expect(hitsLabelled(b, 'Luka Direct Punch').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('Sky-Shatter Fist: 10 Toughness from the 3 punches together, 10 from the Uppercut, 0 from A6 extras (lee 2026-12-17)', () => {
+    const { b, units, foes } = setup([{ kit: luka, build: build('luka') }], [{ def: sleepy({ weaknesses: ['physical'], toughness: 100 }) }]);
+    const lk = units[0]!;
+    b.addBuff(lk, { id: 'luka.fightingWill', name: 'Fighting Will', kind: 'neutral', maxStacks: 4 }, { source: lk, stacks: 1 });
+    const before = foes[0]!.toughness;
+    b.performAbility(lk, 'enhancedBasic', foes[0], 'turn');
+    expect(before - foes[0]!.toughness).toBeCloseTo(20);
+  });
+
+  it('Kafka E1 also lands before her Follow-Up hits', () => {
+    const ally = simpleKit({ id: 'ally', spd: 100 });
+    const { b, units, foes } = setup(
+      [{ kit: kafka, build: build('kafka', { eidolon: 1, relicStats: ehr }) }, { kit: ally, build: simpleBuild('ally') }],
+      [{ def: sleepy() }],
+    );
+    b.performAbility(units[1]!, 'basic', foes[0], 'turn');
+    expect(b.getBuff(foes[0]!, 'kafka.e1')).toBeUndefined();
+    flushQueue(b);
+    expect(b.getBuff(foes[0]!, 'kafka.e1')).toBeDefined();
   });
 
   it('Ultimate gives 2 Fighting Will and A4 Energy for each stack gained', () => {

@@ -183,8 +183,8 @@ export const brokenKeel: RelicSetDef = {
   id: 'broken-keel',
   name: 'Broken Keel',
   kind: 'planar',
-  meta: relicMeta(310, '1.2', [
-    'Two wearers who both have 30%+ Effect RES each add +10% CRIT DMG, the same reading lee chose for Fleet of the Ageless (the nanoka text has no "does not stack").',
+  meta: relicMeta(310, '1.2', undefined, [
+    'Two wearers who both have 30%+ Effect RES each add +10% CRIT DMG (confirmed by lee 2026-12-17, same as Fleet of the Ageless).',
   ]),
   bonuses: {
     2: {

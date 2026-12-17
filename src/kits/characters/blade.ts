@@ -80,14 +80,15 @@ export const blade: CharacterKit = {
     notes: [
       'Uses his reworked kit (nanoka enhanced["1"], the wiki\'s "Enhanced" tab): all damage scales on Max HP, the Talent Follow-Up gives 15 more Energy with A6, A2 halves the tally instead of clearing it, A4 is incoming healing +25% and turns 20% of healing received into tally. Same numbers in 4.7 live and 4.7.55 beta. No EX Eidolon.',
       'Enemy hits take HP (never below 1, lee\'s rule), so the Charge from "taking DMG" works. His HP costs stop at 1 too.',
+      'Charge needs HP actually lost (lee 2026-12-17): paying HP or being hit at 1 HP gives no Charge, no tally and no E4.',
       'When a Max HP buff (E4) lands, current HP stays the same number.',
+      'Confirmed by lee 2026-12-17: Hellscape Aggro: the new param #5 = 10 read as +1000% Aggro (like March 7th\'s +500% Taunt), so enemies almost always hit Blade in Hellscape.',
+      'Confirmed by lee 2026-12-17: Ultimate order: HP set to 50% first (if he was above, the HP paid counts as HP lost: Charge, tally, E4), then the hits use the tally, then the tally is cleared (A2: halved). If he was below 50%, HP is raised to 50% without counting as healing.',
+      'Confirmed by lee 2026-12-17: Tally "% of the tally" is added as flat damage to each hit (before DMG Boost, CRIT, DEF, RES). E1 adds 150% of the tally to the MAIN target of Forest of Swords and of the Ultimate.',
     ],
     guesses: [
       'Hellscape lasts 3 turns COUNTING the turn of the Skill (the Skill does not end the turn), so the rotation is Skill + 3 Forest of Swords, then Skill again.',
-      'Hellscape Aggro: the new param #5 = 10 read as +1000% Aggro (like March 7th\'s +500% Taunt), so enemies almost always hit Blade in Hellscape.',
-      'Paying HP gives 1 Charge even at 1 HP (nothing actually lost). Each enemy attack that hits him gives 1 Charge (AoE = 1).',
-      'Ultimate order: HP set to 50% first (if he was above, the HP paid counts as HP lost: Charge, tally, E4), then the hits use the tally, then the tally is cleared (A2: halved). If he was below 50%, HP is raised to 50% without counting as healing.',
-      'Tally "% of the tally" is added as flat damage to each hit (before DMG Boost, CRIT, DEF, RES). E1 adds 150% of the tally to the MAIN target of Forest of Swords and of the Ultimate.',
+      'Each enemy attack that takes HP from him gives 1 Charge (AoE = 1). A hit fully absorbed by a Shield gives none.',
       'A4 counts the full heal (overheal included) toward the tally, like the `healed` event amount.',
       'Talent Follow-Up: 10 Toughness to every enemy; it gives 10 Energy (the Talent\'s own) plus 15 with A6.',
       'Default policy: Skill (no Hellscape, a Skill Point free), Forest of Swords while in Hellscape, else Basic ATK. Ultimate whenever it is ready.',
@@ -234,14 +235,16 @@ export const blade: CharacterKit = {
 
     // Paying HP (his own costs, or an ally's): Charge, tally, E4.
     ctx.on('hpConsumed', ({ unit, amount }) => {
-      if (unit.id !== self.id) return;
+      // Only HP actually paid counts: at 1 HP nothing is lost, so no Charge (lee 2026-12-17).
+      if (unit.id !== self.id || amount <= 0) return;
       addTally(ctx, amount);
       checkE4(ctx, self.hp + amount);
       gainCharge(ctx);
     });
     // Enemy attacks: 1 Charge per attack that hits him.
     ctx.on('attacked', ({ target, hpLost }) => {
-      if (target.id !== self.id) return;
+      // Only a hit that takes HP counts (a Shield that absorbs it all, or sitting at 1 HP: no Charge).
+      if (target.id !== self.id || hpLost <= 0) return;
       addTally(ctx, hpLost);
       checkE4(ctx, self.hp + hpLost);
       gainCharge(ctx);
