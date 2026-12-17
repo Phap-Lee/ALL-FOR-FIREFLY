@@ -155,7 +155,7 @@ export const jingYuan: CharacterKit = {
       'E6 Vulnerability goes on each hit\'s main target after the hit, so it helps the next hits; it is removed when Lightning-Lord\'s turn ends.',
       'E2 "+20% DMG for 2 turns" counts down at the end of Jing Yuan\'s turns.',
       'EX Eidolon (confirmed by lee 2026-12-17): Lightning-Lord is enhanced at battle start and after every 1 action; while enhanced, Jing Yuan\'s DMG dealt +240% (DMG Boost). The enhancement is used up by each action and comes straight back, so it is on all fight. Change EX.everyActions to test a different count.',
-      'EX Eidolon: the extra 6 / 12 hits from each Skill / Ult are separate from the normal +2 / +3. Each grant leaves after 4 of Jing Yuan\'s turns if Lightning-Lord has not acted yet; Lightning-Lord acting uses them all.',
+      'EX Eidolon (confirmed by lee 2026-12-17): the extra 6 / 12 hits from each Skill / Ult are separate from the normal +2 / +3. Each grant leaves after 4 of Jing Yuan\'s turns if Lightning-Lord has not acted yet; Lightning-Lord acting uses them all.',
       'EX Eidolon: reaching 30 hits gives Lightning-Lord 100% Action Advance, so it acts right after the current action (and any queued follow-ups).',
     ],
   },

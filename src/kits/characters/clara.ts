@@ -74,7 +74,7 @@ export const clara: CharacterKit = {
       'A4 (resist Crowd Control) does nothing here: enemies do not use crowd control.',
     ],
     guesses: [
-      'One Counter per enemy attack: an AoE that hits Clara and her team gives one Counter, not one per ally hit.',
+      'Confirmed by lee 2026-12-17: one Counter per enemy attack: an AoE that hits Clara and her team gives one Counter, not one per ally hit.',
       'An Enhanced Counter is used up when it is queued. When Clara herself is hit with Enhanced Counters left, the Counter is Enhanced (it replaces the normal one).',
       'Enemies hit by an Enhanced Counter because they attacked ANOTHER ally are not marked (only attackers of Clara get the Mark, and E6 Counters).',
       'Enhanced Counter splash ("enemies adjacent take 50% of the DMG to the primary target") = 50% of the multiplier and 10 Toughness each (nanoka stance 30 / 30).',

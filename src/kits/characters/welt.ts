@@ -80,7 +80,7 @@ export const welt: CharacterKit = {
       'Weightless lowers SPD, so Weightless enemies count as Slowed for his Talent, E6 and every "vs Slowed" effect.',
     ],
     guesses: [
-      'Talent Additional DMG (100% ATK) triggers on EVERY hit on a Slowed enemy (5 times on a Skill if all land on Slowed enemies), like the pre-rework kit.',
+      'Confirmed by lee 2026-12-17: Talent Additional DMG (100% ATK) triggers on EVERY hit on a Slowed enemy (5 times on a Skill if all land on Slowed enemies), like the pre-rework kit.',
       'Weightless delays the enemy 4% once per attack that hits it (not per hit), up to 8 times between two of that enemy\'s turns.',
       'A2 Retribution: after an ally\'s attack hits a Weightless enemy, that ally gains 1 stack (+10% DMG, max 10, 2 turns).',
       'A4 Judgment Additional DMG hits the main target only: 80% x the Basic multiplier, 120% x the Skill multiplier (one hit\'s multiplier).',
