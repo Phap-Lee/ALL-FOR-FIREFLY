@@ -125,4 +125,15 @@ describe('one queue for follow-ups, extra turns and Ultimates', () => {
     };
     expect(order(kit)).toEqual(['a:skill', 'a:ult', 'a:skill*', 'a:FUA from Ult']);
   });
+
+  it('beforeExtraTurnsOf: a follow-up cuts in front of that unit\'s waiting extra turns only', () => {
+    const kit = scripted('a', (a) => {
+      fillUlt(a); // Ult pressed when the first extra turn is queued
+      a.api.queueExtraTurn(a.self);
+      a.api.queueExtraTurn(a.self);
+      a.api.queueFollowUp(a.self, { label: 'Cut in', tags: ['followUp'], run: () => void a.hit(a.target, 1) }, { beforeExtraTurnsOf: a.self });
+    });
+    // Queue: [Ult, extra 1, extra 2] -> the follow-up goes in front of extra 1, behind the Ult.
+    expect(order(kit)).toEqual(['a:skill', 'a:ult', 'a:Cut in', 'a:skill*', 'a:skill*']);
+  });
 });

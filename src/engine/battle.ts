@@ -68,6 +68,7 @@ import type {
   KitContext,
   LightConeDef,
   QueuedAction,
+  QueueFollowUpOptions,
   RelicSetDef,
   RotationPolicy,
   StatKey,
@@ -1345,10 +1346,14 @@ export class Battle implements BattleApi {
     if (delta !== 0) this.emit('spChanged', { delta, sp: this._sp, by });
   }
 
-  queueFollowUp(unit: UnitState, action: QueuedAction): void {
+  queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): void {
     // An Ultimate that was already ready before this trigger goes in front of it.
     this.queueReadyUlts();
-    this.actionQueue.push({ type: 'followUp', unit, action });
+    const entry: QueuedEntry = { type: 'followUp', unit, action };
+    const owner = opts?.beforeExtraTurnsOf;
+    const at = owner ? this.actionQueue.findIndex((x) => x.type === 'extraTurn' && x.unit === owner) : -1;
+    if (at >= 0) this.actionQueue.splice(at, 0, entry);
+    else this.actionQueue.push(entry);
   }
 
   queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean }): void {

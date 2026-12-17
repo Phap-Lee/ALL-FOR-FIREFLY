@@ -56,7 +56,7 @@ export const seele: CharacterKit = {
     notes: [
       'Confirmed by lee: Seele\'s own attacks trigger her auto-Skill.',
       'Confirmed by lee: the auto-Skill counts as Skill DMG (not Follow-up), grants the Skill SPD buff, and its kills trigger Resurgence.',
-      'Confirmed by lee (2026-12-17): Resurgence uses the shared action queue. Resurgence is queued when the action that made the kill ends, so an Ultimate or auto-Skill from that action goes first (Skill kill -> Ult kill -> auto-Skill kill plays as Skill, Ult, auto-Skill, then their three Resurgences in that order). An Ultimate pressed during Resurgence waits until the extra turn is over. An Ultimate kill always triggers Resurgence.',
+      'Confirmed by lee (2026-12-17): Resurgence uses the shared action queue. Resurgence is queued at the moment of the kill. Her auto-Skill cuts in front of any Resurgence still waiting, and its kill queues another Resurgence (Skill kill -> Ult kill -> auto-Skill kill plays as Skill, Ult, auto-Skill, then their three Resurgences in that order). An Ultimate pressed during Resurgence waits until the extra turn is over. An Ultimate kill always triggers Resurgence.',
       'Confirmed by lee: Amplification counts down at the end of Seele\'s normal turns (not extra turns) and cannot be dispelled.',
       'Confirmed by lee: E6 True DMG uses the last Ultimate hit\'s damage and triggers on every attack on the marked enemy.',
       'Checked on nanoka.cc (4.7, enhanced kit): Lv80 base stats, traces, every ability level 1-15. Her Ultimate grows on the Skill curve (720% at Lv10, 792% at Lv12).',
@@ -215,23 +215,10 @@ export const seele: CharacterKit = {
       if (self.data.inExtraTurn && slot !== 'ult') return;
       self.data.resurgenceThisAction = true;
       enterAmplification(ctx);
-      // The extra turn is queued once this action is over (see queuePendingResurgence below).
-      self.data.resurgencePending = true;
+      // The extra turn joins the back of the shared action queue at the moment of the kill
+      // (confirmed by lee, 2026-12-17). An Ult pressed during Resurgence waits for it to end.
+      api.queueExtraTurn(self, { label: 'Resurgence' });
     });
-
-    // Resurgence joins the shared action queue at the END of the action that earned it, so
-    // anything pressed or triggered during that action (an Ult, her auto-Skill) goes first.
-    // Rule from lee (2026-12-17): Skill kill -> Ult kill -> auto-Skill kill plays as
-    // Skill, Ult, auto-Skill, then Resurgence from the Skill, from the Ult, from the auto-Skill.
-    // An Ult pressed during the Resurgence turn itself waits for that turn to end.
-    const queuePendingResurgence = () => {
-      if (!self.data.resurgencePending) return;
-      self.data.resurgencePending = false;
-      if (self.alive) api.queueExtraTurn(self, { label: 'Resurgence' });
-    };
-    ctx.on('afterAction', queuePendingResurgence);
-    // Kills outside an action (an E6 mark popping on a DoT tick) are queued at that turn's end.
-    ctx.on('turnEnd', queuePendingResurgence);
 
     // Skill: automatic Skill after an ally hits an enemy at <=50% HP.
     ctx.on('afterAttack', (info) => {
@@ -241,6 +228,8 @@ export const seele: CharacterKit = {
       const lowTarget = info.targets.find((t) => t.side !== self.side && t.alive && HP_RATIO(ctx, t) <= 0.5);
       const anyLowHit = info.targets.some((t) => t.side !== self.side && (!t.alive || HP_RATIO(ctx, t) <= 0.5));
       if (!anyLowHit || !autoSkillAvailable()) return;
+      // It cuts in front of any Resurgence still waiting (confirmed by lee, 2026-12-17), so
+      // Skill kill -> Ult kill -> auto-Skill kill plays all three before the Resurgences.
       api.queueFollowUp(self, {
         label: 'Seele Auto-Skill',
         tags: ['skill'],
@@ -251,7 +240,7 @@ export const seele: CharacterKit = {
           // Same effect as the Skill, without SP or Energy (the engine skips both for queued actions).
           seele.abilities.skill.run!(a);
         },
-      });
+      }, { beforeExtraTurnsOf: self });
     });
 
     // E1: CRIT Rate +15% and DEF ignore 20% vs targets at <=80% HP.

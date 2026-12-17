@@ -393,6 +393,16 @@ export interface QueuedAction {
   run: () => void;
 }
 
+/** Extra placement rules for BattleApi.queueFollowUp. */
+export interface QueueFollowUpOptions {
+  /**
+   * Cut in front of the first extra turn of this unit that is still waiting in the queue
+   * (Seele's auto-Skill goes before any waiting Resurgence, confirmed by lee 2026-12-17).
+   * Everything else already in the queue stays ahead. No waiting extra turn = back of the line.
+   */
+  beforeExtraTurnsOf?: UnitState;
+}
+
 export interface BattleApi {
   /** Current position on the Action Value timeline. */
   readonly av: number;
@@ -443,7 +453,7 @@ export interface BattleApi {
    * Insert a follow-up / extra attack. It joins the back of the action queue, which follow-ups,
    * extra turns and Ultimates share (first in, first out), and plays after the current action.
    */
-  queueFollowUp(unit: UnitState, action: QueuedAction): void;
+  queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): void;
   /**
    * Grant an extra turn (Seele Resurgence). Like queueFollowUp, it joins the back of the shared
    * action queue, so anything queued earlier (an Ult pressed before this trigger) goes first.
