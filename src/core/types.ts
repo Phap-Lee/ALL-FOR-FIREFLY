@@ -249,7 +249,10 @@ export interface BuffDef {
    * 'sourceTurnStart' / 'sourceTurnEnd' exist for effects that count on the caster's turns.
    */
   tick?: 'holderTurnStart' | 'holderTurnEnd' | 'sourceTurnStart' | 'sourceTurnEnd';
-  /** Extra turns do not count down this buff (e.g. Seele's Amplification). Default false. */
+  /**
+   * No effect any more: extra turns never count down any buff (rule from lee, 2026-12-17).
+   * Kept so older kit files still type-check and to document intent.
+   */
   skipExtraTurns?: boolean;
   maxStacks?: number;
   /** Modifiers applied per stack. */
@@ -351,8 +354,16 @@ export interface AttackInfo extends ActionInfo {
 export interface BattleEvents {
   battleStart: Record<string, never>;
   waveStart: { wave: number };
-  turnStart: { unit: UnitState; extra: boolean };
-  turnEnd: { unit: UnitState; extra: boolean };
+  /**
+   * Start / end of a REAL turn only. Extra turns do not count as turns (rule from lee,
+   * 2026-12-17): they fire extraTurnStart / extraTurnEnd instead, so "once per turn" resets,
+   * turn-start/turn-end conditions and buff countdowns skip them.
+   */
+  turnStart: { unit: UnitState };
+  turnEnd: { unit: UnitState };
+  /** An extra turn (Seele's Resurgence) begins / ends. Not a real turn: see turnStart. */
+  extraTurnStart: { unit: UnitState };
+  extraTurnEnd: { unit: UnitState };
   beforeAction: ActionInfo;
   afterAction: ActionInfo;
   beforeAttack: ActionInfo;
@@ -391,6 +402,16 @@ export interface QueuedAction {
   /** Tags used for the attack (e.g. ['followUp']). */
   tags?: DamageTag[];
   run: () => void;
+}
+
+/** Extra placement rules for BattleApi.queueFollowUp. */
+export interface QueueFollowUpOptions {
+  /**
+   * Cut in front of the first extra turn of this unit that is still waiting in the queue
+   * (Seele's auto-Skill goes before any waiting Resurgence, confirmed by lee 2026-12-17).
+   * Everything else already in the queue stays ahead. No waiting extra turn = back of the line.
+   */
+  beforeExtraTurnsOf?: UnitState;
 }
 
 export interface BattleApi {
@@ -439,10 +460,14 @@ export interface BattleApi {
   gainResource(unit: UnitState, key: string, amount: number): void;
   gainSP(amount: number, by?: UnitState): void;
 
-  /** Insert a follow-up / extra attack that resolves after the current action. */
-  queueFollowUp(unit: UnitState, action: QueuedAction): void;
   /**
-   * Grant an extra turn immediately after the current action (Seele Resurgence).
+   * Insert a follow-up / extra attack. It joins the back of the action queue, which follow-ups,
+   * extra turns and Ultimates share (first in, first out), and plays after the current action.
+   */
+  queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): void;
+  /**
+   * Grant an extra turn (Seele Resurgence). Like queueFollowUp, it joins the back of the shared
+   * action queue, so anything queued earlier (an Ult pressed before this trigger) goes first.
    * allowUlt: false = the unit cannot cast its Ultimate from the moment the extra turn is granted
    * until that extra turn is over (default true).
    */

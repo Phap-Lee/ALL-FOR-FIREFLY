@@ -42,7 +42,7 @@ UI should show those guesses next to the results.
 ## 2. Events you can listen to
 
 From `BattleEvents` in `types.ts`: `battleStart`, `waveStart`, `turnStart`,
-`turnEnd`, `beforeAction`, `afterAction`, `beforeAttack`, `afterAttack`,
+`turnEnd`, `extraTurnStart`, `extraTurnEnd`, `beforeAction`, `afterAction`, `beforeAttack`, `afterAttack`,
 `beforeHit` (you may push extra modifiers onto `req.extraModifiers`),
 `afterHit`, `unitDefeated`, `weaknessBreak`, `buffApplied`, `buffRemoved`,
 `actionAdvanced`, `actionDelayed`, `energyChanged`, `spChanged`, `ultUsed`,
@@ -51,6 +51,12 @@ From `BattleEvents` in `types.ts`: `battleStart`, `waveStart`, `turnStart`,
 Most kits only need four: `battleStart` (opening buffs), `afterAttack`
 ("after an ally attacks..."), `unitDefeated` ("after defeating an enemy...")
 and `turnStart` (reset "once per turn" flags; `oncePerTurn()` does this for you).
+
+**Extra turns are not real turns** (rule from lee, 2026-12-17, for every kit unless a kit
+says otherwise). They do not fire `turnStart`/`turnEnd`, do not count down buffs, and skip
+turn-start effects (DoTs, Break effects, Toughness recovery). So "once per turn" effects only
+reset at the unit's next real turn. Listen to `extraTurnStart`/`extraTurnEnd` if a kit needs to
+know it is inside one (Seele does, for her Resurgence rules).
 
 ## 3. What a script can do (`ctx.api`, a `BattleApi`)
 
@@ -153,8 +159,8 @@ the live and beta versions in the same team view and compare.
 - Custom ult resources: the engine checks `canUse` and pays `cost` before `run`.
 - A buff applied during the holder's own turn skips that turn's countdown
   (confirmed by lee), so "3 turns" really means 3 later turns.
-- `skipExtraTurns: true` on a `BuffDef` stops extra turns from counting it down
-  (Seele's Amplification).
+- Extra turns never count down any buff, so `skipExtraTurns` on a `BuffDef` no longer
+  changes anything (kept for older kit files).
 - Technique effects go inside `if (ctx.techniqueUsed)`; the build's `technique`
   flag (default true) controls it, and the UI has a checkbox per slot.
 - Break debuffs are normal buffs with ids `break.bleed`, `break.burn`,

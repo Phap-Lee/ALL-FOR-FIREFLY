@@ -56,7 +56,7 @@ export const seele: CharacterKit = {
     notes: [
       'Confirmed by lee: Seele\'s own attacks trigger her auto-Skill.',
       'Confirmed by lee: the auto-Skill counts as Skill DMG (not Follow-up), grants the Skill SPD buff, and its kills trigger Resurgence.',
-      'Confirmed by lee: the Ultimate cannot be used during Resurgence (from the kill until the extra turn ends), but an Ultimate kill always triggers Resurgence.',
+      'Confirmed by lee (2026-12-17): Resurgence uses the shared action queue. Resurgence is queued at the moment of the kill. Her auto-Skill cuts in front of any Resurgence still waiting, and its kill queues another Resurgence (Skill kill -> Ult kill -> auto-Skill kill plays as Skill, Ult, auto-Skill, then their three Resurgences in that order). An Ultimate pressed during Resurgence waits until the extra turn is over. An Ultimate kill always triggers Resurgence.',
       'Confirmed by lee: Amplification counts down at the end of Seele\'s normal turns (not extra turns) and cannot be dispelled.',
       'Confirmed by lee: E6 True DMG uses the last Ultimate hit\'s damage and triggers on every attack on the marked enemy.',
       'Checked on nanoka.cc (4.7, enhanced kit): Lv80 base stats, traces, every ability level 1-15. Her Ultimate grows on the Skill curve (720% at Lv10, 792% at Lv12).',
@@ -134,7 +134,7 @@ export const seele: CharacterKit = {
       text:
         'Defeating an enemy with Basic ATK, Skill or Ultimate grants an extra turn and Amplification ' +
         '(DMG +80% for 3 turns). Enemies defeated by Basic ATK or Skill during the extra turn do not trigger ' +
-        'Resurgence again; Ultimate kills always do. The Ultimate cannot be used during the extra turn.',
+        'Resurgence again; Ultimate kills always do.',
       tags: [],
       target: 'self',
       params: { ampDmg: skill(0.8) },
@@ -176,9 +176,13 @@ export const seele: CharacterKit = {
     const { api, self } = ctx;
     const autoSkillAvailable = oncePerTurn(ctx, 'seele.autoSkill');
 
-    // Track whether we are inside the Resurgence extra turn.
-    ctx.on('turnStart', ({ unit, extra }) => {
-      if (unit.id === self.id) self.data.inExtraTurn = extra;
+    // Track whether we are inside the Resurgence extra turn. Extra turns are not real turns, so
+    // her once-per-turn auto-Skill does not reset in them (only at her next real turn start).
+    ctx.on('extraTurnStart', ({ unit }) => {
+      if (unit.id === self.id) self.data.inExtraTurn = true;
+    });
+    ctx.on('extraTurnEnd', ({ unit }) => {
+      if (unit.id === self.id) self.data.inExtraTurn = false;
     });
     ctx.on('beforeAction', ({ unit }) => {
       if (unit.id === self.id) self.data.resurgenceThisAction = false;
@@ -215,8 +219,9 @@ export const seele: CharacterKit = {
       if (self.data.inExtraTurn && slot !== 'ult') return;
       self.data.resurgenceThisAction = true;
       enterAmplification(ctx);
-      // No Ultimate during Resurgence: it waits until the extra turn is over (confirmed by lee).
-      api.queueExtraTurn(self, { label: 'Resurgence', allowUlt: false });
+      // The extra turn joins the back of the shared action queue at the moment of the kill
+      // (confirmed by lee, 2026-12-17). An Ult pressed during Resurgence waits for it to end.
+      api.queueExtraTurn(self, { label: 'Resurgence' });
     });
 
     // Skill: automatic Skill after an ally hits an enemy at <=50% HP.
@@ -227,6 +232,8 @@ export const seele: CharacterKit = {
       const lowTarget = info.targets.find((t) => t.side !== self.side && t.alive && HP_RATIO(ctx, t) <= 0.5);
       const anyLowHit = info.targets.some((t) => t.side !== self.side && (!t.alive || HP_RATIO(ctx, t) <= 0.5));
       if (!anyLowHit || !autoSkillAvailable()) return;
+      // It cuts in front of any Resurgence still waiting (confirmed by lee, 2026-12-17), so
+      // Skill kill -> Ult kill -> auto-Skill kill plays all three before the Resurgences.
       api.queueFollowUp(self, {
         label: 'Seele Auto-Skill',
         tags: ['skill'],
@@ -237,7 +244,7 @@ export const seele: CharacterKit = {
           // Same effect as the Skill, without SP or Energy (the engine skips both for queued actions).
           seele.abilities.skill.run!(a);
         },
-      });
+      }, { beforeExtraTurnsOf: self });
     });
 
     // E1: CRIT Rate +15% and DEF ignore 20% vs targets at <=80% HP.

@@ -93,17 +93,18 @@ describe('respawning enemies', () => {
   });
 });
 
-describe('extra turns that lock the Ultimate (Seele Resurgence)', () => {
-  // A kit that gets an extra turn on every kill. Energy starts at 80, so Skill (+30) and the
-  // kill (+10) fill it to 120 right when the extra turn is granted.
+describe('extra turns that lock the Ultimate (optional allowUlt: false)', () => {
+  // A kit that gets one extra turn after its first action. Energy starts at 80, so the kill
+  // (+10) and the Skill (+30) have filled it to 120 by the time the extra turn is granted.
+  // The Ult is already full before the trigger, so without a lock it goes in front of it.
   function run(allowUlt: boolean) {
     const base = simpleKit({ id: 'dps', spd: 100 });
     const kit: CharacterKit = {
       ...base,
       ultResource: { ...base.ultResource, start: 80 },
       setup(ctx) {
-        ctx.on('unitDefeated', ({ killer }) => {
-          if (killer?.id === ctx.self.id && !ctx.self.data.granted) {
+        ctx.on('afterAction', ({ unit }) => {
+          if (unit.id === ctx.self.id && !ctx.self.data.granted) {
             ctx.self.data.granted = true;
             ctx.api.queueExtraTurn(ctx.self, { label: 'Extra', allowUlt });
           }
@@ -121,7 +122,7 @@ describe('extra turns that lock the Ultimate (Seele Resurgence)', () => {
     expect(run(false)).toEqual(['skill', 'skill*', 'ult']);
   });
 
-  it('allowUlt: true lets it cast before the extra turn', () => {
+  it('allowUlt: true lets an Ult that was already full cast before the extra turn', () => {
     expect(run(true)).toEqual(['skill', 'ult', 'skill*']);
   });
 });

@@ -106,7 +106,7 @@ describe('Seele', () => {
     const s = api.addCharacter(seele);
     const e = api.addEnemy('e1', 1);
     api.addEnemy('e2', 1e9);
-    api.emit('turnStart', { unit: s.unit, extra: true });
+    api.emit('extraTurnStart', { unit: s.unit });
     api.use(seele, s.ctx, 'basic', e);
     expect(api.called('queueExtraTurn')).toEqual([]);
   });
@@ -120,7 +120,7 @@ describe('Seele', () => {
     api.fakeAttack(b.unit, [e]);
     api.fakeAttack(b.unit, [e]);
     expect(api.called('queueFollowUp')).toEqual([['seele', 'Seele Auto-Skill']]);
-    api.emit('turnStart', { unit: s.unit, extra: false });
+    api.emit('turnStart', { unit: s.unit });
     api.fakeAttack(b.unit, [e]);
     expect(api.called('queueFollowUp')).toHaveLength(2);
   });
@@ -171,7 +171,7 @@ describe('rules confirmed by lee (2026-12-16)', () => {
     const s = api.addCharacter(seele);
     const e = api.addEnemy('e1', 1);
     api.addEnemy('e2', 1e9);
-    api.emit('turnStart', { unit: s.unit, extra: true });
+    api.emit('extraTurnStart', { unit: s.unit });
     api.use(seele, s.ctx, 'ult', e);
     expect(api.called('queueExtraTurn')).toEqual([['seele', 'Resurgence']]);
   });
