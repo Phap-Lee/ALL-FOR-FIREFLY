@@ -154,7 +154,7 @@ export const jingYuan: CharacterKit = {
       'Lightning-Lord ties with Jing Yuan go to Jing Yuan first.',
       'E6 Vulnerability goes on each hit\'s main target after the hit, so it helps the next hits; it is removed when Lightning-Lord\'s turn ends.',
       'E2 "+20% DMG for 2 turns" counts down at the end of Jing Yuan\'s turns.',
-      'EX Eidolon: "Jing Yuan\'s DMG dealt +240%" is a DMG Boost that is on for the whole fight (Lightning-Lord is enhanced at battle start and again after every action). Prydwen reads it the same way.',
+      'EX Eidolon (confirmed by lee 2026-12-17): Lightning-Lord is enhanced at battle start and after every 1 action; while enhanced, Jing Yuan\'s DMG dealt +240% (DMG Boost). The enhancement is used up by each action and comes straight back, so it is on all fight. Change EX.everyActions to test a different count.',
       'EX Eidolon: the extra 6 / 12 hits from each Skill / Ult are separate from the normal +2 / +3. Each grant leaves after 4 of Jing Yuan\'s turns if Lightning-Lord has not acted yet; Lightning-Lord acting uses them all.',
       'EX Eidolon: reaching 30 hits gives Lightning-Lord 100% Action Advance, so it acts right after the current action (and any queued follow-ups).',
     ],
@@ -281,7 +281,14 @@ export const jingYuan: CharacterKit = {
           modifiers: [{ stat: 'dmgBoost', value: 0.2, when: { tags: ['basic', 'skill', 'ult'] } }],
         }, { source: self });
       }
-      if (ctx.exEidolon) api.addBuff(self, enhancedDef, { source: self });
+      // EX Eidolon, as the game text says: the enhancement (and its +240% DMG) is used up by the action,
+      // and Lightning-Lord is enhanced again after every EX.everyActions actions (1 in 4.7 = always back on).
+      if (ctx.exEidolon) {
+        api.removeBuff(self, ENHANCED);
+        const actions = Number(self.data.llActions ?? 0) + 1;
+        self.data.llActions = actions;
+        if (actions % EX.everyActions === 0) api.addBuff(self, enhancedDef, { source: self });
+      }
     });
 
     // EX Eidolon: a grant of extra hits that runs out before Lightning-Lord acts takes its hits back.
