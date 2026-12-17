@@ -11,7 +11,7 @@ import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, Element, KitContext, UnitState } from '../../core/types';
 import { additionalDamage, applyDebuff, debuffChance, rolls } from '../runtime';
 import { attackedEnemies, countDebuffs, pickRandom } from '../helpers';
-import { implantElement, implantWeakness, isNativeWeakness, trackImplants } from '../weakness';
+import { implantWeakness, isNativeWeakness, trackImplants } from '../weakness';
 
 const IMPLANT = 'silverwolf.implant';
 const ALL_RES = 'silverwolf.allRes';
@@ -26,17 +26,14 @@ function implantDef(target: UnitState, element: Element, resDown: number, turns:
 }
 
 /**
- * Which Type to implant. The live text prefers the first character in the lineup. The wiki's notes
- * (written for the pre-rework kit) say a Type the enemy is natively weak to is never picked and every
- * other team Type has the same chance. Combined: first character's Type if the enemy is not already
- * weak to it, otherwise a random other team Type it is not weak to, otherwise nothing (GUESS).
+ * Which Type to implant (rule from lee, 2026-12-17): the first character in the lineup whose Type the
+ * enemy is not natively weak to, checking slot 1, then 2, 3, 4. If the enemy is weak to every team
+ * Type, she implants slot 1's Type anyway, without the RES reduction (implantDef leaves it out).
  */
 function pickImplant(ctx: KitContext, target: UnitState): Element | undefined {
   const team = ctx.api.allies(ctx.self).filter((u) => u.kind === 'character' && u.element);
-  const first = team[0]?.element;
-  if (first && !isNativeWeakness(target, first)) return first;
-  const options = [...new Set(team.map((u) => u.element!))].filter((el) => !isNativeWeakness(target, el));
-  return pickRandom(ctx.api, options);
+  const free = team.find((u) => !isNativeWeakness(target, u.element!));
+  return (free ?? team[0])?.element;
 }
 
 /** Talent "Bug": one of three debuffs at random (equal chance). */
@@ -66,15 +63,14 @@ export const silverWolf: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1006', 'https://honkai-star-rail.fandom.com/wiki/Silver_Wolf'],
     notes: [
+      'lee 2026-12-17: the implant goes to the first lineup slot (1, 2, 3, 4) whose Type the enemy is not natively weak to; if it is weak to all of them, slot 1\'s Type with no RES reduction. Implants never move to another enemy when the holder dies.',
+      'Skill and Ultimate apply their debuffs BEFORE their damage, so the hit already uses them, and a fresh implant lets the Skill hit reduce Toughness (confirmed by lee 2026-12-17).',
       'Live kit = the 3.4 Novaflare rework (nanoka enhanced["1"]); the 4.7 live and 4.7.55 beta data are the same.',
       'An implanted Weakness lets that Type reduce Toughness but keeps the enemy\'s normal RES to it (20% for most enemies); the Skill\'s -20% RES to that Type brings it to 0%.',
       'No EX Eidolon on nanoka.',
     ],
     guesses: [
-      'Implant choice: the first character\'s Type unless the enemy is natively weak to it; then a random other team Type it is not weak to (equal chances); if every team Type is native, no implant.',
-      'Re-implanting the same Type refreshes the Weakness and its RES -20% for 3 more turns.',
-      'Skill and Ultimate apply their debuffs BEFORE their damage (the text lists the damage last), so the hit already uses them, and a fresh implant lets the Skill hit reduce Toughness.',
-      'When the holder dies, the implant moves with its remaining turns to the first enemy in line without one (Elites and Bosses first). It keeps the RES -20% unless the new holder is natively weak to that Type.',
+      'Re-implanting a Type refreshes the Weakness and its RES -20% for 3 more turns.',
       'The implant (with its Type RES -20%), the All-Type RES down, the Ultimate DEF down and each Bug type count as separate debuffs.',
       'Random Bug: each of the three types has the same chance; a Bug that is already there is refreshed.',
       'Talent and E2 Bugs: one roll per enemy hit by the attack (the AoE Ultimate rolls for every enemy). E2 also rolls after her own attacks, on top of the Talent roll.',
@@ -161,7 +157,7 @@ export const silverWolf: CharacterKit = {
       name: 'Awaiting System Response...',
       text:
         'Three Bugs: ATK -10%, DEF -12%, SPD -6%. After every attack, 100% base chance to implant 1 random Bug on each enemy hit for 3 turns. ' +
-        'When an enemy dies, the Weakness Silver Wolf implanted on it moves to another enemy without one (Elites first).',
+        '(The game text also moves an implanted Weakness to another enemy when its holder dies; lee ruled 2026-12-17 that it does not, so it is left out.)',
       tags: [],
       target: 'none',
       params: {
@@ -256,19 +252,6 @@ export const silverWolf: CharacterKit = {
           for (let i = 0; i < n && t.alive; i++) additionalDamage(ctx, t, 0.2, 'Silver Wolf Bounce Attack', { element: 'quantum' });
         }
       }
-    });
-
-    // Talent: a dying enemy's implant moves to another enemy without one, Elites and Bosses first.
-    ctx.on('unitDefeated', ({ unit }) => {
-      if (unit.side === self.side) return;
-      const inst = unit.buffs.find((b) => b.def.id === IMPLANT && b.sourceId === self.id);
-      const el = inst && implantElement(inst);
-      if (!inst || !el) return;
-      const free = api.enemies(self).filter((e) => e.alive && !e.buffs.some((b) => b.def.id === IMPLANT));
-      const target = free.find((e) => e.rank === 'elite' || e.rank === 'boss') ?? free[0];
-      if (!target) return;
-      const resDown = ctx.param('skill', 'typeRes');
-      implantWeakness(ctx, target, el, implantDef(target, el, resDown, ctx.param('skill', 'implantTurns')), { duration: inst.remaining });
     });
   },
 };

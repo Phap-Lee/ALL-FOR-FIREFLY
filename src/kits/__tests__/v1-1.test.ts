@@ -105,7 +105,7 @@ describe('Silver Wolf: Weakness implant', () => {
     expect(hit()).toBeCloseTo(before);
   });
 
-  it('skips a Type the enemy is natively weak to and picks another team Type', () => {
+  it('skips a Type the enemy is natively weak to and goes down the lineup (slot 2 next)', () => {
     const { b, units, foes } = setup(
       [{ kit: himeko, build: build('himeko', { technique: false }) }, { kit: silverWolf, build: build('silverwolf', { technique: false, relicStats: ehr }) }],
       [{ def: sleepy({ weaknesses: ['fire'] }) }],
@@ -124,22 +124,27 @@ describe('Silver Wolf: Weakness implant', () => {
     expect(foes[0]!.weaknesses).toEqual(['ice']);
   });
 
-  it('moves the implant to an Elite when its holder dies', () => {
+  it('enemy weak to every team Type: slot 1\'s Type, no RES reduction', () => {
     const { b, units, foes } = setup(
       [{ kit: himeko, build: build('himeko', { technique: false }) }, { kit: silverWolf, build: build('silverwolf', { technique: false, relicStats: ehr }) }],
-      [
-        { def: dummyEnemy({ id: 'mobA', baseStats: { hp: 1e9, atk: 1, spd: 1 } }) },
-        { def: dummyEnemy({ id: 'mobB', baseStats: { hp: 1e9, atk: 1, spd: 1 } }) },
-        { def: sleepy({ id: 'elite' }) },
-      ],
+      [{ def: sleepy({ weaknesses: ['fire', 'quantum'] }) }],
     );
-    const [a, , elite] = foes;
+    b.performAbility(units[1]!, 'skill', foes[0], 'turn');
+    expect(b.getBuff(foes[0]!, 'silverwolf.implant')?.def.name).toContain('Fire');
+    expect(b.getStat(foes[0]!, 'fireRes')).toBeCloseTo(0);
+  });
+
+  it('an implant does not move when its holder dies (lee 2026-12-17)', () => {
+    const { b, units, foes } = setup(
+      [{ kit: himeko, build: build('himeko', { technique: false }) }, { kit: silverWolf, build: build('silverwolf', { technique: false, relicStats: ehr }) }],
+      [{ def: dummyEnemy({ id: 'mobA', baseStats: { hp: 1e9, atk: 1, spd: 1 } }) }, { def: sleepy({ id: 'elite' }) }],
+    );
+    const [a, elite] = foes;
     b.performAbility(units[1]!, 'skill', a, 'turn');
-    expect(a!.weaknesses).toContain('fire');
     b.dealDamage({ source: units[0]!, target: a!, label: 'kill', tags: ['skill'], element: 'fire', scaling: 'atk', multiplier: 0, fixedDamage: 2e9 });
     expect(a!.alive).toBe(false);
-    expect(elite!.weaknesses).toContain('fire');
-    expect(b.getBuff(elite!, 'silverwolf.implant')).toBeDefined();
+    expect(elite!.weaknesses).not.toContain('fire');
+    expect(b.getBuff(elite!, 'silverwolf.implant')).toBeUndefined();
   });
 
   it('Talent: every attack rolls a random Bug on the target', () => {
@@ -283,5 +288,18 @@ describe('1.1 light cones', () => {
     b.addBuff(foes[0]!, { id: 'x', name: 'x', kind: 'debuff', duration: 2, modifiers: [{ stat: 'defReduction', value: 0.1 }] }, { source: w });
     b.performAbility(w, 'basic', foes[0], 'turn');
     expect(w.energy).toBeCloseTo(44);
+  });
+
+  it('Before the Tutorial Mission Starts: a DEF reduction the attack itself applies does not count', () => {
+    const k = wearer(beforeTheTutorialMissionStarts);
+    k.abilities.basic.run = (a) => {
+      a.api.addBuff(a.target, { id: 'x', name: 'x', kind: 'debuff', duration: 2, modifiers: [{ stat: 'defReduction', value: 0.1 }] }, { source: a.self });
+      a.hit(a.target, 1, { toughness: 10 });
+    };
+    const { b, units, foes } = setup([equip(beforeTheTutorialMissionStarts, k)], [{ def: sleepy() }]);
+    const w = units[0]!;
+    w.energy = 0;
+    b.performAbility(w, 'basic', foes[0], 'turn');
+    expect(w.energy).toBeCloseTo(20);
   });
 });

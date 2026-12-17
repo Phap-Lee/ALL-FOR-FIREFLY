@@ -205,7 +205,9 @@ export const beforeTheTutorialMissionStarts: LightConeDef = {
   rarity: 4,
   path: 'nihility',
   meta: lcMeta(22000, '1.1', [
-    'Checked after the attack, once per attack: if any enemy it hit is DEF-reduced at that point (so a DEF reduction the attack itself applied counts), +4 Energy. The Energy is boosted by Energy Regeneration Rate.',
+    'Once per attack, boosted by Energy Regeneration Rate.',
+  ], [
+    'lee 2026-12-17: only enemies that were already DEF-reduced when the attack began count; a DEF reduction the attack itself applies does not.',
   ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
@@ -214,9 +216,14 @@ export const beforeTheTutorialMissionStarts: LightConeDef = {
     params: { ehr: [0.2, 0.25, 0.3, 0.35, 0.4], energy: [4, 5, 6, 7, 8] },
     stats: (lc) => [{ stat: 'effectHitRate', value: lc('ehr') }],
     setup(ctx) {
+      // Remember who was DEF-reduced when the action began, so the attack's own DEF reduction does not count.
+      let reducedBefore = new Set<string>();
+      ctx.on('beforeAction', ({ unit }) => {
+        if (unit.id === ctx.self.id) reducedBefore = new Set(ctx.api.enemies(ctx.self).filter(isDefReduced).map((e) => e.id));
+      });
       ctx.on('afterAttack', ({ unit, hits }) => {
         if (unit.id !== ctx.self.id) return;
-        if (attackedEnemies(ctx.self, hits).some(isDefReduced)) ctx.api.gainEnergy(ctx.self, ctx.lc('energy'));
+        if (attackedEnemies(ctx.self, hits).some((e) => reducedBefore.has(e.id))) ctx.api.gainEnergy(ctx.self, ctx.lc('energy'));
       });
     },
   },
