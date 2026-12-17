@@ -73,4 +73,13 @@ describe("character filters", () => {
       expect(ELEMENT_ORDER as readonly string[]).toContain(ch.element);
     }
   });
+
+  it("every character, light cone and set has a picture URL", () => {
+    const cat = realCatalog();
+    const missing = [...cat.characters, ...cat.lightCones, ...cat.relicSets, ...cat.planarSets]
+      .filter((x) => !x.image)
+      .map((x) => x.name);
+    // If this fails for a new kit: add its nanoka link to meta.sources (and, for a relic set, a SET_ICON line in images.ts).
+    expect(missing).toEqual([]);
+  });
 });

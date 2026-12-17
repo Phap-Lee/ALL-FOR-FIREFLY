@@ -8,6 +8,7 @@ import type { Catalog, CatalogSet } from "../contract";
 import { statsForSlot } from "../adapter";
 import { CharacterPicker } from "./CharacterPicker";
 import { Picker, type PickerOption } from "./Picker";
+import { ElementTag, PathTag, Stars, Thumb } from "./Badges";
 import {
   MAIN_STAT_OPTIONS,
   PERCENT_STATS,
@@ -47,12 +48,22 @@ export function TeamSlot({ index, color, slot, catalog, onChange }: Props) {
 
       {char && stats && (
         <>
-          <div className="slot-stats">
-            <Stat label="ATK" value={stats.atk.toFixed(0)} />
-            <Stat label="SPD" value={stats.spd.toFixed(1)} />
-            <Stat label="CR" value={pct(stats.critRate)} />
-            <Stat label="CD" value={pct(stats.critDmg)} />
-            <Stat label="ER" value={pct(stats.energyRegen)} />
+          <div className="slot-hero">
+            <Thumb src={char.image} alt={char.name} shape="portrait" rarity={char.rarity} size={64} />
+            <div className="slot-hero-info">
+              <div className="slot-hero-tags">
+                <Stars rarity={char.rarity} />
+                <ElementTag element={char.element} />
+                <PathTag path={char.path} />
+              </div>
+              <div className="slot-stats">
+                <Stat label="ATK" value={stats.atk.toFixed(0)} />
+                <Stat label="SPD" value={stats.spd.toFixed(1)} />
+                <Stat label="CR" value={pct(stats.critRate)} />
+                <Stat label="CD" value={pct(stats.critDmg)} />
+                <Stat label="ER" value={pct(stats.energyRegen)} />
+              </div>
+            </div>
           </div>
 
           <label className="check">
@@ -216,15 +227,23 @@ function lightConeOptions(catalog: Catalog, path: string): PickerOption[] {
       .map((l) => ({
         id: l.id,
         label: l.name,
-        detail: same ? `${l.rarity}★` : `${l.rarity}★ · ${l.path}`,
+        thumb: { src: l.image, shape: "cone" as const, rarity: l.rarity },
+        detail: (
+          <>
+            <Stars rarity={l.rarity} />
+            {!same && <PathTag path={l.path} iconOnly />}
+          </>
+        ),
         group: same ? `${path} light cones` : "Other Paths (passive off)",
       })),
   );
 }
 
-/** Relic and planar sets, A to Z. */
+/** Relic and planar sets, A to Z, on a 5★ card (every set here drops up to 5★, like in game). */
 function setOptions(sets: CatalogSet[]): PickerOption[] {
-  return [...sets].sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({ id: s.id, label: s.name }));
+  return [...sets]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((s) => ({ id: s.id, label: s.name, thumb: { src: s.image, shape: "square" as const, rarity: 5 } }));
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;

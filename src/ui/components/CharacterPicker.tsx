@@ -20,7 +20,9 @@ import {
   toggle,
   type CharacterFilters,
 } from "../search";
+import { ElementTag, PathTag, Stars } from "./Badges";
 import { Chip, Picker, type PickerOption } from "./Picker";
+import { elementColor, rarityColor } from "../theme";
 
 interface Props {
   value: string | null;
@@ -51,7 +53,13 @@ export function CharacterPicker({ value, characters, onChange, ariaLabel }: Prop
     <div className="chip-rows">
       <ChipRow label="Rarity">
         {rarities.map((r) => (
-          <Chip key={r} on={f.rarities.includes(r)} onClick={() => setF({ ...f, rarities: toggle(f.rarities, r) })} title={`${r}-star`}>
+          <Chip
+            key={r}
+            on={f.rarities.includes(r)}
+            onClick={() => setF({ ...f, rarities: toggle(f.rarities, r) })}
+            title={`${r}-star`}
+            color={rarityColor(r).star}
+          >
             {r}★
           </Chip>
         ))}
@@ -59,14 +67,19 @@ export function CharacterPicker({ value, characters, onChange, ariaLabel }: Prop
       <ChipRow label="Path">
         {paths.map((p) => (
           <Chip key={p} on={f.paths.includes(p)} onClick={() => setF({ ...f, paths: toggle(f.paths, p) })}>
-            {p}
+            <PathTag path={p} />
           </Chip>
         ))}
       </ChipRow>
       <ChipRow label="Element">
         {elements.map((el) => (
-          <Chip key={el} on={f.elements.includes(el)} onClick={() => setF({ ...f, elements: toggle(f.elements, el) })}>
-            {el}
+          <Chip
+            key={el}
+            on={f.elements.includes(el)}
+            onClick={() => setF({ ...f, elements: toggle(f.elements, el) })}
+            color={elementColor(el).main}
+          >
+            <ElementTag element={el} />
           </Chip>
         ))}
       </ChipRow>
@@ -97,7 +110,14 @@ function toOption(c: CatalogCharacter): PickerOption {
   return {
     id: c.id,
     label: c.name,
-    detail: `${c.rarity}★ · ${c.path} · ${c.element}`,
+    thumb: { src: c.image, shape: "portrait", rarity: c.rarity },
+    detail: (
+      <>
+        <Stars rarity={c.rarity} />
+        <ElementTag element={c.element} iconOnly />
+        <PathTag path={c.path} iconOnly />
+      </>
+    ),
     badge: c.unreleased ? "unreleased" : undefined,
   };
 }

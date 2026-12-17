@@ -18,14 +18,17 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { matchesName } from "../search";
+import { Thumb, type ThumbShape } from "./Badges";
 
 export interface PickerOption {
   /** The value reported through onChange. */
   id: string;
   /** Main text; the search matches against this. */
   label: string;
-  /** Smaller grey text after the label, e.g. "★★★★★ · The Hunt · Quantum". */
-  detail?: string;
+  /** Shown after the label: plain text, or rich content like <Stars> and <ElementTag>. */
+  detail?: ReactNode;
+  /** Picture before the label (see Badges.tsx <Thumb>). */
+  thumb?: { src?: string; shape: ThumbShape; rarity?: number };
   /** Small outlined tag, e.g. "unreleased". */
   badge?: string;
   /** Options with the same group are listed under one heading. Keep them next to each other. */
@@ -159,8 +162,9 @@ export function Picker({
         <span className="picker-value">
           {selected ? (
             <>
-              {selected.label}
-              {selected.detail && <span className="picker-detail"> {selected.detail}</span>}
+              {selected.thumb && <Thumb {...selected.thumb} alt={selected.label} size={24} />}
+              <span className="picker-label">{selected.label}</span>
+              {selected.detail && <span className="picker-detail">{selected.detail}</span>}
             </>
           ) : (
             <span className="picker-placeholder">{emptyLabel}</span>
@@ -218,7 +222,8 @@ export function Picker({
                     }}
                     onMouseMove={() => setActive(i)}
                   >
-                    <span className={o.id ? "" : "picker-placeholder"}>{o.label}</span>
+                    {o.thumb && <Thumb {...o.thumb} alt={o.label} />}
+                    <span className={o.id ? "picker-label" : "picker-placeholder"}>{o.label}</span>
                     {o.detail && <span className="picker-detail">{o.detail}</span>}
                     {o.badge && <span className="status status-beta">{o.badge}</span>}
                   </div>
@@ -234,11 +239,25 @@ export function Picker({
 }
 
 /** One on/off filter button. Used for the Path / Element / Rarity rows. */
-export function Chip({ on, onClick, children, title }: { on: boolean; onClick: () => void; children: ReactNode; title?: string }) {
+export function Chip({
+  on,
+  onClick,
+  children,
+  title,
+  color,
+}: {
+  on: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  title?: string;
+  /** Element or rarity colour: used for the border, and the fill when the chip is on. */
+  color?: string;
+}) {
   return (
     <button
       type="button"
       className={`chip${on ? " on" : ""}`}
+      style={color ? ({ "--chip-color": color } as React.CSSProperties) : undefined}
       aria-pressed={on}
       title={title}
       // Keep focus in the search box so typing still works after clicking a chip.

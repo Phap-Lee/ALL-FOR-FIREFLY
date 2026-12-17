@@ -91,6 +91,8 @@ export interface CatalogCharacter {
   base: BaseStats & { taunt: number };
   /** True if the kit is from beta/leak data and may change. */
   unreleased?: boolean;
+  /** Half-body art URL (images.ts). Missing → the picker shows the first letter. */
+  image?: string;
   /** The character's EX Eidolon (Affinitive Eidolon), if it has one. The slot shows a toggle for it. */
   exEidolon?: { name: string; text: string };
 }
@@ -100,6 +102,8 @@ export interface CatalogLightCone {
   name: string;
   path: Path;
   rarity: 3 | 4 | 5;
+  /** Card art URL (images.ts). */
+  image?: string;
   /** Level 80 base stats (no SPD on light cones). */
   base: Omit<BaseStats, "spd">;
 }
@@ -108,6 +112,8 @@ export interface CatalogSet {
   id: string;
   name: string;
   kind: "relic" | "planar";
+  /** Set picture URL (images.ts). */
+  image?: string;
 }
 
 export interface Catalog {

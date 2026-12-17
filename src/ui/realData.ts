@@ -10,6 +10,7 @@ import { CHARACTERS, ENEMIES, LIGHT_CONES, PLANAR_SETS, RELIC_SETS } from "../ki
 import { buildStaticSheet, finalPrimary } from "../core/stats";
 import type { CharacterBuild, CharacterKit, KitMeta, StatBlock, StatKey as CoreStatKey } from "../core/types";
 import type { Catalog } from "./contract";
+import { characterImage, lightConeImage, setImage } from "./images";
 import { relicBonuses, type FinalStats, type SlotConfig, type StatKey } from "./gear";
 
 const PATH_LABEL: Record<string, string> = {
@@ -35,6 +36,7 @@ export function realCatalog(): Catalog {
       rarity: k.rarity,
       base: { ...k.baseStats, taunt: k.taunt ?? 0 },
       unreleased: k.meta.status === "beta" || k.meta.status === "leak",
+      image: characterImage(k.meta.sources),
       exEidolon: k.exEidolon ? { name: k.exEidolon.name, text: k.exEidolon.text } : undefined,
     })),
     lightCones: Object.values(LIGHT_CONES).map((l) => ({
@@ -42,10 +44,11 @@ export function realCatalog(): Catalog {
       name: l.name,
       path: PATH_LABEL[l.path] ?? l.path,
       rarity: l.rarity,
+      image: lightConeImage(l.meta.sources),
       base: l.baseStats,
     })),
-    relicSets: Object.values(RELIC_SETS).map((s) => ({ id: s.id, name: s.name, kind: "relic" as const })),
-    planarSets: Object.values(PLANAR_SETS).map((s) => ({ id: s.id, name: s.name, kind: "planar" as const })),
+    relicSets: Object.values(RELIC_SETS).map((s) => ({ id: s.id, name: s.name, kind: "relic" as const, image: setImage(s.meta.sources) })),
+    planarSets: Object.values(PLANAR_SETS).map((s) => ({ id: s.id, name: s.name, kind: "planar" as const, image: setImage(s.meta.sources) })),
   };
 }
 

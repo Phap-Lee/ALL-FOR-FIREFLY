@@ -94,6 +94,18 @@ Enter picks, Escape or a click outside closes.
 - **Light cones** keep the old grouping: same Path first ("passive on"), then
   the rest, each part 5★ first. The group heading is the option's `group` field.
 
+**Pictures and colours.** Each option can carry a `thumb` (picture on a rarity
+card) and a rich `detail` (stars, Element and Path icons), built from the
+pieces in `components/Badges.tsx`:
+
+- Pictures load from nanoka.cc's image server (`images.ts`), the same files as
+  in-game. The picture id is the game id already in each kit's nanoka link in
+  `meta.sources`. Relic sets also need a line in `SET_ICON` (set id → picture id).
+  A test fails if any character, light cone or set has no picture, and offline
+  the picture falls back to the first letter of the name.
+- Element and rarity colours are in `theme.ts`. Change a colour there and every
+  chip, star and Element name follows.
+
 To make any other dropdown searchable, build a `PickerOption[]` (`id`, `label`,
 optional `detail`, `badge`, `group`) and render
 `<Picker value={...} options={...} onChange={...} emptyLabel="(none)" ariaLabel="..." />`.
