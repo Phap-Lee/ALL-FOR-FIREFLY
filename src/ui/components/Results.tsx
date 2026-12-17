@@ -10,6 +10,8 @@ import { BarChart } from "../charts/BarChart";
 import { LineChart } from "../charts/LineChart";
 import { StackedColumns } from "../charts/StackedColumns";
 import type { DataNote } from "../realData";
+import type { SurvivalSummary } from "../survival";
+import { SurvivalResults } from "./SurvivalResults";
 
 const KIND_LABEL: Partial<Record<ActionKind, string>> = {
   basic: "Basic",
@@ -27,15 +29,18 @@ const KIND_ORDER = Object.keys(KIND_LABEL) as ActionKind[];
 export interface Baseline {
   name: string;
   summary: FightSummary;
+  survival: SurvivalSummary;
 }
 
 export function Results({
   summary,
+  survival,
   colorOf,
   baseline,
   notes,
 }: {
   summary: FightSummary;
+  survival: SurvivalSummary;
   colorOf: (unitId: string) => string;
   baseline: Baseline | null;
   notes: DataNote[];
@@ -163,6 +168,8 @@ export function Results({
         </div>
       </section>
 
+      <SurvivalResults survival={survival} maxAv={summary.maxAv} colorOf={colorOf} baseline={baseline} />
+
       <section className="panel">
         <h2>Enemies</h2>
         <div className="table-wrap">
@@ -173,6 +180,7 @@ export function Results({
                 <th>Enemy</th>
                 <th className="num">Appeared</th>
                 <th className="num">Defeated</th>
+                <th className="num">DMG to team</th>
                 <th>Killed by</th>
               </tr>
             </thead>
@@ -183,6 +191,7 @@ export function Results({
                   <td>{e.name}</td>
                   <td className="num">{e.appeared}</td>
                   <td className="num">{e.defeated}</td>
+                  <td className="num">{compact(survival.takenFromLine[e.line] ?? 0)}</td>
                   <td>
                     {Object.entries(e.killsBy)
                       .map(([id, n]) => `${nameOf(id)} ${n}`)

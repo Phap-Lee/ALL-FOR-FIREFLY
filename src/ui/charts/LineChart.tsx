@@ -29,11 +29,20 @@ export function LineChart({
   series,
   maxX,
   markers,
+  format = compact,
+  maxY: fixedMaxY,
+  label = "Cumulative damage over Action Value",
 }: {
   series: LineSeries[];
   maxX: number;
   /** Vertical reference lines, e.g. cycle starts. */
   markers: { x: number; label: string }[];
+  /** How y values are written on the axis and in the tooltip. Default: compact numbers. */
+  format?: (v: number) => string;
+  /** Fixed top of the y axis (e.g. 1 for 100% HP). Default: fits the data. */
+  maxY?: number;
+  /** Screen-reader name of the chart. */
+  label?: string;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hoverX, setHoverX] = useState<number | null>(null);
@@ -41,7 +50,7 @@ export function LineChart({
 
   const m = { top: 20, right: 16, bottom: 28, left: 52 };
   const height = 280;
-  const maxY = Math.max(0, ...series.flatMap((s) => s.points.map((p) => p[1])));
+  const maxY = fixedMaxY ?? Math.max(0, ...series.flatMap((s) => s.points.map((p) => p[1])));
   const yTicks = niceTicks(maxY, 4);
   const x = linear(0, maxX, m.left, width - m.right);
   const y = linear(0, yTicks.at(-1)!, height - m.bottom, m.top);
@@ -68,7 +77,7 @@ export function LineChart({
             <div key={s.key} className="viz-tip-row">
               <span className="viz-swatch" style={{ background: s.color }} />
               <span>{s.label}</span>
-              <span className="viz-tip-num">{compact(v)}</span>
+              <span className="viz-tip-num">{format(v)}</span>
             </div>
           ))}
         </>
@@ -79,12 +88,12 @@ export function LineChart({
   return (
     <div ref={ref} className="viz-frame">
       <Legend items={series.map((s) => ({ label: s.label, color: s.color }))} />
-      <svg width={width} height={height} role="img" aria-label="Cumulative damage over Action Value">
+      <svg width={width} height={height} role="img" aria-label={label}>
         {yTicks.map((t) => (
           <g key={t}>
             <line x1={m.left} x2={width - m.right} y1={y(t)} y2={y(t)} className="viz-grid" />
             <text x={m.left - 8} y={y(t)} dy="0.35em" textAnchor="end" className="viz-tick">
-              {compact(t)}
+              {format(t)}
             </text>
           </g>
         ))}

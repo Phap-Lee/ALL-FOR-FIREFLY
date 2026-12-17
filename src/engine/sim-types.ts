@@ -46,6 +46,35 @@ export interface SimEvent {
   damageTaken?: Record<string, number>;
 }
 
+/**
+ * One change to an ally's HP or shields. The UI builds the "Damage taken" and
+ * "Healing and shields" results from these. Summons are credited to their owner.
+ *
+ *   kind      sourceId        amount                                   effective
+ *   hit       the enemy       DMG after DEF, RES, DMG reduction        HP actually lost
+ *   absorb    the shielder    DMG a shield soaked from a hit           same as amount
+ *   heal      the healer      full heal after Outgoing Healing         HP actually restored (no overheal)
+ *   shield    the shielder    shield value given                       same as amount
+ *   cost      who made it     HP consumed (Blade, Imbibitor Lunae...)  same as amount
+ *   set       who set it      HP change from "set HP to X" effects     same as amount (can be negative)
+ *
+ * One enemy hit can make several records: an `absorb` for each shield it ate into, then the `hit`.
+ */
+export interface HpEvent {
+  av: number;
+  kind: 'hit' | 'absorb' | 'heal' | 'shield' | 'cost' | 'set';
+  sourceId: string;
+  targetId: string;
+  amount: number;
+  effective: number;
+  /** The target's HP and Max HP right after this. */
+  hpAfter: number;
+  maxHp: number;
+  label?: string;
+  /** `hit` only: this is the share of a teammate's hit sent to this unit (Fu Xuan's Matrix). */
+  distributed?: boolean;
+}
+
 export interface SimUnitInfo {
   id: string;
   name: string;
@@ -67,4 +96,6 @@ export interface SimResult {
   maxAv: number;
   units: SimUnitInfo[];
   events: SimEvent[];
+  /** Every HP and shield change on the ally side, in time order (optional extra). */
+  hpEvents?: HpEvent[];
 }

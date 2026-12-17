@@ -82,7 +82,7 @@ import type {
 import { PATH_TAUNT } from '../core/types';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
-import type { SimAction, SimEvent } from './sim-types';
+import type { HpEvent, SimAction, SimEvent } from './sim-types';
 
 /**
  * Energy an ally gets when hit by an enemy attack, when the enemy does not set `hitEnergy`.
@@ -206,6 +206,8 @@ export class Battle implements BattleApi {
   readonly timeline = new Timeline();
   readonly units: UnitState[] = [];
   readonly events: SimEvent[] = [];
+  /** HP and shield changes on allies (damage taken, heals, shields), for the survival results. */
+  readonly hpEvents: HpEvent[] = [];
   readonly log: BattleLogEntry[] = [];
 
   private _sp = SP_START;
@@ -941,10 +943,13 @@ export class Battle implements BattleApi {
       const absorbed = Math.min(left, sh.data.shield!);
       sh.data.shield! -= absorbed;
       left -= absorbed;
+      const shielder = this.unit(sh.sourceId) ?? target;
+      this.recordHp('absorb', shielder, target, absorbed, absorbed, sh.def.name);
       if (sh.data.shield! <= 1e-9) this.dropBuff(target, sh.def.id, 'removed');
     }
     const hpLost = Math.min(left, Math.max(0, target.hp - 1));
     target.hp -= hpLost;
+    this.recordHp('hit', enemy, target, damage, hpLost, enemy.name, cause === 'distributed');
     const what = cause === 'hit' ? `Hit by ${enemy.name}` : `Took distributed DMG from ${enemy.name}`;
     this.log.push({ type: 'note', av: this.av, unitId: target.id, text: `${what}: ${Math.round(damage)} DMG, ${Math.round(hpLost)} HP lost (HP ${Math.round(target.hp)})` });
     if (hpLost > 0) this.emit('hpReduced', { unit: target, amount: hpLost, cause, by: enemy, wouldKill: left >= target.hp + hpLost });
@@ -1443,6 +1448,10 @@ export class Battle implements BattleApi {
       };
       target.buffs.push(inst);
     }
+    // Shield given (buffs flagged 'shield' carry their value in data.shield).
+    if (def.flags?.includes('shield') && (opts.data?.shield ?? 0) > 0) {
+      this.recordHp('shield', opts.source, target, opts.data!.shield!, opts.data!.shield!, def.name);
+    }
     // A buff applied during the holder's own turn does not count down at the end of that same
     // turn (confirmed by lee, 2026-12-16).
     if (this.actingUnit === target) this.meta(target).freshBuffs.add(inst);
@@ -1654,6 +1663,7 @@ export class Battle implements BattleApi {
     unit.hp = Math.max(Math.min(1, before), before - amount);
     const lost = before - unit.hp;
     if (lost > 0) this.note(unit, `${label}: consumed ${Math.round(lost)} HP`);
+    if (lost > 0) this.recordHp('cost', by, unit, lost, lost, label);
     this.emit('hpConsumed', { unit, amount: lost, by, label });
     if (lost > 0) this.emit('hpReduced', { unit, amount: lost, cause: 'cost', by, wouldKill: false });
     return lost;
@@ -1661,7 +1671,9 @@ export class Battle implements BattleApi {
 
   setHp(unit: UnitState, hp: number, label: string): void {
     if (!unit.alive) return;
+    const before = unit.hp;
     unit.hp = Math.max(1, Math.min(this.maxHp(unit), hp));
+    if (unit.hp !== before) this.recordHp('set', unit, unit, unit.hp - before, unit.hp - before, label);
     this.note(unit, `${label}: HP set to ${Math.round(unit.hp)}`);
   }
 
@@ -1670,7 +1682,9 @@ export class Battle implements BattleApi {
     // effects that count Outgoing Healing (Time Waits for No One counts overheal too).
     // Outgoing Healing of the healer x incoming healing of the target (Blade A4).
     const full = amount * (1 + this.getStat(source, 'healBoost')) * (1 + this.getStat(target, 'incomingHealBoost'));
+    const before = target.hp;
     target.hp = Math.min(this.maxHp(target), target.hp + full);
+    this.recordHp('heal', source, target, full, Math.max(0, target.hp - before), label);
     this.note(target, `${label}: healed ${Math.round(full)}`);
     this.emit('healed', { source, target, amount: full, label });
   }
@@ -1678,6 +1692,15 @@ export class Battle implements BattleApi {
   // =====================================================================
   // Logging helpers
   // =====================================================================
+
+  /** Adds an HpEvent for an ally (see sim-types.ts). Summons are credited to their owner. */
+  private recordHp(kind: HpEvent['kind'], source: UnitState, target: UnitState, amount: number, effective: number, label: string, distributed = false): void {
+    if (target.side !== 'ally' || target.kind === 'summon' || amount === 0) return;
+    const owner = this.internal.get(source.id)?.summon?.owner ?? source;
+    const e: HpEvent = { av: this.av, kind, sourceId: owner.id, targetId: target.id, amount, effective, hpAfter: target.hp, maxHp: this.maxHp(target), label };
+    if (distributed) e.distributed = true;
+    this.hpEvents.push(e);
+  }
 
   private newRecord(
     actor: UnitState,

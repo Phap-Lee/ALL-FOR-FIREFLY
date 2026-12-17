@@ -60,11 +60,36 @@ export interface SimUnit {
   killerId?: string;
 }
 
+/**
+ * One change to an ally's HP or shields (same shape as the engine's HpEvent, sim-types.ts).
+ *   hit     enemy hit: amount = DMG after mitigation, effective = HP actually lost
+ *   absorb  part of a hit a shield soaked; sourceId = whoever gave the shield
+ *   heal    amount = full heal (overheal included), effective = HP actually restored
+ *   shield  a shield given; amount = its value
+ *   cost    HP the unit paid for its own ability (Blade, Imbibitor Lunae...)
+ *   set     "set HP to X" effects; amount can be negative
+ */
+export interface HpEvent {
+  av: number;
+  kind: "hit" | "absorb" | "heal" | "shield" | "cost" | "set";
+  sourceId: string;
+  targetId: string;
+  amount: number;
+  effective: number;
+  hpAfter: number;
+  maxHp: number;
+  label?: string;
+  /** hit only: the share of a teammate's hit sent to this unit (Fu Xuan's Matrix of Prescience). */
+  distributed?: boolean;
+}
+
 export interface SimResult {
   /** The AV the fight was simulated up to (150 + 100 × (cycles − 1) under MoC rules). */
   maxAv: number;
   units: SimUnit[];
   events: SimEvent[];
+  /** Every HP and shield change on the ally side, in time order. Missing = none recorded. */
+  hpEvents?: HpEvent[];
 }
 
 /* ---------- Catalog (what the dropdowns list) ---------- */
