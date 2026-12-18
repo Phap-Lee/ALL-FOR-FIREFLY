@@ -482,6 +482,26 @@ export const alongThePassingShore: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.2 ─────────────
+
+export const boundlessChoreo: LightConeDef = {
+  id: 'boundless-choreo',
+  name: 'Boundless Choreo',
+  rarity: 4,
+  path: 'nihility',
+  meta: lcMeta(21044, '2.2', ['Checked per hit: the target must be Slowed (any SPD-lowering debuff) or have a DEF-lowering debuff at that moment.']),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Scrutinize',
+    text: "Increase the wearer's CRIT Rate by 8%. The wearer deals 24% more CRIT DMG to enemies that are currently Slowed or have reduced DEF.",
+    params: { cr: [0.08, 0.1, 0.12, 0.14, 0.16], cd: [0.24, 0.3, 0.36, 0.42, 0.48] },
+    stats: (lc) => [
+      { stat: 'critRate', value: lc('cr') },
+      { stat: 'critDmg', value: lc('cd'), when: { custom: (q: StatQuery) => !!q.hit && (hasStatus(q.hit.target, 'slow') || isDefReduced(q.hit.target)) } },
+    ],
+  },
+};
+
 export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   voidLightCone,
   loop,
@@ -499,4 +519,5 @@ export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   itsShowtime,
   reforgedRemembrance,
   alongThePassingShore,
+  boundlessChoreo,
 ];

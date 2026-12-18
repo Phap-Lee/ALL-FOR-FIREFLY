@@ -500,6 +500,47 @@ export const finalVictor: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.2 ─────────────
+
+export const sailingTowardsASecondLife: LightConeDef = {
+  id: 'sailing-towards-a-second-life',
+  name: 'Sailing Towards a Second Life',
+  rarity: 5,
+  path: 'hunt',
+  meta: lcMeta(23027, '2.2', [
+    'The DEF ignore counts for every kind of Break DMG: the Weakness Break hit, Break DoTs (Bleed, Burn, ...), Super Break and "X% of Break DMG" hits (Boothill\'s Talent).',
+    'The SPD bonus is checked live: it turns on and off as the wearer\'s Break Effect crosses 150%.',
+    'With a Break Effect bonus that needs SPD (Talia: SPD 145 or more), that SPD check leaves this SPD bonus out (otherwise the two would wait on each other forever).',
+  ]),
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
+  passive: {
+    name: 'Rough Water',
+    text:
+      "Increases the wearer's Break Effect by 60%. The Break DMG dealt by the wearer ignores 20% of the target's DEF. When the wearer's Break Effect in battle is at 150% or greater, " +
+      'increases their SPD by 12%.',
+    params: { be: [0.6, 0.7, 0.8, 0.9, 1], threshold: [1.5, 1.5, 1.5, 1.5, 1.5], defIgnore: [0.2, 0.23, 0.26, 0.29, 0.32], spd: [0.12, 0.14, 0.16, 0.18, 0.2] },
+    stats: (lc) => {
+      // Guard: Break Effect that depends on SPD (Talia: "SPD 145 or more") would read this SPD bonus
+      // again and loop forever. While this check is reading Break Effect, the bonus counts as 0.
+      let reading = false;
+      const spdBonus = (q: StatQuery): number => {
+        if (reading) return 0;
+        reading = true;
+        try {
+          return q.api.getStat(q.holder, 'breakEffect') >= lc('threshold') - 1e-9 ? lc('spd') : 0;
+        } finally {
+          reading = false;
+        }
+      };
+      return [
+        { stat: 'breakEffect', value: lc('be') },
+        { stat: 'defIgnore', value: lc('defIgnore'), when: { tags: ['break', 'superBreak'] } },
+        { stat: 'spdPct', value: spdBonus },
+      ];
+    },
+  },
+};
+
 export const HUNT_LIGHT_CONES: LightConeDef[] = [
   arrows,
   dartingArrow,
@@ -516,4 +557,5 @@ export const HUNT_LIGHT_CONES: LightConeDef[] = [
   worrisomeBlissful,
   baptismOfPureThought,
   finalVictor,
+  sailingTowardsASecondLife,
 ];

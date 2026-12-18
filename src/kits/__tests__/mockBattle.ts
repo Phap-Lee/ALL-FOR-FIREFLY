@@ -209,6 +209,11 @@ export class MockBattle implements BattleApi {
     this.calls.push({ fn: 'addSummon', args: [owner.id, def.id] });
     return u;
   }
+  removeSummon(u: UnitState) { u.alive = false; this.calls.push({ fn: 'removeSummon', args: [u.id] }); }
+  offTimeline = new Set<string>();
+  leaveTimeline(u: UnitState) { this.offTimeline.add(u.id); this.calls.push({ fn: 'leaveTimeline', args: [u.id] }); }
+  rejoinTimeline(u: UnitState, gauge = 0) { this.offTimeline.delete(u.id); this.calls.push({ fn: 'rejoinTimeline', args: [u.id, gauge] }); }
+  onTimeline(u: UnitState) { return u.alive && !this.offTimeline.has(u.id); }
   rng() { return this.rngValue; }
   note() {}
 

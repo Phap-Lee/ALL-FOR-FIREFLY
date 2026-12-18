@@ -13,6 +13,7 @@
  */
 
 import {
+  ACTION_GAUGE,
   BREAK_DELAY,
   BREAK_EFFECT_DURATION,
   BREAK_EFFICIENCY_MULT_CAP,
@@ -1222,6 +1223,17 @@ export class Battle implements BattleApi {
         this.current = undefined;
       }
     }
+    if (req.ownRecord && this.current.event.actorId !== source.id) {
+      // Dealt during another unit's action but credited to the source (Robin's Concerto, 2.2).
+      const outer = this.current;
+      this.current = this.newRecord(source, 'other', req.label, [], this.meta(source).kit, req.slot, undefined, { tags: req.tags });
+      try {
+        return this.dealDamage(req);
+      } finally {
+        this.finishRecord();
+        this.current = outer;
+      }
+    }
     req.extraModifiers = req.extraModifiers ?? [];
     this.emit('beforeHit', { req });
     const prevReq = this.currentRequest;
@@ -1253,13 +1265,15 @@ export class Battle implements BattleApi {
           ...zones,
           element: req.element,
           breakEffect: be,
-          maxToughness: target.maxToughness,
+          // "The max Toughness taken into account cannot exceed ..." (Boothill's Talent, 2.2).
+          maxToughness: req.maxToughnessCap !== undefined ? Math.min(target.maxToughness, req.maxToughnessCap) : target.maxToughness,
           breakDmgBonus: this.getStat(source, 'breakDmgBoost', hit),
         });
     } else {
       const isDot = req.tags.includes('dot');
-      const critRate = this.getStat(source, 'critRate', hit);
-      const critDmg = this.getStat(source, 'critDmg', hit);
+      // Fixed CRIT Rate / CRIT DMG (Robin's Concerto, 2.2) replace the attacker's own.
+      const critRate = req.fixedCrit ? req.fixedCrit.rate : this.getStat(source, 'critRate', hit);
+      const critDmg = req.fixedCrit ? req.fixedCrit.dmg : this.getStat(source, 'critDmg', hit);
       let critMode: CritMode = this.critMode;
       if (isDot || req.noAttackerBuffs) critMode = 'noCrit';
       else if (critMode === 'crit') critMode = this.random() < critRate ? 'crit' : 'noCrit';
@@ -1548,7 +1562,9 @@ export class Battle implements BattleApi {
   /** SPD can change whenever buffs change. The timeline keeps distance and uses the new SPD. */
   private refreshSpeeds(): void {
     for (const u of this.units) {
-      if (u.alive && this.timeline.has(u.id)) this.timeline.setSpeed(u.id, this.total(u, 'spd'));
+      if (!u.alive || !this.timeline.has(u.id)) continue;
+      if (this.internal.get(u.id)?.summon?.def.fixedSpd) continue;
+      this.timeline.setSpeed(u.id, this.total(u, 'spd'));
     }
   }
 
@@ -1654,9 +1670,32 @@ export class Battle implements BattleApi {
     });
     this.units.push(unit);
     // Ties with its owner: the summon goes right after the owner (GUESS).
-    this.timeline.add(id, this.total(unit, 'spd'), ownerMeta.slot + 0.5);
+    this.timeline.add(id, def.fixedSpd ? def.spd : this.total(unit, 'spd'), ownerMeta.slot + 0.5);
     this.note(owner, `${def.name} is summoned (SPD ${def.spd})`);
     return unit;
+  }
+
+  removeSummon(summon: UnitState): void {
+    if (summon.kind !== 'summon' || !summon.alive) return;
+    summon.alive = false;
+    this.timeline.remove(summon.id);
+  }
+
+  leaveTimeline(unit: UnitState): void {
+    if (!unit.alive || !this.timeline.has(unit.id)) return;
+    this.timeline.remove(unit.id);
+    this.note(unit, `${unit.name} leaves the Action Order`);
+  }
+
+  rejoinTimeline(unit: UnitState, gauge = 0): void {
+    if (!unit.alive || this.timeline.has(unit.id)) return;
+    // Same tie-break order as when the unit was first put on the timeline (lineup slot).
+    this.timeline.add(unit.id, this.total(unit, 'spd'), this.meta(unit).slot, Math.max(0, gauge) * ACTION_GAUGE);
+    this.note(unit, `${unit.name} returns to the Action Order`);
+  }
+
+  onTimeline(unit: UnitState): boolean {
+    return unit.alive && this.timeline.has(unit.id);
   }
 
   /**
