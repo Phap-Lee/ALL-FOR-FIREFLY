@@ -114,6 +114,8 @@ export interface CatalogCharacter {
   rarity: 4 | 5;
   /** Signature light cone id, set only when that light cone is in the catalog (5★ characters). */
   signatureLightCone?: string;
+  /** Eidolon to start at when picked, if not the rarity default (the Trailblazer: E6). */
+  defaultEidolon?: number;
   /** Level 80 base stats. */
   base: BaseStats & { taunt: number };
   /** True if the kit is from beta/leak data and may change. */

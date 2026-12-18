@@ -778,6 +778,12 @@ export interface CharacterKit {
    * It may name a cone that is not in the sim yet: the UI then leaves the slot's cone alone.
    */
   signatureLightCone?: string;
+  /**
+   * Eidolon the UI starts at when you pick this character with no saved preset, when it is not
+   * the rarity default (4★ = E6, 5★ = E0). The Trailblazer is 5★ but gets every Eidolon from the
+   * story, so its kits set 6.
+   */
+  defaultEidolon?: number;
   path: Path;
   element: Element;
   meta: KitMeta;
