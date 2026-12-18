@@ -372,11 +372,12 @@ export const earthlyEscapade: LightConeDef = {
     23021,
     '2.0',
     [
-      'Radiant Flame is counted one Skill Point at a time: the 4th point gives Mask and clears the stacks, the next points start a new count (an Ultimate recovering 6 gives Mask and 2 stacks).',
-      'Skill Points Sparkle gives back from her overflow record count as recovered again.',
       'Gaining Mask while it is already up refreshes it to 4 turns.',
     ],
-    ['Mask counts down at the end of the wearer\'s turns. Overflowing Skill Points count (spChanged "overflow").'],
+    [
+      'Mask counts down at the end of the wearer\'s turns. Overflowing Skill Points count (spChanged "overflow").',
+      'Confirmed by lee 2026-12-18: Radiant Flame counts one Skill Point at a time (an Ultimate recovering 6 gives Mask and 2 stacks), and Skill Points Sparkle pays back from her record count again.',
+    ],
   ),
   baseStats: { hp: 1164.24, atk: 529.2, def: 463.05 },
   passive: {

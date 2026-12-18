@@ -53,11 +53,11 @@ export const misha: CharacterKit = {
     notes: [
       'No rework and no EX Eidolon (nanoka 4.7 live = 4.7.55 beta).',
       'Every Skill Point any ally spends adds 1 hit to his next Ultimate and gives him 2 Energy, his own Skill included, so his Skill adds 2 hits in total.',
+      'Confirmed by lee 2026-12-18: E1\'s extra hits (1 per enemy, up to 5) go on top of the 10-hit limit, up to 15 in total.',
       'Toughness (wiki): Basic 10, Skill 20 main / 10 adjacent, Ultimate 10 on the first hit and 5 on each later hit.',
       'Freeze from his kit skips the enemy\'s turn with no Action Advance afterwards (as March 7th\'s); the frozen enemy takes Ice Additional DMG equal to 30% of his ATK at the start of that turn.',
     ],
     guesses: [
-      'E1\'s extra hits (1 per enemy on the field, up to 5) go on top of the 10-hit limit for that Ultimate.',
       'The Freeze roll and E2\'s DEF reduction roll come just before each hit; a hit on an enemy that is already Frozen rolls again and refreshes it.',
       'The Talent Energy (2 per Skill Point) is boosted by Energy Regeneration Rate.',
       'E6: "until the end of the turn" = until the end of the Ultimate\'s action.',

@@ -102,13 +102,12 @@ export const blackswan: CharacterKit = {
       'Uses her reworked kit (nanoka enhanced["1"]): Arcana goes past 50 stacks and is cut back after it deals DMG, halves instead of resetting to 1, Epiphany adds stacks, A2 gives 5 stacks per enemy she attacks, A6 raises the whole team\'s DMG. Same text in 4.7 live and 4.7.55 beta. No EX Eidolon.',
       'Arcana is one debuff that is also Wind Shear, Bleed, Burn and Shock (so "vs Burned" effects and E1 see all four). It cannot be dispelled. Its turn-start tick comes after every other DoT on the enemy (wiki Gameplay Notes).',
       'Talent: every DoT instance on an enemy (Break DoTs, any character\'s DoT, detonations by Kafka, Arcana itself and its splash) has a 65% base chance to add 1 Arcana.',
-      'Kafka\'s detonations set off Arcana with its current stacks; a detonation does not halve or cut the stacks.',
+      'Kafka\'s detonations set off Arcana with its current stacks; after a detonation the stacks over the limit are cut, but nothing is halved.',
+      'Confirmed by lee 2026-12-18: Arcana = 240% + 12% x total stacks (1 stack = 252%); every stack counts before the DMG, then stacks over 50 (E6 80) are cut, after any Arcana DMG including detonations; the turn-start tick then halves (never below 1), except in Epiphany; the tick\'s own Talent roll comes after. Arcana is 1 DoT for Prisoner in Deep Confinement.',
       'Toughness: Basic 10, Skill 20 main / 10 adjacent, Ultimate 20 to all.',
     ],
     guesses: [
-      'Arcana multiplier = 240% + 12% x stacks (each stack adds 12%, the first one included).',
-      'After the turn-start tick: stacks over the limit (50, E6 80) are removed, then the rest is halved, rounded down, never below 1 (the old kit reset to 1, so Arcana never runs out). In Epiphany only the cut happens.',
-      'The Talent roll for the tick itself comes after the halving, so a 1-stack Arcana can grow back to 2.',
+      'Halving an odd number of stacks rounds down (the game text does not say).',
       'The splash on adjacent enemies is Arcana DMG (ignores 20% DEF) and is a DoT instance, so it can give them Arcana through the Talent.',
       'E6 doubles the stacks she inflicts; Epiphany\'s 50% extra rolls on the stacks before that doubling.',
       'E4 Energy (8 per Epiphany enemy turn start or kill) has no limit, and is boosted by Energy Regeneration Rate.',
@@ -271,10 +270,15 @@ export const blackswan: CharacterKit = {
     });
     ctx.on('unitSpawned', ({ unit }) => entersCombat(unit));
 
-    // Arcana's own turn-start tick: splash adjacent enemies, cut the excess, halve (not in Epiphany).
+    // After Arcana deals DMG: stacks over the limit are cut, a detonation included (lee 2026-12-18).
+    // Only the turn-start tick splashes adjacent enemies and halves (not in Epiphany).
     // Registered before the Talent roll below, so the tick's own Arcana chance lands after the halving.
     ctx.on('dotDamage', ({ holder, buff, detonated }) => {
-      if (detonated || buff.def.id !== ARCANA || buff.sourceId !== self.id) return;
+      if (buff.def.id !== ARCANA || buff.sourceId !== self.id) return;
+      if (detonated) {
+        buff.stacks = Math.min(buff.stacks, arcanaCap(ctx));
+        return;
+      }
       for (const adj of api.adjacent(holder)) {
         if (!adj.alive) continue;
         api.dealDamage({

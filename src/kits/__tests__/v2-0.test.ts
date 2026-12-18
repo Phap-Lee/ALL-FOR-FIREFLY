@@ -182,6 +182,15 @@ describe('Black Swan', () => {
     expect(arcana(b, r)?.stacks).toBe(1);
   });
 
+  it('a detonation cuts Arcana back to 50 but does not halve it (lee 2026-12-18)', () => {
+    const { b, units, foes } = setup([sureSwan({ traces: NO_TRACES }), { kit: kafka, build: build('kafka', { traces: NO_TRACES }) }], [{ def: sleepy() }]);
+    const [bs, kf] = units as [UnitState, UnitState];
+    const e = foes[0]!;
+    b.addBuff(e, arcanaDefFor(), { source: bs, stacks: 70 });
+    b.performAbility(kf, 'skill', e, 'turn');
+    expect(arcana(b, e)!.stacks).toBe(51); // 70 -> cut to 50 -> +1 from the Talent
+  });
+
   it('Talent: another character\'s DoT ticking gives Arcana; Kafka\'s detonation sets Arcana off without halving it', () => {
     const { b, units, foes } = setup([sureSwan({ traces: NO_TRACES }), { kit: kafka, build: build('kafka', { traces: NO_TRACES }) }], [{ def: sleepy() }]);
     const [bs, kf] = units as [UnitState, UnitState];
