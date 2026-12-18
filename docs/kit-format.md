@@ -348,6 +348,42 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
   modifier whose value reads `q.api.getStat(q.holder, 'breakEffect')`. The engine re-reads SPD whenever
   buffs change.
 
+## 3l. Transformations, Super Break from one's own attacks and Charge counters (added with the 2.3 batch)
+
+No engine changes were needed for 2.3: everything below is built from tools that were already there.
+
+- **A transformation with a countdown that does not take the character off the Action Order**
+  (Firefly's Complete Combustion): a buff on her (`dispellable: false`) with the SPD bonus, plus a summon
+  with `fixedSpd: true, canAct: () => false` for the countdown. In `summonTurnStart` for that summon, remove
+  the buff and the summon. Unlike Robin she stays on the timeline, so no `leaveTimeline`.
+  "Advances this unit's Action by 100%" in the same Ultimate is `api.advanceAction(self, 1, self)`.
+- **"While using the Enhanced Basic ATK / Enhanced Skill, +X% Break Efficiency and Break DMG, until the
+  attack ends"**: add a buff at `beforeAction` for those slots and remove it at `afterAction`. Weakness
+  Break DMG and Super Break dealt at the end of the attack (`afterAttack`) still see it.
+- **"Delays the countdown by 10%"**: `api.delayAction(countdownSummon, 0.1, self)`. It works on summons.
+- **Super Break from her own attacks** (Firefly A4): the Backup Dancer pattern from 3i, limited to her own
+  hits. Mark hits in `afterHit` that landed on an enemy that was already Broken (`!result.causedBreak &&
+  target.broken`), add up `toughnessDealt` per enemy in `afterAttack`, and deal one Super Break per enemy.
+  `toughnessDealt` already includes Break Efficiency.
+- **A multiplier that grows with a stat** ("(0.2 x Break Effect + 200%) of ATK, Break Effect capped at
+  360%"): read `api.getStat(self, 'breakEffect')` in `run()` and pass the sum as `multiplier`.
+- **"For every 10 ATK above 1800, Break Effect +0.8%"** (Firefly A6): an aura whose value is
+  `Math.floor((api.total(self, 'atk') - 1800) / 10) * 0.008`, marked `conversion: true`.
+- **"Regenerates a fixed amount of Energy"**: `api.gainEnergy(self, x, { fixed: true })` skips Energy
+  Regeneration Rate. Set the ability's `energy: 0` so the default Energy is not added on top.
+- **A buff on an ally that counts down on the caster's turns** (Jade's Debt Collector): `tick:
+  'sourceTurnStart'`. "After the Debt Collector attacks, deals Additional DMG to each enemy hit" is an
+  `afterAttack` handler that checks the attacker holds the buff, uses `attackedEnemies(unit, hits)` and
+  `additionalDamage(...)`, then `api.consumeHp(unit, ..., self)` for the HP cost.
+- **A Charge counter that fires a Follow-up every N points** (Jade): keep the count in `self.data`,
+  queue one Follow-up when it reaches N (a "queued" flag stops doubles), take N off inside the
+  Follow-up, and check again in `afterAction` when the Follow-up ends. A big hit with 16+ Charge then plays
+  two Follow-ups back to back.
+- **Light cone "inflicts X on the enemy when the wearer deals Break DMG"** (Whereabouts Should Dreams
+  Rest): the Weakness Break hit has no `afterHit`, so listen to `weaknessBreak` (breaker = wearer),
+  `afterHit` with tags `break`/`superBreak`, and `dotDamage` for Break DoTs. "Takes X% more Break DMG from
+  the wearer" is a `breakDmgBoost` aura on the wearer whose value checks `q.hit.target`.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:

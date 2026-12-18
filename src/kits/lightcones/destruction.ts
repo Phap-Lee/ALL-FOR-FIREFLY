@@ -437,6 +437,58 @@ export const indeliblePromise: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.3 ─────────────
+
+const ROUTED = 'lc.routed';
+
+export const whereaboutsShouldDreamsRest: LightConeDef = {
+  id: 'whereabouts-should-dreams-rest',
+  name: 'Whereabouts Should Dreams Rest',
+  rarity: 5,
+  path: 'destruction',
+  meta: lcMeta(
+    23025,
+    '2.3',
+    undefined,
+    [
+      'Confirmed by lee 2026-12-18: Routed always lands (no Effect Hit Rate / Effect RES roll), like the Break debuffs.',
+      'Confirmed by lee 2026-12-18: Routed is applied right after the Break DMG that caused it, so the first Weakness Break hit does not get its own bonus; later Break DMG (Break DoTs, Super Break) does.',
+      '"Break DMG" here covers the Weakness Break hit, Break DoTs (Burn, Bleed, ...) and Super Break.',
+      'Only the wearer\'s Break DMG gets the bonus. Another wearer\'s Routed does not stack with it.',
+    ],
+  ),
+  baseStats: { hp: 1164.24, atk: 476.28, def: 529.2 },
+  passive: {
+    name: 'Metamorphosis',
+    text:
+      "Increases the wearer's Break Effect by 60%. When the wearer deals Break DMG to an enemy, inflicts Routed for 2 turns: it takes 24% more Break DMG from the wearer and its SPD is lowered by 20%. " +
+      'Effects of the same type cannot be stacked.',
+    params: { be: [0.6, 0.7, 0.8, 0.9, 1], vuln: [0.24, 0.28, 0.32, 0.36, 0.4], slow: [0.2, 0.2, 0.2, 0.2, 0.2], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const routedByMe = (u: UnitState) => u.buffs.some((b) => b.def.id === ROUTED && b.sourceId === self.id);
+      api.addAura(self, 'lc.whereabouts', (u) => u.id === self.id, [
+        { stat: 'breakDmgBoost', value: (q) => (q.hit && routedByMe(q.hit.target) ? ctx.lc('vuln') : 0) },
+      ]);
+      const rout = (target: UnitState) => {
+        if (!target.alive || target.side === self.side) return;
+        // Same type does not stack: one Routed per enemy; adding it again refreshes it (and takes it over).
+        api.addBuff(target, { id: ROUTED, name: 'Routed', kind: 'debuff', duration: ctx.lc('turns'), modifiers: [{ stat: 'spdPct', value: -ctx.lc('slow') }] }, { source: self });
+      };
+      ctx.on('weaknessBreak', ({ target, breaker }) => {
+        if (breaker.id === self.id) rout(target);
+      });
+      ctx.on('afterHit', ({ result }) => {
+        if (result.request.source.id === self.id && result.request.tags.some((t) => t === 'break' || t === 'superBreak')) rout(result.request.target);
+      });
+      ctx.on('dotDamage', ({ holder, result }) => {
+        if (result.request.source.id === self.id && result.request.tags.includes('break')) rout(holder);
+      });
+    },
+  },
+};
+
 export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   collapsingSky,
   shatteredHome,
@@ -453,4 +505,5 @@ export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   iShallBeMyOwnSword,
   flamesAfar,
   indeliblePromise,
+  whereaboutsShouldDreamsRest,
 ];

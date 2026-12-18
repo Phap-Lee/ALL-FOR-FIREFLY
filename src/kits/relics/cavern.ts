@@ -298,11 +298,30 @@ export const messengerTraversingHackerspace: RelicSetDef = {
   },
 };
 
+export const ironCavalryAgainstTheScourge: RelicSetDef = {
+  id: 'iron-cavalry-against-the-scourge',
+  name: 'Iron Cavalry Against the Scourge',
+  kind: 'relic',
+  meta: relicMeta(119, '2.3', undefined, [
+    'Break Effect is read live at each hit. "Break DMG" covers the Weakness Break hit, Break DoTs, Super Break and "X% of Break DMG" hits; Super Break gets both parts (25% at 250% Break Effect).',
+  ]),
+  bonuses: {
+    2: { text: 'Break Effect +16%.', modifiers: [{ stat: 'breakEffect', value: 0.16 }] },
+    4: {
+      text: "If the wearer's Break Effect is 150% or higher, their Break DMG ignores 10% of the target's DEF. If it is 250% or higher, Super Break DMG additionally ignores 15% of the target's DEF.",
+      modifiers: [
+        { stat: 'defIgnore', value: (q) => (q.api.getStat(q.holder, 'breakEffect') >= 1.5 - 1e-9 ? 0.1 : 0), when: { tags: ['break', 'superBreak'] } },
+        { stat: 'defIgnore', value: (q) => (q.api.getStat(q.holder, 'breakEffect') >= 2.5 - 1e-9 ? 0.15 : 0), when: { tags: ['superBreak'] } },
+      ],
+    },
+  },
+};
+
 export const windSoaringValorous: RelicSetDef = {
   id: 'the-wind-soaring-valorous',
   name: 'The Wind-Soaring Valorous',
   kind: 'relic',
-  meta: relicMeta(120, '2.5'),
+  meta: relicMeta(120, '2.3'),
   bonuses: {
     2: { text: 'ATK +12%.', modifiers: [{ stat: 'atkPct', value: 0.12 }] },
     4: {
@@ -466,6 +485,7 @@ export const CAVERN_RELICS: RelicSetDef[] = [
   wastelanderOfBanditryDesert,
   longevousDisciple,
   messengerTraversingHackerspace,
+  ironCavalryAgainstTheScourge,
   windSoaringValorous,
   ashblazingGrandDuke,
   prisonerInDeepConfinement,
