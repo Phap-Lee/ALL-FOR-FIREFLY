@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { emptySlot, type SlotConfig } from "../gear";
 import { addPreset, emptyStore, switchCharacter, switchLightCone } from "../presets";
-import { defaultEidolon, defaultSuperimposition } from "../rarityDefaults";
+import { defaultEidolon, defaultSuperimposition, STANDARD_FIVE_STARS } from "../rarityDefaults";
+import { CHARACTERS } from "../../kits";
 
 describe("rarity defaults", () => {
   it("4★ characters start at E6, 5★ at E0", () => {
@@ -20,6 +21,24 @@ describe("rarity defaults", () => {
     expect(four.eidolon).toBe(6);
     const five = switchCharacter(four, "seele", emptyStore(), { rarity: 5 });
     expect(five.eidolon).toBe(0);
+  });
+
+  it("standard-banner 5★ characters start at E6, limited 5★ stay at E0", () => {
+    for (const id of ["himeko", "welt", "clara", "gepard", "bronya", "yanqing", "bailu"]) {
+      expect(defaultEidolon(5, id)).toBe(6);
+      expect(switchCharacter(emptySlot(), id, emptyStore(), { rarity: 5 }).eidolon).toBe(6);
+    }
+    expect(defaultEidolon(5, "seele")).toBe(0);
+    const bronya = switchCharacter(emptySlot(), "bronya", emptyStore(), { rarity: 5 });
+    expect(switchCharacter(bronya, "seele", emptyStore(), { rarity: 5 }).eidolon).toBe(0);
+  });
+
+  it("every standard-banner id is a real 5★ kit", () => {
+    for (const id of STANDARD_FIVE_STARS) {
+      const kit = CHARACTERS[id];
+      expect(kit, id).toBeDefined();
+      expect(kit?.rarity).toBe(5);
+    }
   });
 
   it("a saved default preset wins over the rarity default", () => {
