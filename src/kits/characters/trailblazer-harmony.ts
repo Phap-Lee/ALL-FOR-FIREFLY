@@ -56,12 +56,12 @@ export const trailblazerHarmony: CharacterKit = {
       'Super Break (wiki): one instance per attack, made from the attack\'s total Toughness Reduction on that enemy, and it goes off after the attack\'s other effects. The attacking ally\'s Break Effect is used and the damage is theirs.',
       'Backup Dancer lasts 3 turns and counts down at the start of the Trailblazer\'s turns.',
       'The game only allows one Trailblazer per team; the sim does not stop you from picking two.',
+      'Confirmed by lee 2026-12-18: the A6 delay is an extra fixed 30% that does not scale with Break Effect.',
     ],
     guesses: [
       'Hits that land on an enemy after an earlier hit of the same attack Broke it count toward that attack\'s Super Break; the hit that Breaks it does not.',
       'A2\'s enemy count is the enemies alive when the Super Break is dealt.',
       'Talent Energy (10 per Weakness Break, by anyone) is boosted by Energy Regeneration Rate.',
-      'A6 delay (30%) is flat and does not scale with Break Effect.',
       'E4 copies 15% of her live Break Effect (Backup Dancer and Technique bonuses included) to every teammate.',
       'Default policy: Skill when there is a Skill Point, else Basic ATK. Ultimate when it is ready and Backup Dancer is down or has 1 turn left.',
     ],

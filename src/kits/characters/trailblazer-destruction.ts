@@ -69,12 +69,12 @@ export const trailblazerDestruction: CharacterKit = {
       'Starts at E6 when picked: the Trailblazer\'s Eidolons come from the story, not from pulls.',
       'Toughness (nanoka show_stance_list / 3): Basic 10, Skill 20 main / 10 adjacent, Blowout: Farewell Hit 30, Blowout: RIP Home Run 20 main / 20 adjacent.',
       'The game only allows one Trailblazer per team; the sim does not stop you from picking two.',
+      'Confirmed by lee 2026-12-18: E2 heals once for every Physical-weak enemy the attack hits.',
       'Technique (Immortal Third Strike) heals the team before the fight. Everyone starts the sim at full HP, so it changes nothing here.',
     ],
     guesses: [
       'Talent stacks from a Weakness Break land after the whole attack ends, so the other targets of the same Skill or Ultimate do not get the ATK yet.',
       'E1 Energy (10) and the kill Energy are boosted by Energy Regeneration Rate.',
-      'E2 heals once per attack when at least one enemy hit has a Physical Weakness (not once per enemy).',
       'Default policy: Skill when there is a Skill Point, else Basic ATK. Ultimate as soon as it is ready: "Blowout: RIP Home Run" when the target has a neighbour, "Blowout: Farewell Hit" when it is alone.',
     ],
   },
@@ -197,12 +197,12 @@ export const trailblazerDestruction: CharacterKit = {
       }
     });
 
-    // E2: heal 5% of his ATK after attacking an enemy with a Physical Weakness.
+    // E2: heal 5% of his ATK for EACH enemy with a Physical Weakness that the attack hit (lee 2026-12-18).
     if (ctx.eidolon >= 2) {
       ctx.on('afterAttack', ({ unit, hits }) => {
         if (unit.id !== self.id) return;
-        if (!attackedEnemies(self, hits).some((e: UnitState) => e.weaknesses.includes('physical'))) return;
-        api.heal(self, self, 0.05 * api.total(self, 'atk'), `${NAME} An Unwilling Host`);
+        const weak = attackedEnemies(self, hits).filter((e: UnitState) => e.weaknesses.includes('physical')).length;
+        for (let i = 0; i < weak; i++) api.heal(self, self, 0.05 * api.total(self, 'atk'), `${NAME} An Unwilling Host`);
       });
     }
   },

@@ -85,10 +85,9 @@ export const trailblazerPreservation: CharacterKit = {
       'Energy (nanoka): Basic 20, Enhanced Basic 30 (it also recovers 1 Skill Point), Skill 30, Ultimate 5.',
       'The Talent Shield goes to every ally after his Basic ATK (either kind), Skill and Ultimate, lasts 2 turns, and replaces the Shield he gave before.',
       'The game only allows one Trailblazer per team; the sim does not stop you from picking two.',
+      'Confirmed by lee 2026-12-18: the Skill\'s 50% DMG Reduction and the Taunt last 1 turn (through the end of his next turn); being hit gives 1 Magma Will per enemy attack, even when it hits him several times.',
     ],
     guesses: [
-      'Skill DMG Reduction (50%) lasts 1 turn: through the end of his next turn. The live text gives no duration; older text said 1 turn.',
-      'Being hit gives 1 Magma Will per enemy attack, even when the attack hits him several times.',
       'Taunt from the Skill is a debuff rolled against each enemy\'s Effect RES (100% base chance) and lasts for 1 of that enemy\'s turns.',
       'E1\'s extra DEF-based DMG is added to the main target\'s hit only.',
       'A6: the 5 Energy comes at the start of his turn (boosted by Energy Regeneration Rate); the ATK +15% stays until his action ends.',

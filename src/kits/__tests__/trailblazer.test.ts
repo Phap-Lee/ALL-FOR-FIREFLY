@@ -132,6 +132,15 @@ describe('Trailblazer (Destruction)', () => {
     expect(b.getStat(tb, 'atkPct')).toBeCloseTo(0.28 + 0.4);
     expect(b.getStat(tb, 'defPct')).toBeCloseTo(0.125 + 0.2);
   });
+
+  it('E2: heals 5% of his ATK once for every Physical-weak enemy the attack hits (lee 2026-12-18)', () => {
+    const foeDefs = [{ def: bigDummy({ weaknesses: ['physical'] }), id: 'l' }, { def: bigDummy({ weaknesses: ['physical'] }), id: 'm' }, { def: bigDummy({ weaknesses: ['fire'] }), id: 'r' }];
+    const { b, units, foes } = setup([{ kit: tbd, build: build(tbd.id, { eidolon: 2, traces: NO_TRACES }) }], foeDefs);
+    const heals: string[] = [];
+    b.on('healed', ({ label }) => heals.push(label));
+    b.performAbility(units[0]!, 'skill', foes[1], 'turn');
+    expect(heals.filter((l) => l === 'Trailblazer (Destruction) An Unwilling Host')).toHaveLength(2);
+  });
 });
 
 describe('Trailblazer (Preservation)', () => {
