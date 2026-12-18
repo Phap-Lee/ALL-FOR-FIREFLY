@@ -273,6 +273,50 @@ export const penaconyLandOfTheDreams: RelicSetDef = {
   },
 };
 
+// ───────────── Version 2.1 ─────────────
+
+export const sigoniaTheUnclaimedDesolation: RelicSetDef = {
+  id: 'sigonia-the-unclaimed-desolation',
+  name: 'Sigonia, the Unclaimed Desolation',
+  kind: 'planar',
+  meta: relicMeta(313, '2.1', ['A stack for every enemy defeated by any ally (not only by the wearer). Stacks last the whole battle.'], [
+    'Wiki: kills that are not by a player unit (e.g. Pure Fiction\'s Whimsicality) give no stack.',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's CRIT Rate by 4%. When an enemy target gets defeated, the wearer's CRIT DMG increases by 4%, stacking up to 10 time(s).",
+      modifiers: [{ stat: 'critRate', value: 0.04 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        ctx.on('unitDefeated', ({ unit, killer }) => {
+          if (unit.side === self.side || !killer || killer.side !== self.side) return;
+          api.addBuff(self, { id: 'planar.sigonia', name: 'Sigonia, the Unclaimed Desolation', kind: 'buff', dispellable: false, maxStacks: 10, modifiers: [{ stat: 'critDmg', value: 0.04 }] }, { source: self });
+        });
+      },
+    },
+  },
+};
+
+export const izumoGenseiAndTakamaDivineRealm: RelicSetDef = {
+  id: 'izumo-gensei-and-takama-divine-realm',
+  name: 'Izumo Gensei and Takama Divine Realm',
+  kind: 'planar',
+  meta: relicMeta(314, '2.1', undefined, ['The CRIT Rate is checked once when the battle starts (a teammate other than the wearer on the same Path).']),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's ATK by 12%. When entering battle, if at least one teammate follows the same Path as the wearer, then the wearer's CRIT Rate increases by 12%.",
+      modifiers: [{ stat: 'atkPct', value: 0.12 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        ctx.on('battleStart', () => {
+          const samePath = api.allies(self).some((u) => u.id !== self.id && u.kind === 'character' && u.path === self.path);
+          if (samePath) api.addBuff(self, { id: 'planar.izumo', name: 'Izumo Gensei and Takama Divine Realm', kind: 'buff', dispellable: false, modifiers: [{ stat: 'critRate', value: 0.12 }] }, { source: self });
+        });
+      },
+    },
+  },
+};
+
 export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   spaceSealingStation,
   fleetOfTheAgeless,
@@ -287,4 +331,6 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   duranDynasty,
   firmamentFrontlineGlamoth,
   penaconyLandOfTheDreams,
+  sigoniaTheUnclaimedDesolation,
+  izumoGenseiAndTakamaDivineRealm,
 ];

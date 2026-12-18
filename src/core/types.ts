@@ -273,8 +273,11 @@ export interface BuffDef {
   modifiers?: StatModifier[];
   /**
    * Free-form labels other kits can look for: 'amplification', 'dot', 'cc', 'shield', 'slow',
-   * 'frozen', ... One flag is read by the engine: 'skipTurn' = the holder loses its next real turn
+   * 'frozen', ... Flags the engine reads: 'skipTurn' = the holder loses its next real turn
    * while it has this buff (March 7th's Freeze). Turn-start effects still happen first.
+   * 'shield' = a Shield (amount in data.shield). 'stackingShield' (2.1, Aventurine's Fortified Wager):
+   * a Shield whose kit adds to the old amount when it is given again, so the "shield given" record
+   * only counts the part that was added, not the whole new total.
    */
   flags?: string[];
   /**
@@ -364,6 +367,13 @@ export interface DamageRequest {
   noAttackerBuffs?: boolean;
   /** Set on DoT damage: the id of the DoT debuff that dealt it (Kafka E4 "DMG from her Shock"). */
   dotId?: string;
+  /**
+   * A separate multiplier on the final damage of a normal hit (2.1): "the DMG dealt increases to 160%
+   * of the original DMG" (Acheron's The Abyss). It multiplies on top of every other zone instead of
+   * adding to DMG Boost. Several of them multiply together; a `beforeHit` handler may set it with
+   * `req.finalMultiplier = (req.finalMultiplier ?? 1) * 1.6`. Not used for Break / Super Break / fixed DMG.
+   */
+  finalMultiplier?: number;
 }
 
 export interface DamageBreakdown {
@@ -375,6 +385,8 @@ export interface DamageBreakdown {
   vulnMult: number;
   dmgReductionMult: number;
   brokenMult: number;
+  /** DamageRequest.finalMultiplier, when a hit had one (2.1). */
+  finalMult?: number;
 }
 
 export interface DamageResult {

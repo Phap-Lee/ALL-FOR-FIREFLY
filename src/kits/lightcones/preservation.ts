@@ -5,7 +5,7 @@
  * conditions here all work. Shields are buffs flagged 'shield' with the amount in data.shield;
  * the engine drains them before HP.
  */
-import type { LightConeDef } from '../../core/types';
+import type { LightConeDef, UnitState } from '../../core/types';
 import { hpPct, tryDebuff } from '../helpers';
 import { buffSelf, lcMeta, onAttacked } from './common';
 
@@ -334,6 +334,63 @@ export const destinysThreadsForewoven: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.1 ─────────────
+
+const shieldAmount = (u: UnitState) => u.buffs.reduce((n, b) => n + (b.def.flags?.includes('shield') ? (b.data.shield ?? 0) : 0), 0);
+
+export const inherentlyUnjustDestiny: LightConeDef = {
+  id: 'inherently-unjust-destiny',
+  name: 'Inherently Unjust Destiny',
+  rarity: 5,
+  path: 'preservation',
+  meta: lcMeta(23023, '2.1', [
+    '"Provides a Shield to an ally" counts every Shield the wearer gives, to themself too, and a top-up of a stacking Shield (Fortified Wager).',
+    'Every Follow-Up ATK hit rolls the 100% base chance (Effect Hit Rate and Effect RES apply) and refreshes the vulnerability.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 423.36, def: 661.5 },
+  passive: {
+    name: 'All-In',
+    text:
+      "Increases the wearer's DEF by 40%. When the wearer provides a Shield to an ally, the wearer's CRIT DMG increases by 40%, lasting for 2 turn(s). When the wearer's Follow-Up ATK " +
+      'hits an enemy target, there is a 100% base chance to increase the DMG taken by the attacked enemy target by 10%, lasting for 2 turn(s).',
+    params: { def: [0.4, 0.46, 0.52, 0.58, 0.64], critDmg: [0.4, 0.46, 0.52, 0.58, 0.64], turns: [2, 2, 2, 2, 2], chance: [1, 1.15, 1.3, 1.45, 1.6], vuln: [0.1, 0.115, 0.13, 0.145, 0.16] },
+    stats: (lc) => [{ stat: 'defPct', value: lc('def') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('buffApplied', ({ buff }) => {
+        if (buff.sourceId !== self.id || !buff.def.flags?.includes('shield')) return;
+        const holder = api.unit(buff.holderId);
+        if (!holder || holder.side !== self.side) return;
+        buffSelf(ctx, { id: 'lc.inherentlyUnjustDestiny', name: 'All-In', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'critDmg', value: ctx.lc('critDmg') }] });
+      });
+      ctx.on('afterHit', ({ result }) => {
+        const r = result.request;
+        if (r.source.id !== self.id || r.target.side === self.side || !r.target.alive || !r.tags.includes('followUp')) return;
+        const def = { id: 'lc.inherentlyUnjustDestiny.vuln', name: 'All-In (DMG taken)', kind: 'debuff' as const, duration: ctx.lc('turns'), modifiers: [{ stat: 'vulnerability' as const, value: ctx.lc('vuln') }] };
+        tryDebuff(ctx, r.target, def, ctx.lc('chance'));
+      });
+    },
+  },
+};
+
+export const concertForTwo: LightConeDef = {
+  id: 'concert-for-two',
+  name: 'Concert for Two',
+  rarity: 4,
+  path: 'preservation',
+  meta: lcMeta(21043, '2.1', ['"On-field characters" = every character of the team, the wearer included (not summons, not enemies), counted live.']),
+  baseStats: { hp: 952.56, atk: 370.44, def: 463.05 },
+  passive: {
+    name: 'Inspire',
+    text: "Increases the wearer's DEF by 16%. For every on-field character that has a Shield, the DMG dealt by the wearer increases by 4%.",
+    params: { def: [0.16, 0.2, 0.24, 0.28, 0.32], dmg: [0.04, 0.05, 0.06, 0.07, 0.08] },
+    stats: (lc) => [
+      { stat: 'defPct', value: lc('def') },
+      { stat: 'dmgBoost', value: (q) => lc('dmg') * q.api.allies(q.holder).filter((u) => u.kind === 'character' && shieldAmount(u) > 0).length },
+    ],
+  },
+};
+
 export const PRESERVATION_LIGHT_CONES: LightConeDef[] = [
   amber,
   defense,
@@ -347,4 +404,6 @@ export const PRESERVATION_LIGHT_CONES: LightConeDef[] = [
   textureOfMemories,
   sheAlreadyShutHerEyes,
   destinysThreadsForewoven,
+  inherentlyUnjustDestiny,
+  concertForTwo,
 ];

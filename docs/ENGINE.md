@@ -301,6 +301,16 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
 - Damage with tag `dot` dealt outside any action (Arcana's splash on adjacent enemies, dealt from a
   `dotDamage` handler) is logged as the source's DoT action instead of "other".
 
+## 5l. Final DMG multiplier and stacking Shields (2.1 batch)
+
+- `DamageRequest.finalMultiplier`: a separate multiplier on the final damage of a normal hit, after
+  every zone (Acheron's The Abyss: "DMG increases to 160% of the original DMG"). Kits set it in a
+  `beforeHit` handler (`req.finalMultiplier = (req.finalMultiplier ?? 1) * 1.6`), so two of them
+  multiply. Break, Super Break, Break DoTs and fixed damage ignore it. The hit's breakdown shows it as
+  `finalMult`.
+- A Shield buff flagged `'stackingShield'` (Aventurine's Fortified Wager, which adds to the old amount)
+  records only the part that was added as "shield given" in `hpEvents`, not the whole new total.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

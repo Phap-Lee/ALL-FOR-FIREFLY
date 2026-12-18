@@ -1,5 +1,5 @@
 /** Nihility light cones. Layout explained at the top of hunt.ts. */
-import type { LightConeDef } from '../../core/types';
+import type { LightConeDef, StatQuery, UnitState } from '../../core/types';
 import { attackedEnemies, countDebuffs, duringOwnAction, hasDebuff, hasDotFrom, hasStatus, isDefReduced, onDebuffInflicted, pickRandom, tryDebuff } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta } from './common';
 
@@ -435,6 +435,54 @@ export const reforgedRemembrance: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.1 ─────────────
+
+const MIRAGE_FIZZLE = 'lc.mirageFizzle';
+
+export const alongThePassingShore: LightConeDef = {
+  id: 'along-the-passing-shore',
+  name: 'Along the Passing Shore',
+  rarity: 5,
+  path: 'nihility',
+  meta: lcMeta(23024, '2.1', [
+    'Mirage Fizzle is put on the enemy after the hit that lands it, so the first hit on a fresh enemy does not get the DMG bonus; later hits and attacks do.',
+    'The extra Ultimate DMG (+24%) only counts against Mirage Fizzle targets, like the main bonus.',
+    'Mirage Fizzle is a debuff: it triggers Acheron\'s Talent and "after inflicting a debuff" effects.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 635.04, def: 396.9 },
+  passive: {
+    name: 'Steerer',
+    text:
+      "Increases the wearer's CRIT DMG by 36%. When the wearer hits an enemy target, inflicts Mirage Fizzle on the enemy, lasting for 1 turn. Each time the wearer attacks, this effect " +
+      'can only trigger 1 time on each target. The wearer deals 24% increased DMG to targets afflicted with Mirage Fizzle, and the DMG dealt by Ultimate additionally increases by 24%.',
+    params: { critDmg: [0.36, 0.42, 0.48, 0.54, 0.6], dmg: [0.24, 0.28, 0.32, 0.36, 0.4], ultDmg: [0.24, 0.28, 0.32, 0.36, 0.4] },
+    stats: (lc) => {
+      const fizzled = (q: StatQuery) => !!q.hit && q.hit.target.buffs.some((b) => b.def.id === MIRAGE_FIZZLE && b.sourceId === q.holder.id);
+      return [
+        { stat: 'critDmg', value: lc('critDmg') },
+        { stat: 'dmgBoost', value: lc('dmg'), when: { custom: fizzled } },
+        { stat: 'dmgBoost', value: lc('ultDmg'), when: { tags: ['ult'], custom: fizzled } },
+      ];
+    },
+    setup(ctx) {
+      const { api, self } = ctx;
+      // Once per target per attack: the list empties when the wearer starts an action.
+      let fizzledThisAttack: UnitState[] = [];
+      ctx.on('beforeAction', ({ unit }) => {
+        if (unit.id === self.id) fizzledThisAttack = [];
+      });
+      ctx.on('afterHit', ({ result }) => {
+        const t = result.request.target;
+        if (result.request.source.id !== self.id || t.side === self.side || !t.alive || fizzledThisAttack.includes(t)) return;
+        if (result.request.tags.includes('dot')) return;
+        fizzledThisAttack.push(t);
+        api.removeBuff(t, MIRAGE_FIZZLE);
+        api.addBuff(t, { id: MIRAGE_FIZZLE, name: 'Mirage Fizzle', kind: 'debuff', duration: 1 }, { source: self });
+      });
+    },
+  },
+};
+
 export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   voidLightCone,
   loop,
@@ -451,4 +499,5 @@ export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   solitaryHealing,
   itsShowtime,
   reforgedRemembrance,
+  alongThePassingShore,
 ];

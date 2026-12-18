@@ -143,7 +143,7 @@ export class MockBattle implements BattleApi {
   dealDamage(req: DamageRequest): DamageResult {
     this.calls.push({ fn: 'dealDamage', args: [req] });
     this.emit('beforeHit', { req });
-    const damage = req.fixedDamage ?? req.multiplier * this.total(req.source, 'atk');
+    const damage = req.fixedDamage ?? req.multiplier * this.total(req.source, 'atk') * (req.finalMultiplier ?? 1);
     req.target.hp -= damage;
     const killed = req.target.alive && req.target.hp <= 0;
     const result: DamageResult = { request: req, damage, isCrit: 'expected', toughnessDealt: req.toughness ?? 0, causedBreak: false, killed };

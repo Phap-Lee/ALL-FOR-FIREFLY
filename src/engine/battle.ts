@@ -1274,7 +1274,9 @@ export class Battle implements BattleApi {
         critMode,
         dmgBonus: req.noAttackerBuffs ? 0 : this.getStat(source, 'dmgBoost', hit) + this.getStat(source, `${req.element}DmgBoost`, hit),
       });
-      result.damage = h.damage;
+      // A separate final multiplier (Acheron's The Abyss, 2.1): multiplies on top of every zone.
+      const finalMult = req.finalMultiplier ?? 1;
+      result.damage = h.damage * finalMult;
       result.isCrit = isDot || req.noAttackerBuffs ? false : critMode === 'expected' ? 'expected' : critMode === 'crit';
       result.breakdown = {
         base: h.zones.base,
@@ -1285,6 +1287,7 @@ export class Battle implements BattleApi {
         vulnMult: h.zones.vulnerability,
         dmgReductionMult: h.zones.mitigation,
         brokenMult: h.zones.broken,
+        ...(finalMult !== 1 ? { finalMult } : {}),
       };
     }
 
@@ -1460,6 +1463,7 @@ export class Battle implements BattleApi {
 
   addBuff(target: UnitState, def: BuffDef, opts: AddBuffOptions): BuffInstance {
     const existing = target.buffs.find((b) => b.def.id === def.id);
+    const shieldBefore = existing?.data.shield ?? 0;
     const add = opts.stacks ?? 1;
     const duration = opts.duration ?? def.duration;
     let inst: BuffInstance;
@@ -1484,7 +1488,9 @@ export class Battle implements BattleApi {
     }
     // Shield given (buffs flagged 'shield' carry their value in data.shield).
     if (def.flags?.includes('shield') && (opts.data?.shield ?? 0) > 0) {
-      this.recordHp('shield', opts.source, target, opts.data!.shield!, opts.data!.shield!, def.name);
+      // A stacking Shield (Aventurine's Fortified Wager, 2.1) carries its new TOTAL: record only what was added.
+      const given = def.flags.includes('stackingShield') ? Math.max(0, opts.data!.shield! - shieldBefore) : opts.data!.shield!;
+      if (given > 0) this.recordHp('shield', opts.source, target, given, given, def.name);
     }
     // A buff applied during the holder's own turn does not count down at the end of that same
     // turn (confirmed by lee, 2026-12-16).
