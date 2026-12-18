@@ -1,7 +1,7 @@
 /** Erudition light cones. Layout explained at the top of hunt.ts. */
 import type { LightConeDef } from '../../core/types';
 import { attackedEnemies, hpPct } from '../helpers';
-import { SKILL_SLOTS, buffSelf, lcMeta, onKill } from './common';
+import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onKill } from './common';
 import { oncePerTurn } from '../runtime';
 
 // ───────────── 3 stars ─────────────
@@ -278,6 +278,108 @@ export const theDayTheCosmosFell: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.3 ─────────────
+
+export const yetHopeIsPriceless: LightConeDef = {
+  id: 'yet-hope-is-priceless',
+  name: 'Yet Hope Is Priceless',
+  rarity: 5,
+  path: 'erudition',
+  meta: lcMeta(23028, '2.3', [
+    'The Follow-up DMG bonus is read live from the wearer\'s CRIT DMG (every full 20% above 120%).',
+    '"After the wearer uses their Basic ATK" includes Enhanced Basic ATKs.',
+  ]),
+  baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
+  passive: {
+    name: 'Promise',
+    text:
+      "Increases the wearer's CRIT Rate by 16%. For every 20% CRIT DMG above 120%, Follow-up ATK DMG +12% (up to 4 times). When the battle starts or after the wearer uses their Basic ATK, " +
+      "the wearer's Ultimate and Follow-up ATK DMG ignore 20% of the target's DEF for 2 turns.",
+    params: {
+      cr: [0.16, 0.19, 0.22, 0.25, 0.28],
+      cdFloor: [1.2, 1.2, 1.2, 1.2, 1.2],
+      cdStep: [0.2, 0.2, 0.2, 0.2, 0.2],
+      fua: [0.12, 0.14, 0.16, 0.18, 0.2],
+      maxStacks: [4, 4, 4, 4, 4],
+      defIgnore: [0.2, 0.24, 0.28, 0.32, 0.36],
+      turns: [2, 2, 2, 2, 2],
+    },
+    stats: (lc) => [
+      { stat: 'critRate', value: lc('cr') },
+      {
+        stat: 'dmgBoost',
+        when: { tags: ['followUp'] },
+        value: (q) => {
+          const over = q.api.getStat(q.holder, 'critDmg') - lc('cdFloor');
+          return Math.min(lc('maxStacks'), Math.max(0, Math.floor(over / lc('cdStep') + 1e-9))) * lc('fua');
+        },
+      },
+    ],
+    setup(ctx) {
+      const { self } = ctx;
+      const give = () =>
+        buffSelf(ctx, { id: 'lc.yetHope', name: 'Promise', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'defIgnore', value: ctx.lc('defIgnore'), when: { tags: ['ult', 'followUp'] } }] });
+      ctx.on('battleStart', give);
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id === self.id && slot && BASIC_SLOTS.includes(slot)) give();
+      });
+    },
+  },
+};
+
+export const afterTheCharmonyFall: LightConeDef = {
+  id: 'after-the-charmony-fall',
+  name: 'After the Charmony Fall',
+  rarity: 4,
+  path: 'erudition',
+  meta: lcMeta(21045, '2.3'),
+  baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Quiescence',
+    text: "Increases the wearer's Break Effect by 28%. After the wearer uses their Ultimate, increases SPD by 8% for 2 turns.",
+    params: { be: [0.28, 0.35, 0.42, 0.49, 0.56], spd: [0.08, 0.1, 0.12, 0.14, 0.16], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id !== ctx.self.id) return;
+        buffSelf(ctx, { id: 'lc.charmonyFall', name: 'Quiescence', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'spdPct', value: ctx.lc('spd') }] });
+      });
+    },
+  },
+};
+
+export const eternalCalculus: LightConeDef = {
+  id: 'eternal-calculus',
+  name: 'Eternal Calculus',
+  rarity: 5,
+  path: 'erudition',
+  meta: lcMeta(24004, '2.3', [
+    '"Until the next attack": the ATK stacks from one attack stay through the next attack and are replaced when it ends.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 529.2, def: 396.9 },
+  passive: {
+    name: 'Boundless Thought',
+    text:
+      "Increases the wearer's ATK by 8%. After an attack, ATK +4% for each enemy hit (up to 5 stacks) until the next attack. If 3 or more enemies were hit, SPD +8% for 1 turn.",
+    params: { atk: [0.08, 0.09, 0.1, 0.11, 0.12], perHit: [0.04, 0.05, 0.06, 0.07, 0.08], hitsForSpd: [3, 3, 3, 3, 3], spd: [0.08, 0.1, 0.12, 0.14, 0.16], turns: [1, 1, 1, 1, 1] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAttack', ({ unit, hits }) => {
+        if (unit.id !== self.id) return;
+        const n = attackedEnemies(self, hits).length;
+        api.removeBuff(self, 'lc.eternalCalculus');
+        if (n > 0) {
+          buffSelf(ctx, { id: 'lc.eternalCalculus', name: 'Boundless Thought', kind: 'buff', dispellable: false, maxStacks: 5, modifiers: [{ stat: 'atkPct', value: ctx.lc('perHit') }] }, Math.min(5, n));
+        }
+        if (n >= ctx.lc('hitsForSpd')) {
+          buffSelf(ctx, { id: 'lc.eternalCalculusSpd', name: 'Boundless Thought (SPD)', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'spdPct', value: ctx.lc('spd') }] });
+        }
+      });
+    },
+  },
+};
+
 export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   dataBank,
   passkey,
@@ -291,4 +393,7 @@ export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   beforeDawn,
   anInstantBeforeAGaze,
   theDayTheCosmosFell,
+  yetHopeIsPriceless,
+  afterTheCharmonyFall,
+  eternalCalculus,
 ];

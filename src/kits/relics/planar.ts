@@ -203,7 +203,7 @@ export const duranDynasty: RelicSetDef = {
   id: 'duran-dynasty-of-running-wolves',
   name: 'Duran, Dynasty of Running Wolves',
   kind: 'planar',
-  meta: relicMeta(315, '2.5'),
+  meta: relicMeta(315, '2.3'),
   bonuses: {
     2: {
       text: 'When an ally uses a Follow-up attack, gain 1 Merit (max 5). Each Merit: Follow-up DMG +5%. At 5 Merit, CRIT DMG +25%.',
@@ -317,6 +317,32 @@ export const izumoGenseiAndTakamaDivineRealm: RelicSetDef = {
   },
 };
 
+// ───────────── Version 2.3 ─────────────
+
+export const forgeOfTheKalpagniLantern: RelicSetDef = {
+  id: 'forge-of-the-kalpagni-lantern',
+  name: 'Forge of the Kalpagni Lantern',
+  kind: 'planar',
+  meta: relicMeta(316, '2.3', [
+    'The Break Effect is given on the first hit on a Fire-weak enemy, so it counts from the next hit of the same attack on.',
+  ], ['Implanted Fire Weaknesses (Firefly\'s Enhanced Skill and Technique) count. Break DMG, Super Break and DoTs are not hits.']),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's SPD by 6%. When the wearer hits an enemy with Fire Weakness, the wearer's Break Effect increases by 40% for 1 turn.",
+      modifiers: [{ stat: 'spdPct', value: 0.06 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        ctx.on('afterHit', ({ result }) => {
+          const { source, target, tags } = result.request;
+          if (source.id !== self.id || target.side === self.side || !target.weaknesses.includes('fire')) return;
+          if (tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak')) return;
+          api.addBuff(self, { id: 'planar.kalpagni', name: 'Forge of the Kalpagni Lantern', kind: 'buff', duration: 1, modifiers: [{ stat: 'breakEffect', value: 0.4 }] }, { source: self });
+        });
+      },
+    },
+  },
+};
+
 export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   spaceSealingStation,
   fleetOfTheAgeless,
@@ -333,4 +359,5 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   penaconyLandOfTheDreams,
   sigoniaTheUnclaimedDesolation,
   izumoGenseiAndTakamaDivineRealm,
+  forgeOfTheKalpagniLantern,
 ];
