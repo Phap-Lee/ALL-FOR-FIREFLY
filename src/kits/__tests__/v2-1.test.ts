@@ -185,11 +185,24 @@ describe('Acheron', () => {
     expect(SD(a)).toBe(9);
     expect(qaStacks(a)).toBe(3);
     (b as unknown as { castQueuedUlt(u: UnitState): void }).castQueuedUlt(a);
-    // Ultimate's RES debuff = 1 Slashed Dream (no Crimson Knot during it), then 3 from Quadrivalent Ascendance.
+    // Nothing from her Talent during her Ultimate (lee 2026-12-18), then 3 from Quadrivalent Ascendance.
     expect(qaStacks(a)).toBe(0);
-    expect(SD(a)).toBe(4);
+    expect(SD(a)).toBe(3);
     expect(knots(foes[0]!)).toBe(3);
     expect(b.getBuff(foes[0]!, 'acheron.resDown')).toBeUndefined();
+  });
+
+  it('An enemy debuffing itself during its turn gives 1 Slashed Dream and 1 Crimson Knot (once per enemy turn)', () => {
+    const { b, units, foes } = setup([ach({ traces: NO_TRACES })], three());
+    const e = foes[1]!;
+    (b as unknown as { emit(n: string, p: unknown): void }).emit('turnStart', { unit: e });
+    b.addBuff(e, { id: 'self.defDown', name: 'DEF down', kind: 'debuff', duration: 1 }, { source: e });
+    b.addBuff(e, { id: 'self.vuln', name: 'Vuln', kind: 'debuff', duration: 1 }, { source: e });
+    expect(SD(units[0]!)).toBe(1);
+    expect(knots(e)).toBe(1);
+    // An ally effect outside an ally ability (e.g. a DoT tick) does not count.
+    b.addBuff(foes[0]!, { id: 'x.dot', name: 'dot', kind: 'debuff', duration: 1 }, { source: units[0]! });
+    expect(SD(units[0]!)).toBe(1);
   });
 
   it('Ultimate: Rainblades remove up to 3 Crimson Knot each; the removal hits all enemies for 15% + 15% per stack (max 60%)', () => {

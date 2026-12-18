@@ -97,6 +97,8 @@ export function gainSlashedDream(ctx: KitContext, n: number): void {
 
 /** Talent: 1 Slashed Dream + 1 Crimson Knot on the debuffed enemy with the most Crimson Knot. */
 function talentTrigger(ctx: KitContext, foes: UnitState[], main?: UnitState): void {
+  // No Slashed Dream and no Crimson Knot from her Talent during her own Ultimate (lee 2026-12-18).
+  if (inUlt(ctx)) return;
   gainSlashedDream(ctx, 1);
   addKnots(ctx, mostKnots(ctx, foes, main) ?? mostKnots(ctx, undefined, main), 1);
 }
@@ -167,13 +169,11 @@ export const acheron: CharacterKit = {
       'The Abyss is a separate multiplier (x1.15 / x1.6), not DMG Boost, on her Basic ATK, Skill and Ultimate DMG (EX Follow-Up included).',
       'Debuffs inflicted while the battle starts (Techniques, "when an enemy enters combat" effects) count as one ability use for her Talent (wiki: they count when that character starts the fight with their overworld attack).',
       'EX Eidolon toughness: 10 per enemy from the 300% hit, the 6 bounces reduce none (wiki).',
+      'Confirmed by lee 2026-12-18: no Slashed Dream and no Crimson Knot from her Talent during her own Ultimate (debuffs it inflicts, like its RES reduction or Mirage Fizzle, give nothing); Quadrivalent Ascendance still pays out right after it. Thunder Core\'s stack comes after the Rainblade hit that earns it. Stygian Resurge clearing Crimson Knot deals no Crimson Knot removal DMG.',
+      'Confirmed by lee 2026-12-18: a debuff an enemy inflicts on itself or another enemy (DEF reduction, DMG taken, ...) during its turn counts as one ability use for her Talent (once per enemy turn). Other debuffs outside ally abilities (DoT ticks at an enemy\'s turn start, respawned enemies, ally effects during an enemy\'s attack) do not.',
     ],
     guesses: [
-      'Her Ultimate\'s All-Type RES reduction is a debuff (the wiki says it triggers Pioneer Diver), so every Ultimate gives her 1 Slashed Dream through her Talent (no Crimson Knot, since none can be added during the Ultimate).',
       'Talent: when one ability inflicts debuffs on several enemies, the 1 Crimson Knot goes on the one of them with the most stacks; on a tie, the ability\'s main target, else the first in line. It is placed after the attack\'s last hit, before "after the attack" effects (so her EX Eidolon sees it).',
-      'Debuffs inflicted outside any ally ability (DoT ticks at an enemy\'s turn start, respawned enemies, effects during an enemy\'s attack) do not trigger her Talent. The wiki says some effects during enemy actions do; enemy actions are not tracked yet.',
-      'Thunder Core\'s DMG stack is gained right after the Rainblade hit on a Crimson Knot holder, so it boosts what follows, not that Rainblade.',
-      'Stygian Resurge clearing Crimson Knot does not deal the Crimson Knot removal DMG (the Ultimate\'s "up to 372% / 300%" totals only count the Rainblades).',
       'E1 counts Crimson Knot as a debuff: no (it is a mark here).',
       'EX Eidolon Follow-Up ATK reduces Toughness only on Weakness (only her Ultimate and E6 say "regardless of Weakness Types").',
       'Default policy: Skill when there is a Skill Point, else Basic ATK. Ultimate whenever it is ready, aimed at the enemy with the most Crimson Knot.',
@@ -348,6 +348,21 @@ export const acheron: CharacterKit = {
       } else if (ctx.self.data.acheronBattleStart && !startFoes.includes(holder)) {
         startFoes.push(holder);
       }
+    });
+    // Enemy turns (lee 2026-12-18): a debuff an enemy puts on itself or another enemy counts, once per enemy turn.
+    const enemyTurnStart = ({ unit }: { unit: UnitState }) => {
+      if (isFoe(unit)) ctx.self.data.acheronEnemyTurn = { id: unit.id, used: false };
+    };
+    ctx.on('turnStart', enemyTurnStart);
+    ctx.on('extraTurnStart', enemyTurnStart);
+    ctx.on('buffApplied', ({ buff }) => {
+      if (buff.def.kind !== 'debuff' || win(ctx).open || ctx.self.data.acheronBattleStart) return;
+      const holder = api.unit(buff.holderId);
+      const source = api.unit(buff.sourceId);
+      const turn = ctx.self.data.acheronEnemyTurn as { id: string; used: boolean } | undefined;
+      if (!holder || !source || !isFoe(holder) || !isFoe(source) || !turn || turn.used) return;
+      turn.used = true;
+      talentTrigger(ctx, [holder]);
     });
     // Resolve after the attack (before other "after attack" effects registered later) and after any action.
     ctx.on('afterAttack', ({ unit }) => {

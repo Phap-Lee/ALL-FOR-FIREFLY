@@ -128,9 +128,9 @@ export const aventurine: CharacterKit = {
       'Fortified Wager from every source (Skill, A4, A6, E1) is one Shield per ally: a new one adds to it, up to 200% of the Skill\'s current Shield, and resets the duration to 3 turns.',
       'Talent Follow-Up ATK: 10/3 Toughness per hit (wiki: the menu shows 3), 1 Energy per hit.',
       'Enemies never inflict Crowd Control here, so the Talent\'s CC resistance does nothing.',
+      'Confirmed by lee 2026-12-18: the Technique counts as DEF +60% (you can reroll it, and 60% is guaranteed within 5 uses per the wiki).',
     ],
     guesses: [
-      'Technique: you can reroll it, and 60% is guaranteed within 5 uses (wiki), so it is taken as DEF +60% for all allies. (Odds per use: 24% 30%, 36% 60%, 60% 10%.)',
       '"Every 100 DEF over 1600" counts whole 100s (1699 DEF = +0%, 1700 = +2%).',
       'An ally counts as Shielded for the Talent if they had Fortified Wager at the start of the enemy\'s turn, or still have it after the hit.',
       'A2 Bingo! counts any attack with Follow-Up ATK DMG by a Fortified Wager teammate (3 per Aventurine turn).',

@@ -445,10 +445,9 @@ export const alongThePassingShore: LightConeDef = {
   rarity: 5,
   path: 'nihility',
   meta: lcMeta(23024, '2.1', [
-    'Mirage Fizzle is put on the enemy after the hit that lands it, so the first hit on a fresh enemy does not get the DMG bonus; later hits and attacks do.',
     'The extra Ultimate DMG (+24%) only counts against Mirage Fizzle targets, like the main bonus.',
     'Mirage Fizzle is a debuff: it triggers Acheron\'s Talent and "after inflicting a debuff" effects.',
-  ]),
+  ], ['Confirmed by lee 2026-12-18: Mirage Fizzle is put on the enemy after the hit that lands it, so the first hit on a fresh enemy does not get the DMG bonus; later hits and attacks do.']),
   baseStats: { hp: 1058.4, atk: 635.04, def: 396.9 },
   passive: {
     name: 'Steerer',

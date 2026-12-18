@@ -62,9 +62,9 @@ export const gallagher: CharacterKit = {
       'No rework ("enhanced") kit on nanoka; same numbers in 4.7 live and the 4.7.55 beta. No EX Eidolon.',
       'Hit splits from the wiki: Basic ATK 50% + 50% (5 + 5 Toughness), Nectar Blitz 25% + 15% + 60% (30 Toughness split the same way).',
       'Besotted\'s +12% Break DMG taken counts for Weakness Break DMG, Break DoTs and Super Break.',
+      'Confirmed by lee 2026-12-18: the Talent heals the attacker once per Besotted enemy the attack hit (an AoE on 3 Besotted enemies heals 3 times).',
     ],
     guesses: [
-      'Talent heal: once per Besotted enemy the attack hit (an AoE on 3 Besotted enemies heals the attacker 3 times).',
       'Besotted and Nectar Blitz\'s ATK reduction always land (no base chance in the text).',
       'E1 Energy (20) is boosted by Energy Regeneration Rate, like other "regenerates Energy" effects.',
       'Default policy: Nectar Blitz whenever he has it; Skill on the lowest-HP ally when one is at 50% HP or lower and there is a Skill Point; else Basic ATK. Ultimate whenever it is ready.',
