@@ -6,9 +6,11 @@ import { LIGHT_CONES } from '../lightcones';
 // when you pick a 5★ character that has no saved preset.
 describe('signature light cones', () => {
   const fiveStars = Object.values(CHARACTERS).filter((k) => k.rarity === 5);
+  /** The Trailblazer has no signature light cone in the game. */
+  const NO_SIGNATURE = new Set(['trailblazer-destruction', 'trailblazer-preservation', 'trailblazer-harmony']);
 
-  it('every 5★ character names one (it may not be in the sim yet)', () => {
-    expect(fiveStars.filter((k) => !k.signatureLightCone).map((k) => k.id)).toEqual([]);
+  it('every 5★ character names one (it may not be in the sim yet), except the Trailblazer', () => {
+    expect(fiveStars.filter((k) => !k.signatureLightCone && !NO_SIGNATURE.has(k.id)).map((k) => k.id)).toEqual([]);
   });
 
   it('4★ characters have none', () => {
@@ -24,7 +26,7 @@ describe('signature light cones', () => {
   });
 
   it('no two characters share one', () => {
-    const ids = fiveStars.map((k) => k.signatureLightCone);
+    const ids = fiveStars.filter((k) => k.signatureLightCone).map((k) => k.signatureLightCone);
     expect(new Set(ids).size).toBe(ids.length);
   });
 });

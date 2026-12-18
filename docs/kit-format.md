@@ -268,6 +268,24 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
 - **"After the wearer inflicts a debuff"** (It's Showtime, Pioneer Diver 4pc): `onDebuffInflicted(ctx, fn)`
   in `helpers.ts` (a `buffApplied` of a debuff the wearer put on an enemy; refreshes count).
 
+## 3i. Super Break, characters that start at E6 and two-mode Ultimates (added with the Trailblazer kits)
+
+- **Super Break once per attack** (Trailblazer (Harmony)'s Backup Dancer): the wiki says the attack's
+  whole Toughness Reduction on an enemy becomes ONE Super Break. In `afterHit`, keep the results that
+  landed on an enemy that was already Broken (`!result.causedBreak && target.broken &&
+  result.toughnessDealt > 0`; the engine reports what such a hit WOULD have removed). In `afterAttack`,
+  add them up per enemy and deal `{ tags: ['superBreak'], toughness: total, multiplier }` with the
+  attacking ally as `source`, so their Break Effect is used and the damage is theirs.
+- **A 5★ that starts at E6** (the Trailblazer gets Eidolons from the story): set `defaultEidolon: 6`
+  on the kit. The UI uses it instead of the rarity default when you pick the character with no preset.
+- **One Ultimate with two modes** (Trailblazer (Destruction)): give the Ultimate `target: 'blast'` and
+  pick the mode in `run` (a lone target gets the single-target strike). Pass a `label` per mode on the
+  hits so the timeline shows which one was used.
+- **A buff earned during an attack that should only count after it** (Destruction Talent): count in
+  `weaknessBreak` while a flag set in `beforeAction` is on, then add the stacks in `afterAction`.
+- **ATK + DEF damage** (Trailblazer (Preservation)'s Ultimate): ATK part as the multiplier, DEF part as
+  the hit's `flat` (`1.5 x api.total(self, 'def')`).
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -333,7 +351,9 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    debuff), `guinaifen.ts` (Burn, Burn-only detonation, reacting to any Burn's damage). From the 2.0 batch:
    `blackswan.ts` (stacking DoT past its limit, reacting to every DoT instance, splash DoT),
    `sparkle.ts` (Skill Point maximum, overflow record, a Skill that can be free, attacker-dependent
-   vulnerability aura), `misha.ts` (Ultimate hit counter fed by spent Skill Points, Freeze before each hit).
+   vulnerability aura), `misha.ts` (Ultimate hit counter fed by spent Skill Points, Freeze before each hit). The Trailblazer:
+   `trailblazer-harmony.ts` (Super Break per attack, bounce Skill), `trailblazer-preservation.ts` (stacks from
+   being hit, Enhanced Basic, team Shield, Taunt), `trailblazer-destruction.ts` (two-mode Ultimate).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

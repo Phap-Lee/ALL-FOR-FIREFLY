@@ -1,0 +1,14 @@
+/**
+ * The male Trailblazer, one kit per Path he has unlocked, each picked as its own character:
+ *   - Trailblazer (Destruction) (5★ Physical, 1.0): Blast DPS with a two-mode Ultimate.
+ *   - Trailblazer (Preservation) (5★ Fire, 1.0): team Shields, Taunt, ATK + DEF scaling.
+ *   - Trailblazer (Harmony) (5★ Imaginary, 2.2): Backup Dancer Super Break support.
+ * All three start at E6 when picked (`defaultEidolon: 6`): the game gives the Trailblazer's
+ * Eidolons through the story. Kept as one list so src/kits/index.ts only needs one line.
+ */
+import type { CharacterKit } from '../../core/types';
+import { trailblazerDestruction } from './trailblazer-destruction';
+import { trailblazerHarmony } from './trailblazer-harmony';
+import { trailblazerPreservation } from './trailblazer-preservation';
+
+export const TRAILBLAZERS: CharacterKit[] = [trailblazerDestruction, trailblazerPreservation, trailblazerHarmony];

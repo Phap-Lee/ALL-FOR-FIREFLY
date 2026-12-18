@@ -9,6 +9,9 @@
  * they also start at E6 (lee 2026-12-18), since they keep coming from the
  * standard banner and 50/50 losses. Their light cones still follow rarity.
  *
+ * A kit can name its own start instead (CharacterKit.defaultEidolon): the Trailblazer kits are
+ * 5★ but start at E6, because the story hands out the Trailblazer's Eidolons.
+ *
  * A saved build preset always wins over these: it is your own explicit setup.
  * To change a default, edit the numbers below; the tests in
  * __tests__/rarityDefaults.test.ts say what is expected.
