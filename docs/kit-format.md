@@ -286,6 +286,34 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
 - **ATK + DEF damage** (Trailblazer (Preservation)'s Ultimate): ATK part as the multiplier, DEF part as
   the hit's `flat` (`1.5 x api.total(self, 'def')`).
 
+## 3j. Debuff-fed resources, field-wide marks and stacking Shields (added with the 2.1 batch)
+
+- **"When any unit inflicts a debuff while using an ability, once per ability use"** (Acheron's Talent):
+  open a window in `beforeAction` (any ally action: turns, Ultimates, follow-ups), collect enemies from
+  `buffApplied` with `kind === 'debuff'`, and resolve it once in `afterAttack` / `afterAction`. Debuffs
+  given while the battle starts are collected the same way and resolved in `waveStart` (it fires right
+  after every `battleStart` handler ran).
+- **An Ultimate paid with something other than Energy that never comes from Energy** (Slashed Dream):
+  `ultResource: { key: 'slashedDream', cost: 9, max: 9, start: 0 }` and `api.gainResource`. Work out
+  points past the maximum yourself before calling it (Red Oni turns them into Quadrivalent Ascendance).
+- **A mark that is neither buff nor debuff** (Crimson Knot): `kind: 'neutral'`, so it does not feed
+  "debuffed enemy" checks or the Talent. A field-wide limit (9 in total) is a sum over `api.enemies`.
+  "Moves to another enemy when its holder dies": `unitDefeated`, read the stacks off the dead unit.
+- **"DMG increases to X% of the original DMG"** (The Abyss): not DMG Boost. Set `req.finalMultiplier`
+  in `beforeHit` (ENGINE.md 5l).
+- **"Considered as Ultimate DMG"** (Acheron E6, her EX Follow-Up): add `'ult'` to the hit's `tags`;
+  "reduces Toughness regardless of Weakness Types" is `ignoreWeakness: true` on the hit.
+- **"Wearer's Ultimate is aimed at X"** (the enemy with the most Crimson Knot): `wantsUlt` may return a unit.
+- **A Shield that adds to itself up to a cap** (Aventurine's Fortified Wager): read the old
+  `getBuff(u, id).data.shield`, add, cap, and re-add the buff with the new total; flag it
+  `['shield', 'stackingShield']` so the results only count what was added.
+- **"When a Shielded ally is attacked"** (Aventurine's Blind Bet): the `attacked` event comes after the
+  hit, so a Shield the hit broke is gone. Take a snapshot of who is Shielded at the enemy's `turnStart`.
+- **"Enemies take X% more Break DMG"** (Gallagher's Besotted): `vulnerability` with
+  `when: { tags: ['break', 'superBreak'] }`. Break DoTs carry `['dot', 'break']`, so they count too.
+- **"Every time an enemy with X is attacked by an ally, the attacker heals"** (Gallagher's Talent):
+  `afterAttack` + `attackedEnemies(unit, hits)`, then `api.heal(self, unit, amount)`.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -354,6 +382,9 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    vulnerability aura), `misha.ts` (Ultimate hit counter fed by spent Skill Points, Freeze before each hit). The Trailblazer:
    `trailblazer-harmony.ts` (Super Break per attack, bounce Skill), `trailblazer-preservation.ts` (stacks from
    being hit, Enhanced Basic, team Shield, Taunt), `trailblazer-destruction.ts` (two-mode Ultimate).
+   From the 2.1 batch: `acheron.ts` (Ultimate resource fed by everyone's debuffs, field-wide mark, final DMG
+   multiplier, EX Eidolon Follow-Up), `aventurine.ts` (stacking Shield, charge counter from being attacked,
+   DEF scaling), `gallagher.ts` (Break DMG taken debuff, heals on hits, Enhanced Basic from the Ultimate).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);
