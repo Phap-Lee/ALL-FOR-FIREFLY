@@ -502,6 +502,60 @@ export const boundlessChoreo: LightConeDef = {
   },
 };
 
+// ───────────── 2.4 ─────────────
+
+const UNARMORED = 'lc.thoseManySprings.unarmored';
+const CORNERED = 'lc.thoseManySprings.cornered';
+
+export const thoseManySprings: LightConeDef = {
+  id: 'those-many-springs',
+  name: 'Those Many Springs',
+  rarity: 5,
+  path: 'nihility',
+  meta: lcMeta(
+    23029,
+    '2.4',
+    [
+      'Rolled for every enemy the Basic ATK / Skill / Ultimate hit, not only the main target.',
+      'The upgrade to Cornered is rolled right after Unarmored, in the same attack, when the enemy has a DoT from the wearer (Jiaoqiu\'s Ashen Roast counts, and it is applied first).',
+      'Cornered replaces Unarmored (24% in total at S1) and lasts 2 turns from the upgrade. Each wearer has their own Unarmored / Cornered.',
+    ],
+  ),
+  baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
+  passive: {
+    name: 'Worldly Affairs Leave No Mark',
+    text:
+      "Increases the wearer's Effect Hit Rate by 60%. After the wearer uses Basic ATK, Skill, or Ultimate to attack an enemy, 60% base chance to inflict Unarmored: the enemy takes 10% more DMG for 2 turns. " +
+      'If the enemy has a DoT from the wearer, 60% base chance to upgrade Unarmored to Cornered: 14% more DMG on top, for 2 turns. While Cornered, the wearer cannot inflict Unarmored on it.',
+    params: {
+      ehr: [0.6, 0.7, 0.8, 0.9, 1],
+      chance: [0.6, 0.6, 0.6, 0.6, 0.6],
+      unarmored: [0.1, 0.12, 0.14, 0.16, 0.18],
+      turns: [2, 2, 2, 2, 2],
+      upgrade: [0.6, 0.6, 0.6, 0.6, 0.6],
+      cornered: [0.14, 0.16, 0.18, 0.2, 0.22],
+    },
+    stats: (lc) => [{ stat: 'effectHitRate', value: lc('ehr') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const mine = (u: UnitState, id: string) => u.buffs.some((b) => b.def.id === `${id}:${self.id}`);
+      ctx.on('afterAttack', ({ unit, hits, slot }) => {
+        if (unit.id !== self.id || !slot || ![...BASIC_SLOTS, ...SKILL_SLOTS, 'ult'].includes(slot)) return;
+        for (const e of attackedEnemies(self, hits)) {
+          if (!e.alive || mine(e, CORNERED)) continue;
+          tryDebuff(ctx, e, {
+            id: `${UNARMORED}:${self.id}`, name: 'Unarmored', kind: 'debuff', duration: ctx.lc('turns'),
+            modifiers: [{ stat: 'vulnerability', value: ctx.lc('unarmored') }],
+          }, ctx.lc('chance'));
+          if (!mine(e, UNARMORED) || !hasDotFrom(e, self.id)) continue;
+          const up = { id: `${CORNERED}:${self.id}`, name: 'Cornered', kind: 'debuff' as const, duration: ctx.lc('turns'), modifiers: [{ stat: 'vulnerability' as const, value: ctx.lc('unarmored') + ctx.lc('cornered') }] };
+          if (tryDebuff(ctx, e, up, ctx.lc('upgrade'))) api.removeBuff(e, `${UNARMORED}:${self.id}`);
+        }
+      });
+    },
+  },
+};
+
 export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   voidLightCone,
   loop,
@@ -520,4 +574,5 @@ export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   reforgedRemembrance,
   alongThePassingShore,
   boundlessChoreo,
+  thoseManySprings,
 ];

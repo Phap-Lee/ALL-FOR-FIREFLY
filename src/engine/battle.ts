@@ -1694,6 +1694,17 @@ export class Battle implements BattleApi {
     this.note(unit, `${unit.name} returns to the Action Order`);
   }
 
+  turnOrder(): UnitState[] {
+    return this.timeline
+      .order()
+      .map((id) => this.unit(id))
+      .filter((u): u is UnitState => !!u && u.alive);
+  }
+
+  usedTechnique(unit: UnitState): boolean {
+    return this.internal.get(unit.id)?.ctx?.techniqueUsed ?? false;
+  }
+
   onTimeline(unit: UnitState): boolean {
     return unit.alive && this.timeline.has(unit.id);
   }

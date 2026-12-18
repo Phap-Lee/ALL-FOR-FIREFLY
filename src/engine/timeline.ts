@@ -107,6 +107,17 @@ export class Timeline {
     return best ? { id: best.id, inAv: bestAv } : undefined;
   }
 
+  /**
+   * Every unit on the timeline, the next to act first (2.4, for "the next ally's or enemy's turn").
+   * Same tie-break as peek(): AV until the turn, then the fallback order.
+   */
+  order(): string[] {
+    return [...this.entries.values()]
+      .map((e) => ({ id: e.id, t: e.distance / e.speed, order: e.order }))
+      .sort((a, b) => (Math.abs(a.t - b.t) <= EPS ? a.order - b.order : a.t - b.t))
+      .map((e) => e.id);
+  }
+
   /** Move time forward by `dt` AV: every gauge shrinks by dt x SPD. */
   elapse(dt: number): void {
     if (dt < 0) throw new Error('Time cannot go backward');

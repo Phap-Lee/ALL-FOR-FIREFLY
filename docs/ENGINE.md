@@ -326,6 +326,14 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
 - `DamageRequest.ownRecord`: when the hit happens inside another unit's action, it opens its own entry
   (`action: 'other'`) credited to the source, so the team results give the damage to the right character.
 
+## 5n. Turn order and Technique toggles (2.4 batch)
+
+- `api.turnOrder()` lists living units on the timeline, next to act first, with the same tie-break as the
+  main loop (`Timeline.order()`). Summons are in it (check `kind`); units taken off with `leaveTimeline` are
+  not. Yunli's policy uses it to cast her Ultimate right before an enemy's turn.
+- `api.usedTechnique(unit)` returns that character's Technique toggle (`CharacterBuild.technique`), false
+  for enemies and summons. March 7th (The Hunt) gains 1 Charge per teammate that used theirs.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

@@ -489,6 +489,45 @@ export const flowingNightglow: LightConeDef = {
   },
 };
 
+// ───────────── 2.4 ─────────────
+
+const POISED = 'lc.poisedToBloom';
+
+export const poisedToBloom: LightConeDef = {
+  id: 'poised-to-bloom',
+  name: 'Poised to Bloom',
+  rarity: 4,
+  path: 'harmony',
+  meta: lcMeta(
+    21046,
+    '2.4',
+    ['Checked once when the battle starts (characters only, summons and later changes do not count).'],
+    ['"Abilities of the same type cannot stack": with two wearers, each character keeps one CRIT DMG bonus, the bigger one.'],
+  ),
+  baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
+  passive: {
+    name: 'Lose Not, Forget Not',
+    text: "Increases the wearer's ATK by 16%. Upon entering battle, if two or more characters follow the same Path, these characters' CRIT DMG increases by 16%. Abilities of the same type cannot stack.",
+    params: { atk: [0.16, 0.2, 0.24, 0.28, 0.32], cd: [0.16, 0.2, 0.24, 0.28, 0.32] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('battleStart', () => {
+        const team = api.allies(self).filter((u) => u.kind === 'character');
+        const value = ctx.lc('cd');
+        for (const u of team) {
+          if (team.filter((o) => o.path === u.path).length < 2) continue;
+          const old = api.getBuff(u, POISED);
+          if (old && (old.data.cd ?? 0) >= value) continue;
+          api.addBuff(u, { id: POISED, name: 'Lose Not, Forget Not', kind: 'buff', dispellable: false }, {
+            source: self, data: { cd: value }, modifiers: [{ stat: 'critDmg', value }],
+          });
+        }
+      });
+    },
+  },
+};
+
 export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   chorus,
   meshingCogs,
@@ -504,4 +543,5 @@ export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   earthlyEscapade,
   forTomorrowsJourney,
   flowingNightglow,
+  poisedToBloom,
 ];
