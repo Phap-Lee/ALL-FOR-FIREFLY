@@ -68,10 +68,10 @@ export const robin: CharacterKit = {
       'Wiki: when an ally attacks several enemies, the Concerto Additional DMG hits ONE random enemy that the attack hit. It is Additional DMG, so it is not Ultimate DMG.',
       'The Concerto Additional DMG uses a fixed CRIT Rate 100% and CRIT DMG 150% (E6: +450% for up to 8 hits per Ultimate); her own CRIT stats do not count. Her DMG% and RES PEN still count.',
       'While in Concerto she is off the Action Order (no turns, Action Advance does nothing). The countdown has a fixed SPD of 90 (111.1 AV) that no SPD buff changes. When it ends she acts right away.',
+      'Confirmed by lee 2026-12-18: the Concerto ATK buff follows Robin\'s current ATK in real time (not counting the buff itself), it is not a snapshot.',
       'E4 dispels Crowd Control debuffs from allies: enemies here never put those on allies, so only the Effect RES +50% is modelled.',
     ],
     guesses: [
-      'The Concerto ATK buff is live: it follows Robin\'s current ATK (not counting the buff itself) for as long as Concerto lasts, instead of a snapshot at cast.',
       'The Concerto Additional DMG follows attacks of every ally unit (characters, summons such as Lightning-Lord or Numby, memosprites), not only characters.',
       'The Talent\'s 2 Energy (E2: 3) per ally attack is boosted by Energy Regeneration Rate, and also counts Robin\'s own attacks.',
       'Default policy: Skill whenever her Aria buff is gone (every third turn), Basic ATK otherwise; Ultimate whenever ready.',

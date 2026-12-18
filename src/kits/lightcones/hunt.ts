@@ -508,9 +508,10 @@ export const sailingTowardsASecondLife: LightConeDef = {
   rarity: 5,
   path: 'hunt',
   meta: lcMeta(23027, '2.2', [
-    'The DEF ignore counts for every kind of Break DMG: the Weakness Break hit, Break DoTs (Bleed, Burn, ...), Super Break and "X% of Break DMG" hits (Boothill\'s Talent).',
     'The SPD bonus is checked live: it turns on and off as the wearer\'s Break Effect crosses 150%.',
     'With a Break Effect bonus that needs SPD (Talia: SPD 145 or more), that SPD check leaves this SPD bonus out (otherwise the two would wait on each other forever).',
+  ], [
+    'Confirmed by lee 2026-12-18: the DEF ignore applies to the initial Weakness Break DMG, Break DoTs and Super Break DMG (and "X% of Break DMG" hits such as Boothill\'s Talent).',
   ]),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {

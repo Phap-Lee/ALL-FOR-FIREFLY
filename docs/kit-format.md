@@ -335,8 +335,11 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
   buff on Boothill (`tick: 'holderTurnStart'` for "decreases at the start of his turn"). "Takes X% more
   DMG from Boothill" is `vulnerability` with `when: { custom: (q) => q.hit?.attacker.id === self.id }`.
   End both together from `buffRemoved`, `weaknessBreak` and `unitDefeated`.
-- **"After using this Skill, the current turn does not end"**: `endsTurn: false`; the policy then picks
-  the Enhanced Basic ATK (`slot: 'enhancedBasic'`, `sp: 0` for "cannot recover Skill Points").
+- **"After using this Skill, the current turn does not end"** (Boothill): the wiki counts the next action
+  as an extra turn, and an Ultimate can cut in before it (lee 2026-12-18), so the Skill calls
+  `api.queueExtraTurn(self)`. In that extra turn the policy picks the Enhanced Basic ATK
+  (`slot: 'enhancedBasic'`, `sp: 0` for "cannot recover Skill Points"). Compare `endsTurn: false`
+  (Qingque), where nothing can go in between.
 - **"Deals Break DMG equal to X% of his Physical Break DMG; the max Toughness taken into account cannot
   exceed N"**: `tags: ['break'], element: 'physical', multiplier: X, maxToughnessCap: N` (display units).
 - **CRIT from Break Effect that ignores converted Break Effect** (Boothill A2): read

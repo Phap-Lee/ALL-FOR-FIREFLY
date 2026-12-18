@@ -307,7 +307,6 @@ describe('Boothill', () => {
     const debuff = b.getBuff(foe!, 'boothill.standoffTarget')!;
     expect(debuff.def.flags).toContain('taunt');
     expect(debuff.def.dispellable).toBe(false);
-    expect(boothill.abilities.skill.endsTurn).toBe(false);
     b.performAbility(bh!, 'enhancedBasic', foe, 'turn');
     expect(b.sp).toBe(sp0 - 1); // no Skill Point back
     expect(bh!.energy).toBeCloseTo(e0 + 30);
@@ -446,6 +445,23 @@ describe('Boothill', () => {
     const extra = damageLabelled(b, "Boothill Crowbar Hotel's Raccoon");
     expect(extra.map((h) => h.targetId).sort()).toEqual(['l', 'm', 'r']);
     expect(extra.find((h) => h.targetId === 'm')!.damage / main).toBeCloseTo(0.4);
+  });
+});
+
+describe('Boothill extra turn (lee 2026-12-18)', () => {
+  it('after his Skill he gets an extra turn for the Enhanced Basic ATK, and a ready Ultimate cuts in before it', () => {
+    const b = new Battle({ maxAv: 100 });
+    const ulter: CharacterKit = { ...fillerKit('u'), policy: { chooseAction: () => ({ slot: 'basic' as const }), wantsUlt: () => true } };
+    const team: TeamMemberInput[] = [boot({ traces: NO_TRACES }), { kit: ulter, build: build('u') }];
+    const units = team.map((m) => b.addCharacter(m));
+    b.addEnemy({ def: sleepy() });
+    b.start(team);
+    units[1]!.energy = b.maxEnergy(units[1]!);
+    b.run();
+    const acts = b.log.filter((l) => l.type === 'action').map((l) => (l as { unitId: string; kind: string; label: string }));
+    const i = acts.findIndex((a) => a.label === "Boothill Sizzlin' Tango");
+    expect(acts[i + 1]).toMatchObject({ unitId: 'u', kind: 'ult' });
+    expect(acts[i + 2]).toMatchObject({ unitId: 'boothill', kind: 'extraTurn', label: 'Boothill Fanning the Hammer' });
   });
 });
 

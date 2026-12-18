@@ -5,8 +5,9 @@
  * Shows:
  *  - A duel state ("Standoff") on both sides: a Taunt debuff (flag 'taunt') on the enemy plus a buff on
  *    Boothill, each making the other side take more DMG through `when.custom` checks on the attacker.
- *  - A Skill that does not end the turn (endsTurn: false) and unlocks an Enhanced Basic ATK
- *    (slot 'enhancedBasic' with canUse), which gives no Skill Points.
+ *  - A Skill whose "current turn does not end": it grants an extra turn (api.queueExtraTurn), so an
+ *    Ultimate that is ready can cut in before it (ruling from lee, 2026-12-18). In that extra turn the
+ *    policy picks the Enhanced Basic ATK (slot 'enhancedBasic' with canUse), which gives no Skill Points.
  *  - A stack resource (Pocket Trickshot) gained when the dueled enemy is defeated or Weakness Broken by
  *    anyone, that raises the Enhanced Basic ATK's Toughness reduction.
  *  - "X% of Break DMG" hits with a cap on the Max Toughness used (DamageRequest.maxToughnessCap, 2.2).
@@ -92,12 +93,13 @@ export const boothill: CharacterKit = {
       'Talent Break DMG uses Physical Break DMG and the target\'s Max Toughness, capped at 16 x the Basic ATK\'s Toughness reduction (16 x 10 = 160).',
       'A2 counts only Boothill\'s own Break Effect (wiki: Break Effect converted from other characters, like Harmony Trailblazer E4, does not count).',
       'Pocket Trickshot is kept between battles in the game. Here each fight starts with 0 (E1: 1).',
+      'Confirmed by lee 2026-12-18: the Skill grants an extra turn (wiki), so a ready Ultimate can go before the Enhanced Basic ATK. Like every extra turn here it is not a real turn (no buff countdowns, no turn start/end effects).',
+      'Confirmed by lee 2026-12-18: the Talent Break DMG triggers when the Enhanced Basic ATK Breaks the target and counts the Pocket Trickshot stack that Break just gave (checked at the end of the attack).',
+      'Confirmed by lee 2026-12-18: any ally Breaking or defeating the dueled enemy gives Boothill the Pocket Trickshot.',
+      'Confirmed by lee 2026-12-18: E6\'s extra Break DMG hits adjacent enemies whether or not they are Broken (each with its own capped Max Toughness).',
     ],
     guesses: [
-      'Skill "the current turn does not end": modelled as a second action in the same turn (like Qingque). The wiki calls it an extra turn that an Ultimate pressed in between can go before; here Ultimates wait until his turn is over.',
-      'Talent Break DMG: checked at the END of the Enhanced Basic ATK, so it triggers when that attack Broke the target (the usual case) and counts the Pocket Trickshot stack that the Break just gave. No stacks = no Talent DMG.',
-      'Pocket Trickshot comes from any ally Breaking or defeating the dueled enemy, not only Boothill.',
-      'E6 extra Break DMG on adjacent enemies hits them whether or not they are Broken, each with its own (capped) Max Toughness.',
+      'Talent Break DMG with 0 Pocket Trickshot stacks deals nothing.',
       'Default policy: Skill on the auto-battle target (one that is not Broken) when SP allows, Enhanced Basic ATK while in a Standoff, Ultimate on the dueled enemy whenever ready.',
     ],
   },
@@ -146,11 +148,10 @@ export const boothill: CharacterKit = {
       text:
         'Forces Boothill and one enemy into a Standoff for 2 turns (counts down at the start of his turns): his Basic ATK is Enhanced and he cannot use his Skill. ' +
         'The enemy is Taunted and takes 30% more DMG from Boothill; Boothill takes 15% more DMG from it. When the enemy is defeated or Weakness Broken, ' +
-        'Boothill gains 1 Pocket Trickshot and the Standoff ends. No Energy; the turn does not end.',
+        'Boothill gains 1 Pocket Trickshot and the Standoff ends. No Energy; grants an extra turn (an Ultimate can go before it).',
       tags: [],
       target: 'singleEnemy',
       energy: 0,
-      endsTurn: false,
       params: { vuln: skill(0.3), selfVuln: flat(0.15), turns: flat(2) },
       canUse: (ctx) => !standoffFoe(ctx.api, ctx.self),
       run(a) {
@@ -180,6 +181,8 @@ export const boothill: CharacterKit = {
           self.data[TECH_LEFT] = false;
           implantPhysical(a, foe, a.param('technique', 'turns'));
         }
+        // "The current turn does not end": an extra turn for the Enhanced Basic ATK. A ready Ultimate goes first.
+        api.queueExtraTurn(self, { label: "Boothill Sizzlin' Tango" });
       },
     },
     ult: {
