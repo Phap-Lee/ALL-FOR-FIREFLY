@@ -5,14 +5,32 @@
  *
  * 5★ picks start at E0 / S1 so an E6 or S5 left over from a 4★ pick in the
  * same slot does not carry over to a limited character or light cone.
+ * The exception is the standard-banner 5★ characters in STANDARD_FIVE_STARS:
+ * they also start at E6 (lee 2026-12-18), since they keep coming from the
+ * standard banner and 50/50 losses. Their light cones still follow rarity.
  *
  * A saved build preset always wins over these: it is your own explicit setup.
  * To change a default, edit the numbers below; the tests in
  * __tests__/rarityDefaults.test.ts say what is expected.
  */
 
+/**
+ * Standard-banner 5★ characters (kit ids) that start at E6 like a 4★.
+ * Add a kit id here to give another 5★ the same treatment.
+ */
+export const STANDARD_FIVE_STARS: ReadonlySet<string> = new Set([
+  "himeko",
+  "welt",
+  "clara",
+  "gepard",
+  "bronya",
+  "yanqing",
+  "bailu",
+]);
+
 /** Eidolon a character starts at when picked (0–6). */
-export function defaultEidolon(rarity: number): number {
+export function defaultEidolon(rarity: number, characterId?: string): number {
+  if (characterId && STANDARD_FIVE_STARS.has(characterId)) return 6;
   return rarity <= 4 ? 6 : 0;
 }
 

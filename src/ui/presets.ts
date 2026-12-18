@@ -92,7 +92,8 @@ export interface PickedCharacter {
  * - It has a default preset: the slot gets that build.
  * - No preset yet: the slot keeps the gear it had (same as before presets existed),
  *   except:
- *   - the Eidolon starts at the rarity default (4★ = E6, 5★ = E0, see rarityDefaults.ts);
+ *   - the Eidolon starts at the rarity default (4★ and standard-banner 5★ = E6,
+ *     other 5★ = E0, see rarityDefaults.ts);
  *   - a character with a signature light cone gets it equipped, at the light cone's
  *     rarity default (5★ = S1). If the signature is not in the sim, the cone stays.
  */
@@ -102,7 +103,7 @@ export function switchCharacter(slot: SlotConfig, characterId: string | null, st
   const preset = defaultPresetFor(store, characterId);
   if (preset) return applyPreset(base, preset);
   if (!picked) return base;
-  const withEidolon: SlotConfig = { ...base, eidolon: defaultEidolon(picked.rarity) };
+  const withEidolon: SlotConfig = { ...base, eidolon: defaultEidolon(picked.rarity, characterId) };
   // Signature cones are all 5★, so this lands on S1 (defaultSuperimposition(5)).
   return picked.signatureLightCone ? switchLightCone(withEidolon, picked.signatureLightCone, 5) : withEidolon;
 }
