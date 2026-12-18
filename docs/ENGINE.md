@@ -311,6 +311,21 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
 - A Shield buff flagged `'stackingShield'` (Aventurine's Fortified Wager, which adds to the old amount)
   records only the part that was added as "shield given" in `hpEvents`, not the whole new total.
 
+## 5m. Leaving the timeline, fixed CRIT and capped Break DMG (2.2 batch)
+
+- `api.leaveTimeline(unit)` takes a living unit off the timeline: no turns, Action Advance / Delay do
+  nothing, but it can still be hit, buffed and gain Energy. `api.rejoinTimeline(unit, gauge)` puts it back
+  with `gauge` x 10,000 distance left (0 = acts next; ties go by lineup slot). `api.onTimeline(unit)`
+  tells which. Robin's Concerto uses both.
+- `SummonDef.fixedSpd`: the summon keeps its base SPD whatever SPD buffs say (Concerto countdown, SPD 90).
+  `api.removeSummon(summon)` takes a summon off the field and the timeline.
+- `DamageRequest.fixedCrit: { rate, dmg }` replaces the attacker's CRIT Rate and CRIT DMG for that hit
+  (`didCrit` in helpers.ts follows it too).
+- `DamageRequest.maxToughnessCap` caps the target's Max Toughness used by a `'break'` hit (Boothill's
+  Talent: 16 x 10 = 160).
+- `DamageRequest.ownRecord`: when the hit happens inside another unit's action, it opens its own entry
+  (`action: 'other'`) credited to the source, so the team results give the damage to the right character.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

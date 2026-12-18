@@ -314,6 +314,40 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
 - **"Every time an enemy with X is attacked by an ally, the attacker heals"** (Gallagher's Talent):
   `afterAttack` + `attackedEnemies(unit, hits)`, then `api.heal(self, unit, amount)`.
 
+## 3k. Leaving the Action Order, duels and capped Break DMG (added with the 2.2 batch)
+
+- **"Cannot take action until X ends; a countdown with a fixed SPD appears"** (Robin's Concerto):
+  `api.leaveTimeline(self)` in the Ultimate, then `api.addSummon(self, { ..., spd: 90, fixedSpd: true,
+  canAct: () => false })` for the countdown. In `summonTurnStart` for that summon: `api.removeSummon(it)`
+  and `api.rejoinTimeline(self, 0)` (0 = acts next, "immediately takes action"). Keep the summon's id in
+  `self.data`. Block the Ultimate meanwhile with `canUse`.
+- **"Increases all allies' ATK by X% of her ATK plus Y"** that follows her ATK live (Concerto): an aura
+  whose value reads `api.total(self, 'atk')`. A small `reading` guard returns 0 while her own ATK is being
+  read, so the buff does not count itself. Mark it `conversion: true`.
+- **"Additional DMG with a fixed CRIT Rate / CRIT DMG"**: `fixedCrit: { rate, dmg }` on the request. Extra
+  CRIT DMG that only this hit gets (Robin E6) is added to `dmg`.
+- **Damage one character deals inside another's action** (Concerto after each ally attack): pass
+  `ownRecord: true`, or the damage counts toward the attacker's action in the results. Leave it off for
+  Super Break, which the game credits to the attacker.
+- **"After an ally attacks, hits a random enemy that was hit"**: `attackedEnemies(self, hits)` in
+  `afterAttack`, then pick with `api.rng()`.
+- **A duel** (Boothill's Standoff): a debuff on the enemy (flag `'taunt'`, `dispellable: false`) and a
+  buff on Boothill (`tick: 'holderTurnStart'` for "decreases at the start of his turn"). "Takes X% more
+  DMG from Boothill" is `vulnerability` with `when: { custom: (q) => q.hit?.attacker.id === self.id }`.
+  End both together from `buffRemoved`, `weaknessBreak` and `unitDefeated`.
+- **"After using this Skill, the current turn does not end"** (Boothill): the wiki counts the next action
+  as an extra turn, and an Ultimate can cut in before it (lee 2026-12-18), so the Skill calls
+  `api.queueExtraTurn(self)`. In that extra turn the policy picks the Enhanced Basic ATK
+  (`slot: 'enhancedBasic'`, `sp: 0` for "cannot recover Skill Points"). Compare `endsTurn: false`
+  (Qingque), where nothing can go in between.
+- **"Deals Break DMG equal to X% of his Physical Break DMG; the max Toughness taken into account cannot
+  exceed N"**: `tags: ['break'], element: 'physical', multiplier: X, maxToughnessCap: N` (display units).
+- **CRIT from Break Effect that ignores converted Break Effect** (Boothill A2): read
+  `getStat(self, 'breakEffect', undefined, { excludeConversion: true })` inside the modifier value.
+- **"When Break Effect is at 150% or more, SPD +12%"** (Sailing Towards a Second Life): a `spdPct`
+  modifier whose value reads `q.api.getStat(q.holder, 'breakEffect')`. The engine re-reads SPD whenever
+  buffs change.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:

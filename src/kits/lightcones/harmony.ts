@@ -1,6 +1,6 @@
 /** Harmony light cones. Layout explained at the top of hunt.ts. */
 import type { BattleApi, DamageTag, LightConeContext, LightConeDef, StatModifier } from '../../core/types';
-import { SKILL_SLOTS, lcMeta, onAttacked } from './common';
+import { SKILL_SLOTS, buffSelf, lcMeta, onAttacked } from './common';
 import { oncePerTurn } from '../runtime';
 
 /**
@@ -423,6 +423,72 @@ export const earthlyEscapade: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.2 ─────────────
+
+export const forTomorrowsJourney: LightConeDef = {
+  id: 'for-tomorrows-journey',
+  name: "For Tomorrow's Journey",
+  rarity: 4,
+  path: 'harmony',
+  meta: lcMeta(22002, '2.2', ['The DMG buff is given after the Ultimate is over, so it does not boost that Ultimate.']),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Bonds',
+    text: "Increases the wearer's ATK by 16%. After the wearer uses their Ultimate, increases their DMG dealt by 18%, lasting for 1 turn(s).",
+    params: { atk: [0.16, 0.2, 0.24, 0.28, 0.32], dmg: [0.18, 0.21, 0.24, 0.27, 0.3], turns: [1, 1, 1, 1, 1] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== ctx.self.id || slot !== 'ult') return;
+        buffSelf(ctx, { id: 'lc.forTomorrowsJourney', name: "For Tomorrow's Journey", kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] });
+      });
+    },
+  },
+};
+
+export const flowingNightglow: LightConeDef = {
+  id: 'flowing-nightglow',
+  name: 'Flowing Nightglow',
+  rarity: 5,
+  path: 'harmony',
+  meta: lcMeta(23026, '2.2', [
+    'Cantillation: 1 stack per attack of any ally unit (the wearer and summons included).',
+    'Cadenza is gained when the Ultimate is cast, so it already boosts that Ultimate. It lasts until the end of the wearer\'s next real turn (for Robin: the turn right after Concerto).',
+  ]),
+  baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
+  passive: {
+    name: 'Pacify',
+    text:
+      "Every time an ally attacks, the wearer gains 1 stack of Cantillation. Each stack of Cantillation increases the wearer's Energy Regeneration Rate by 3%, stacking up to 5 time(s). " +
+      "When the wearer uses their Ultimate, removes Cantillation and gains Cadenza. Cadenza increases the wearer's ATK by 48% and increases all allies' DMG dealt by 24%, lasting for 1 turn(s).",
+    params: {
+      err: [0.03, 0.035, 0.04, 0.045, 0.05],
+      stacks: [5, 5, 5, 5, 5],
+      teamDmg: [0.24, 0.28, 0.32, 0.36, 0.4],
+      atk: [0.48, 0.6, 0.72, 0.84, 0.96],
+      turns: [1, 1, 1, 1, 1],
+    },
+    setup(ctx) {
+      const { api, self } = ctx;
+      const CANT = 'lc.flowingNightglow.cantillation';
+      const CADENZA = 'lc.flowingNightglow.cadenza';
+      ctx.on('afterAttack', ({ unit }) => {
+        if (unit.side !== self.side) return;
+        buffSelf(ctx, { id: CANT, name: 'Cantillation', kind: 'buff', dispellable: false, maxStacks: ctx.lc('stacks'), modifiers: [{ stat: 'energyRegen', value: ctx.lc('err') }] });
+      });
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        api.removeBuff(self, CANT);
+        api.removeBuff(self, CADENZA);
+        buffSelf(ctx, { id: CADENZA, name: 'Cadenza', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'atkPct', value: ctx.lc('atk') }] });
+      });
+      api.addAura(self, 'lc.flowingNightglow', (u) => u.side === self.side, [
+        { stat: 'dmgBoost', value: () => (api.getBuff(self, CADENZA) ? ctx.lc('teamDmg') : 0) },
+      ]);
+    },
+  },
+};
+
 export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   chorus,
   meshingCogs,
@@ -436,4 +502,6 @@ export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   pastSelfInMirror,
   dreamvilleAdventure,
   earthlyEscapade,
+  forTomorrowsJourney,
+  flowingNightglow,
 ];

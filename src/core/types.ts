@@ -374,6 +374,24 @@ export interface DamageRequest {
    * `req.finalMultiplier = (req.finalMultiplier ?? 1) * 1.6`. Not used for Break / Super Break / fixed DMG.
    */
   finalMultiplier?: number;
+  /**
+   * "Fixed CRIT Rate X% and fixed CRIT DMG Y%" (2.2, Robin's Concerto Additional DMG): the attacker's
+   * own CRIT Rate and CRIT DMG are not read for this hit; these numbers are used instead. Effects
+   * that add to the fixed CRIT DMG (Robin E6 +450%) are added to `dmg` by the kit.
+   */
+  fixedCrit?: { rate: number; dmg: number };
+  /**
+   * For hits tagged 'break' ("X% of Break DMG", 2.2, Boothill's Talent): the target's Max Toughness used
+   * in the Break DMG formula is capped at this many display Toughness points.
+   */
+  maxToughnessCap?: number;
+  /**
+   * Log this damage as the source's own entry in the results, even when it is dealt during another
+   * unit's action (2.2, Robin's Concerto Additional DMG after an ally's attack). Without it, damage dealt
+   * inside someone else's action counts toward that action (right for Super Break, which the game
+   * credits to the attacker).
+   */
+  ownRecord?: boolean;
 }
 
 export interface DamageBreakdown {
@@ -550,6 +568,11 @@ export interface SummonDef {
   onTurn: (summon: UnitState) => void;
   /** Optional check before acting (false = the turn passes with no action). */
   canAct?: (summon: UnitState) => boolean;
+  /**
+   * SPD that no buff can change (2.2, the countdown of Robin's Concerto: "The countdown has its own
+   * fixed SPD of 90"). Default false: SPD buffs on the summon count.
+   */
+  fixedSpd?: boolean;
 }
 
 export interface BattleApi {
@@ -642,6 +665,22 @@ export interface BattleApi {
    * keep `unit.id` in the owner's data to find it again with api.unit(id).
    */
   addSummon(owner: UnitState, def: SummonDef): UnitState;
+  /** Take a summon off the field and the timeline for good (Robin's Concerto countdown, 2.2). */
+  removeSummon(summon: UnitState): void;
+
+  /**
+   * Take a living unit off the Action Value timeline (2.2, Robin's Concerto: "cannot enter her turn or
+   * take action"). It stays on the field (it can be hit, buffed and gain Energy) but gets no turns, and
+   * Action Advance / Delay on it does nothing, until rejoinTimeline. Its old gauge is forgotten.
+   */
+  leaveTimeline(unit: UnitState): void;
+  /**
+   * Put a unit taken off with leaveTimeline back. `gauge` is the part of a full Action Gauge it must
+   * still cover: 0 (default) = it acts next ("exits Concerto and immediately takes action"), 1 = a full turn.
+   */
+  rejoinTimeline(unit: UnitState, gauge?: number): void;
+  /** Is the unit on the timeline right now? False while taken off with leaveTimeline, or when dead. */
+  onTimeline(unit: UnitState): boolean;
 
   /** Deterministic RNG (0..1). Use for "50% chance" effects. */
   rng(): number;
