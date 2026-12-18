@@ -331,6 +331,30 @@ export const nightOfFright: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.0 ─────────────
+
+export const whatIsReal: LightConeDef = {
+  id: 'what-is-real',
+  name: 'What Is Real?',
+  rarity: 4,
+  path: 'abundance',
+  meta: lcMeta(21035, '2.0', ['The heal comes after the Basic ATK ends (enhanced Basic ATKs count).']),
+  baseStats: { hp: 1058.4, atk: 423.36, def: 330.75 },
+  passive: {
+    name: 'Hypothesis',
+    text: "Increases the wearer's Break Effect by 24%. After using Basic ATK, restores HP for the wearer by an amount equal to 2% of Max HP plus 800.",
+    params: { be: [0.24, 0.3, 0.36, 0.42, 0.48], heal: [0.02, 0.025, 0.03, 0.035, 0.04], flat: [800, 800, 800, 800, 800] },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || !slot || !BASIC_SLOTS.includes(slot)) return;
+        api.heal(self, self, api.maxHp(self) * ctx.lc('heal') + ctx.lc('flat'), 'What Is Real?');
+      });
+    },
+  },
+};
+
 export const ABUNDANCE_LIGHT_CONES: LightConeDef[] = [
   cornucopia,
   fineFruit,
@@ -344,4 +368,5 @@ export const ABUNDANCE_LIGHT_CONES: LightConeDef[] = [
   echoesOfTheCoffin,
   heyOverHere,
   nightOfFright,
+  whatIsReal,
 ];

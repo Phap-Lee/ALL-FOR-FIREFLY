@@ -182,3 +182,16 @@ const BREAK_DOT_IDS = ['break.bleed', 'break.burn', 'break.shock', 'break.windSh
 export function countDots(u: UnitState): number {
   return u.buffs.filter((b) => isDebuff(b) && (!!b.def.dot || !!b.def.flags?.includes('dot') || BREAK_DOT_IDS.includes(b.def.id))).length;
 }
+
+/**
+ * Run `fn` every time `ctx.self` inflicts a debuff on an enemy ("after the wearer inflicts a debuff",
+ * It's Showtime, Pioneer Diver of Dead Waters 4pc; added with the 2.0 batch). A refreshed debuff and
+ * one more stack both count, and so do Weakness Break debuffs the wearer caused.
+ */
+export function onDebuffInflicted(ctx: KitContext, fn: (enemy: UnitState, buff: BuffInstance) => void): void {
+  ctx.on('buffApplied', ({ buff }) => {
+    if (buff.sourceId !== ctx.self.id || buff.def.kind !== 'debuff') return;
+    const holder = ctx.api.unit(buff.holderId);
+    if (holder && holder.side !== ctx.self.side) fn(holder, buff);
+  });
+}

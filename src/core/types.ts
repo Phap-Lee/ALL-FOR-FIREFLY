@@ -283,7 +283,19 @@ export interface BuffDef {
    * maxHpPct (character Bleeds, e.g. Luka): the base is maxHpPct x the HOLDER's Max HP instead,
    * but never more than multiplier x the source's stat (the "will not exceed X% of ATK" cap).
    */
-  dot?: { element: Element; multiplier: number; scaling: ScalingStat; maxHpPct?: number };
+  dot?: {
+    element: Element;
+    multiplier: number;
+    scaling: ScalingStat;
+    maxHpPct?: number;
+    /**
+     * Stacking DoT with a base and a per-stack part (Black Swan's Arcana, 2.0): the multiplier is
+     * `multiplier + perStack x stacks` instead of `multiplier x stacks`.
+     */
+    perStack?: number;
+    /** Ticks after the holder's other kit DoTs at turn start (Arcana: "always at the end of the queue"). */
+    tickLast?: boolean;
+  };
   /**
    * true = the turn the buff is applied in counts toward its duration, even when it is applied
    * during the holder's own turn (normally that turn is skipped). For states entered with an
@@ -437,7 +449,12 @@ export interface BattleEvents {
   actionAdvanced: { unit: UnitState; pct: number; source?: UnitState };
   actionDelayed: { unit: UnitState; pct: number; source?: UnitState };
   energyChanged: { unit: UnitState; delta: number };
-  spChanged: { delta: number; sp: number; by?: UnitState };
+  /**
+   * Skill Points went up or down. `overflow` (2.0): Skill Points that were recovered past the
+   * maximum and lost, for "including Skill Points that exceed the limit" (Earthly Escapade) and
+   * Sparkle's overflow record. The event also fires when ALL of a recovery overflowed (delta 0).
+   */
+  spChanged: { delta: number; sp: number; by?: UnitState; overflow?: number };
   ultUsed: { unit: UnitState };
   /**
    * `unit` paid HP as a cost (BattleApi.consumeHp), caused by `by` (itself, or an ally).
@@ -456,8 +473,9 @@ export interface BattleEvents {
    * Break DoTs (Break Burn, Bleed, Shock, Wind Shear) and kit DoTs (BuffDef.dot) alike. `buff` is the
    * DoT debuff, so "after their Burn causes DMG" (Guinaifen's Firekiss) reads its id / flags.
    * Break DoTs fire no afterHit, so listen here rather than to afterHit for DoT effects.
+   * `detonated` (2.0): true for a detonation (Kafka, Luka), false for the normal turn-start tick.
    */
-  dotDamage: { holder: UnitState; buff: BuffInstance; result: DamageResult };
+  dotDamage: { holder: UnitState; buff: BuffInstance; result: DamageResult; detonated: boolean };
   /**
    * A Weakness Broken enemy is about to recover at its turn start (Toughness refills), after its
    * Break DoTs ticked (1.6). A handler may set `outcome.prevent = true` to keep it Broken: it then
@@ -588,6 +606,11 @@ export interface BattleApi {
   /** Custom resource (CharacterKit.ultResource). Clamped to its max. */
   gainResource(unit: UnitState, key: string, amount: number): void;
   gainSP(amount: number, by?: UnitState): void;
+  /**
+   * Raise (or lower) the team's Skill Point maximum, e.g. Sparkle's Talent "+2 Max Skill Points
+   * while she is on the battlefield" (2.0). Current Skill Points above a lowered maximum are cut.
+   */
+  addMaxSp(amount: number): void;
 
   /**
    * Insert a follow-up / extra attack. It joins the back of the action queue, which follow-ups,

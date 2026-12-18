@@ -199,6 +199,7 @@ export class MockBattle implements BattleApi {
   gainEnergy(u: UnitState, n: number) { u.energy += n; this.calls.push({ fn: 'gainEnergy', args: [u.id, n] }); }
   gainResource(u: UnitState, key: string, n: number) { u.resources[key] = Math.min(12, (u.resources[key] ?? 0) + n); }
   gainSP(n: number) { this.sp = Math.min(this.maxSp, this.sp + n); this.calls.push({ fn: 'gainSP', args: [n] }); }
+  addMaxSp(n: number) { this.maxSp += n; this.sp = Math.min(this.sp, this.maxSp); }
   queueFollowUp(unit: UnitState, action: QueuedAction) { this.calls.push({ fn: 'queueFollowUp', args: [unit.id, action.label] }); this.queue.push({ unit, action }); }
   queueExtraTurn(unit: UnitState, opts?: { label?: string }) { this.calls.push({ fn: 'queueExtraTurn', args: [unit.id, opts?.label] }); }
   addSummon(owner: UnitState, def: SummonDef): UnitState {

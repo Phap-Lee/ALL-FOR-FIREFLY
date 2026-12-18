@@ -314,6 +314,26 @@ export const sheAlreadyShutHerEyes: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.0 ─────────────
+
+export const destinysThreadsForewoven: LightConeDef = {
+  id: 'destinys-threads-forewoven',
+  name: "Destiny's Threads Forewoven",
+  rarity: 4,
+  path: 'preservation',
+  meta: lcMeta(21039, '2.0', ['"For every 100 DEF" counts whole 100s of the wearer\'s total DEF, read live.']),
+  baseStats: { hp: 952.56, atk: 370.44, def: 463.05 },
+  passive: {
+    name: 'Insight',
+    text: "Increases the wearer's Effect RES by 12%. For every 100 of DEF the wearer has, increases the wearer's DMG dealt by 0.8%, up to a maximum DMG increase of 32%.",
+    params: { res: [0.12, 0.14, 0.16, 0.18, 0.2], per: [100, 100, 100, 100, 100], dmg: [0.008, 0.009, 0.01, 0.011, 0.012], max: [0.32, 0.36, 0.4, 0.44, 0.48] },
+    stats: (lc) => [
+      { stat: 'effectRes', value: lc('res') },
+      { stat: 'dmgBoost', value: (q) => Math.min(lc('max'), Math.floor(q.api.total(q.holder, 'def') / lc('per') + 1e-9) * lc('dmg')) },
+    ],
+  },
+};
+
 export const PRESERVATION_LIGHT_CONES: LightConeDef[] = [
   amber,
   defense,
@@ -326,4 +346,5 @@ export const PRESERVATION_LIGHT_CONES: LightConeDef[] = [
   momentOfVictory,
   textureOfMemories,
   sheAlreadyShutHerEyes,
+  destinysThreadsForewoven,
 ];

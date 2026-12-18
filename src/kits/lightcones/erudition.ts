@@ -1,6 +1,6 @@
 /** Erudition light cones. Layout explained at the top of hunt.ts. */
 import type { LightConeDef } from '../../core/types';
-import { hpPct } from '../helpers';
+import { attackedEnemies, hpPct } from '../helpers';
 import { SKILL_SLOTS, buffSelf, lcMeta, onKill } from './common';
 import { oncePerTurn } from '../runtime';
 
@@ -248,6 +248,36 @@ export const anInstantBeforeAGaze: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.0 ─────────────
+
+export const theDayTheCosmosFell: LightConeDef = {
+  id: 'the-day-the-cosmos-fell',
+  name: 'The Day The Cosmos Fell',
+  rarity: 4,
+  path: 'erudition',
+  meta: lcMeta(21040, '2.0', [
+    '"The corresponding Weakness" = a Weakness to the wearer\'s own Type (implanted Weaknesses count).',
+    'The CRIT DMG is given after the attack, so it boosts the next attacks, not the one that triggered it.',
+  ]),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Stratagem',
+    text:
+      "Increases the wearer's ATK by 16%. When the wearer uses an attack and at least 2 attacked enemies have the corresponding Weakness, the wearer's CRIT DMG increases by 20%, lasting for 2 turn(s).",
+    params: { atk: [0.16, 0.18, 0.2, 0.22, 0.24], cd: [0.2, 0.25, 0.3, 0.35, 0.4], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      const { self } = ctx;
+      ctx.on('afterAttack', ({ unit, hits }) => {
+        if (unit.id !== self.id || !self.element) return;
+        const weak = attackedEnemies(self, hits).filter((e) => e.weaknesses.includes(self.element!));
+        if (weak.length < 2) return;
+        buffSelf(ctx, { id: 'lc.cosmosFell', name: 'Stratagem', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'critDmg', value: ctx.lc('cd') }] });
+      });
+    },
+  },
+};
+
 export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   dataBank,
   passkey,
@@ -260,4 +290,5 @@ export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   nightOnTheMilkyWay,
   beforeDawn,
   anInstantBeforeAGaze,
+  theDayTheCosmosFell,
 ];

@@ -1,6 +1,6 @@
 /** Nihility light cones. Layout explained at the top of hunt.ts. */
 import type { LightConeDef } from '../../core/types';
-import { attackedEnemies, countDebuffs, duringOwnAction, hasDebuff, hasDotFrom, hasStatus, isDefReduced, pickRandom, tryDebuff } from '../helpers';
+import { attackedEnemies, countDebuffs, duringOwnAction, hasDebuff, hasDotFrom, hasStatus, isDefReduced, onDebuffInflicted, pickRandom, tryDebuff } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta } from './common';
 
 // ───────────── 3 stars ─────────────
@@ -362,6 +362,79 @@ export const solitaryHealing: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.0 ─────────────
+
+export const itsShowtime: LightConeDef = {
+  id: 'its-showtime',
+  name: "It's Showtime",
+  rarity: 4,
+  path: 'nihility',
+  meta: lcMeta(21041, '2.0', [
+    'Every debuff the wearer inflicts (a refresh or one more stack too, and Weakness Break debuffs) gives 1 Trick stack and refreshes its 1 turn.',
+    'Trick lasts 1 turn and counts down at the end of the wearer\'s turn; gained during her own turn it lasts through her next turn (engine rule).',
+  ]),
+  baseStats: { hp: 1058.4, atk: 476.28, def: 264.6 },
+  passive: {
+    name: 'Self-Amusement',
+    text:
+      "When the wearer inflicts a debuff on an enemy, gains a stack of Trick. Every stack of Trick increases the wearer's DMG dealt by 6%, stacking up to 3 time(s). " +
+      'This effect lasts for 1 turn(s). When the wearer\'s Effect Hit Rate is 80% or higher, increases ATK by 20%.',
+    params: { dmg: [0.06, 0.07, 0.08, 0.09, 0.1], stacks: [3, 3, 3, 3, 3], turns: [1, 1, 1, 1, 1], ehr: [0.8, 0.8, 0.8, 0.8, 0.8], atk: [0.2, 0.24, 0.28, 0.32, 0.36] },
+    stats: (lc) => [{ stat: 'atkPct', value: (q) => (q.api.getStat(q.holder, 'effectHitRate') >= lc('ehr') - 1e-9 ? lc('atk') : 0) }],
+    setup(ctx) {
+      onDebuffInflicted(ctx, () => {
+        buffSelf(ctx, { id: 'lc.itsShowtime', name: 'Trick', kind: 'buff', duration: ctx.lc('turns'), maxStacks: ctx.lc('stacks'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] });
+      });
+    },
+  },
+};
+
+/** Reforged Remembrance: the four DoT statuses, each grants Prophet once per battle. */
+const PROPHET_STATUSES = ['windShear', 'burn', 'shock', 'bleed'] as const;
+
+export const reforgedRemembrance: LightConeDef = {
+  id: 'reforged-remembrance',
+  name: 'Reforged Remembrance',
+  rarity: 5,
+  path: 'nihility',
+  meta: lcMeta(23022, '2.0', [
+    'Any DMG from the wearer counts (her DoTs too). Black Swan\'s Arcana is Wind Shear, Burn, Shock and Bleed at once, so one hit on an enemy with Arcana gives all 4 stacks.',
+    'The DEF ignore applies to all of the wearer\'s DoT DMG, Break DoTs included.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
+  passive: {
+    name: 'Crystallize',
+    text:
+      "Increases the wearer's Effect Hit Rate by 40%. When the wearer deals DMG to an enemy inflicted with Wind Shear, Burn, Shock, or Bleed, each respectively grants 1 stack of Prophet, " +
+      'stacking up to 4 time(s). In a single battle, only 1 stack of Prophet can be granted for each type of DoT. Every stack of Prophet increases wearer\'s ATK by 5% and enables the DoT dealt to ignore 7.2% of the target\'s DEF.',
+    params: { ehr: [0.4, 0.45, 0.5, 0.55, 0.6], atk: [0.05, 0.06, 0.07, 0.08, 0.09], defIgnore: [0.072, 0.079, 0.086, 0.093, 0.1], stacks: [4, 4, 4, 4, 4] },
+    stats: (lc) => [{ stat: 'effectHitRate', value: lc('ehr') }],
+    setup(ctx) {
+      const { self } = ctx;
+      const granted = new Set<string>();
+      ctx.on('afterHit', ({ result }) => {
+        const r = result.request;
+        if (r.source.id !== self.id || r.target.side === self.side || granted.size >= PROPHET_STATUSES.length) return;
+        for (const st of PROPHET_STATUSES) {
+          if (granted.has(st) || !hasStatus(r.target, st)) continue;
+          granted.add(st);
+          buffSelf(ctx, {
+            id: 'lc.reforgedRemembrance',
+            name: 'Prophet',
+            kind: 'buff',
+            dispellable: false,
+            maxStacks: ctx.lc('stacks'),
+            modifiers: [
+              { stat: 'atkPct', value: ctx.lc('atk') },
+              { stat: 'defIgnore', value: ctx.lc('defIgnore'), when: { tags: ['dot'] } },
+            ],
+          });
+        }
+      });
+    },
+  },
+};
+
 export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   voidLightCone,
   loop,
@@ -376,4 +449,6 @@ export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   incessantRain,
   patienceIsAllYouNeed,
   solitaryHealing,
+  itsShowtime,
+  reforgedRemembrance,
 ];
