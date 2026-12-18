@@ -124,10 +124,10 @@ export const jade: CharacterKit = {
       'The Follow-up ATK gives no Charge. The Debt Collector\'s Additional DMG is not an attack, so it gives no Charge either.',
       'When Jade is her own Debt Collector she gets no SPD and pays no HP; her attacks still deal the Additional DMG.',
       'E6: while an ally is the Debt Collector, Jade has the Debt Collector state too (Additional DMG after her own attacks, no SPD, no HP cost).',
+      'Confirmed by lee 2026-12-18: Charge of 16 or more fires Follow-ups one after another (each takes 8) until less than 8 is left.',
+      'Confirmed by lee 2026-12-18: Jade\'s Ultimate gives Charge like her other attacks ("after Jade attacks"); her own Follow-up gives none.',
     ],
     guesses: [
-      'Charge of 16 or more lines up Follow-ups one after another (each takes 8), not all at once.',
-      'Jade\'s Ultimate gives Charge like her other attacks ("after Jade attacks").',
       'A2: +1 Pawned Asset for every enemy at battle start and for every enemy that joins later (respawns).',
       'E2 counts from 15 stacks up ("when there are 15 stacks").',
       'Default policy: Skill on the highest-ATK teammate (or self.data.skillTargetId) when there is no Debt Collector and a Skill Point; else Basic ATK. Ultimate whenever ready.',

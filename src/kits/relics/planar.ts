@@ -323,9 +323,9 @@ export const forgeOfTheKalpagniLantern: RelicSetDef = {
   id: 'forge-of-the-kalpagni-lantern',
   name: 'Forge of the Kalpagni Lantern',
   kind: 'planar',
-  meta: relicMeta(316, '2.3', [
-    'The Break Effect is given on the first hit on a Fire-weak enemy, so it counts from the next hit of the same attack on.',
-  ], ['Implanted Fire Weaknesses (Firefly\'s Enhanced Skill and Technique) count. Break DMG, Super Break and DoTs are not hits.']),
+  meta: relicMeta(316, '2.3', undefined, [
+    'Confirmed by lee 2026-12-18: The Break Effect is given on the first hit on a Fire-weak enemy, so it counts from the next hit of the same attack on.',
+    'Implanted Fire Weaknesses (Firefly\'s Enhanced Skill and Technique) count. Break DMG, Super Break and DoTs are not hits.']),
   bonuses: {
     2: {
       text: "Increases the wearer's SPD by 6%. When the wearer hits an enemy with Fire Weakness, the wearer's Break Effect increases by 40% for 1 turn.",

@@ -449,11 +449,13 @@ export const whereaboutsShouldDreamsRest: LightConeDef = {
   meta: lcMeta(
     23025,
     '2.3',
+    undefined,
     [
-      'Routed always lands (no Effect Hit Rate / Effect RES roll), like the Break debuffs.',
-      'Routed is applied right after the Break DMG that caused it, so the first Weakness Break hit does not get its own bonus; later Break DMG (Break DoTs, Super Break) does.',
+      'Confirmed by lee 2026-12-18: Routed always lands (no Effect Hit Rate / Effect RES roll), like the Break debuffs.',
+      'Confirmed by lee 2026-12-18: Routed is applied right after the Break DMG that caused it, so the first Weakness Break hit does not get its own bonus; later Break DMG (Break DoTs, Super Break) does.',
+      '"Break DMG" here covers the Weakness Break hit, Break DoTs (Burn, Bleed, ...) and Super Break.',
+      'Only the wearer\'s Break DMG gets the bonus. Another wearer\'s Routed does not stack with it.',
     ],
-    ['"Break DMG" here covers the Weakness Break hit, Break DoTs (Burn, Bleed, ...) and Super Break.', 'Only the wearer\'s Break DMG gets the bonus. Another wearer\'s Routed does not stack with it.'],
   ),
   baseStats: { hp: 1164.24, atk: 476.28, def: 529.2 },
   passive: {
