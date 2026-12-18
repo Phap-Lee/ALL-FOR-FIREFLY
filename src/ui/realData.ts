@@ -36,6 +36,7 @@ export function realCatalog(): Catalog {
       rarity: k.rarity,
       // Only pass the signature on if that light cone exists in the sim yet.
       signatureLightCone: k.signatureLightCone && LIGHT_CONES[k.signatureLightCone] ? k.signatureLightCone : undefined,
+      defaultEidolon: k.defaultEidolon,
       base: { ...k.baseStats, taunt: k.taunt ?? 0 },
       unreleased: k.meta.status === "beta" || k.meta.status === "leak",
       image: characterImage(k.meta.sources),

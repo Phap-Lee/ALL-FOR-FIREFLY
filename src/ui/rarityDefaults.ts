@@ -6,6 +6,9 @@
  * 5★ picks start at E0 / S1 so an E6 or S5 left over from a 4★ pick in the
  * same slot does not carry over to a limited character or light cone.
  *
+ * A kit can name its own start instead (CharacterKit.defaultEidolon): the Trailblazer kits are
+ * 5★ but start at E6, because the story hands out the Trailblazer's Eidolons.
+ *
  * A saved build preset always wins over these: it is your own explicit setup.
  * To change a default, edit the numbers below; the tests in
  * __tests__/rarityDefaults.test.ts say what is expected.
