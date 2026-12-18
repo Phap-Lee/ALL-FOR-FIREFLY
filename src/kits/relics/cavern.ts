@@ -4,7 +4,7 @@
  * A 4-piece wearer also has the 2-piece bonus (the engine runs both).
  */
 import type { KitContext, RelicSetDef } from '../../core/types';
-import { countDots, hasDebuff, hasStatus, hpPct } from '../helpers';
+import { countDebuffs, countDots, hasDebuff, hasStatus, hpPct, onDebuffInflicted } from '../helpers';
 import { NANOKA_RELICS, relicMeta } from './common';
 
 const isSkill = (slot?: string) => slot === 'skill' || slot === 'enhancedSkill';
@@ -380,6 +380,77 @@ export const prisonerInDeepConfinement: RelicSetDef = {
   },
 };
 
+// ───────────── Version 2.0 ─────────────
+
+export const pioneerDiverOfDeadWaters: RelicSetDef = {
+  id: 'pioneer-diver-of-dead-waters',
+  name: 'Pioneer Diver of Dead Waters',
+  kind: 'relic',
+  meta: relicMeta(117, '2.0', [
+    '"After the wearer inflicts a debuff": any debuff she puts on an enemy (a refresh, one more stack, a Weakness Break debuff) doubles the 4-piece effects for 1 turn (counted down at the end of her turn; gained during her own turn it lasts through her next one).',
+    'Debuffs are counted on the enemy being hit; each debuff counts once whatever its stacks (Arcana = 1).',
+  ]),
+  bonuses: {
+    2: {
+      text: 'Increases DMG dealt to enemies with debuffs by 12%.',
+      modifiers: [{ stat: 'dmgBoost', value: 0.12, when: { custom: (q) => !!q.hit && hasDebuff(q.hit.target) } }],
+    },
+    4: {
+      text:
+        'Increases CRIT Rate by 4%. The wearer deals 8%/12% increased CRIT DMG to enemies with at least 2/3 debuffs. After the wearer inflicts a debuff on enemy targets, ' +
+        'the aforementioned effects increase by 100%, lasting for 1 turn(s).',
+      setup(ctx) {
+        const { api, self } = ctx;
+        const BOOST = 'relic.pioneer.boost';
+        const mult = () => (api.getBuff(self, BOOST) ? 2 : 1);
+        api.addAura(self, 'relic.pioneer', (u) => u.id === self.id, [
+          { stat: 'critRate', value: () => 0.04 * mult() },
+          {
+            stat: 'critDmg',
+            value: (q) => {
+              if (!q.hit) return 0;
+              const n = countDebuffs(q.hit.target);
+              return (n >= 3 ? 0.12 : n >= 2 ? 0.08 : 0) * mult();
+            },
+          },
+        ]);
+        onDebuffInflicted(ctx, () => {
+          api.addBuff(self, { id: BOOST, name: 'Pioneer Diver', kind: 'buff', dispellable: false, duration: 1 }, { source: self });
+        });
+      },
+    },
+  },
+};
+
+export const watchmakerMasterOfDreamMachinations: RelicSetDef = {
+  id: 'watchmaker-master-of-dream-machinations',
+  name: 'Watchmaker, Master of Dream Machinations',
+  kind: 'relic',
+  meta: relicMeta(118, '2.0', [
+    'An "all allies" Ultimate counts as "used on an ally" (as Messenger).',
+    'Two wearers share one buff (same id): the newest Ultimate refreshes it.',
+  ]),
+  bonuses: {
+    2: { text: 'Increases Break Effect by 16%.', modifiers: [{ stat: 'breakEffect', value: 0.16 }] },
+    4: {
+      text: "When the wearer uses their Ultimate on an ally, all allies' Break Effect increases by 30% for 2 turn(s). This effect cannot be stacked.",
+      setup(ctx) {
+        ctx.on('afterAction', ({ unit, slot, targets }) => {
+          if (unit.id !== ctx.self.id || slot !== 'ult') return;
+          if (!targets.some((t) => t.side === ctx.self.side)) return;
+          for (const ally of ctx.api.allies(ctx.self)) {
+            ctx.api.addBuff(
+              ally,
+              { id: 'relic.watchmaker', name: 'Watchmaker', kind: 'buff', duration: 2, modifiers: [{ stat: 'breakEffect', value: 0.3 }] },
+              { source: ctx.self },
+            );
+          }
+        });
+      },
+    },
+  },
+};
+
 export const CAVERN_RELICS: RelicSetDef[] = [
   passerbyOfWanderingCloud,
   musketeerOfWildWheat,
@@ -398,4 +469,6 @@ export const CAVERN_RELICS: RelicSetDef[] = [
   windSoaringValorous,
   ashblazingGrandDuke,
   prisonerInDeepConfinement,
+  pioneerDiverOfDeadWaters,
+  watchmakerMasterOfDreamMachinations,
 ];

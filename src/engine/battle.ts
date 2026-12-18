@@ -211,7 +211,7 @@ export class Battle implements BattleApi {
   readonly log: BattleLogEntry[] = [];
 
   private _sp = SP_START;
-  readonly maxSp: number;
+  private _maxSp: number;
   private readonly internal = new Map<string, Internal>();
   private readonly auras: Aura[] = [];
   private readonly handlers = new Map<BattleEventName, EventHandler<BattleEventName>[]>();
@@ -233,7 +233,7 @@ export class Battle implements BattleApi {
   private readonly pendingRespawns: UnitState[] = [];
 
   constructor(opts: BattleOptions) {
-    this.maxSp = opts.maxSp ?? SP_MAX_DEFAULT;
+    this._maxSp = opts.maxSp ?? SP_MAX_DEFAULT;
     this.random = mulberry32(opts.seed ?? 1);
     this.critMode = opts.critMode === 'rolled' ? 'crit' : 'expected';
     this.maxAv = opts.maxAv;
@@ -1019,9 +1019,13 @@ export class Battle implements BattleApi {
 
   /** Kit DoTs (BuffDef.dot, e.g. Kafka's Shock) trigger at the holder's turn start. */
   private triggerKitDots(holder: UnitState): void {
-    for (const b of [...holder.buffs]) {
-      if (!b.def.dot || !holder.alive) continue;
-      this.kitDotOnce(holder, b, 1, b.def.name);
+    // DoTs flagged tickLast (Black Swan's Arcana, 2.0) go after the others.
+    const dots = holder.buffs.filter((b) => b.def.dot);
+    const ordered = [...dots.filter((b) => !b.def.dot!.tickLast), ...dots.filter((b) => b.def.dot!.tickLast)];
+    for (const b of ordered) {
+      if (!holder.alive) break;
+      if (!holder.buffs.includes(b)) continue;
+      this.kitDotOnce(holder, b, 1, b.def.name, false);
     }
   }
 
@@ -1029,7 +1033,7 @@ export class Battle implements BattleApi {
    * One trigger of a kit DoT, `fraction` of its normal damage (1 = a normal turn-start tick).
    * Logged as its own 'dot' action of the DoT's owner, so the owner gets the credit.
    */
-  private kitDotOnce(holder: UnitState, b: BuffInstance, fraction: number, label: string): number {
+  private kitDotOnce(holder: UnitState, b: BuffInstance, fraction: number, label: string, detonated: boolean): number {
     const dot = b.def.dot;
     const src = this.unit(b.sourceId);
     if (!dot || !src || !holder.alive) return 0;
@@ -1045,13 +1049,14 @@ export class Battle implements BattleApi {
       tags: ['dot'],
       element: dot.element,
       scaling: dot.scaling,
-      multiplier: capped ? 0 : dot.multiplier * b.stacks * fraction,
+      // perStack (Arcana, 2.0): base + per-stack part; otherwise the multiplier counts per stack.
+      multiplier: capped ? 0 : (dot.perStack !== undefined ? dot.multiplier + dot.perStack * b.stacks : dot.multiplier * b.stacks) * fraction,
       flat,
       dotId: b.def.id,
     });
     this.finishRecord();
     this.current = prev;
-    this.emit('dotDamage', { holder, buff: b, result: r });
+    this.emit('dotDamage', { holder, buff: b, result: r, detonated });
     return r.damage;
   }
 
@@ -1064,8 +1069,8 @@ export class Battle implements BattleApi {
       if (!target.buffs.includes(b)) continue;
       if (opts.filter && !opts.filter(b)) continue;
       const label = `${b.def.name} (${opts.label ?? `detonated by ${opts.by.name}`})`;
-      if (breakDots.has(b.def.id)) total += this.breakTick(target, b, 'dot', fraction, label);
-      else if (b.def.dot) total += this.kitDotOnce(target, b, fraction, label);
+      if (breakDots.has(b.def.id)) total += this.breakTick(target, b, 'dot', fraction, label, true);
+      else if (b.def.dot) total += this.kitDotOnce(target, b, fraction, label, true);
     }
     return total;
   }
@@ -1207,8 +1212,9 @@ export class Battle implements BattleApi {
     if (!target.alive) return result;
 
     if (!this.current) {
-      // Damage from an event handler outside any action (e.g. a battle-start effect).
-      this.current = this.newRecord(source, 'other', req.label, [], undefined, undefined, undefined, { tags: req.tags });
+      // Damage from an event handler outside any action (e.g. a battle-start effect). A DoT dealt
+      // this way (Arcana's splash on adjacent enemies, 2.0) is logged as the source's DoT damage.
+      this.current = this.newRecord(source, req.tags.includes('dot') ? 'dot' : 'other', req.label, [], undefined, undefined, undefined, { tags: req.tags });
       try {
         return this.dealDamage(req);
       } finally {
@@ -1413,7 +1419,7 @@ export class Battle implements BattleApi {
    * Uses the breaker's Break Effect at tick time, not a snapshot from when the Break happened
    * (confirmed by lee, 2026-12-16).
    */
-  private breakTick(target: UnitState, b: BuffInstance, action: SimAction, fraction = 1, label = b.def.name): number {
+  private breakTick(target: UnitState, b: BuffInstance, action: SimAction, fraction = 1, label = b.def.name, detonated = false): number {
     const src = this.unit(b.sourceId);
     if (!src) return 0;
     const element = (Object.entries(BREAK_BUFF).find(([, v]) => v === b.def.id)?.[0] ?? 'physical') as Element;
@@ -1435,7 +1441,7 @@ export class Battle implements BattleApi {
     this.recordHit(result);
     this.finishRecord();
     this.current = prev;
-    if (b.def.flags?.includes('dot')) this.emit('dotDamage', { holder: target, buff: b, result });
+    if (b.def.flags?.includes('dot')) this.emit('dotDamage', { holder: target, buff: b, result, detonated });
     return dmg;
   }
 
@@ -1574,11 +1580,23 @@ export class Battle implements BattleApi {
     unit.resources[key] = Math.min(max, Math.max(0, (unit.resources[key] ?? 0) + amount));
   }
 
+  get maxSp(): number {
+    return this._maxSp;
+  }
+
   gainSP(amount: number, by?: UnitState): void {
     const before = this._sp;
     this._sp = Math.min(this.maxSp, Math.max(0, this._sp + amount));
     const delta = this._sp - before;
-    if (delta !== 0) this.emit('spChanged', { delta, sp: this._sp, by });
+    // Skill Points recovered past the maximum (2.0: Earthly Escapade counts them, Sparkle records them).
+    const overflow = amount > 0 ? amount - delta : 0;
+    if (delta !== 0 || overflow > 0) this.emit('spChanged', { delta, sp: this._sp, by, ...(overflow > 0 ? { overflow } : {}) });
+  }
+
+  /** BattleApi.addMaxSp: see types.ts (Sparkle's Talent). */
+  addMaxSp(amount: number): void {
+    this._maxSp = Math.max(0, this._maxSp + amount);
+    if (this._sp > this._maxSp) this.gainSP(this._maxSp - this._sp);
   }
 
   queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): void {

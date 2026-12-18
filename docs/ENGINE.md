@@ -286,6 +286,21 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
   modifiers with a `when` filter count for that hit (Ruan Mei E2: ATK +40% vs Broken enemies).
   `api.total()` without a hit is unchanged.
 
+## 5k. Skill Point maximum, overflow and stacking DoTs (2.0 batch)
+
+- `api.addMaxSp(n)` changes the team's Skill Point maximum (Sparkle's Talent: +2, E4 +3, from the
+  start of the fight). `maxSp` is now a getter on Battle. Lowering it cuts current Skill Points.
+- `gainSP` puts `overflow` on the `spChanged` event: points recovered past the maximum and lost. The
+  event now also fires when the whole recovery overflowed (`delta: 0`), so "including Skill Points
+  that exceed the limit" (Earthly Escapade) sees a Basic ATK at full Skill Points.
+- Kit DoTs: `dot.perStack` gives "base + X per stack" (Black Swan's Arcana: 240% + 12% x stacks)
+  instead of "multiplier x stacks"; detonations use the same formula. `dot.tickLast` makes a DoT tick
+  after the holder's other kit DoTs (Arcana is "always at the end of the queue").
+- `dotDamage` carries `detonated` (true for Kafka/Luka detonations), so "only when it deals DMG at
+  the start of the turn" effects (Arcana's halving and splash) skip detonations.
+- Damage with tag `dot` dealt outside any action (Arcana's splash on adjacent enemies, dealt from a
+  `dotDamage` handler) is logged as the source's DoT action instead of "other".
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

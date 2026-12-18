@@ -241,6 +241,33 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
   the hit (`min(current, base x min(1 + breakEfficiency, 3))`, 0 if Broken) and pass the bonus in
   `extraModifiers`.
 
+## 3h. Skill Point economy, Arcana and Ultimate hit counters (added with the 2.0 batch)
+
+- **More Skill Points** (Sparkle's Talent): call `api.addMaxSp(2)` in `setup`.
+- **"Whenever an ally consumes 1 Skill Point"** (Sparkle, Misha): listen to `spChanged`; spending is
+  `delta < 0` and `by` is the ally who paid. Count `-delta` points (Imbibitor Lunae pays 3 at once).
+- **Skill Points that overflow** (Sparkle's record, Earthly Escapade): `spChanged.overflow` is what was
+  lost past the maximum. Sparkle stores it in `self.data` and pays it back from a `turnEnd` listener.
+- **A Skill that can become free** (Sparkle A4): set `sp: 0` on the ability, pay in `run` with
+  `api.gainSP(-1, self)` unless a flag in `self.data` says it is free, and add a `canUse` that allows it
+  with 0 Skill Points when free (the engine falls back to Basic ATK when `canUse` is false).
+- **A stacking DoT with base + per-stack multiplier** (Black Swan's Arcana): `dot: { multiplier: 2.4,
+  perStack: 0.12, ... }`. Give it a huge `maxStacks` when stacks may go past the written limit and cut
+  them yourself after the tick (`dotDamage` with `detonated: false`). `flags: ['windShear', 'bleed',
+  'burn', 'shock']` makes `hasStatus` see it as all four.
+- **"Every time an enemy receives 1 instance of DoT"** (Black Swan's Talent): `dotDamage` fires for
+  Break DoTs, kit DoTs and detonations from anyone. DoT damage a kit deals itself with
+  `api.dealDamage({ tags: ['dot'] })` does not fire it, so roll for it in the kit too (Arcana's splash).
+- **Element RES down for a status** (Black Swan E1): an aura on enemies with a negative `windRes` /
+  `physicalRes` / `fireRes` / `lightningRes` modifier whose value checks `hasStatus`.
+- **"Enemies take X% more DMG, more from allies with Y"** (Sparkle's Figment and Cipher): an aura on
+  enemies with a `vulnerability` value that reads `q.hit.attacker` (the attacker is known during the hit).
+- **An Ultimate hit counter** (Misha): keep the extra hits in `self.data`, add from the Skill and from
+  `spChanged`, read and reset it in `ult.run`. Bounce: first hit on `a.target`, the rest on
+  `randomEnemy(a)`. A Freeze rolled before each hit makes "vs Frozen" bonuses count for that hit.
+- **"After the wearer inflicts a debuff"** (It's Showtime, Pioneer Diver 4pc): `onDebuffInflicted(ctx, fn)`
+  in `helpers.ts` (a `buffApplied` of a debuff the wearer put on an enemy; refreshes count).
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -303,7 +330,10 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    From the 1.3 batch: `fuxuan.ts` (damage distribution), `imbibitorlunae.ts` (one Enhanced Basic slot
    with three versions), `lynx.ts` (heal-over-time). From the 1.4 batch: `jingliu.ts` (stance entered
    by stacks, team HP drain), `topaz.ts` (summon pushed by the team's Follow-Up ATKs, one-target
-   debuff), `guinaifen.ts` (Burn, Burn-only detonation, reacting to any Burn's damage).
+   debuff), `guinaifen.ts` (Burn, Burn-only detonation, reacting to any Burn's damage). From the 2.0 batch:
+   `blackswan.ts` (stacking DoT past its limit, reacting to every DoT instance, splash DoT),
+   `sparkle.ts` (Skill Point maximum, overflow record, a Skill that can be free, attacker-dependent
+   vulnerability aura), `misha.ts` (Ultimate hit counter fed by spent Skill Points, Freeze before each hit).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

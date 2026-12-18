@@ -355,6 +355,88 @@ export const iShallBeMyOwnSword: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.0 ─────────────
+
+export const flamesAfar: LightConeDef = {
+  id: 'flames-afar',
+  name: 'Flames Afar',
+  rarity: 4,
+  path: 'destruction',
+  meta: lcMeta(21038, '2.0', [
+    '"HP loss during one attack" adds up every HP loss from one enemy action (hits and damage shared by Fu Xuan); paying HP counts on its own, one payment at a time.',
+    '"Once every 3 turns": after it triggers it is ready again once 3 of the wearer\'s turns have started.',
+    'The heal comes first, then the DMG buff (2 of the wearer\'s turns).',
+  ]),
+  baseStats: { hp: 1058.4, atk: 476.28, def: 264.6 },
+  passive: {
+    name: 'Deflagration',
+    text:
+      "When the wearer's cumulative HP loss during one attack exceeds 25% of their Max HP, or if the amount of their own HP consumed at one time is greater than 25% of their Max HP, " +
+      'immediately heals the wearer for 15% of their Max HP, and at the same time, increases the DMG they deal by 25% for 2 turn(s). This effect can only be triggered once every 3 turn(s).',
+    params: {
+      threshold: [0.25, 0.25, 0.25, 0.25, 0.25],
+      dmg: [0.25, 0.3125, 0.375, 0.4375, 0.5],
+      heal: [0.15, 0.15, 0.15, 0.15, 0.15],
+      turns: [2, 2, 2, 2, 2],
+      cooldown: [3, 3, 3, 3, 3],
+    },
+    setup(ctx) {
+      const { api, self } = ctx;
+      let cooldown = 0;
+      let attackKey = '';
+      let lost = 0;
+      const trigger = () => {
+        if (cooldown > 0) return;
+        cooldown = ctx.lc('cooldown');
+        api.heal(self, self, api.maxHp(self) * ctx.lc('heal'), 'Flames Afar');
+        buffSelf(ctx, { id: 'lc.flamesAfar', name: 'Deflagration', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] });
+      };
+      ctx.on('turnStart', ({ unit }) => {
+        if (unit.id === self.id && cooldown > 0) cooldown -= 1;
+      });
+      ctx.on('hpReduced', ({ unit, amount, cause, by }) => {
+        if (unit.id !== self.id) return;
+        const limit = api.maxHp(self) * ctx.lc('threshold');
+        if (cause === 'cost') {
+          if (amount > limit) trigger();
+          return;
+        }
+        const key = `${api.av}|${by?.id ?? ''}`;
+        if (key !== attackKey) {
+          attackKey = key;
+          lost = 0;
+        }
+        lost += amount;
+        if (lost > limit) {
+          lost = -Infinity; // once per attack
+          trigger();
+        }
+      });
+    },
+  },
+};
+
+export const indeliblePromise: LightConeDef = {
+  id: 'indelible-promise',
+  name: 'Indelible Promise',
+  rarity: 4,
+  path: 'destruction',
+  meta: lcMeta(21042, '2.0', ['The CRIT Rate is given as the Ultimate starts, so the Ultimate itself gets it.']),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Inheritance',
+    text: "Increases the wearer's Break Effect by 28%. When the wearer uses their Ultimate, increases CRIT Rate by 15%, lasting for 2 turn(s).",
+    params: { be: [0.28, 0.35, 0.42, 0.49, 0.56], cr: [0.15, 0.1875, 0.225, 0.2625, 0.3], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id !== ctx.self.id) return;
+        buffSelf(ctx, { id: 'lc.indeliblePromise', name: 'Inheritance', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'critRate', value: ctx.lc('cr') }] });
+      });
+    },
+  },
+};
+
 export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   collapsingSky,
   shatteredHome,
@@ -369,4 +451,6 @@ export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   theUnreachableSide,
   brighterThanTheSun,
   iShallBeMyOwnSword,
+  flamesAfar,
+  indeliblePromise,
 ];

@@ -465,6 +465,41 @@ export const baptismOfPureThought: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.0 ─────────────
+
+export const finalVictor: LightConeDef = {
+  id: 'final-victor',
+  name: 'Final Victor',
+  rarity: 4,
+  path: 'hunt',
+  meta: lcMeta(21037, '2.0', [
+    'Good Fortune is gained per CRIT hit (expected crit mode rolls the wearer\'s CRIT Rate for each hit), so later hits of the same attack already use it.',
+    'Removed at the end of the wearer\'s real turns only, so stacks from Follow-Up ATKs and Ultimates outside her turn carry into her next turn.',
+  ]),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Wager',
+    text:
+      "Increases the wearer's ATK by 12%. When the wearer lands a CRIT hit on enemies, gains 1 stack of Good Fortune. This can stack up to 4 time(s). " +
+      "Every stack of Good Fortune increases the wearer's CRIT DMG by 8%. Good Fortune will be removed at the end of the wearer's turn.",
+    params: { atk: [0.12, 0.14, 0.16, 0.18, 0.2], cd: [0.08, 0.09, 0.1, 0.11, 0.12], stacks: [4, 4, 4, 4, 4] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const ID = 'lc.finalVictor';
+      ctx.on('afterHit', ({ result }) => {
+        const r = result.request;
+        if (r.source.id !== self.id || r.target.side === self.side || r.tags.includes('dot')) return;
+        if (!didCrit(api, result)) return;
+        buffSelf(ctx, { id: ID, name: 'Good Fortune', kind: 'buff', dispellable: false, maxStacks: ctx.lc('stacks'), modifiers: [{ stat: 'critDmg', value: ctx.lc('cd') }] });
+      });
+      ctx.on('turnEnd', ({ unit }) => {
+        if (unit.id === self.id) api.removeBuff(self, ID);
+      });
+    },
+  },
+};
+
 export const HUNT_LIGHT_CONES: LightConeDef[] = [
   arrows,
   dartingArrow,
@@ -480,4 +515,5 @@ export const HUNT_LIGHT_CONES: LightConeDef[] = [
   iVentureForthToHunt,
   worrisomeBlissful,
   baptismOfPureThought,
+  finalVictor,
 ];

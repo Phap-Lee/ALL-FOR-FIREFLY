@@ -1,5 +1,5 @@
 /** Harmony light cones. Layout explained at the top of hunt.ts. */
-import type { BattleApi, LightConeContext, LightConeDef, StatModifier } from '../../core/types';
+import type { BattleApi, DamageTag, LightConeContext, LightConeDef, StatModifier } from '../../core/types';
 import { SKILL_SLOTS, lcMeta, onAttacked } from './common';
 import { oncePerTurn } from '../runtime';
 
@@ -322,6 +322,106 @@ export const pastSelfInMirror: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.0 ─────────────
+
+/** Dreamville Adventure: the ability type (Basic ATK / Skill / Ultimate) the wearer used last. */
+const DREAMVILLE_TYPE: Record<string, DamageTag> = { basic: 'basic', enhancedBasic: 'basic', skill: 'skill', enhancedSkill: 'skill', ult: 'ult' };
+
+export const dreamvilleAdventure: LightConeDef = {
+  id: 'dreamville-adventure',
+  name: 'Dreamville Adventure',
+  rarity: 4,
+  path: 'harmony',
+  meta: lcMeta(21036, '2.0', [
+    'Childishness switches to the new type right after the wearer\'s ability ends, so the ability itself is boosted only if it matches the previous type.',
+    'A hit counts as that type by its tags (Basic ATK, Skill or Ultimate DMG), so a Skill that also counts as a Follow-Up ATK (Topaz) is still boosted by "Skill".',
+    'Two wearers: each one\'s own last type applies (they do not cancel each other).',
+  ]),
+  baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
+  passive: {
+    name: 'Solidarity',
+    text:
+      "After the wearer uses a certain type of ability such as Basic ATK, Skill, or Ultimate, all allies gain Childishness, which increases allies' DMG for the same type of " +
+      'ability as used by the wearer by 12%. Childishness only takes effect for the most recent type of ability the wearer used and cannot be stacked.',
+    params: { dmg: [0.12, 0.14, 0.16, 0.18, 0.2] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      const key = 'dreamvilleType';
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id === self.id && slot && DREAMVILLE_TYPE[slot]) self.data[key] = DREAMVILLE_TYPE[slot];
+      });
+      api.addAura(self, 'lc.dreamville', (u) => u.side === self.side, [
+        {
+          stat: 'dmgBoost',
+          value: (q) => {
+            const type = self.data[key] as DamageTag | undefined;
+            return type && q.hit?.tags.includes(type) ? ctx.lc('dmg') : 0;
+          },
+        },
+      ]);
+    },
+  },
+};
+
+export const earthlyEscapade: LightConeDef = {
+  id: 'earthly-escapade',
+  name: 'Earthly Escapade',
+  rarity: 5,
+  path: 'harmony',
+  meta: lcMeta(
+    23021,
+    '2.0',
+    [
+      'Radiant Flame is counted one Skill Point at a time: the 4th point gives Mask and clears the stacks, the next points start a new count (an Ultimate recovering 6 gives Mask and 2 stacks).',
+      'Skill Points Sparkle gives back from her overflow record count as recovered again.',
+      'Gaining Mask while it is already up refreshes it to 4 turns.',
+    ],
+    ['Mask counts down at the end of the wearer\'s turns. Overflowing Skill Points count (spChanged "overflow").'],
+  ),
+  baseStats: { hp: 1164.24, atk: 529.2, def: 463.05 },
+  passive: {
+    name: 'Capriciousness',
+    text:
+      "Increases the wearer's CRIT DMG by 32%. At the start of the battle, the wearer gains Mask, lasting for 3 turns. While the wearer has Mask, the wearer's teammates have " +
+      'their CRIT Rate increased by 10% and their CRIT DMG increased by 28%. For every 1 Skill Point the wearer recovers (including Skill Points that exceed the limit), ' +
+      'they gain 1 stack of Radiant Flame. And when the wearer has 4 stacks of Radiant Flame, all the stacks are removed, and they gain Mask, lasting for 4 turns.',
+    params: {
+      cd: [0.32, 0.39, 0.46, 0.53, 0.6],
+      teamCd: [0.28, 0.35, 0.42, 0.49, 0.56],
+      maskTurns: [4, 4, 4, 4, 4],
+      flames: [4, 4, 4, 4, 4],
+      teamCr: [0.1, 0.11, 0.12, 0.13, 0.14],
+      startTurns: [3, 3, 3, 3, 3],
+    },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const MASK = 'lc.earthlyEscapade.mask';
+      const FLAME = 'lc.earthlyEscapade.flame';
+      const mask = (turns: number) => api.addBuff(self, { id: MASK, name: 'Mask', kind: 'buff', dispellable: false, duration: turns }, { source: self });
+      ctx.on('battleStart', () => mask(ctx.lc('startTurns')));
+      const hasMask = () => !!api.getBuff(self, MASK);
+      api.addAura(self, 'lc.earthlyEscapade', (u) => u.side === self.side && u.id !== self.id, [
+        { stat: 'critRate', value: () => (hasMask() ? ctx.lc('teamCr') : 0) },
+        { stat: 'critDmg', value: () => (hasMask() ? ctx.lc('teamCd') : 0) },
+      ]);
+      ctx.on('spChanged', ({ delta, by, overflow }) => {
+        if (by?.id !== self.id) return;
+        const points = Math.max(0, delta) + (overflow ?? 0);
+        for (let i = 0; i < points; i++) {
+          const n = (api.getBuff(self, FLAME)?.stacks ?? 0) + 1;
+          if (n >= ctx.lc('flames')) {
+            api.removeBuff(self, FLAME);
+            mask(ctx.lc('maskTurns'));
+          } else {
+            api.addBuff(self, { id: FLAME, name: 'Radiant Flame', kind: 'neutral', maxStacks: ctx.lc('flames') }, { source: self });
+          }
+        }
+      });
+    },
+  },
+};
+
 export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   chorus,
   meshingCogs,
@@ -333,4 +433,6 @@ export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   carveTheMoonWeaveTheClouds,
   butTheBattleIsntOver,
   pastSelfInMirror,
+  dreamvilleAdventure,
+  earthlyEscapade,
 ];
