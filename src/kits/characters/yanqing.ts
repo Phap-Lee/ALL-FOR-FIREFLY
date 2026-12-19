@@ -65,12 +65,12 @@ export const yanqing: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1209', 'https://honkai-star-rail.fandom.com/wiki/Yanqing'],
     notes: [
+      'Confirmed by lee 2026-12-19: Soulsteel Sync cuts aggro by 60% (YANQING_SYNC_AGGRO_CUT). It adds to other aggro modifiers: base x (1 + sum), so with March 7th\'s +500% it is 1 + 5 - 0.6 = 5.4x.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version, same numbers in both. Every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Every chance (the 60% follow-up, the Freeze) is rolled with the seeded RNG (lee, 2026-12-17).',
       'Soulsteel Sync is lost when he loses HP. A Shield that absorbs the whole hit keeps it.',
     ],
     guesses: [
-      'Soulsteel Sync aggro cut is -60% (YANQING_SYNC_AGGRO_CUT); the game only says "less likely to be attacked".',
       'The whole Talent, follow-up included, only works while Soulsteel Sync is active.',
       'The follow-up can come after his Basic ATK, Skill and Ultimate, not after another follow-up. It hits the attack\'s main target (a random living enemy if it died).',
       'The follow-up gives 10 Energy (nanoka sp_base).',
