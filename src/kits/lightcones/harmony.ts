@@ -1,5 +1,5 @@
 /** Harmony light cones. Layout explained at the top of hunt.ts. */
-import type { BattleApi, DamageTag, LightConeContext, LightConeDef, StatModifier } from '../../core/types';
+import type { BattleApi, DamageTag, LightConeContext, LightConeDef, StatKey, StatModifier, UnitState } from '../../core/types';
 import { SKILL_SLOTS, buffSelf, lcMeta, onAttacked } from './common';
 import { oncePerTurn } from '../runtime';
 
@@ -188,9 +188,8 @@ export const carveTheMoonWeaveTheClouds: LightConeDef = {
   name: 'Carve the Moon, Weave the Clouds',
   rarity: 4,
   path: 'harmony',
-  meta: lcMeta(21032, '1.0', [
-    'The effect is picked with the battle\'s seeded random numbers, so a given seed always plays the same way.',
-    'Two wearers share one effect slot (same buff id): the later pick replaces the earlier one.',
+  meta: lcMeta(21032, '1.0', ['The effect is picked with the battle\'s seeded random numbers, so a given seed always plays the same way.'], [
+    'Confirmed by lee 2026-12-19: each wearer has their own effect and their own "not the same as last time" rule; a wearer\'s new pick replaces only their own. "Effects of the same type cannot be stacked" is per stat: two wearers on ATK give ATK once (the stronger), while ATK from one and CRIT DMG from the other are both active. If one wearer is knocked down, the other\'s effect stays.',
   ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
@@ -202,11 +201,24 @@ export const carveTheMoonWeaveTheClouds: LightConeDef = {
     params: { atk: [0.1, 0.125, 0.15, 0.175, 0.2], critDmg: [0.12, 0.15, 0.18, 0.21, 0.24], err: [0.06, 0.075, 0.09, 0.105, 0.12] },
     setup(ctx) {
       const { api, self } = ctx;
-      const options: { name: string; mod: StatModifier }[] = [
-        { name: 'ATK', mod: { stat: 'atkPct', value: ctx.lc('atk') } },
-        { name: 'CRIT DMG', mod: { stat: 'critDmg', value: ctx.lc('critDmg') } },
-        { name: 'Energy Regeneration Rate', mod: { stat: 'energyRegen', value: ctx.lc('err') } },
+      // Each wearer has their own effect (buff id per wearer) and their own "not the same as last time".
+      // Same-type effects from two wearers do not stack: on each ally only the strongest copy of that stat
+      // counts (ties: the first wearer by id). Different types from two wearers are both active (lee 2026-12-19).
+      const PREFIX = 'lc.carveTheMoon:';
+      const id = `${PREFIX}${self.id}`;
+      const options: { name: string; stat: StatKey; value: number }[] = [
+        { name: 'ATK', stat: 'atkPct', value: ctx.lc('atk') },
+        { name: 'CRIT DMG', stat: 'critDmg', value: ctx.lc('critDmg') },
+        { name: 'Energy Regeneration Rate', stat: 'energyRegen', value: ctx.lc('err') },
       ];
+      const counts = (holder: UnitState, stat: StatKey, value: number): boolean =>
+        !holder.buffs.some((b) => {
+          if (!b.def.id.startsWith(PREFIX) || b.def.id === id) return false;
+          const other = b.def.modifiers?.[0];
+          if (!other || other.stat !== stat) return false;
+          const v = Number(b.data.value ?? 0);
+          return v > value || (v === value && b.sourceId < self.id);
+        });
       const roll = () => {
         const last = self.data.carveTheMoonLast as number | undefined;
         const choices = options.map((_, i) => i).filter((i) => i !== last);
@@ -215,13 +227,25 @@ export const carveTheMoonWeaveTheClouds: LightConeDef = {
         const opt = options[pick]!;
         for (const ally of api.allies(self)) {
           // Remove first so the new effect's name shows (re-adding the same id keeps the old def).
-          api.removeBuff(ally, 'lc.carveTheMoon');
-          api.addBuff(ally, { id: 'lc.carveTheMoon', name: `Secret (${opt.name})`, kind: 'buff', dispellable: false, modifiers: [opt.mod] }, { source: self });
+          api.removeBuff(ally, id);
+          api.addBuff(
+            ally,
+            {
+              id, name: `Secret (${opt.name})`, kind: 'buff', dispellable: false,
+              modifiers: [{ stat: opt.stat, value: (q) => (counts(q.holder, opt.stat, opt.value) ? opt.value : 0) }],
+            },
+            { source: self, data: { value: opt.value } },
+          );
         }
       };
       ctx.on('battleStart', roll);
       ctx.on('turnStart', ({ unit }) => {
         if (unit.id === self.id) roll();
+      });
+      // Removed when the wearer is knocked down (allies are never downed in this sim yet).
+      ctx.on('unitDefeated', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        for (const ally of api.allies(self)) api.removeBuff(ally, id);
       });
     },
   },

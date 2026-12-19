@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterKit, DamageLogEntry, LightConeDef, Path, RelicSetDef } from '../../core/types';
 import { Battle } from '../../engine';
+import type { TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import {
   ALL_LIGHT_CONES,
@@ -252,12 +253,43 @@ describe('light cone mechanics', () => {
     b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
     const picks: string[] = [];
     b.on('buffApplied', ({ buff }) => {
-      if (buff.def.id === 'lc.carveTheMoon' && buff.holderId === me.id) picks.push(buff.def.name);
+      if (buff.def.id === `lc.carveTheMoon:${me.id}` && buff.holderId === me.id) picks.push(buff.def.name);
     });
     b.start([{ kit, build, lightCone: carveTheMoonWeaveTheClouds }]);
     b.run();
     expect(picks.length).toBeGreaterThan(5);
     for (let i = 1; i < picks.length; i++) expect(picks[i]).not.toBe(picks[i - 1]);
+  });
+
+  it('Carve the Moon with two wearers: one effect each; the same stat counts once, different stats both count (lee 2026-12-19)', () => {
+    let same = 0;
+    let different = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = new Battle({ maxAv: 1, seed });
+      const members: TeamMemberInput[] = [];
+      const wearer = (id: string, si: 1 | 5) => {
+        const build = { ...simpleBuild(id), lightCone: { id: carveTheMoonWeaveTheClouds.id, superimposition: si } };
+        const m = { kit: simpleKit({ id, path: 'harmony', spd: 100 }), build, lightCone: carveTheMoonWeaveTheClouds };
+        members.push(m);
+        return b.addCharacter(m);
+      };
+      const a = wearer('a', 1);
+      wearer('c', 5);
+      b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+      b.start(members);
+      const mine = a.buffs.filter((x) => x.def.id.startsWith('lc.carveTheMoon:'));
+      expect(mine).toHaveLength(2);
+      const stats = mine.map((x) => x.def.modifiers![0]!.stat);
+      const base: Record<string, number> = { atkPct: 0, critDmg: 0.5, energyRegen: 0 };
+      for (const stat of ['atkPct', 'critDmg', 'energyRegen'] as const) {
+        const best = Math.max(0, ...mine.filter((x) => x.def.modifiers![0]!.stat === stat).map((x) => Number(x.data.value)));
+        expect(b.getStat(a, stat) - base[stat]!).toBeCloseTo(best);
+      }
+      if (stats[0] === stats[1]) same++;
+      else different++;
+    }
+    expect(same).toBeGreaterThan(0);
+    expect(different).toBeGreaterThan(0);
   });
 
   it('every Path has 1.0 light cones registered', () => {
