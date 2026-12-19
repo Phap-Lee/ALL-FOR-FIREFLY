@@ -241,6 +241,25 @@ describe('kit mechanics', () => {
     expect(ults(0.5)).toBeGreaterThan(0);
   });
 
+  it('Yanqing: the follow-up fizzles when its target died; it never retargets (lee 2026-12-19)', () => {
+    const fuas = (targetHp: number) => {
+      let n = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const b = new Battle({ maxAv: 1, seed });
+        const y = b.addCharacter({ kit: yanqing, build: build('yanqing', { technique: false }) });
+        const weak = b.addEnemy({ def: dummyEnemy({ id: 'weak', baseStats: { hp: targetHp, atk: 1, spd: 1 } }) });
+        b.addEnemy({ def: sleepyDummy({ id: 'big' }) });
+        b.start();
+        b.performAbility(y, 'skill', weak, 'turn');
+        (b as unknown as { resolveQueue(): void }).resolveQueue();
+        n += b.log.filter((l) => l.type === 'damage' && l.label === 'Yanqing One With the Sword').length;
+      }
+      return n;
+    };
+    expect(fuas(1e9)).toBeGreaterThan(0); // alive target: the 60% follow-up shows up
+    expect(fuas(1)).toBe(0); // the Skill kills it: nothing follows
+  });
+
   it('Yanqing: Soulsteel Sync from his Skill is lost when he loses HP', () => {
     const b = new Battle({ maxAv: 10 });
     const y = b.addCharacter({ kit: yanqing, build: build('yanqing') });

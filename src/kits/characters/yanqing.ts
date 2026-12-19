@@ -36,11 +36,8 @@ function giveSync(ctx: KitContext): void {
 /** Talent follow-up: 50% ATK Ice, 10 Toughness, 65% base chance to Freeze for 1 turn, 10 Energy. */
 function followUp(ctx: KitContext, target: UnitState): void {
   const { api, self } = ctx;
-  if (!target.alive) {
-    const next = api.autoTarget(self);
-    if (!next) return;
-    target = next;
-  }
+  // If the target died, the follow-up fizzles: no new target, no damage, no Energy (lee 2026-12-19).
+  if (!target.alive) return;
   api.dealDamage({
     source: self, target, label: FUA_LABEL, slot: 'talent', tags: ['followUp', 'talent'],
     element: 'ice', scaling: 'atk', multiplier: ctx.param('talent', 'dmg'), toughness: 10,
@@ -65,6 +62,7 @@ export const yanqing: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1209', 'https://honkai-star-rail.fandom.com/wiki/Yanqing'],
     notes: [
+      'Confirmed by lee 2026-12-19: the follow-up can come after his Basic ATK, Skill and Ultimate, never after another follow-up. It hits the attack\'s main target; if that target died, it fizzles (no retarget). The 60% trigger is a fixed chance; the 65% Freeze rolls against Effect RES and thaws with the usual 50% Action Advance.',
       'Confirmed by lee 2026-12-19: Soulsteel Sync cuts aggro by 60% (YANQING_SYNC_AGGRO_CUT). It adds to other aggro modifiers: base x (1 + sum), so with March 7th\'s +500% it is 1 + 5 - 0.6 = 5.4x.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version, same numbers in both. Every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Every chance (the 60% follow-up, the Freeze) is rolled with the seeded RNG (lee, 2026-12-17).',
@@ -72,7 +70,6 @@ export const yanqing: CharacterKit = {
     ],
     guesses: [
       'The whole Talent, follow-up included, only works while Soulsteel Sync is active.',
-      'The follow-up can come after his Basic ATK, Skill and Ultimate, not after another follow-up. It hits the attack\'s main target (a random living enemy if it died).',
       'The follow-up gives 10 Energy (nanoka sp_base).',
       'A2 Additional DMG hits every enemy his attack hit that has an Ice Weakness, also after the follow-up.',
       'E1 checks Frozen when the attack begins, so the follow-up\'s own Freeze does not count for that follow-up.',
@@ -209,7 +206,7 @@ export const yanqing: CharacterKit = {
       if (kind === 'followUp' || label === FUA_LABEL || !hasSync(self)) return;
       if (!rolls(ctx, ctx.param('talent', 'chance'))) return;
       const main = targets.find((t) => t.side !== self.side) ?? hitFoes[0];
-      if (main) api.queueFollowUp(self, { label: FUA_LABEL, tags: ['followUp'], run: () => followUp(ctx, main) });
+      if (main?.alive) api.queueFollowUp(self, { label: FUA_LABEL, tags: ['followUp'], run: () => followUp(ctx, main) });
     });
 
     // A6: SPD +10% for 2 turns after a CRIT hit.
