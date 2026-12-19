@@ -262,6 +262,45 @@ describe('Luocha', () => {
     expect(seen).toEqual([true, false]);
   });
 
+  it('the Zone counts down at the start of his turns: opened on turn 1, gone when turn 3 begins (lee 2026-12-19)', () => {
+    const ally = simpleKit({ id: 'ally', spd: 100 });
+    const seen: boolean[] = [];
+    const probe = {
+      ...luocha,
+      policy: {
+        ...luocha.policy!,
+        chooseAction(ctx: Parameters<NonNullable<typeof luocha.policy>['chooseAction']>[0]) {
+          seen.push(!!ctx.api.getBuff(ctx.self, 'luocha.zone'));
+          return luocha.policy!.chooseAction(ctx);
+        },
+      },
+    };
+    const { b, units } = setup(
+      [{ kit: probe, build: build('luocha', { technique: false }) }, { kit: ally, build: simpleBuild('ally') }],
+      [{ def: sleepy() }],
+    );
+    const lc = units[0]!;
+    lc.energy = 0; // keep the Ultimate out of it
+    b.addBuff(lc, { id: 'luocha.abyssFlower', name: 'Abyss Flower', kind: 'neutral', maxStacks: 2, dispellable: false }, { source: lc });
+    (b as any).takeTurn(lc, false); // Skill -> 2nd Abyss Flower -> Zone opens on turn 1
+    expect(b.getBuff(lc, 'luocha.zone')?.remaining).toBe(2);
+    (b as any).takeTurn(lc, false);
+    expect(b.getBuff(lc, 'luocha.zone')?.remaining).toBe(1);
+    lc.energy = 0;
+    (b as any).takeTurn(lc, false);
+    expect(seen).toEqual([false, true, false]);
+    expect(b.getBuff(lc, 'luocha.abyssFlower')?.stacks).toBe(1); // turn 3 Skill already builds Abyss Flower
+  });
+
+  it('policy: saves the Ultimate while the Zone is up (lee 2026-12-19)', () => {
+    const { b, units } = setup([{ kit: luocha, build: build('luocha', { technique: false }) }], [{ def: sleepy() }]);
+    const lc = units[0]!;
+    const ctx = (b as any).meta(lc).ctx;
+    expect(luocha.policy!.wantsUlt!(ctx)).toBe(true);
+    b.addBuff(lc, { id: 'luocha.zone', name: 'Zone', kind: 'neutral', duration: 2, tick: 'holderTurnStart', dispellable: false }, { source: lc });
+    expect(luocha.policy!.wantsUlt!(ctx)).toBe(false);
+  });
+
   it('cannot trigger while Luocha is Crowd Controlled, and a downed ally gets nothing', () => {
     const ally = simpleKit({ id: 'ally', spd: 100 });
     const { b, units, foes } = setup(

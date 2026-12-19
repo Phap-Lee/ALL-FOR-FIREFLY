@@ -30,7 +30,8 @@ function weaken(ctx: KitContext, e: UnitState): void {
 function deployZone(ctx: KitContext): void {
   const { api, self } = ctx;
   api.removeBuff(self, FLOWER);
-  api.addBuff(self, { id: ZONE, name: 'Cycle of Life (Zone)', kind: 'neutral', duration: ctx.param('talent', 'turns'), dispellable: false }, { source: self });
+  // Counts down at the START of his turns (lee 2026-12-19): opened on turn 1, it is gone when turn 3 begins.
+  api.addBuff(self, { id: ZONE, name: 'Cycle of Life (Zone)', kind: 'neutral', duration: ctx.param('talent', 'turns'), tick: 'holderTurnStart', dispellable: false }, { source: self });
   if (ctx.eidolon >= 4) for (const e of api.enemies(self)) weaken(ctx, e);
 }
 
@@ -81,15 +82,17 @@ export const luocha: CharacterKit = {
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version and no EX Eidolon, same numbers in both.',
       'The automatic heal needs allies to lose HP, so pick enemies that attack to see it work. A6 (resist Crowd Control) does nothing here.',
+      'Confirmed by lee 2026-12-19: the Zone counts down at the START of Luocha\'s turns. Opened on his turn 1, it goes 2 -> 1 at the start of turn 2 and ends at the start of turn 3, so he can gain Abyss Flower again on turn 3.',
+      'Confirmed by lee 2026-12-19 (default policy): save the Ultimate while the Zone is up and use it when the Zone is down, so it gives an Abyss Flower.',
       'Confirmed by lee 2026-12-19: the automatic Skill fires when an enemy hit (or anything during an action) leaves an ally at 50% HP or lower, and heals that ally. Its 2-turn cooldown counts down at the START of Luocha\'s turns, so after an off-turn trigger it is ready again at the start of his 2nd turn. It counts as a Skill cast: 0 SP, but 30 Energy (boosted by Energy Regeneration Rate), 1 Abyss Flower (if the Zone is down), the A2 cleanse and the E2 effect. It cannot trigger while Luocha is Crowd Controlled, and it cannot save an ally from a lethal hit (a downed ally gets nothing).',
     ],
     guesses: [
       'Luocha cannot gain Abyss Flower while his Zone is up (the community rule; the current text does not say it).',
       'Zone heal: once per attack that hits an enemy, for the attacker (A4 heals everyone else). Follow-ups and summon attacks count, healing the summon\'s owner.',
-      'The Zone lasts 2 of Luocha\'s turns. If he opens it during his own turn, that turn does not count (engine rule).',
+      'If the Technique opens the Zone at the start of battle, the start of his first turn already counts (2 -> 1), so it is gone when his 2nd turn begins. Same for a Zone opened off-turn by the automatic Skill.',
       'E4 Weakened is a debuff on every enemy while the Zone is up (enemies that join later get it too).',
       'E2 Shield = 18% ATK + 240 for 2 turns, boosted by Shield Bonus.',
-      'Default policy: Skill the lowest-HP ally when the Zone is down (to build Abyss Flower), or when an ally is at 50% HP or lower and the automatic heal is on cooldown; otherwise Basic ATK. Ultimate whenever ready.',
+      'Default policy: Skill the lowest-HP ally when the Zone is down (to build Abyss Flower), or when an ally is at 50% HP or lower and the automatic heal is on cooldown; otherwise Basic ATK.',
     ],
   },
   baseStats: { hp: 1280.664, atk: 756.756, def: 363.825, spd: 101 },
@@ -248,6 +251,7 @@ export const luocha: CharacterKit = {
       if (api.sp > 0 && !autoReady && hpPct(ctx, low) <= 0.5) return { slot: 'skill', target: low };
       return { slot: 'basic', target: autoTargetEnemy(ctx) };
     },
-    wantsUlt: () => true,
+    // Save the Ultimate for when the Zone is down, so its Abyss Flower counts (lee 2026-12-19).
+    wantsUlt: (ctx) => !zoneActive(ctx.self),
   },
 };
