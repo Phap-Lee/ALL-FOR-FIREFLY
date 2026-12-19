@@ -41,12 +41,12 @@ export const natasha: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1105', 'https://honkai-star-rail.fandom.com/wiki/Natasha'],
     notes: [
+      'Default policy (lee 2026-12-19): Skill the lowest-HP ally when someone is below 60% HP and has no heal-over-time, otherwise Basic ATK; Ultimate only when at least one ally is below 60% HP (same as Bailu).',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
       'E1 and E4 react to enemy attacks (the attacked event). The Technique\'s Weaken lowers the enemy\'s DMG by 30% (a dmgBoost -30% on the debuff).',
     ],
     guesses: [
-      'Default policy: Skill the lowest-HP ally when someone is below 60% HP and has no heal-over-time, otherwise Basic ATK; Ultimate whenever ready.',
       'Heal-over-time heals at the start of the holder\'s real turns (extra turns are not turns).',
       'Weaken is modelled as -30% DMG Boost on the enemy (added to its other DMG Boosts), not as its own multiplier.',
       'E1 heal gets her Outgoing Healing and her Talent bonus (she is at 30% HP or lower when it fires).',
@@ -188,6 +188,7 @@ export const natasha: CharacterKit = {
       if (ctx.api.sp > 0 && hpPct(ctx, low) < 0.6 && !ctx.api.getBuff(low, HOT)) return { slot: 'skill', target: low };
       return { slot: 'basic', target: autoTargetEnemy(ctx) };
     },
-    wantsUlt: () => true,
+    // Ultimate when at least one ally is below 60% HP, like Bailu (lee 2026-12-19).
+    wantsUlt: (ctx) => ctx.api.allies(ctx.self).some((u) => u.kind !== 'summon' && hpPct(ctx, u) < 0.6),
   },
 };

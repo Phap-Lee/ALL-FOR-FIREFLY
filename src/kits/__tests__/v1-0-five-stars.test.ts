@@ -5,6 +5,7 @@ import { Battle } from '../../engine/battle';
 import { simulate } from '../../engine';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { bailu } from '../characters/bailu';
+import { natasha } from '../characters/natasha';
 import { bronya } from '../characters/bronya';
 import { clara } from '../characters/clara';
 import { gepard } from '../characters/gepard';
@@ -204,10 +205,10 @@ describe('kit mechanics', () => {
     expect(notes.some((t) => t.startsWith('Bailu Invigoration: healed'))).toBe(true);
   });
 
-  it('Bailu: uses her Ultimate only when at least one ally is below 60% HP (lee 2026-12-19)', () => {
+  it.each([['Bailu', bailu], ['Natasha', natasha]] as const)('%s: uses her Ultimate only when at least one ally is below 60% HP (lee 2026-12-19)', (_n, kit) => {
     const ults = (hurt: number) => {
       const b = new Battle({ maxAv: 150 });
-      const bai = b.addCharacter({ kit: bailu, build: build('bailu', { technique: false }) });
+      const bai = b.addCharacter({ kit, build: build(kit.id, { technique: false }) });
       const ally = b.addCharacter({ kit: { ...simpleKit({ id: 'x', spd: 1 }), policy: { chooseAction: () => ({ slot: 'basic' as const }), wantsUlt: () => false } }, build: build('x') });
       b.addEnemy({ def: sleepyDummy() });
       b.on('battleStart', () => {
