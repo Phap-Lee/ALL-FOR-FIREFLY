@@ -123,6 +123,7 @@ export const huohuo: CharacterKit = {
       'Wiki: Basic ATK in 4 hits, 20% + 20% + 20% + 40%. Allies next to the Skill target are not "targeted" by it.',
       'Wiki: an Ultimate used during an ally\'s turn does not lose a turn of its ATK buff at the end of that turn. The engine already does this for every buff.',
       'Confirmed by lee 2026-12-19: A6 gives 1 Energy (boosted by ERR) per heal instance of a Talent trigger, not once per trigger: healing the acting ally, the lowest-HP ally and two allies at 50% HP or lower = 4 Energy.',
+      'Confirmed by lee 2026-12-19: E6 = any real heal from Huohuo (Skill, Talent, light cone heals like Night of Fright) gives that ally DMG +50% for 2 turns. The E2 killing-blow save is not a heal and does not trigger it. Given by the Talent at the start of an ally\'s turn, it does not count down at the end of that turn.',
       'Confirmed by lee 2026-12-19: E2 (with Divine Provision, a hit that would down an ally restores 50% of their Max HP right after, twice per battle; HP never drops below 1 in this sim) also takes 1 turn off Divine Provision. The restore is flat, not changed by Outgoing/Incoming Healing or E4.',
       'Confirmed by lee 2026-12-17: the 6-time limit is for the Talent\'s DISPELS only and goes down only when a debuff is really removed. The Talent heals on every ally turn start and Ultimate while she has Divine Provision.',
       'Confirmed by lee 2026-12-17: on her own turn start the Talent heals (and dispels) first, then Divine Provision loses 1 turn. Extra turns and summon turns do not trigger it.',
@@ -132,8 +133,6 @@ export const huohuo: CharacterKit = {
     guesses: [
       'If the triggering ally is also the lowest-HP ally, they are healed once. Allies at 50% HP or lower are checked after those heals and get one more heal.',
       'E4: Outgoing Healing + 80% x (1 - target HP %), read before the heal.',
-      'E2: the 50% Max HP restore is not a heal, but it still counts as Huohuo healing that ally for E6 (DMG +50%).',
-      'E6: any heal from Huohuo (Skill, Talent, E2) gives that ally DMG +50% for 2 turns.',
       'Technique: 100% base chance (Effect Hit Rate and Effect RES apply) to lower every enemy\'s ATK by 25% for 2 turns.',
       'Default policy: Skill on the lowest-HP ally when Divine Provision is down or on its last turn, or when an ally is at 50% HP or lower; else Basic ATK. Ultimate whenever ready.',
     ],
@@ -262,12 +261,12 @@ export const huohuo: CharacterKit = {
     ctx.on('ultUsed', ({ unit }) => talentHeal(ctx, unit));
 
     // E6: allies she heals deal 50% more DMG for 2 turns.
-    const e6Buff = (target: UnitState) =>
-      api.addBuff(target, { id: E6, name: 'Woven Together, Cohere Forever', kind: 'buff', duration: 2, modifiers: [{ stat: 'dmgBoost', value: 0.5 }] }, { source: self });
+    // Any real heal from her counts (Skill, Talent, light cone heals like Night of Fright); the E2 save does
+    // not (it is not a heal). Given on an ally's own turn start, that turn's end does not count it down.
     if (ctx.eidolon >= 6) {
       ctx.on('healed', ({ source, target }) => {
         if (source.id !== self.id || target.side !== self.side) return;
-        e6Buff(target);
+        api.addBuff(target, { id: E6, name: 'Woven Together, Cohere Forever', kind: 'buff', duration: 2, modifiers: [{ stat: 'dmgBoost', value: 0.5 }] }, { source: self });
       });
     }
 
@@ -279,7 +278,6 @@ export const huohuo: CharacterKit = {
         left -= 1;
         // A flat revive restore, not a heal: no Outgoing/Incoming Healing, no E4 (lee 2026-12-19).
         api.setHp(unit, unit.hp + 0.5 * api.maxHp(unit), 'Huohuo Sealed in Tail, Wraith Subdued');
-        if (ctx.eidolon >= 6) e6Buff(unit);
         shortenProvision(ctx);
       });
     }

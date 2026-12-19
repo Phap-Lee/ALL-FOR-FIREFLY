@@ -300,8 +300,8 @@ export const nightOfFright: LightConeDef = {
   rarity: 5,
   path: 'abundance',
   meta: lcMeta(23017, '1.5', [
-    'The heal after an Ultimate goes to the lowest-HP % character when the Ultimate is pressed (before its effects), for 10% of THAT ally\'s Max HP, boosted by the wearer\'s Outgoing Healing.',
-    'ATK stacks: +1 for each heal the wearer gives an ally (any heal, this cone\'s included), max 5; each new stack refreshes the 2 turns.',
+    'Confirmed by lee 2026-12-19: the heal comes AFTER the ally\'s Ultimate resolves, so it picks the lowest-HP % character after any heals or HP changes from that Ultimate. 10% of THAT ally\'s Max HP, boosted by the wearer\'s Outgoing Healing and the target\'s Incoming Healing; ties go to the earlier lineup slot.',
+    'Confirmed by lee 2026-12-19: ATK stacks are tracked on each healed ally: +1 for each heal the wearer gives that ally (any heal, this cone\'s included), max 5, and each new stack refreshes that ally\'s 2 turns.',
   ]),
   baseStats: { hp: 1164.24, atk: 476.28, def: 529.2 },
   passive: {
@@ -313,8 +313,9 @@ export const nightOfFright: LightConeDef = {
     stats: (lc) => [{ stat: 'energyRegen', value: lc('err') }],
     setup(ctx) {
       const { api, self } = ctx;
-      ctx.on('ultUsed', ({ unit }) => {
-        if (unit.side !== self.side || !self.alive) return;
+      // After the Ultimate resolves (lee 2026-12-19), so the lowest-HP ally is picked after its effects.
+      ctx.on('afterAction', ({ unit, kind }) => {
+        if (kind !== 'ult' || unit.side !== self.side || !self.alive) return;
         const team = api.allies(self).filter((u) => u.kind === 'character');
         const low = team.reduce((b, u) => (u.hp / api.maxHp(u) < b.hp / api.maxHp(b) ? u : b), team[0] ?? self);
         api.heal(self, low, ctx.lc('heal') * api.maxHp(low), 'Night of Fright');
