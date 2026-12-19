@@ -267,6 +267,25 @@ describe('Firefly', () => {
 });
 
 describe('Jade', () => {
+  it('policy: Skill on a teammate with AoE attacks, else Blast, else the highest ATK (lee 2026-12-19)', () => {
+    const withTarget = (id: string, target: 'allEnemies' | 'blast' | 'singleEnemy'): CharacterKit => {
+      const k = fillerKit(id);
+      return { ...k, abilities: { ...k.abilities, ult: { ...k.abilities.ult, target } } };
+    };
+    const pick = (team: TeamMemberInput[]) => {
+      const { b, units } = setup([jd(), ...team], [{ def: sleepy() }]);
+      const ctx = (b as unknown as { meta(u: UnitState): { ctx: never } }).meta(units[0]!).ctx;
+      const choice = jade.policy!.chooseAction(ctx);
+      return choice.target?.id;
+    };
+    const strong = { kit: withTarget('strong', 'singleEnemy'), build: build('strong', { relicStats: { atkFlat: 3000 } }) };
+    const blaster = { kit: withTarget('blaster', 'blast'), build: build('blaster') };
+    const aoe = { kit: withTarget('aoe', 'allEnemies'), build: build('aoe') };
+    expect(pick([strong, blaster, aoe])).toBe('aoe');
+    expect(pick([strong, blaster])).toBe('blaster');
+    expect(pick([strong])).toBe('strong');
+  });
+
   it('Skill: the ally becomes the Debt Collector (SPD +30, 3 of Jade\'s turns); its attacks deal Jade\'s Additional DMG to each enemy hit and cost it 2% Max HP', () => {
     const { b, units, foes } = setup([jd({ traces: NO_TRACES }), filler('a', { spd: 100 })], three());
     const [j, a] = units as [UnitState, UnitState];

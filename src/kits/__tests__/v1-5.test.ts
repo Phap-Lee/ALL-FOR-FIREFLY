@@ -176,6 +176,22 @@ describe('Hanya', () => {
     expect(b.getBuff(foes[1]!, 'hanya.burden')).toBeUndefined();
   });
 
+  it('a Skill recast on the Burden enemy adds 1 to its counter instead of resetting it (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: hanya, build: build('hanya') }, filler('x')], three());
+    const hy = units[0]!;
+    b.performAbility(hy, 'skill', foes[1], 'turn');
+    expect(b.getBuff(foes[1]!, 'hanya.burden')?.data.uses).toBe(1);
+    const sp = b.sp;
+    b.performAbility(hy, 'skill', foes[1], 'turn'); // 2nd use -> Skill Point
+    expect(b.sp).toBe(sp - 1 + 1);
+    const burden = b.getBuff(foes[1]!, 'hanya.burden')!;
+    expect(burden.data.uses).toBe(0);
+    expect(burden.data.triggers).toBe(1);
+    b.performAbility(hy, 'skill', foes[0], 'turn'); // a different enemy: fresh counter at 1
+    expect(b.getBuff(foes[1]!, 'hanya.burden')).toBeUndefined();
+    expect(b.getBuff(foes[0]!, 'hanya.burden')?.data).toMatchObject({ uses: 1, triggers: 0 });
+  });
+
   it('Talent: DMG +30% for the ally acting on the Burden enemy, given before that attack', () => {
     const { b, units, foes } = setup([{ kit: hanya, build: build('hanya') }, filler('x')], three());
     const [hy, x] = units;
@@ -240,7 +256,7 @@ describe('Huohuo (reworked kit)', () => {
     emit(b, 'turnStart', { unit: x });
     expect(x!.hp - 900_000).toBeCloseTo(heal);
     expect(y!.hp - 100_000).toBeCloseTo(2 * heal); // lowest HP, then again for being at 50% or lower
-    expect(hh!.energy - en).toBeCloseTo(1);
+    expect(hh!.energy - en).toBeCloseTo(3 * (1 + b.getStat(hh!, 'energyRegen'))); // A6: 1 per heal instance (lee 2026-12-19)
     for (let i = 0; i < 9; i++) emit(b, 'turnStart', { unit: x });
     expect(x!.hp - 900_000).toBeCloseTo(10 * heal);
     emit(b, 'turnStart', { unit: hh });
@@ -283,6 +299,28 @@ describe('Huohuo (reworked kit)', () => {
     expect(b.getBuff(hh!, 'huohuo.divineProvision')?.stacks ?? 0).toBe(turns - 1);
   });
 
+  it('E6: real heals give DMG +50% (a Talent heal at an ally\'s turn start survives that turn\'s end); the E2 save does not (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: huohuo, build: build('huohuo', { eidolon: 6, traces: { a2: false, a4: false, a6: false } }) }, filler('x', { spd: 200 })], [{ def: sleepy() }]);
+    const [hh, x] = units;
+    b.performAbility(hh!, 'skill', hh, 'turn'); // Divine Provision
+    b.removeBuff(x!, 'huohuo.e6');
+    x!.hp = 1;
+    emit(b, 'hpReduced', { unit: x, amount: 999, cause: 'hit', by: foes[0], wouldKill: true });
+    expect(b.getBuff(x!, 'huohuo.e6')).toBeUndefined();
+    (b as unknown as { takeTurn(u: UnitState, extra: boolean): void }).takeTurn(x!, false);
+    expect(b.getBuff(x!, 'huohuo.e6')?.remaining).toBe(2);
+  });
+
+  it('E2: the 50% restore is flat, Outgoing/Incoming Healing do not change it (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: huohuo, build: build('huohuo', { eidolon: 2 }) }, filler('x', { hp: 1000 })], [{ def: sleepy() }]);
+    const [hh, x] = units;
+    b.addBuff(hh!, { id: 'test.ob', name: 'OHB', kind: 'buff', modifiers: [{ stat: 'healBoost', value: 0.5 }] }, { source: hh! });
+    b.addBuff(x!, { id: 'test.ib', name: 'IHB', kind: 'buff', modifiers: [{ stat: 'incomingHealBoost', value: 0.5 }] }, { source: x! });
+    x!.hp = 1;
+    emit(b, 'hpReduced', { unit: x, amount: 999, cause: 'hit', by: foes[0], wouldKill: true });
+    expect(x!.hp).toBeCloseTo(1 + 0.5 * b.maxHp(x!));
+  });
+
   it('Technique: enemies lose 25% ATK for 2 turns', () => {
     const { b, foes } = setup([{ kit: huohuo, build: build('huohuo', { technique: true }) }], [{ def: sleepy({ effectRes: 0 }) }]);
     expect(b.getStat(foes[0]!, 'atkPct')).toBeCloseTo(-0.25);
@@ -302,9 +340,23 @@ describe('1.5 light cones', () => {
     const { b, units } = setup([withLc(huohuo, 'huohuo', 'night-of-fright', { traces: { a2: false, a4: false, a6: false } }), filler('x', { hp: 10_000 })], [{ def: sleepy() }]);
     const [, x] = units;
     x!.hp = 1000;
-    emit(b, 'ultUsed', { unit: x });
+    emit(b, 'afterAction', { unit: x, kind: 'ult', slot: 'ult', targets: [] });
     expect(x!.hp).toBeCloseTo(2000);
     expect(b.getBuff(x!, 'lc.nightOfFright')?.stacks).toBe(1);
+  });
+
+  it('Night of Fright: heals after the Ultimate resolves, picking the lowest-HP ally at that point; stacks are per ally (lee 2026-12-19)', () => {
+    const { b, units } = setup([withLc(huohuo, 'huohuo', 'night-of-fright', { traces: { a2: false, a4: false, a6: false } }), filler('x'), filler('y')], [{ def: sleepy() }]);
+    const [, x, y] = units;
+    x!.hp = 1000;
+    y!.hp = 3000;
+    emit(b, 'ultUsed', { unit: x }); // pressed: nothing yet
+    expect(x!.hp).toBe(1000);
+    x!.hp = 10_000; // the Ultimate healed x
+    emit(b, 'afterAction', { unit: x, kind: 'ult', slot: 'ult', targets: [] });
+    expect(y!.hp).toBeCloseTo(4000);
+    expect(b.getBuff(y!, 'lc.nightOfFright')?.stacks).toBe(1);
+    expect(b.getBuff(x!, 'lc.nightOfFright')).toBeUndefined();
   });
 
   it('Hey, Over Here: Outgoing Healing +16% from the Skill on', () => {

@@ -1,5 +1,5 @@
 /** Erudition light cones. Layout explained at the top of hunt.ts. */
-import type { LightConeDef } from '../../core/types';
+import type { LightConeDef, UnitState } from '../../core/types';
 import { attackedEnemies, hpPct } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onKill } from './common';
 import { oncePerTurn } from '../runtime';
@@ -47,7 +47,7 @@ export const sagacity: LightConeDef = {
   name: 'Sagacity',
   rarity: 3,
   path: 'erudition',
-  meta: lcMeta(20020, '1.0', ['The ATK buff is gained as the Ultimate starts, so it already boosts that Ultimate.']),
+  meta: lcMeta(20020, '1.0', [], ['Confirmed by lee 2026-12-19: The ATK buff is gained as the Ultimate starts, so it already boosts that Ultimate.']),
   baseStats: { hp: 740.88, atk: 370.44, def: 264.6 },
   passive: {
     name: 'Genius',
@@ -167,7 +167,7 @@ export const nightOnTheMilkyWay: LightConeDef = {
   name: 'Night on the Milky Way',
   rarity: 5,
   path: 'erudition',
-  meta: lcMeta(23000, '1.0', ['Any Weakness Break on any enemy (by anyone) triggers the DMG buff.']),
+  meta: lcMeta(23000, '1.0', [], ['Confirmed by lee 2026-12-19: Any Weakness Break on any enemy (by anyone) triggers the DMG buff.']),
   baseStats: { hp: 1164.24, atk: 582.12, def: 396.9 },
   passive: {
     name: 'Meteor Swarm',
@@ -230,8 +230,8 @@ export const anInstantBeforeAGaze: LightConeDef = {
   name: 'An Instant Before A Gaze',
   rarity: 5,
   path: 'erudition',
-  meta: lcMeta(23018, '1.5', [
-    'Reads the wearer\'s MAX Energy (180 for Argenti, so +64.8% at S1), not the Energy they have when they cast.',
+  meta: lcMeta(23018, '1.5', [], [
+    'Confirmed by lee 2026-12-19: Reads the wearer\'s MAX Energy (180 for Argenti, so +64.8% at S1), not the Energy they have when they cast.',
   ]),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {
@@ -256,9 +256,9 @@ export const theDayTheCosmosFell: LightConeDef = {
   rarity: 4,
   path: 'erudition',
   meta: lcMeta(21040, '2.0', [
-    '"The corresponding Weakness" = a Weakness to the wearer\'s own Type (implanted Weaknesses count).',
-    'The CRIT DMG is given after the attack, so it boosts the next attacks, not the one that triggered it.',
-  ]),
+    'Confirmed by lee 2026-12-19: the check reads the attack\'s target list before the hits, so the triggering attack itself already gets the CRIT DMG.',
+    'Bounce attacks: their random later targets are not known before the hits, so if only the hits reach 2 weak enemies the buff comes after the attack.',
+  ], ['Confirmed by lee 2026-12-19: "The corresponding Weakness" = a Weakness to the wearer\'s own Type (implanted Weaknesses count).']),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
     name: 'Stratagem',
@@ -268,11 +268,17 @@ export const theDayTheCosmosFell: LightConeDef = {
     stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
     setup(ctx) {
       const { self } = ctx;
-      ctx.on('afterAttack', ({ unit, hits }) => {
+      const give = () => buffSelf(ctx, { id: 'lc.cosmosFell', name: 'Stratagem', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'critDmg', value: ctx.lc('cd') }] });
+      const weakCount = (foes: UnitState[]) => foes.filter((e) => e.side !== self.side && e.weaknesses.includes(self.element!)).length;
+      // Read from the target list before the hits, so the triggering attack is boosted (lee 2026-12-19).
+      ctx.on('beforeAttack', ({ unit, targets }) => {
         if (unit.id !== self.id || !self.element) return;
-        const weak = attackedEnemies(self, hits).filter((e) => e.weaknesses.includes(self.element!));
-        if (weak.length < 2) return;
-        buffSelf(ctx, { id: 'lc.cosmosFell', name: 'Stratagem', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'critDmg', value: ctx.lc('cd') }] });
+        if (weakCount(targets) >= 2) give();
+      });
+      // Bounce attacks only know their later targets once they hit: check those after the attack.
+      ctx.on('afterAttack', ({ unit, targets, hits }) => {
+        if (unit.id !== self.id || !self.element || weakCount(targets) >= 2) return;
+        if (weakCount(attackedEnemies(self, hits)) >= 2) give();
       });
     },
   },
@@ -285,9 +291,9 @@ export const yetHopeIsPriceless: LightConeDef = {
   name: 'Yet Hope Is Priceless',
   rarity: 5,
   path: 'erudition',
-  meta: lcMeta(23028, '2.3', [
-    'The Follow-up DMG bonus is read live from the wearer\'s CRIT DMG (every full 20% above 120%).',
-    '"After the wearer uses their Basic ATK" includes Enhanced Basic ATKs.',
+  meta: lcMeta(23028, '2.3', [], [
+    'Confirmed by lee 2026-12-19: The Follow-up DMG bonus is read live from the wearer\'s CRIT DMG (every full 20% above 120%).',
+    'Confirmed by lee 2026-12-19: "After the wearer uses their Basic ATK" includes Enhanced Basic ATKs.',
   ]),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
   passive: {
@@ -353,8 +359,8 @@ export const eternalCalculus: LightConeDef = {
   name: 'Eternal Calculus',
   rarity: 5,
   path: 'erudition',
-  meta: lcMeta(24004, '2.3', [
-    '"Until the next attack": the ATK stacks from one attack stay through the next attack and are replaced when it ends.',
+  meta: lcMeta(24004, '2.3', [], [
+    'Confirmed by lee 2026-12-19: "Until the next attack": the ATK stacks from one attack stay through the next attack and are replaced when it ends.',
   ]),
   baseStats: { hp: 1058.4, atk: 529.2, def: 396.9 },
   passive: {

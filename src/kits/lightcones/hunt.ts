@@ -103,8 +103,11 @@ export const swordplay: LightConeDef = {
   meta: lcMeta(
     21010,
     '1.0',
-    ['A stack is gained after each hit, so it boosts the following hits. On a Blast/AoE every hit on a new target resets the count first.'],
-    ['One stack per HIT, so a 3-hit Skill gives 3 stacks (confirmed by lee 2026-12-17).'],
+    [],
+    [
+      'One stack per HIT, so a 3-hit Skill gives 3 stacks (confirmed by lee 2026-12-17).',
+      'Confirmed by lee 2026-12-19: the stack lands on each hit before its damage, so a 4-hit Skill on a fresh target deals its hits at 1, 2, 3, 4 stacks. On a Blast/AoE each hit on a new target resets the count to 1. Additional DMG neither adds nor resets stacks.',
+    ],
   ),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
@@ -116,9 +119,12 @@ export const swordplay: LightConeDef = {
     setup(ctx) {
       const { api, self } = ctx;
       const id = 'lc.swordplay';
-      ctx.on('afterHit', ({ result }) => {
-        const t = result.request.target;
-        if (result.request.source.id !== self.id || t.side === self.side || result.request.tags.includes('dot')) return;
+      // The stack lands as each hit starts, before its damage: hit 1 on a fresh target already has 1
+      // stack (a 4-hit Skill deals its hits at 1, 2, 3, 4 stacks). Additional DMG and DoTs neither add
+      // nor reset stacks (lee 2026-12-19).
+      ctx.on('beforeHit', ({ req }) => {
+        const t = req.target;
+        if (req.source.id !== self.id || t.side === self.side || req.tags.includes('dot') || req.tags.includes('additional')) return;
         if (self.data.swordplayTarget !== t.id) {
           api.removeBuff(self, id);
           self.data.swordplayTarget = t.id;
@@ -134,7 +140,9 @@ export const subscribeForMore: LightConeDef = {
   name: 'Subscribe for More!',
   rarity: 4,
   path: 'hunt',
-  meta: lcMeta(21017, '1.0', ['Energy is checked when each hit lands, before the Energy that ability gives.']),
+  meta: lcMeta(21017, '1.0', [], [
+    'Confirmed by lee 2026-12-19: Energy is checked at each hit, before the Energy that ability gives, so Energy gained mid-attack counts for the later hits. Only Basic ATK and Skill DMG is boosted, not Additional DMG attached to them (Sushang\'s Sword Stance).',
+  ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
     name: 'Like Before You Leave!',
@@ -207,8 +215,11 @@ export const returnToDarkness: LightConeDef = {
   meta: lcMeta(
     21031,
     '1.0',
-    ['The first CRIT hit of an attack rolls the dispel chance; later hits of that attack do not.'],
-    ["In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (helpers.didCrit, confirmed by lee 2026-12-17)."],
+    [],
+    [
+      "In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (helpers.didCrit, confirmed by lee 2026-12-17).",
+      'Confirmed by lee 2026-12-19: "1 time per attack" caps successful dispels, not rolls: every CRIT hit of an attack rolls the fixed chance until a buff is dispelled, then the rest of that attack stops rolling.',
+    ],
   ),
   baseStats: { hp: 846.72, atk: 529.2, def: 330.75 },
   passive: {
@@ -222,9 +233,16 @@ export const returnToDarkness: LightConeDef = {
       const { api, self } = ctx;
       ctx.on('afterAttack', ({ unit, hits }) => {
         if (unit.id !== self.id) return;
-        const crit = hits.find((h) => h.request.source.id === self.id && h.request.target.side !== self.side && h.damage > 0 && didCrit(api, h));
-        if (!crit || !crit.request.target.alive) return;
-        if (api.rng() < ctx.lc('chance')) api.dispel(crit.request.target, 'buff', 1);
+        // "1 time per attack" caps successful dispels: every CRIT hit rolls until one buff is
+        // dispelled, then the rest of the attack stops rolling (lee 2026-12-19).
+        for (const h of hits) {
+          if (h.request.source.id !== self.id || h.request.target.side === self.side || h.damage <= 0) continue;
+          if (!h.request.target.alive || !didCrit(api, h)) continue;
+          if (api.rng() < ctx.lc('chance')) {
+            api.dispel(h.request.target, 'buff', 1);
+            return;
+          }
+        }
       });
     },
   },
@@ -267,11 +285,12 @@ export const sleepLikeTheDead: LightConeDef = {
   meta: lcMeta(
     23012,
     '1.0',
+    [],
     [
-      'Triggers when NONE of the hits of a Basic ATK or Skill crit.',
-      'The 3-turn cooldown counts the wearer\'s real turns (it can trigger again on the 3rd turn after).',
+      "In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (helpers.didCrit, confirmed by lee 2026-12-17).",
+      'Confirmed by lee 2026-12-19: it checks hit by hit: the first non-CRIT hit of a Basic ATK or Skill turns it on right away, and the remaining hits of that attack get the CRIT Rate.',
+      'Confirmed by lee 2026-12-19: The 3-turn cooldown counts the wearer\'s real turns (it can trigger again on the 3rd turn after).',
     ],
-    ["In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (helpers.didCrit, confirmed by lee 2026-12-17)."],
   ),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {
@@ -287,11 +306,13 @@ export const sleepLikeTheDead: LightConeDef = {
       ctx.on('turnStart', ({ unit }) => {
         if (unit.id === self.id) self.data.sleepLikeTheDeadCd = Math.max(0, (self.data.sleepLikeTheDeadCd as number) - 1);
       });
-      ctx.on('afterAttack', ({ unit, slot, hits }) => {
-        if (unit.id !== self.id || !slot || ![...BASIC_SLOTS, ...SKILL_SLOTS].includes(slot)) return;
-        if ((self.data.sleepLikeTheDeadCd as number) > 0) return;
-        const own = hits.filter((h) => h.request.source.id === self.id && h.damage > 0 && (h.request.tags.includes('basic') || h.request.tags.includes('skill')));
-        if (own.length === 0 || own.some((h) => didCrit(api, h))) return;
+      // Checked hit by hit: the first Basic ATK / Skill hit that does not crit turns it on at once, so the
+      // remaining hits of that same attack already get the CRIT Rate (lee 2026-12-19).
+      ctx.on('afterHit', ({ result }) => {
+        const req = result.request;
+        if (req.source.id !== self.id || req.target.side === self.side || result.damage <= 0) return;
+        if (!req.tags.includes('basic') && !req.tags.includes('skill')) return;
+        if ((self.data.sleepLikeTheDeadCd as number) > 0 || didCrit(api, result)) return;
         self.data.sleepLikeTheDeadCd = 3;
         buffSelf(ctx, { id: 'lc.sleepLikeTheDead', name: 'Sweet Dreams', kind: 'buff', duration: 1, modifiers: [{ stat: 'critRate', value: ctx.lc('critRate') }] });
       });
@@ -383,8 +404,7 @@ export const worrisomeBlissful: LightConeDef = {
   path: 'hunt',
   meta: lcMeta(23016, '1.4', [
     'Confirmed by lee 2026-12-17: Tame goes on every enemy hit by the wearer\'s Follow-Up ATK (Topaz\'s Skill, A2 Basic ATK and Numby count, as they are her Follow-Up ATKs), after that attack, so it helps the next hits.',
-    'Tame is a debuff with no duration that cannot be dispelled.',
-  ]),
+  ], ['Confirmed by lee 2026-12-19: Tame is a debuff with no duration that cannot be dispelled.']),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {
     name: 'One At A Time',
@@ -428,10 +448,11 @@ export const baptismOfPureThought: LightConeDef = {
   meta: lcMeta(
     23020,
     '1.6',
-    ['The per-debuff CRIT DMG counts the debuffs on the target of each hit, read at the hit.'],
+    [],
     [
       'Confirmed by lee 2026-12-17: Disputation is given when the Ultimate starts, so it already boosts that Ultimate\'s DMG.',
       'Wiki: if the Ultimate is used in the wearer\'s turn, Disputation does not count down at the end of that turn (engine rule).',
+      'Confirmed by lee 2026-12-19: The per-debuff CRIT DMG counts the debuffs on the target of each hit, read at the hit.',
     ],
   ),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
@@ -472,9 +493,9 @@ export const finalVictor: LightConeDef = {
   name: 'Final Victor',
   rarity: 4,
   path: 'hunt',
-  meta: lcMeta(21037, '2.0', [
-    'Good Fortune is gained per CRIT hit (expected crit mode rolls the wearer\'s CRIT Rate for each hit), so later hits of the same attack already use it.',
-    'Removed at the end of the wearer\'s real turns only, so stacks from Follow-Up ATKs and Ultimates outside her turn carry into her next turn.',
+  meta: lcMeta(21037, '2.0', [], [
+    'Confirmed by lee 2026-12-19: Good Fortune is gained per CRIT hit (expected crit mode rolls the wearer\'s CRIT Rate for each hit), so later hits of the same attack already use it.',
+    'Confirmed by lee 2026-12-19: Removed at the end of the wearer\'s real turns only, so stacks from Follow-Up ATKs and Ultimates outside her turn carry into her next turn.',
   ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
@@ -507,11 +528,10 @@ export const sailingTowardsASecondLife: LightConeDef = {
   name: 'Sailing Towards a Second Life',
   rarity: 5,
   path: 'hunt',
-  meta: lcMeta(23027, '2.2', [
-    'The SPD bonus is checked live: it turns on and off as the wearer\'s Break Effect crosses 150%.',
-    'With a Break Effect bonus that needs SPD (Talia: SPD 145 or more), that SPD check leaves this SPD bonus out (otherwise the two would wait on each other forever).',
-  ], [
+  meta: lcMeta(23027, '2.2', [], [
+    'Confirmed by lee 2026-12-19: with a Break Effect bonus that needs SPD (Talia: SPD 145 or more), each bonus counts for the other when its own threshold is met without it (150% Break Effect without Talia\'s +20% -> this SPD counts toward 145; 145 SPD without this bonus -> Talia\'s +20% counts toward 150%). Only the fully circular case (each needs the other) stays off. The reentrancy guard gives exactly this two-pass result without looping.',
     'Confirmed by lee 2026-12-18: the DEF ignore applies to the initial Weakness Break DMG, Break DoTs and Super Break DMG (and "X% of Break DMG" hits such as Boothill\'s Talent).',
+    'Confirmed by lee 2026-12-19: The SPD bonus is checked live: it turns on and off as the wearer\'s Break Effect crosses 150%.',
   ]),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {

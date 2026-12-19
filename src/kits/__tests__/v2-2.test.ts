@@ -486,6 +486,37 @@ describe('2.2 light cones', () => {
     expect(b.getStat(bh, 'breakEffect')).toBeCloseTo(0.6 + 0.373 + 0.5 + 0.16 + 0.2);
   });
 
+  it('Sailing + Talia: each bonus counts for the other when its own threshold is met without it; only the fully circular case stays off (lee 2026-12-19)', () => {
+    const talia = PLANAR_SETS['talia-kingdom-of-banditry']!;
+    const run = (spdFlat: number, be: number, spdFirst: boolean) => {
+      const m = withLc(boothill, 'sailing-towards-a-second-life', { relicSets: [{ id: talia.id, pieces: 2 }], relicStats: { spdFlat, breakEffect: be } });
+      const { b, units } = setup([{ ...m, relicSets: [talia] }], [{ def: sleepy() }]);
+      const bh = units[0]!;
+      if (spdFirst) {
+        const spd = b.total(bh, 'spd');
+        return { spd, be: b.getStat(bh, 'breakEffect') };
+      }
+      const beV = b.getStat(bh, 'breakEffect');
+      return { spd: b.total(bh, 'spd'), be: beV };
+    };
+    const B = 0.6 + 0.373 + 0.16; // light cone + traces + Talia 2-pc base
+    const sail = 107 * 0.12;
+    for (const spdFirst of [true, false]) {
+      // Break Effect reaches 150% alone -> Sailing SPD on -> it lifts SPD to 145+ -> Talia +20% on.
+      const a = run(30, 0.4, spdFirst);
+      expect(a.spd).toBeCloseTo(137 + sail);
+      expect(a.be).toBeCloseTo(B + 0.4 + 0.2);
+      // SPD reaches 145 alone -> Talia +20% on -> it lifts Break Effect to 150%+ -> Sailing SPD on.
+      const c = run(40, 0.2, spdFirst);
+      expect(c.spd).toBeCloseTo(147 + sail);
+      expect(c.be).toBeCloseTo(B + 0.2 + 0.2);
+      // Circular: each needs the other -> both off.
+      const d = run(30, 0.2, spdFirst);
+      expect(d.spd).toBeCloseTo(137);
+      expect(d.be).toBeCloseTo(B + 0.2);
+    }
+  });
+
   it('Boundless Choreo: CRIT Rate +8%; CRIT DMG +24% vs Slowed or DEF-reduced enemies', () => {
     const { b, units, foes } = setup([withLc(fillerKit('n', { path: 'nihility' }), 'boundless-choreo')], three());
     const me = units[0]!;

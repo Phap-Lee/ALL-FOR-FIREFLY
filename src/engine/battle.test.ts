@@ -123,6 +123,39 @@ describe('Weakness Break', () => {
     expect(b.timeline.avUntilTurn('e')).toBeCloseTo(50);
   });
 
+  it('a kit Freeze (skipTurn + frozen) also thaws with a 50% advance; other skipTurn effects do not (lee 2026-12-19)', () => {
+    const avAfter = (flags: string[]) => {
+      const kit = simpleKit({ id: 'cc', spd: 200 });
+      kit.abilities.basic.run = (a) => {
+        a.hit(a.target, 1);
+        a.api.addBuff(a.target, { id: 'test.cc', name: 'Test CC', kind: 'debuff', duration: 1, flags }, { source: a.self });
+      };
+      kit.abilities.skill.sp = -99;
+      const b = new Battle({ maxAv: 100 });
+      b.addCharacter(member(kit));
+      b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 100 } }) });
+      b.run();
+      expect(b.events.some((e) => e.actorId === 'e' && e.action === 'enemy')).toBe(false);
+      return b.timeline.avUntilTurn('e');
+    };
+    expect(avAfter(['cc', 'frozen', 'skipTurn'])).toBeCloseTo(50);
+    expect(avAfter(['cc', 'skipTurn'])).toBeCloseTo(100);
+  });
+
+  it('Weaken is its own multiplier: +50% DMG Boost and 30% Weaken give x1.05, not x1.2 (lee 2026-12-19)', () => {
+    const hit = (mods: { stat: 'dmgBoost' | 'weaken'; value: number }[]) => {
+      const b = new Battle({ maxAv: 1 });
+      const ally = b.addCharacter(member(simpleKit({ id: 'a', spd: 1 })));
+      const e = b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1000, spd: 1 } }) });
+      b.start();
+      if (mods.length) b.addBuff(e, { id: 'test.mods', name: 'Test', kind: 'neutral', modifiers: mods }, { source: e });
+      const r = (b as unknown as { enemyHitAlly(e: unknown, t: unknown, m: number, el: string): { damage: number } }).enemyHitAlly(e, ally, 1, 'physical');
+      return r.damage;
+    };
+    const plain = hit([]);
+    expect(hit([{ stat: 'dmgBoost', value: 0.5 }, { stat: 'weaken', value: 0.3 }]) / plain).toBeCloseTo(1.05);
+  });
+
   it('Quantum: extra delay of 20% x (1 + Break Effect)', () => {
     const { b } = breakBattle('quantum', { breakEffect: 1 });
     b.run();

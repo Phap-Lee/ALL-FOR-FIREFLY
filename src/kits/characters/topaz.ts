@@ -106,14 +106,11 @@ export const topaz: CharacterKit = {
       'Hit splits (wiki): 7 equal hits, 8 hits (10% x 7 + 30%) in Windfall Bonanza!, for both the Skill and Numby. Toughness 20 split the same way. Basic ATK is 1 hit.',
       'Confirmed by lee 2026-12-17: Windfall Bonanza!\'s +150% multiplier and CRIT DMG +25% boost only Numby\'s own turns, not her Skill (the Skill still uses the 8-hit split). Only Numby\'s turns use up its 2 attacks.',
       'Confirmed by lee 2026-12-17: A6 Stonks Market (+10 Energy) triggers on Numby\'s turns AND on her Skill in Windfall Bonanza!; E2 (+5 Energy) only on Numby\'s turns.',
-      'Confirmed by lee 2026-12-17: the two Numby advances add up: a Follow-Up ATK on the Proof of Debt enemy gives 50% (Talent) and, in Windfall Bonanza!, a Basic ATK / Skill / Ultimate on it gives another 50%, so her Skill and A2 Basic ATK give 100% then.',
+      'Confirmed by lee 2026-12-19: E1 Debtor gets +1 stack after a Follow-Up ATK on the Proof of Debt enemy (once per attack), so it helps the next attacks. It raises only Follow-Up ATK CRIT DMG against that enemy (+25% per stack, max 2) and clears as soon as Proof of Debt is removed or moves. Worrisome, Blissful\'s Tame raises ALL CRIT DMG against that enemy (any attack, any ally). Both are separate debuffs and count toward the enemy\'s debuff count.',
+      'Confirmed by lee 2026-12-19 (replaces the 2026-12-17 ruling that the two add up): a Follow-Up ATK on the Proof of Debt enemy advances Numby 50% (Talent), and in Windfall Bonanza! a Basic ATK / Skill / Ultimate on it does too, but one attack advances Numby only ONCE (50%), even her Skill and A2 Basic ATK that count as both. Once per attack whatever its number of hits, after the attack, never from Numby\'s own attack.',
       'Confirmed by lee 2026-12-17: Technique Energy comes after Numby\'s first attack, Skill or turn. Default policy: Skill when there is a Skill Point (on the Proof of Debt enemy when there is one), else Basic ATK; Ultimate when ready and not already in Windfall Bonanza!.',
       'Confirmed by lee 2026-12-17: E6 Fire RES PEN +10% applies to all of Numby\'s attacks (Skill and turns).',
-    ],
-    guesses: [
-      'Each attack advances Numby at most once per source (Talent / Windfall), after the attack, whatever its number of hits.',
-      'E1 Debtor: +1 stack after a Follow-Up ATK on the Proof of Debt enemy (once per attack), so it helps the next attacks. E1 and Worrisome, Blissful\'s Tame raise CRIT DMG only for hits on that enemy.',
-      'Proof of Debt is a debuff (counts for "debuffed enemy" effects) that cannot be dispelled.',
+      'Confirmed by lee 2026-12-19: Proof of Debt is a debuff (counts for "debuffed enemy" effects) that cannot be dispelled.',
     ],
   },
   baseStats: { hp: 931.392, atk: 620.928, def: 412.335, spd: 110 },
@@ -262,9 +259,10 @@ export const topaz: CharacterKit = {
       if (onPod.length === 0) return;
       const fua = onPod.some((h) => h.request.tags.includes('followUp'));
       const bsu = onPod.some((h) => h.request.tags.some((t) => t === 'basic' || t === 'skill' || t === 'ult'));
+      // One attack advances Numby once (50%), even when both the Talent and Windfall apply (lee 2026-12-19).
       if (n && !numbyTurn) {
         if (fua) api.advanceAction(n, ctx.param('talent', 'advance'), self);
-        if (bsu && windfall(ctx)) api.advanceAction(n, ctx.param('ult', 'advance'), self);
+        else if (bsu && windfall(ctx)) api.advanceAction(n, ctx.param('ult', 'advance'), self);
       }
       if (fua && ctx.eidolon >= 1) {
         api.addBuff(pod, { id: DEBTOR, name: 'Debtor', kind: 'debuff', dispellable: false, maxStacks: 2 }, { source: self, stacks: 1 });

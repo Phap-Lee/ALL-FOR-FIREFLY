@@ -244,6 +244,48 @@ describe('Fu Xuan: Matrix of Prescience', () => {
     expect(fx.hp).toBeLessThan(0.5 * max);
   });
 
+  it('HP Restore is an HP reversal, not a heal: Outgoing/Incoming Healing do not change it (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: fuxuan, build: build('fuxuan') }], [{ def: sleepy({ baseStats: { hp: 1e9, atk: 1000, spd: 1 } }) }]);
+    const fx = units[0]!;
+    const max = b.maxHp(fx);
+    b.addBuff(fx, { id: 'test.heal', name: 'Heal boosts', kind: 'buff', modifiers: [{ stat: 'healBoost', value: 0.5 }, { stat: 'incomingHealBoost', value: 0.5 }] }, { source: fx });
+    let heals = 0;
+    b.on('healed', () => heals++);
+    fx.hp = 0.52 * max;
+    const n0 = b.hpEvents.length;
+    enemyHit(b)(foes[0]!, fx, 1, 'physical');
+    const events = b.hpEvents.slice(n0);
+    const hit = events.find((e) => e.kind === 'hit')!;
+    const restore = events.find((e) => e.label === 'Fu Xuan HP Restore')!;
+    expect(restore.kind).toBe('set');
+    expect(events.some((e) => e.kind === 'heal')).toBe(false);
+    expect(fx.hp).toBeCloseTo(hit.hpAfter + 0.9 * (max - hit.hpAfter));
+    expect(heals).toBe(0);
+  });
+
+  it('E6 tally: keeps counting after the Matrix drops, capped at 120% Max HP, Ultimate adds 200% of it, then resets (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: fuxuan, build: build('fuxuan', { eidolon: 6 }) }, filler('x', 1e6)], [{ def: sleepy({ baseStats: { hp: 1e9, atk: 1000, spd: 1 } }) }]);
+    const [fx, x] = units;
+    expect(fx!.data.fuxuanTally ?? 0).toBe(0);
+    b.performAbility(fx!, 'skill', fx, 'turn'); // first Matrix
+    b.removeBuff(fx!, 'fuxuan.matrix');
+    const hp0 = x!.hp;
+    enemyHit(b)(foes[0]!, x!, 1, 'physical');
+    expect(fx!.data.fuxuanTally).toBeCloseTo(hp0 - x!.hp); // still tracked with the Matrix down
+    const max = b.maxHp(fx!);
+    const ultDmg = (tally: number) => {
+      fx!.data.fuxuanTally = tally;
+      const d0 = damageBy(b, fx!.id);
+      b.performAbility(fx!, 'ult', foes[0], 'ult');
+      expect(fx!.data.fuxuanTally).toBe(0);
+      return damageBy(b, fx!.id) - d0;
+    };
+    const none = ultDmg(0);
+    const half = ultDmg(0.5 * max);
+    const over = ultDmg(5 * max);
+    expect((over - none) / (half - none)).toBeCloseTo(2.4); // capped at 1.2 x Max HP, x2 each
+  });
+
   it('Technique: the Matrix is up from the start of battle', () => {
     const { b, units } = setup([{ kit: fuxuan, build: build('fuxuan', { technique: true }) }, filler('x')], [{ def: sleepy() }]);
     expect(b.getBuff(units[0]!, 'fuxuan.matrix')?.remaining).toBe(2);
@@ -252,6 +294,16 @@ describe('Fu Xuan: Matrix of Prescience', () => {
 });
 
 describe('Lynx', () => {
+  it('policy: Ultimate only when at least one ally is below 60% HP, like Bailu and Natasha (lee 2026-12-19)', () => {
+    const { b, units } = setup([{ kit: lynx, build: build('lynx') }, filler('x')], [{ def: sleepy() }]);
+    const [lx, x] = units;
+    const ctx = kitCtx(b, lx!);
+    x!.hp = 0.61 * b.maxHp(x!);
+    expect(lynx.policy!.wantsUlt!(ctx)).toBe(false);
+    x!.hp = 0.59 * b.maxHp(x!);
+    expect(lynx.policy!.wantsUlt!(ctx)).toBe(true);
+  });
+
   it('Skill: Survival Response (Max HP, +500% Aggro on Destruction), heal, and continuous healing at the ally\'s turn starts', () => {
     const { b, units } = setup([{ kit: lynx, build: build('lynx', { traces: { a2: true, a4: true, a6: false } }) }, { kit: danhengil, build: build('danhengil') }], [{ def: sleepy() }]);
     const [lx, il] = units;
@@ -283,6 +335,20 @@ describe('1.3 light cones', () => {
     enemyHit(b)(foes[0]!, x!, 1, 'physical');
     expect(b.getBuff(x!, 'lc.sheAlreadyShutHerEyes')).toBeDefined();
     expect(b.getBuff(fx!, 'lc.sheAlreadyShutHerEyes')).toBeDefined();
+  });
+
+  it('She Already Shut Her Eyes: the wave-start restore is not a heal, healing boosts do not change it (lee 2026-12-19)', () => {
+    const { b, units } = setup([withLc(fuxuan, 'fuxuan', 'she-already-shut-her-eyes'), filler('x')], [{ def: sleepy() }]);
+    const x = units[1]!;
+    b.addBuff(units[0]!, { id: 'test.ob', name: 'OHB', kind: 'buff', modifiers: [{ stat: 'healBoost', value: 0.5 }] }, { source: units[0]! });
+    b.addBuff(x, { id: 'test.ib', name: 'IHB', kind: 'buff', modifiers: [{ stat: 'incomingHealBoost', value: 0.5 }] }, { source: x });
+    let heals = 0;
+    b.on('healed', () => heals++);
+    const max = b.maxHp(x);
+    x.hp = 0.5 * max;
+    (b as unknown as { emit(e: string, p: unknown): void }).emit('waveStart', { wave: 2 });
+    expect(x.hp).toBeCloseTo(0.5 * max + 0.8 * 0.5 * max);
+    expect(heals).toBe(0);
   });
 
   it('Brighter Than the Sun: a stack of Dragon\'s Call after each Basic ATK (enhanced too), max 2', () => {

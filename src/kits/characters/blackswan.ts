@@ -99,19 +99,17 @@ export const blackswan: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Loom_of_Fate%27s_Caprice',
     ],
     notes: [
+      'Confirmed by lee 2026-12-19 (default policy): Skill only when more than 3 Skill Points are available (4+), else Basic ATK. Ultimate whenever it is ready.',
       'Uses her reworked kit (nanoka enhanced["1"]): Arcana goes past 50 stacks and is cut back after it deals DMG, halves instead of resetting to 1, Epiphany adds stacks, A2 gives 5 stacks per enemy she attacks, A6 raises the whole team\'s DMG. Same text in 4.7 live and 4.7.55 beta. No EX Eidolon.',
       'Arcana is one debuff that is also Wind Shear, Bleed, Burn and Shock (so "vs Burned" effects and E1 see all four). It cannot be dispelled. Its turn-start tick comes after every other DoT on the enemy (wiki Gameplay Notes).',
       'Talent: every DoT instance on an enemy (Break DoTs, any character\'s DoT, detonations by Kafka, Arcana itself and its splash) has a 65% base chance to add 1 Arcana.',
       'Kafka\'s detonations set off Arcana with its current stacks; after a detonation the stacks over the limit are cut, but nothing is halved.',
       'Confirmed by lee 2026-12-18: Arcana = 240% + 12% x total stacks (1 stack = 252%); every stack counts before the DMG, then stacks over 50 (E6 80) are cut, after any Arcana DMG including detonations; the turn-start tick then halves (never below 1), except in Epiphany; the tick\'s own Talent roll comes after. Arcana is 1 DoT for Prisoner in Deep Confinement.',
       'Toughness: Basic 10, Skill 20 main / 10 adjacent, Ultimate 20 to all.',
-    ],
-    guesses: [
-      'Halving an odd number of stacks rounds down (the game text does not say).',
-      'The splash on adjacent enemies is Arcana DMG (ignores 20% DEF) and is a DoT instance, so it can give them Arcana through the Talent.',
-      'E6 doubles the stacks she inflicts; Epiphany\'s 50% extra rolls on the stacks before that doubling.',
-      'E4 Energy (8 per Epiphany enemy turn start or kill) has no limit, and is boosted by Energy Regeneration Rate.',
-      'Default policy: Skill when there is a Skill Point, else Basic ATK. Ultimate whenever it is ready.',
+      'Confirmed by lee 2026-12-19: Halving an odd number of stacks rounds down (the game text does not say).',
+      'Confirmed by lee 2026-12-19: The splash on adjacent enemies is Arcana DMG (ignores 20% DEF) and is a DoT instance, so it can give them Arcana through the Talent.',
+      'Confirmed by lee 2026-12-19: E6 doubles the stacks she inflicts; Epiphany\'s 50% extra rolls on the stacks before that doubling.',
+      'Confirmed by lee 2026-12-19: E4 Energy (8 per Epiphany enemy turn start or kill) has no limit, and is boosted by Energy Regeneration Rate.',
     ],
   },
   baseStats: { hp: 1086.624, atk: 659.736, def: 485.1, spd: 102 },
@@ -320,7 +318,8 @@ export const blackswan: CharacterKit = {
   },
 
   policy: {
-    chooseAction: (ctx) => (ctx.api.sp > 0 ? { slot: 'skill' } : { slot: 'basic', target: autoTargetEnemy(ctx) }),
+    // Skill only with more than 3 Skill Points (lee 2026-12-19), so she leaves SP for the team.
+    chooseAction: (ctx) => (ctx.api.sp > 3 ? { slot: 'skill' } : { slot: 'basic', target: autoTargetEnemy(ctx) }),
     wantsUlt: () => true,
   },
 };

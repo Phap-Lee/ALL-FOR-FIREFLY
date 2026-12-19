@@ -64,9 +64,7 @@ export const feixiao: CharacterKit = {
       'Confirmed by lee: Ultimate Toughness is 5 per Blitz/Skyward hit (doubled to 10 by the +100% Break Efficiency while the target is not Broken), 0 on the final 160% hit.',
       'Confirmed by lee: Heavenpath, if no ally triggered her Talent follow-up since her last turn, she gets 1 of the 2 attacks needed for a Flying Aureus at the start of her turn.',
       'Checked on nanoka.cc (4.7): Lv80 base stats, traces, every ability level 1-15, Toughness per hit, E1 text.',
-    ],
-    guesses: [
-      'E1: "after launching" read as the stack landing after each hit, so hit 1 gets +0%, hit 6 and the final hit +50%.',
+      'Confirmed by lee 2026-12-19: E1: "after launching" read as the stack landing after each hit, so hit 1 gets +0%, hit 6 and the final hit +50%.',
     ],
   },
   // Lv80 base stats with the game's hidden decimals (nanoka.cc).

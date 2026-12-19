@@ -121,7 +121,6 @@ export const march7thHunt: CharacterKit = {
       'Confirmed by lee 2026-12-19: Technique Energy (30) is boosted by Energy Regeneration Rate (like lee\'s light cone ruling).',
       'Confirmed by lee 2026-12-19: Default policy: Enhanced Basic ATK when ready; Skill on the highest-ATK teammate (or self.data.skillTargetId) when there is no Shifu and a Skill Point; else Basic ATK. Ultimate whenever ready.',
     ],
-    guesses: [],
   },
   baseStats: { hp: 1058.4, atk: 564.48, def: 441, spd: 102 },
   ultResource: { key: 'energy', label: 'Energy', cost: 110, max: 110 },

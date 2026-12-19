@@ -83,7 +83,7 @@ export const celestialDifferentiator: RelicSetDef = {
   id: 'celestial-differentiator',
   name: 'Celestial Differentiator',
   kind: 'planar',
-  meta: relicMeta(305, '1.0', ['CRIT DMG is checked once, when the battle starts.']),
+  meta: relicMeta(305, '1.0', [], ['Confirmed by lee 2026-12-19: CRIT DMG is checked once, when the battle starts.']),
   bonuses: {
     2: {
       text:
@@ -142,7 +142,7 @@ export const sprightlyVonwacq: RelicSetDef = {
   id: 'sprightly-vonwacq',
   name: 'Sprightly Vonwacq',
   kind: 'planar',
-  meta: relicMeta(308, '1.0', ['SPD is checked once, when the battle starts.']),
+  meta: relicMeta(308, '1.0', [], ['Confirmed by lee 2026-12-19: SPD is checked once, when the battle starts.']),
   bonuses: {
     2: {
       text:
@@ -279,8 +279,9 @@ export const sigoniaTheUnclaimedDesolation: RelicSetDef = {
   id: 'sigonia-the-unclaimed-desolation',
   name: 'Sigonia, the Unclaimed Desolation',
   kind: 'planar',
-  meta: relicMeta(313, '2.1', ['A stack for every enemy defeated by any ally (not only by the wearer). Stacks last the whole battle.'], [
+  meta: relicMeta(313, '2.1', [], [
     'Wiki: kills that are not by a player unit (e.g. Pure Fiction\'s Whimsicality) give no stack.',
+    'Confirmed by lee 2026-12-19: A stack for every enemy defeated by any ally (not only by the wearer). Stacks last the whole battle.',
   ]),
   bonuses: {
     2: {

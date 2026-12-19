@@ -15,6 +15,7 @@ const DEF_DOWN = 'misha.e2';
 /** self.data keys: hits added to the next Ultimate, E6 Skill Point refund ready. */
 const BONUS = 'mishaBonusHits';
 const E6_SP = 'mishaE6Sp';
+const E6_DMG = 'misha.e6';
 
 /** Frozen 1 turn (the turn is skipped); Ice Additional DMG at the start of that turn. */
 function freezeDef(): BuffDef {
@@ -51,17 +52,18 @@ export const misha: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/G%E2%80%94Gonna_Be_Late!',
     ],
     notes: [
+      'Confirmed by lee 2026-12-19: his Freeze skips the enemy\'s turn, then the enemy is advanced 50% (every Freeze thaws like a Break Freeze); the frozen enemy takes Ice Additional DMG equal to 30% of his ATK at the start of that turn.',
       'No rework and no EX Eidolon (nanoka 4.7 live = 4.7.55 beta).',
       'Every Skill Point any ally spends adds 1 hit to his next Ultimate and gives him 2 Energy, his own Skill included, so his Skill adds 2 hits in total.',
+      'Confirmed by lee 2026-12-19: E6 DMG +30% "until the end of the turn": cast off-turn it ends right after the Ultimate; cast during his own turn (before acting) it lasts until that turn ends, so his Skill/Basic ATK gets it too. (A4\'s +60% Effect Hit Rate always ends right after the Ultimate\'s action.)',
       'Confirmed by lee 2026-12-18: E1\'s extra hits (1 per enemy, up to 5) go on top of the 10-hit limit, up to 15 in total.',
       'Toughness (wiki): Basic 10, Skill 20 main / 10 adjacent, Ultimate 10 on the first hit and 5 on each later hit.',
-      'Freeze from his kit skips the enemy\'s turn with no Action Advance afterwards (as March 7th\'s); the frozen enemy takes Ice Additional DMG equal to 30% of his ATK at the start of that turn.',
+      'Confirmed by lee 2026-12-19: The Freeze roll and E2\'s DEF reduction roll come just before each hit; a hit on an enemy that is already Frozen rolls again and refreshes it.',
+      'Confirmed by lee 2026-12-19: The Talent Energy (2 per Skill Point) is boosted by Energy Regeneration Rate.',
+      'Confirmed by lee 2026-12-19: Default policy: Skill when there is a Skill Point, else Basic ATK. Ultimate whenever it is ready (it does not wait for more hits).',
     ],
     guesses: [
-      'The Freeze roll and E2\'s DEF reduction roll come just before each hit; a hit on an enemy that is already Frozen rolls again and refreshes it.',
-      'The Talent Energy (2 per Skill Point) is boosted by Energy Regeneration Rate.',
-      'E6: "until the end of the turn" = until the end of the Ultimate\'s action.',
-      'Default policy: Skill when there is a Skill Point, else Basic ATK. Ultimate whenever it is ready (it does not wait for more hits).',
+      'E6 in this simulator: Ultimates are pressed between turns, so one played right before his turn starts counts as off-turn (the +30% ends with the Ultimate). The in-turn case only happens if he gets his Ultimate during his own turn.',
     ],
   },
   baseStats: { hp: 1270.08, atk: 599.76, def: 396.9, spd: 96 },
@@ -115,7 +117,9 @@ export const misha: CharacterKit = {
         if (a.eidolon >= 1) hits += Math.min(5, api.enemies(self).length);
         self.data[BONUS] = 0;
         const mult = a.param('ult', 'dmg') + (a.eidolon >= 4 ? 0.06 : 0);
-        const e6 = a.eidolon >= 6 ? [{ stat: 'dmgBoost' as const, value: 0.3 }] : [];
+        // E6: DMG +30% until the end of the turn. Cast off-turn it ends with this action; cast during his
+        // own turn it lasts until that turn ends, boosting his Skill/Basic ATK too (lee 2026-12-19).
+        if (a.eidolon >= 6) api.addBuff(self, { id: E6_DMG, name: 'Estrangement of Dream', kind: 'buff', dispellable: false, modifiers: [{ stat: 'dmgBoost', value: 0.3 }] }, { source: self });
         for (let i = 0; i < hits; i++) {
           const t = i === 0 && a.target.alive ? a.target : randomEnemy(a);
           if (!t) break;
@@ -124,7 +128,7 @@ export const misha: CharacterKit = {
           if (a.eidolon >= 2) {
             applyDebuff(a, t, { id: DEF_DOWN, name: 'Yearning of Youth', kind: 'debuff', duration: 3, modifiers: [{ stat: 'defReduction', value: 0.16 }] }, 0.24);
           }
-          a.hit(t, mult, { toughness: i === 0 ? 10 : 5, extraModifiers: [...e6] });
+          a.hit(t, mult, { toughness: i === 0 ? 10 : 5 });
         }
         if (a.eidolon >= 6) self.data[E6_SP] = true;
       },
@@ -165,6 +169,21 @@ export const misha: CharacterKit = {
     const { api, self } = ctx;
 
     if (ctx.techniqueUsed) addHits(ctx, ctx.param('technique', 'hits'));
+
+    // E6 DMG buff: gone at the end of his turn, or right after the Ultimate when it was cast off-turn.
+    if (ctx.eidolon >= 6) {
+      ctx.on('turnStart', ({ unit }) => {
+        if (unit.id === self.id) self.data.mishaInTurn = true;
+      });
+      ctx.on('turnEnd', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        self.data.mishaInTurn = false;
+        api.removeBuff(self, E6_DMG);
+      });
+      ctx.on('afterAction', ({ unit, kind }) => {
+        if (unit.id === self.id && kind === 'ult' && !self.data.mishaInTurn) api.removeBuff(self, E6_DMG);
+      });
+    }
 
     // Talent: every Skill Point an ally spends.
     ctx.on('spChanged', ({ delta, by }) => {

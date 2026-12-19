@@ -39,13 +39,11 @@ export const serval: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1103', 'https://honkai-star-rail.fandom.com/wiki/Serval'],
     notes: [
+      'Confirmed by lee 2026-12-19: E2 gives 4 Energy for EACH Shocked enemy that takes the Talent\'s Additional DMG (3 Shocked enemies = 12), not 4 once per attack. Energy Regeneration Rate boosts it.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
-    ],
-    guesses: [
-      'Skill and Technique Shock are the same status: a new one replaces the old one (with its own DoT multiplier and duration).',
-      'E1 ("60% of Basic ATK DMG" to a random adjacent enemy) is modelled as a hit of 60% x the Basic ATK multiplier.',
-      'E2 gives 4 Energy once per Talent trigger (one per attack), not once per Shocked enemy.',
+      'Confirmed by lee 2026-12-19: Skill and Technique Shock are the same status: a new one replaces the old one (with its own DoT multiplier and duration).',
+      'Confirmed by lee 2026-12-19: E1 ("60% of Basic ATK DMG" to a random adjacent enemy) is modelled as a hit of 60% x the Basic ATK multiplier.',
     ],
   },
   baseStats: { hp: 917.28, atk: 652.68, def: 374.85, spd: 104 },
@@ -142,7 +140,7 @@ export const serval: CharacterKit = {
 
   eidolons: {
     1: { name: 'Echo Chamber', text: 'Basic ATK also deals Lightning DMG equal to 60% of the Basic ATK DMG to a random adjacent enemy.' },
-    2: { name: 'Encore!', text: 'Every time her Talent deals Additional DMG, she regenerates 4 Energy.' },
+    2: { name: 'Encore!', text: 'Every time her Talent deals Additional DMG, she regenerates 4 Energy (once for each Shocked enemy it hits).' },
     3: { name: 'Listen, the Heartbeat of the Gears', text: 'Skill +2, Basic ATK +1.', levelBoosts: { skill: 2, basic: 1 } },
     4: { name: 'Make Some Noise!', text: 'Ultimate: 100% base chance to Shock enemies that are not Shocked (same as the Skill\'s Shock).' },
     5: { name: 'Belobog\'s Loudest Roar!', text: 'Ultimate +2, Talent +2.', levelBoosts: { ult: 2, talent: 2 } },
@@ -175,7 +173,8 @@ export const serval: CharacterKit = {
       if (info.unit.id !== self.id) return;
       const shocked = api.enemies(self).filter(isShocked);
       for (const e of shocked) additionalDamage(ctx, e, ctx.param('talent', 'dmg'), 'Serval Galvanic Chords', { element: 'lightning' });
-      if (shocked.length && ctx.eidolon >= 2) api.gainEnergy(self, 4);
+      // E2: 4 Energy for EACH Shocked enemy hit by the Talent's Additional DMG (lee 2026-12-19).
+      if (shocked.length && ctx.eidolon >= 2) api.gainEnergy(self, 4 * shocked.length);
     });
 
     // A6: ATK +20% for 2 turns after a kill.

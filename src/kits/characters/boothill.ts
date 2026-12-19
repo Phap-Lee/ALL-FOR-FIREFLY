@@ -97,10 +97,8 @@ export const boothill: CharacterKit = {
       'Confirmed by lee 2026-12-18: the Talent Break DMG triggers when the Enhanced Basic ATK Breaks the target and counts the Pocket Trickshot stack that Break just gave (checked at the end of the attack).',
       'Confirmed by lee 2026-12-18: any ally Breaking or defeating the dueled enemy gives Boothill the Pocket Trickshot.',
       'Confirmed by lee 2026-12-18: E6\'s extra Break DMG hits adjacent enemies whether or not they are Broken (each with its own capped Max Toughness).',
-    ],
-    guesses: [
-      'Talent Break DMG with 0 Pocket Trickshot stacks deals nothing.',
-      'Default policy: Skill on the auto-battle target (one that is not Broken) when SP allows, Enhanced Basic ATK while in a Standoff, Ultimate on the dueled enemy whenever ready.',
+      'Confirmed by lee 2026-12-19: Talent Break DMG with 0 Pocket Trickshot stacks deals nothing.',
+      'Confirmed by lee 2026-12-19: Default policy: Skill on the auto-battle target (one that is not Broken) when SP allows, Enhanced Basic ATK while in a Standoff, Ultimate on the dueled enemy whenever ready.',
     ],
   },
   baseStats: { hp: 1203.048, atk: 620.928, def: 436.59, spd: 107 },

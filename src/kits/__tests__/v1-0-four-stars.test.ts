@@ -69,6 +69,48 @@ describe('HSR 1.0 4-star batch', () => {
   });
 });
 
+describe('Serval E2 (lee 2026-12-19)', () => {
+  it('gives 4 Energy for each Shocked enemy her Talent hits, boosted by Energy Regeneration Rate', () => {
+    const gain = (eidolon: 0 | 2, energyRegen = 0) => {
+      const b = new Battle({ maxAv: 1 });
+      const s = b.addCharacter({ kit: serval, build: build('serval', { eidolon, technique: false, relicStats: { energyRegen } }) });
+      const foes = [0, 1, 2].map((i) => b.addEnemy({ def: bigDummy({ id: `d${i}` }) }));
+      b.start();
+      for (const e of foes) b.addBuff(e, { id: 'serval.shock', name: 'Shock', kind: 'debuff', duration: 2, flags: ['dot', 'shock'], dot: { element: 'lightning', multiplier: 0.1, scaling: 'atk' } }, { source: s });
+      s.energy = 0;
+      b.performAbility(s, 'basic', foes[1], 'turn');
+      return s.energy;
+    };
+    expect(gain(2) - gain(0)).toBeCloseTo(12);
+    expect(gain(2, 0.2) - gain(0, 0.2)).toBeCloseTo(12 * 1.2); // boosted by Energy Regeneration Rate
+  });
+});
+
+describe('Sampo E4 (lee 2026-12-19)', () => {
+  // Another ally's Wind Shear-type DoT (like Black Swan's Arcana), so Sampo's own rolls don't change the count.
+  const run = (stacks: number[]) => {
+    const b = new Battle({ maxAv: 1 });
+    const s = b.addCharacter({ kit: sampo, build: { ...simpleBuild('sampo'), eidolon: 4, technique: false } });
+    const o = b.addCharacter({ kit: sampo, build: { ...simpleBuild('other'), technique: false } });
+    const e = b.addEnemy({ def: bigDummy({ effectRes: 1 }) }); // Sampo's own Wind Shear never lands
+    b.start();
+    stacks.forEach((n, i) => b.addBuff(e, { id: `other.ws${i}`, name: 'Wind Shear', kind: 'debuff', maxStacks: 9, flags: ['dot', 'windShear'], dot: { element: 'wind', multiplier: 0.2, scaling: 'atk' } }, { source: o, stacks: n }));
+    const det: string[] = [];
+    b.on('dotDamage', ({ buff, detonated }) => {
+      if (detonated) det.push(buff.def.id);
+    });
+    b.performAbility(s, 'skill', e, 'turn');
+    return { det };
+  };
+  it('detonates 8% of every Wind Shear on each of the 6 Skill bounces when the target has 5+ stacks in total', () => {
+    expect(run([3]).det).toHaveLength(0);
+    expect(run([5]).det).toHaveLength(6);
+    const mixed = run([3, 2]); // 3 + 2 = 5 across two Wind Shears: both go off on every bounce
+    expect(mixed.det.filter((id) => id === 'other.ws0')).toHaveLength(6);
+    expect(mixed.det.filter((id) => id === 'other.ws1')).toHaveLength(6);
+  });
+});
+
 describe('engine pieces added for this batch', () => {
   it('Qingque: her Skill does not end the turn; she keeps drawing until Hidden Hand or out of SP', () => {
     const { b } = fight([qingque], [{ def: bigDummy() }], 110); // one turn at 98 SPD
@@ -260,6 +302,25 @@ describe('enemy attacks: shields, Counter and "when attacked" (after PR 8)', () 
       m.fakeAttacked(enemy, ally);
       expect(counters()).toHaveLength(limit + 1);
     }
+  });
+
+  it('March 7th: an AoE that hits two Shielded allies triggers only 1 Counter (lee 2026-12-19)', async () => {
+    const { MockBattle } = await import('./mockBattle');
+    const m = new MockBattle();
+    const { ctx } = m.addCharacter(march7th);
+    const { unit: a } = m.addCharacter(herta);
+    const { unit: c } = m.addCharacter(arlan);
+    const enemy = m.addEnemy('e1', 1e6);
+    m.use(march7th, ctx, 'skill', a);
+    m.use(march7th, ctx, 'skill', c);
+    // One AoE: both hits land before the queue plays.
+    m.emit('attacked', { attacker: enemy, target: a, damage: 0, hpLost: 0 });
+    m.emit('attacked', { attacker: enemy, target: c, damage: 0, hpLost: 0 });
+    m.flush();
+    expect(m.hits.filter((h) => h.request.label === 'March 7th Counter')).toHaveLength(1);
+    // The next attack can trigger the second Counter.
+    m.fakeAttacked(enemy, a);
+    expect(m.hits.filter((h) => h.request.label === 'March 7th Counter')).toHaveLength(2);
   });
 
   it('March 7th: her Skill Shield taunts (+500% aggro) only while the holder has 30% HP or more', async () => {

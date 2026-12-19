@@ -105,6 +105,7 @@ export type StatKey =
   | 'defReduction'                   // holder's DEF reduced by X%
   | 'resReduction'                   // holder's RES reduced by X% (all types)
   | 'dmgReduction'                   // holder takes X% less DMG (multiplicative per source, see engine)
+  | 'weaken'                         // holder is Weakened: deals X% less DMG, its own multiplier (1 - X), lee 2026-12-19
   | 'tauntPct'
   | 'incomingHealBoost'; // holder receives X% more healing (Blade A4)
 
@@ -274,7 +275,8 @@ export interface BuffDef {
   /**
    * Free-form labels other kits can look for: 'amplification', 'dot', 'cc', 'shield', 'slow',
    * 'frozen', ... Flags the engine reads: 'skipTurn' = the holder loses its next real turn
-   * while it has this buff (March 7th's Freeze). Turn-start effects still happen first.
+   * while it has this buff (March 7th's Freeze). Turn-start effects still happen first. With 'frozen' too,
+   * the holder is advanced 50% after its last lost turn, like a Break Freeze (lee 2026-12-19).
    * 'shield' = a Shield (amount in data.shield). 'stackingShield' (2.1, Aventurine's Fortified Wager):
    * a Shield whose kit adds to the old amount when it is given again, so the "shield given" record
    * only counts the part that was added, not the whole new total.
@@ -619,6 +621,12 @@ export interface BattleApi {
   maxHp(unit: UnitState): number;
   /** Max Energy of a character (its Ultimate's Energy cost cap). 0 for units with no Energy. */
   maxEnergy(unit: UnitState): number;
+  /**
+   * Target types of a character's own abilities (Basic ATK, Skill, Ultimate, enhanced ones), read
+   * from its kit (2.3, Jade's policy picks a teammate with AoE or Blast attacks). Empty for units
+   * with no kit.
+   */
+  abilityTargets(unit: UnitState): TargetType[];
 
   dealDamage(req: DamageRequest): DamageResult;
   /** Heal `amount` (before the source's Outgoing Healing, which the engine adds). Emits `healed`. */

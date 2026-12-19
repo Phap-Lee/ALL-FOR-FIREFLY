@@ -6,7 +6,7 @@
  * that delays every enemy at the start of battle.
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
-import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
+import type { BuffDef, BuffInstance, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { randomEnemy, applyDebuff } from '../runtime';
 
 const WIND_SHEAR = 'sampo.windShear';
@@ -28,7 +28,10 @@ function rollWindShear(ctx: KitContext, target: UnitState): void {
   applyDebuff(ctx, target, windShearDef(ctx), ctx.param('talent', 'chance'));
 }
 
-const stacksOf = (u: UnitState) => u.buffs.find((b) => b.def.id === WIND_SHEAR)?.stacks ?? 0;
+/** Any Wind Shear: Sampo's, Break Wind Shear, or a DoT that also counts as Wind Shear (Black Swan's Arcana). */
+const isWindShear = (b: BuffInstance) => b.def.kind === 'debuff' && (b.def.id === 'break.windShear' || !!b.def.flags?.includes('windShear'));
+/** Total Wind Shear stacks on `u`, adding every Wind Shear debuff together (E4's 5-stack check). */
+const windShearStacks = (u: UnitState) => u.buffs.filter(isWindShear).reduce((n, b) => n + b.stacks, 0);
 
 export const sampo: CharacterKit = {
   id: 'sampo',
@@ -41,14 +44,12 @@ export const sampo: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1108', 'https://honkai-star-rail.fandom.com/wiki/Sampo'],
     notes: [
+      'Confirmed by lee 2026-12-19: E4 is a true DoT detonation (DoT bonuses and DoT Vulnerability apply, no CRIT, 0 Toughness, 0 Energy, durations untouched). It checks every Skill bounce: if the target has 5+ Wind Shear stacks in total (all Wind Shear debuffs added together), 8% of EVERY Wind Shear on it goes off, Break Wind Shear and Black Swan\'s Arcana included, each with its own scaling. A 5th stack from an early bounce lets the later bounces trigger it.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'A6: Sampo takes 15% less DMG from enemies that carry Wind Shear (a dmgReduction on Sampo that checks the attacker, from any source of Wind Shear).',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17): each hit rolls for 1 stack of Wind Shear. Skill bounce targets are random (seeded).',
-    ],
-    guesses: [
-      'Wind Shear is tried once per hit (each Skill bounce), and a new stack refreshes the duration of all stacks.',
-      'Technique: every fight is assumed to start by attacking a Blinded enemy, so all enemies are delayed 25%.',
-      'E4 ("8% of current Wind Shear DMG") is a DoT-tagged hit of 8% x stacks x the Wind Shear multiplier.',
+      'Confirmed by lee 2026-12-19: Wind Shear is tried once per hit (each Skill bounce), and a new stack refreshes the duration of all stacks.',
+      'Confirmed by lee 2026-12-19: Technique: every fight is assumed to start by attacking a Blinded enemy, so all enemies are delayed 25%.',
     ],
   },
   baseStats: { hp: 1023.12, atk: 617.4, def: 396.9, spd: 102 },
@@ -81,13 +82,11 @@ export const sampo: CharacterKit = {
         for (let i = 0; i <= n; i++) {
           const t = i === 0 && a.target.alive ? a.target : randomEnemy(a);
           if (!t) break;
-          // E4: a hit on an enemy with 5 stacks makes it take 8% of its current Wind Shear DMG now.
-          if (a.eidolon >= 4 && stacksOf(t) >= 5) {
-            const ws = a.api.getBuff(t, WIND_SHEAR)!;
-            a.api.dealDamage({
-              source: a.self, target: t, label: 'Sampo E4 Wind Shear', tags: ['dot'], element: 'wind',
-              scaling: 'atk', multiplier: 0.08 * ws.stacks * (ws.def.dot?.multiplier ?? 0),
-            });
+          // E4: each bounce on an enemy with 5+ Wind Shear stacks (all Wind Shears counted together)
+          // detonates 8% of EVERY Wind Shear on it: his own, Break Wind Shear, Black Swan's Arcana.
+          // A real DoT detonation: DoT bonuses apply, no CRIT, no Toughness, no Energy (lee 2026-12-19).
+          if (a.eidolon >= 4 && windShearStacks(t) >= 5) {
+            a.api.detonateDots(t, 0.08, { by: a.self, label: 'Sampo E4 Wind Shear', filter: isWindShear });
           }
           a.hit(t, a.param('skill', 'dmg'), { toughness: 10 });
           rollWindShear(a, t);

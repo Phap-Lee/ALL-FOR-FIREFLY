@@ -34,8 +34,9 @@ function setKarma(ctx: KitContext, n: number): void {
 }
 
 /**
- * Gain Karma. Past the max, the extra goes to the A6 tally (max 6). At the max, all Karma is used up
- * at once and the Talent Follow-Up is queued.
+ * Gain Karma. Past the max, the extra goes to the A6 tally (max 6). Reaching the max queues the Talent
+ * Follow-Up; Karma STAYS at the max until the Follow-Up has played (lee 2026-12-19), so anything gained
+ * in the meantime (the rest of that attack, other attacks while it waits) goes to the tally.
  */
 function gainKarma(ctx: KitContext, n: number): void {
   const { api, self } = ctx;
@@ -46,11 +47,10 @@ function gainKarma(ctx: KitContext, n: number): void {
     if (ctx.traces.a6) self.data.xueyiTally = Math.min(6, num(self, 'xueyiTally') + (k - max));
     k = max;
   }
-  if (k >= max) {
-    setKarma(ctx, 0);
+  setKarma(ctx, k);
+  if (k >= max && !self.data.xueyiFuaQueued) {
+    self.data.xueyiFuaQueued = true;
     api.queueFollowUp(self, { label: FUA_LABEL, tags: ['followUp'], run: () => talentFollowUp(ctx) });
-  } else {
-    setKarma(ctx, k);
   }
 }
 
@@ -70,7 +70,10 @@ function talentFollowUp(ctx: KitContext): void {
   self.data.xueyiInFua = false;
   api.gainEnergy(self, 6);
   if (ctx.eidolon >= 2) api.heal(self, self, 0.05 * api.maxHp(self), 'Xueyi Klesha, Breached');
-  // A6: the tallied overflow comes back after the Talent triggers.
+  // Karma resets only now that the Follow-Up has played; then A6 gives the tallied overflow back
+  // (at E6 a full tally of 6 queues the next Follow-Up straight away).
+  self.data.xueyiFuaQueued = false;
+  setKarma(ctx, 0);
   const tally = num(self, 'xueyiTally');
   if (tally > 0) {
     self.data.xueyiTally = 0;
@@ -116,14 +119,12 @@ export const xueyi: CharacterKit = {
       'Wiki hit split: Basic ATK 40% + 60%. Toughness: Basic 10, Skill 20 main / 10 adjacent, Ultimate 40 (ignores Weakness), Follow-Up 5 per hit x3.',
       'Wiki: A2 does not count Break Effect converted from another character\'s stats (read with excludeConversion).',
       'The Technique hit (80% ATK to all enemies) is simulated without its Toughness, like the other Technique hits in the sim.',
+      'Confirmed by lee 2026-12-19: Karma is NOT used up when the Follow-Up is queued. It stays capped at 8 (6 at E6) until the Follow-Up actually plays; Karma gained from the rest of the triggering attack or while it waits in the queue goes to the A6 tally (max 6). After the Follow-Up, Karma resets and the tally is added back right away (at E6 a tally of 6 chains straight into a second Follow-Up). Without A6 that extra Karma is lost.',
       'Confirmed by lee 2026-12-17: Karma from her own attacks = all the Toughness the attack really removed (Broken targets give 0), added up, then 1 Karma per full 10; the rest is dropped.',
-    ],
-    guesses: [
-      'Teammates: +1 Karma per attack that really removed Toughness (not per hit).',
-      'Ultimate DMG bonus counts whole steps of 10 Toughness (25 Toughness left = 2 steps = +30%). Break Efficiency raises the Toughness removed.',
-      'At max Karma, all Karma is used up when the Follow-Up is queued; Karma gained before it plays counts toward the next one. The A6 tally comes back right after the Follow-Up.',
-      'E4 Break Effect +40% is given before the Ultimate hit.',
-      'Default policy: Skill when there is a Skill Point, else Basic ATK; Ultimate on the auto-battle target unless it is Broken, then on the unbroken enemy with the most Toughness.',
+      'Confirmed by lee 2026-12-19: Teammates: +1 Karma per attack that really removed Toughness (not per hit).',
+      'Confirmed by lee 2026-12-19: Ultimate DMG bonus counts whole steps of 10 Toughness (25 Toughness left = 2 steps = +30%). Break Efficiency raises the Toughness removed.',
+      'Confirmed by lee 2026-12-19: E4 Break Effect +40% is given before the Ultimate hit.',
+      'Confirmed by lee 2026-12-19: Default policy: Skill when there is a Skill Point, else Basic ATK; Ultimate on the auto-battle target unless it is Broken, then on the unbroken enemy with the most Toughness.',
     ],
   },
   baseStats: { hp: 1058.4, atk: 599.76, def: 396.9, spd: 103 },

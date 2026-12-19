@@ -169,8 +169,11 @@ export const somethingIrreplaceable: LightConeDef = {
   meta: lcMeta(
     23002,
     '1.0',
-    ['"Is hit" = an enemy attack lands on the wearer (the "attacked" event).'],
-    ['"1 time per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17).'],
+    [],
+    [
+      '"1 time per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17).',
+      'Confirmed by lee 2026-12-19: "Is hit" = an enemy attack lands on the wearer (the "attacked" event).',
+    ],
   ),
   baseStats: { hp: 1164.24, atk: 582.12, def: 396.9 },
   passive: {
@@ -201,7 +204,7 @@ export const onTheFallOfAnAeon: LightConeDef = {
   name: 'On the Fall of an Aeon',
   rarity: 5,
   path: 'destruction',
-  meta: lcMeta(24000, '1.0', ['Follow-ups count as attacks for the ATK stacks.']),
+  meta: lcMeta(24000, '1.0', [], ['Confirmed by lee 2026-12-19: Follow-ups count as attacks for the ATK stacks.']),
   baseStats: { hp: 1058.4, atk: 529.2, def: 396.9 },
   passive: {
     name: 'Moth to Flames',
@@ -230,10 +233,10 @@ export const theUnreachableSide: LightConeDef = {
   name: 'The Unreachable Side',
   rarity: 5,
   path: 'destruction',
-  meta: lcMeta(23009, '1.2', [
-    '"Is attacked" = an enemy attack lands on the wearer (the "attacked" event). "Consumes their own HP" = the wearer pays HP (the "hpConsumed" event), even at 1 HP.',
-    'The DMG bonus is removed after the wearer\'s next attack ends, so an attack that pays HP before hitting (Blade\'s Forest of Swords) already gets it, then loses it.',
-    'Follow-Up ATKs count as "uses an attack" and remove it too.',
+  meta: lcMeta(23009, '1.2', [], [
+    'Confirmed by lee 2026-12-19: "Is attacked" = an enemy attack lands on the wearer (the "attacked" event). "Consumes their own HP" = the wearer pays HP (the "hpConsumed" event), even at 1 HP.',
+    'Confirmed by lee 2026-12-19: The DMG bonus is removed after the wearer\'s next attack ends, so an attack that pays HP before hitting (Blade\'s Forest of Swords) already gets it, then loses it.',
+    'Confirmed by lee 2026-12-19: Follow-Up ATKs count as "uses an attack" and remove it too.',
   ]),
   baseStats: { hp: 1270.08, atk: 582.12, def: 330.75 },
   passive: {
@@ -267,11 +270,10 @@ export const brighterThanTheSun: LightConeDef = {
   name: 'Brighter Than the Sun',
   rarity: 5,
   path: 'destruction',
-  meta: lcMeta(23015, '1.3', [
-    'Every Basic ATK counts, Enhanced ones included (Imbibitor Lunae\'s Transcendence, Divine Spear, Fulgurant Leap). His EX Follow-Up "counts as Basic ATK DMG" but is not a use of the Basic ATK, so it gives no stack.',
-    'Each new stack refreshes the duration of all stacks (2 of the wearer\'s turns; given in the wearer\'s own turn, that turn does not count).',
-  ], [
+  meta: lcMeta(23015, '1.3', [], [
     'Confirmed by lee 2026-12-17: the Dragon\'s Call stack is added right after the Basic ATK ends (afterAction), so it helps the NEXT attacks, not the one that gave it, and the Energy of that Basic ATK is not boosted by it.',
+    'Confirmed by lee 2026-12-19: Every Basic ATK counts, Enhanced ones included (Imbibitor Lunae\'s Transcendence, Divine Spear, Fulgurant Leap). His EX Follow-Up "counts as Basic ATK DMG" but is not a use of the Basic ATK, so it gives no stack.',
+    'Confirmed by lee 2026-12-19: Each new stack refreshes the duration of all stacks (2 of the wearer\'s turns; given in the wearer\'s own turn, that turn does not count).',
   ]),
   baseStats: { hp: 1058.4, atk: 635.04, def: 396.9 },
   passive: {
@@ -309,10 +311,10 @@ export const iShallBeMyOwnSword: LightConeDef = {
   name: 'I Shall Be My Own Sword',
   rarity: 5,
   path: 'destruction',
-  meta: lcMeta(23014, '1.4', [
-    '"An ally (excluding the wearer) gets attacked or loses HP": +1 Eclipse for each teammate hit by an enemy attack, and for each time a teammate loses HP another way (paying HP, e.g. Jingliu\'s drain, or DMG distributed to Fu Xuan). A hit that also takes HP counts once.',
-    'Eclipse gained during the wearer\'s own attack (Jingliu drains her teammates at its start) already helps that attack; all Eclipse is removed when the attack ends.',
-    'Follow-Up ATKs count as "uses an attack" and remove Eclipse too.',
+  meta: lcMeta(23014, '1.4', [], [
+    'Confirmed by lee 2026-12-19: "An ally (excluding the wearer) gets attacked or loses HP": +1 Eclipse for each teammate hit by an enemy attack, and for each time a teammate loses HP another way (paying HP, e.g. Jingliu\'s drain, or DMG distributed to Fu Xuan). A hit that also takes HP counts once.',
+    'Confirmed by lee 2026-12-19: Eclipse gained during the wearer\'s own attack (Jingliu drains her teammates at its start) already helps that attack; all Eclipse is removed when the attack ends.',
+    'Confirmed by lee 2026-12-19: Follow-Up ATKs count as "uses an attack" and remove Eclipse too.',
   ]),
   baseStats: { hp: 1164.24, atk: 582.12, def: 396.9 },
   passive: {
@@ -362,10 +364,10 @@ export const flamesAfar: LightConeDef = {
   name: 'Flames Afar',
   rarity: 4,
   path: 'destruction',
-  meta: lcMeta(21038, '2.0', [
-    '"HP loss during one attack" adds up every HP loss from one enemy action (hits and damage shared by Fu Xuan); paying HP counts on its own, one payment at a time.',
-    '"Once every 3 turns": after it triggers it is ready again once 3 of the wearer\'s turns have started.',
-    'The heal comes first, then the DMG buff (2 of the wearer\'s turns).',
+  meta: lcMeta(21038, '2.0', [], [
+    'Confirmed by lee 2026-12-19: "HP loss during one attack" adds up every HP loss from one enemy action (hits and damage shared by Fu Xuan); paying HP counts on its own, one payment at a time.',
+    'Confirmed by lee 2026-12-19: "Once every 3 turns": after it triggers it is ready again once 3 of the wearer\'s turns have started.',
+    'Confirmed by lee 2026-12-19: The heal comes first, then the DMG buff (2 of the wearer\'s turns).',
   ]),
   baseStats: { hp: 1058.4, atk: 476.28, def: 264.6 },
   passive: {
@@ -421,7 +423,7 @@ export const indeliblePromise: LightConeDef = {
   name: 'Indelible Promise',
   rarity: 4,
   path: 'destruction',
-  meta: lcMeta(21042, '2.0', ['The CRIT Rate is given as the Ultimate starts, so the Ultimate itself gets it.']),
+  meta: lcMeta(21042, '2.0', [], ['Confirmed by lee 2026-12-19: The CRIT Rate is given as the Ultimate starts, so the Ultimate itself gets it.']),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
     name: 'Inheritance',

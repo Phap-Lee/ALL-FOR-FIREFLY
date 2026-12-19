@@ -45,7 +45,6 @@ export const bronya: CharacterKit = {
       'Confirmed by lee: the E4 follow-up deals 10 Toughness.',
       'Checked on nanoka.cc (4.7): Lv80 base stats, every ability level 1-15 (Ult CRIT DMG share uses its own table), E4 = 80% of Basic ATK DMG.',
     ],
-    guesses: [],
   },
   // Lv80 base stats with the game's hidden decimals (nanoka.cc).
   baseStats: { hp: 1241.856, atk: 582.12, def: 533.61, spd: 99 },

@@ -155,7 +155,6 @@ export const jingliu: CharacterKit = {
       'Confirmed by lee 2026-12-17: E2 (+80% DMG to the next Enhanced Skill) is used up by that Enhanced Skill.',
       'Confirmed by lee 2026-12-17: Technique: the Freeze is tried on every enemy at battle start (100% base chance, so Effect RES can stop it); a frozen enemy takes 80% of her Max HP as Ice Additional DMG at its turn start and loses that turn.',
     ],
-    guesses: [],
   },
   baseStats: { hp: 1435.896, atk: 679.14, def: 485.1, spd: 96 },
   ultResource: { key: 'energy', label: 'Energy', cost: 140, max: 140 },

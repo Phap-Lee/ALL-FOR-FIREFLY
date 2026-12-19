@@ -76,19 +76,19 @@ export const welt: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1004', 'https://honkai-star-rail.fandom.com/wiki/Welt'],
     notes: [
+      'Confirmed by lee 2026-12-19: A2 Retribution triggers when an ally attacks a Weightless enemy, so the stack lands as the attack starts and that attack already gets it (+10% DMG, max 10). Each new stack refreshes the 2 turns. Each ally (Welt included) has their own stacks. A2 also gives 30 Energy at battle start, boosted by Energy Regeneration Rate.',
       'Uses the reworked kit (nanoka character 1004, enhanced["1"], same in 4.7 live and 4.7.55 beta). Minor traces changed with the rework: Effect Hit Rate 28%, Imaginary DMG 14.4%, Effect RES 10%.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
       'Weightless lowers SPD, so Weightless enemies count as Slowed for his Talent, E6 and every "vs Slowed" effect.',
+      'Confirmed by lee 2026-12-19: Weightless delays the enemy 4% once per attack that hits it (not per hit), up to 8 times between two of that enemy\'s turns.',
+      'Confirmed by lee 2026-12-19: A4 Judgment Additional DMG hits the main target only: 80% x the Basic multiplier, 120% x the Skill multiplier (one hit\'s multiplier).',
+      'Confirmed by lee 2026-12-19: A6 Punishment: +20% ATK for every FULL 10% Effect Hit Rate above 40% (rounded down), max +80%.',
+      'Confirmed by lee 2026-12-19: Skill Slow: each hit rolls its own 75% base chance; a new Slow refreshes the old one (no stacking).',
+      'Confirmed by lee 2026-12-19: Ult and Technique Imprison: Action Delay applied once when it lands, SPD -10% while it lasts (1 turn). It does not skip the turn.',
+      'Confirmed by lee 2026-12-19: E2 (3 Energy) triggers on every Talent trigger.',
     ],
     guesses: [
       'Confirmed by lee 2026-12-17: Talent Additional DMG (100% ATK) triggers on EVERY hit on a Slowed enemy (5 times on a Skill if all land on Slowed enemies), like the pre-rework kit.',
-      'Weightless delays the enemy 4% once per attack that hits it (not per hit), up to 8 times between two of that enemy\'s turns.',
-      'A2 Retribution: after an ally\'s attack hits a Weightless enemy, that ally gains 1 stack (+10% DMG, max 10, 2 turns).',
-      'A4 Judgment Additional DMG hits the main target only: 80% x the Basic multiplier, 120% x the Skill multiplier (one hit\'s multiplier).',
-      'A6 Punishment: +20% ATK for every FULL 10% Effect Hit Rate above 40% (rounded down), max +80%.',
-      'Skill Slow: each hit rolls its own 75% base chance; a new Slow refreshes the old one (no stacking).',
-      'Ult and Technique Imprison: Action Delay applied once when it lands, SPD -10% while it lasts (1 turn). It does not skip the turn.',
-      'E2 (3 Energy) triggers on every Talent trigger.',
     ],
   },
   baseStats: { hp: 1125.432, atk: 620.928, def: 509.355, spd: 102 },
@@ -230,10 +230,14 @@ export const welt: CharacterKit = {
           api.delayAction(e, ctx.param('ult', 'weightlessDelay'), self);
         }
       }
-      // A2: +10% DMG per attack on a Weightless enemy, max 10 stacks, 2 turns.
-      if (ctx.traces.a2 && foes.length > 0) {
-        api.addBuff(unit, { id: 'welt.a2', name: 'Retribution', kind: 'buff', duration: 2, maxStacks: 10, modifiers: [{ stat: 'dmgBoost', value: 0.1 }] }, { source: self });
-      }
     });
+    // A2: "when allies attack Weightless enemies" the stack lands as the attack starts, so that attack
+    // already gets it; each new stack refreshes the 2 turns. Per ally, Welt included (lee 2026-12-19).
+    if (ctx.traces.a2) {
+      ctx.on('beforeAttack', ({ unit, targets }) => {
+        if (unit.side !== self.side || !targets.some((t) => t.side !== self.side && t.alive && isWeightless(t))) return;
+        api.addBuff(unit, { id: 'welt.a2', name: 'Retribution', kind: 'buff', duration: 2, maxStacks: 10, modifiers: [{ stat: 'dmgBoost', value: 0.1 }] }, { source: self });
+      });
+    }
   },
 };

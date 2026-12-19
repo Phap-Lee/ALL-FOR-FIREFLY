@@ -80,16 +80,17 @@ export const lynx: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1110', 'https://honkai-star-rail.fandom.com/wiki/Lynx'],
     notes: [
+      'Confirmed by lee 2026-12-19 (default policy): Ultimate only when at least one ally is below 60% HP, same as Bailu and Natasha.',
       'No rework and no EX Eidolon (same numbers in 4.7 live and 4.7.55 beta).',
       'Survival Response raises Aggro by 500% on Destruction and Preservation allies (wiki gameplay note, nanoka param #6 = 5).',
       'Continuous healing heals at the start of the holder\'s real turns (extra turns are not turns).',
       'Confirmed by lee 2026-12-17: Survival Response\'s Max HP bonus (and the E4 ATK) is a snapshot of Lynx\'s Max HP when it is applied, taken like Fu Xuan\'s (flat HP from other abilities left out). It lasts 2 of the HOLDER\'s turns.',
       'A4 (resist Crowd Control) and E2 (resist 1 debuff) do nothing here: enemies do not inflict debuffs yet.',
+      'Confirmed by lee 2026-12-19: E4: the ATK bonus lasts 1 of the holder\'s turns and is a snapshot of 3% of Lynx\'s Max HP.',
+      'Confirmed by lee 2026-12-19: A2: +2 Energy for every enemy attack that lands on an ally who has Survival Response (AoE = 1 per ally hit).',
     ],
     guesses: [
-      'E4: the ATK bonus lasts 1 of the holder\'s turns and is a snapshot of 3% of Lynx\'s Max HP.',
-      'A2: +2 Energy for every enemy attack that lands on an ally who has Survival Response (AoE = 1 per ally hit).',
-      'Default policy: Skill (when there is a Skill Point) on an ally at 50% HP or lower, or to put Survival Response on a Destruction/Preservation ally (else the lowest HP % ally) when nobody has it. Otherwise Basic ATK. Ultimate whenever it is ready.',
+      'Default policy: Skill (when there is a Skill Point) on an ally at 50% HP or lower, or to put Survival Response on a Destruction/Preservation ally (else the lowest HP % ally) when nobody has it. Otherwise Basic ATK.',
     ],
   },
   baseStats: { hp: 1058.4, atk: 493.92, def: 551.25, spd: 100 },
@@ -229,6 +230,7 @@ export const lynx: CharacterKit = {
       }
       return { slot: 'basic', target: autoTargetEnemy(ctx) };
     },
-    wantsUlt: () => true,
+    // Ultimate when at least one ally is below 60% HP, same rule as Bailu and Natasha (lee 2026-12-19).
+    wantsUlt: (ctx) => ctx.api.allies(ctx.self).some((u) => u.kind !== 'summon' && hpPct(ctx, u) < 0.6),
   },
 };

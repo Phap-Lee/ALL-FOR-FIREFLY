@@ -69,17 +69,15 @@ export const march7th: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1001', 'https://honkai-star-rail.fandom.com/wiki/March_7th'],
     notes: [
+      'Confirmed by lee 2026-12-19: default policy is Skill (Shield) on the ally with the lowest HP % when no ally has her Skill Shield, otherwise Basic ATK; Ultimate as soon as it is ready.',
+      'Confirmed by lee 2026-12-19: an AoE that hits more than one Shielded ally triggers only 1 Counter (one per enemy attack). The Counter limit (2, E4: 3) resets at the start of March 7th\'s own real turn.',
+      'Confirmed by lee 2026-12-19: her Freeze skips the enemy\'s turn, then the enemy is advanced 50% (every Freeze thaws like a Break Freeze).',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Enemy hits drain the Shield first (engine). The Skill taunt is +500% aggro on the holder while at 30% HP or more (nanoka param 5).',
       'Counter: after any Shielded ally (any Shield, not only hers) is attacked, she Counters the attacker. It is a Follow-Up ATK (game text), joins the action queue and plays right after the enemy\'s attack.',
-    ],
-    guesses: [
-      'Freeze from her kit skips the enemy\'s turn with no Action Advance afterwards (only Break Freeze advances 50%).',
-      'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17): a Freeze either lands (turn skipped) or it does not.',
-      'The frozen enemy takes the Ice Additional DMG at the start of its turn, right before the skipped action.',
-      'Counter limit (2, E4: 3) resets at the start of March 7th\'s own real turn. An AoE hitting two Shielded allies uses two Counters.',
-      'Counter gives 10 Energy (nanoka sp_base) and deals 10 Toughness to the attacker.',
-      'Default policy: Skill (Shield) the ally with the lowest HP % when no ally has her Skill Shield, otherwise Basic ATK.',
+      'Confirmed by lee 2026-12-19: Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17): a Freeze either lands (turn skipped) or it does not.',
+      'Confirmed by lee 2026-12-19: The frozen enemy takes the Ice Additional DMG at the start of its turn, right before the skipped action.',
+      'Confirmed by lee 2026-12-19: Counter gives 10 Energy (nanoka sp_base) and deals 10 Toughness to the attacker.',
     ],
   },
   baseStats: { hp: 1058.4, atk: 511.56, def: 573.3, spd: 101 },
@@ -210,11 +208,23 @@ export const march7th: CharacterKit = {
     ctx.on('attacked', ({ attacker, target }) => {
       if (!self.alive || target.side !== self.side || attacker.side === self.side) return;
       if (!hasShield(target) && !shieldedAtEnemyTurn.has(target.id)) return;
+      // One Counter per enemy attack: an AoE that hits several Shielded allies triggers it once
+      // (lee 2026-12-19). The flag clears when the queued Counter plays.
+      const pendingKey = `counterPending:${attacker.id}`;
+      if (self.data[pendingKey]) return;
       const used = Number(self.data.countersUsed ?? 0);
       const limit = ctx.param('talent', 'times') + (ctx.eidolon >= 4 ? 1 : 0);
       if (used >= limit) return;
       self.data.countersUsed = used + 1;
-      api.queueFollowUp(self, { label: 'March 7th Counter', tags: ['followUp', 'counter'], run: () => counter(ctx, attacker) });
+      self.data[pendingKey] = true;
+      api.queueFollowUp(self, {
+        label: 'March 7th Counter',
+        tags: ['followUp', 'counter'],
+        run: () => {
+          self.data[pendingKey] = false;
+          counter(ctx, attacker);
+        },
+      });
     });
 
     // E6: Skill Shield holders heal at the start of their turn.

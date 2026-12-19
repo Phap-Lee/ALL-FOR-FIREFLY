@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterKit, DamageLogEntry, LightConeDef, Path, RelicSetDef } from '../../core/types';
 import { Battle } from '../../engine';
+import type { TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import {
   ALL_LIGHT_CONES,
@@ -120,8 +121,13 @@ describe('light cone mechanics', () => {
     const me = b.addCharacter({ kit, build, lightCone: swordplay });
     const e = b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
     b.start([{ kit, build, lightCone: swordplay }]);
+    const boost: number[] = [];
+    // Runs after the cone's own beforeHit handler (registered first), right before the damage.
+    b.on('beforeHit', ({ req }) => { if (req.source.id === me.id) boost.push(b.getStat(me, 'dmgBoost')); });
     b.performAbility(me, 'skill', e, 'turn');
     expect(b.getBuff(me, 'lc.swordplay')?.stacks).toBe(3);
+    // The stack lands before each hit's damage: hits at 1, 2, 3 stacks (lee 2026-12-19).
+    expect(boost.map((x) => +x.toFixed(4))).toEqual([0.08, 0.16, 0.24]);
   });
 
   it('The Moles Welcome You: one stack per kind of ability, max 3', () => {
@@ -252,12 +258,85 @@ describe('light cone mechanics', () => {
     b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
     const picks: string[] = [];
     b.on('buffApplied', ({ buff }) => {
-      if (buff.def.id === 'lc.carveTheMoon' && buff.holderId === me.id) picks.push(buff.def.name);
+      if (buff.def.id === `lc.carveTheMoon:${me.id}` && buff.holderId === me.id) picks.push(buff.def.name);
     });
     b.start([{ kit, build, lightCone: carveTheMoonWeaveTheClouds }]);
     b.run();
     expect(picks.length).toBeGreaterThan(5);
     for (let i = 1; i < picks.length; i++) expect(picks[i]).not.toBe(picks[i - 1]);
+  });
+
+  it('Carve the Moon with two wearers: one effect each; the same stat counts once, different stats both count (lee 2026-12-19)', () => {
+    let same = 0;
+    let different = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = new Battle({ maxAv: 1, seed });
+      const members: TeamMemberInput[] = [];
+      const wearer = (id: string, si: 1 | 5) => {
+        const build = { ...simpleBuild(id), lightCone: { id: carveTheMoonWeaveTheClouds.id, superimposition: si } };
+        const m = { kit: simpleKit({ id, path: 'harmony', spd: 100 }), build, lightCone: carveTheMoonWeaveTheClouds };
+        members.push(m);
+        return b.addCharacter(m);
+      };
+      const a = wearer('a', 1);
+      wearer('c', 5);
+      b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+      b.start(members);
+      const mine = a.buffs.filter((x) => x.def.id.startsWith('lc.carveTheMoon:'));
+      expect(mine).toHaveLength(2);
+      const stats = mine.map((x) => x.def.modifiers![0]!.stat);
+      const base: Record<string, number> = { atkPct: 0, critDmg: 0.5, energyRegen: 0 };
+      for (const stat of ['atkPct', 'critDmg', 'energyRegen'] as const) {
+        const best = Math.max(0, ...mine.filter((x) => x.def.modifiers![0]!.stat === stat).map((x) => Number(x.data.value)));
+        expect(b.getStat(a, stat) - base[stat]!).toBeCloseTo(best);
+      }
+      if (stats[0] === stats[1]) same++;
+      else different++;
+    }
+    expect(same).toBeGreaterThan(0);
+    expect(different).toBeGreaterThan(0);
+  });
+
+  // A Hunt wearer whose Basic ATK is 5 hits on one enemy, critMode 'rolled'.
+  const hunter = (b: Battle, lc: LightConeDef, critRate: number) => {
+    const kit = simpleKit({ id: 'h', path: 'hunt', spd: 100 });
+    kit.abilities.basic.run = (a) => {
+      for (let i = 0; i < 5; i++) a.hit(a.target, 0.2, { toughness: 2 });
+    };
+    const m: TeamMemberInput = { kit, build: { ...simpleBuild('h'), relicStats: { critRate: critRate - 0.05 }, lightCone: { id: lc.id, superimposition: 1 } }, lightCone: lc };
+    const u = b.addCharacter(m);
+    return { u, m };
+  };
+
+  it('Return to Darkness: every CRIT hit rolls until one buff is dispelled, then stops (lee 2026-12-19)', () => {
+    const lc = LIGHT_CONES['return-to-darkness']!;
+    let attacksWithDispel = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const b = new Battle({ maxAv: 1, seed, critMode: 'rolled' });
+      const { u, m } = hunter(b, lc, 1 - 0.12); // 100% CRIT Rate with the cone's +12%
+      const e = b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+      b.start([m]);
+      for (let i = 0; i < 3; i++) b.addBuff(e, { id: `test.buff${i}`, name: 'Buff', kind: 'buff', dispellable: true }, { source: e });
+      b.performAbility(u, 'basic', e, 'turn');
+      const removed = 3 - e.buffs.filter((x) => x.def.id.startsWith('test.buff')).length;
+      expect(removed).toBeLessThanOrEqual(1);
+      attacksWithDispel += removed;
+    }
+    // 5 CRIT hits at 16% each: about 58% of attacks dispel (one roll per attack would give about 16%).
+    expect(attacksWithDispel).toBeGreaterThan(20);
+  });
+
+  it('Sleep Like the Dead: the first non-CRIT hit turns it on, and the rest of that attack gets the CRIT Rate (lee 2026-12-19)', () => {
+    const lc = LIGHT_CONES['sleep-like-the-dead']!;
+    const b = new Battle({ maxAv: 1, seed: 1, critMode: 'rolled' });
+    const { u, m } = hunter(b, lc, 0);
+    const e = b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+    b.start([m]);
+    const rates: number[] = [];
+    b.on('beforeHit', ({ req }) => { if (req.source.id === u.id) rates.push(b.getStat(u, 'critRate')); });
+    b.performAbility(u, 'basic', e, 'turn');
+    expect(rates[0]).toBeCloseTo(0);
+    for (const r of rates.slice(1)) expect(r).toBeCloseTo(0.36);
   });
 
   it('every Path has 1.0 light cones registered', () => {

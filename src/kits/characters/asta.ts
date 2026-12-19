@@ -40,12 +40,10 @@ export const asta: CharacterKit = {
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17). Skill bounce targets are picked at random (seeded).',
-    ],
-    guesses: [
-      'Her Technique damage counts as hitting enemies, so it gives Charging stacks at battle start.',
-      'A2 Burn ("50% of the DMG dealt by Basic ATK") is modelled as a DoT of 50% x the Basic ATK multiplier of her ATK, worked out at each tick.',
-      'Skill bounces pick random living enemies with the seeded RNG; the first hit is the chosen target.',
-      'Charging decay "starting from her second turn" counts real turns only (extra turns are not turns).',
+      'Confirmed by lee 2026-12-19: Her Technique damage counts as hitting enemies, so it gives Charging stacks at battle start.',
+      'Confirmed by lee 2026-12-19: A2 Burn ("50% of the DMG dealt by Basic ATK") is modelled as a DoT of 50% x the Basic ATK multiplier of her ATK, worked out at each tick.',
+      'Confirmed by lee 2026-12-19: Skill bounces pick random living enemies with the seeded RNG; the first hit is the chosen target.',
+      'Confirmed by lee 2026-12-19: Charging decay "starting from her second turn" counts real turns only (extra turns are not turns).',
     ],
   },
   baseStats: { hp: 1023.12, atk: 511.56, def: 463.05, spd: 106 },

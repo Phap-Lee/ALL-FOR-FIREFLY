@@ -176,6 +176,35 @@ describe('Acheron', () => {
     expect(knots(foes[0]!)).toBe(1);
   });
 
+  it('Talent: debuffs on several enemies with equal Crimson Knot -> the Knot goes to a random one of them (lee 2026-12-19)', () => {
+    const base = fillerKit('aoe');
+    const aoe: CharacterKit = {
+      ...base,
+      abilities: {
+        ...base.abilities,
+        basic: {
+          ...base.abilities.basic,
+          run(a) {
+            for (const e of a.api.enemies(a.self)) a.api.addBuff(e, { id: 'aoe.d', name: 'd', kind: 'debuff', duration: 2 }, { source: a.self });
+          },
+        },
+      },
+    };
+    const picked = new Set<string>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const b = new Battle({ maxAv: 1000, seed });
+      const team: TeamMemberInput[] = [ach({ traces: NO_TRACES }), { kit: aoe, build: build('aoe') }];
+      const units = team.map((m) => b.addCharacter(m));
+      const foes = three().map((e) => b.addEnemy(e));
+      b.start(team);
+      b.performAbility(units[1]!, 'basic', foes[1], 'turn');
+      const hit = foes.filter((e) => knots(e) === 1);
+      expect(hit).toHaveLength(1);
+      picked.add(hit[0]!.id);
+    }
+    expect(picked.size).toBeGreaterThan(1); // not always the main target
+  });
+
   it('Red Oni: Slashed Dream past 9 becomes Quadrivalent Ascendance (max 3), turned back after her Ultimate', () => {
     const t: TeamMemberInput = { kit: debufferKit('deb'), build: build('deb') };
     const { b, units, foes } = setup([ach(), t], [{ def: sleepy() }]);
@@ -289,6 +318,21 @@ describe('Aventurine', () => {
     resolveQueue(b);
     expect(damageLabelled(b, 'Aventurine Shot Loaded Right')).toHaveLength(7);
     expect(blindBet(a)).toBe(0);
+  });
+
+  it('Talent: Shielded = had Fortified Wager when that enemy attack began; a 2nd action on the unshielded ally gives nothing (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([av({ traces: NO_TRACES }), filler('x')], [{ def: sleepy() }]);
+    const [a, x] = units as [UnitState, UnitState];
+    const e = foes[0]!;
+    const ev = (name: string, p: unknown) => (b as unknown as { emit(n: string, p: unknown): void }).emit(name, p);
+    b.performAbility(a, 'skill', undefined, 'turn');
+    ev('enemyAction', { unit: e, extra: false }); // 1st action: x shielded at its start
+    b.removeBuff(x, 'aventurine.fortifiedWager'); // the hit breaks the Shield
+    attacked(b, e, x);
+    expect(blindBet(a)).toBe(1);
+    ev('enemyAction', { unit: e, extra: true }); // 2nd action in the same turn
+    attacked(b, e, x);
+    expect(blindBet(a)).toBe(1);
   });
 
   it('A2 Leverage: CRIT Rate +2% per whole 100 DEF over 1600, up to 48%', () => {

@@ -124,6 +124,17 @@ describe('Engine additions (2.0)', () => {
 });
 
 describe('Black Swan', () => {
+  it('policy: Skill only with more than 3 Skill Points (lee 2026-12-19)', () => {
+    const { b, units } = setup([sureSwan()], [{ def: sleepy() }]);
+    const ctx = (b as unknown as { meta(u: UnitState): { ctx: never } }).meta(units[0]!).ctx;
+    const pick = (sp: number) => {
+      (b as unknown as { _sp: number })._sp = sp;
+      return blackswan.policy!.chooseAction(ctx).slot;
+    };
+    expect(pick(3)).toBe('basic');
+    expect(pick(4)).toBe('skill');
+  });
+
   it('A2: every enemy she attacks gets 5 Arcana; Arcana counts as Wind Shear, Bleed, Burn and Shock and cannot be dispelled', () => {
     const { b, units, foes } = setup([sureSwan({ traces: { a2: true, a4: false, a6: false } })], three());
     b.performAbility(units[0]!, 'skill', foes[1], 'turn');
@@ -301,6 +312,25 @@ describe('Sparkle', () => {
 });
 
 describe('Misha', () => {
+  it('E6: DMG +30% ends with an off-turn Ultimate, but lasts to the end of his turn when cast during it (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: misha, build: build('misha', { eidolon: 6, traces: NO_TRACES }) }], [{ def: sleepy() }]);
+    const mi = units[0]!;
+    const ev = (e: string) => (b as unknown as { emit(e: string, p: unknown): void }).emit(e, { unit: mi });
+    const base = b.getStat(mi, 'dmgBoost');
+    const seen: number[] = [];
+    b.on('beforeHit', ({ req }) => { if (req.source.id === mi.id) seen.push(b.getStat(mi, 'dmgBoost') - base); });
+    b.performAbility(mi, 'ult', foes[0], 'ult'); // off-turn
+    expect(seen.every((x) => Math.abs(x - 0.3) < 1e-9)).toBe(true);
+    expect(b.getBuff(mi, 'misha.e6')).toBeUndefined();
+    ev('turnStart');
+    b.performAbility(mi, 'ult', foes[0], 'ult'); // during his turn, before acting
+    seen.length = 0;
+    b.performAbility(mi, 'basic', foes[0], 'turn');
+    expect(seen[0]).toBeCloseTo(0.3);
+    ev('turnEnd');
+    expect(b.getBuff(mi, 'misha.e6')).toBeUndefined();
+  });
+
   it('Skill Points spent by allies add Ultimate hits (his Skill = 2 hits); the Ultimate has 3 + that, then resets', () => {
     const { b, units, foes } = setup([{ kit: misha, build: build('misha', { traces: NO_TRACES }) }, filler('x')], [{ def: sleepy() }]);
     const [mi, x] = units as [UnitState, UnitState];
@@ -372,6 +402,23 @@ describe('2.0 light cones', () => {
     expect(boost('basic')).toBeCloseTo(0.12);
   });
 
+  it('Dreamville Adventure: two wearers share one Childishness, the latest to act overwrites it (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup(
+      [withLc(fillerKit('w', { path: 'harmony' }), 'dreamville-adventure'), withLc(fillerKit('v', { path: 'harmony' }), 'dreamville-adventure'), filler('x')],
+      [{ def: sleepy() }],
+    );
+    const [w, v, x] = units as [UnitState, UnitState, UnitState];
+    const e = foes[0]!;
+    const boost = (tag: 'basic' | 'skill') => b.getStat(x, 'dmgBoost', { attacker: x, target: e, tags: [tag], element: 'quantum' });
+    b.performAbility(w, 'skill', e, 'turn');
+    b.performAbility(v, 'basic', e, 'turn');
+    expect(boost('skill')).toBeCloseTo(0); // w's Skill Childishness was overwritten
+    expect(boost('basic')).toBeCloseTo(0.12); // counted once, not twice
+    b.performAbility(w, 'skill', e, 'turn');
+    expect(boost('skill')).toBeCloseTo(0.12);
+    expect(boost('basic')).toBeCloseTo(0);
+  });
+
   it('Final Victor: each CRIT hit = 1 Good Fortune (CD +8%, max 4), removed at the end of the wearer\'s turn', () => {
     const { b, units } = setup([withLc(fillerKit('w', { path: 'hunt' }), 'final-victor', { relicStats: { critRate: 1 } })], [{ def: sleepy() }]);
     const [w] = units as [UnitState];
@@ -416,9 +463,14 @@ describe('2.0 light cones', () => {
     const [w] = units as [UnitState];
     b.performAbility(w, 'basic', foes[1], 'turn');
     expect(b.getBuff(w, 'lc.cosmosFell')).toBeUndefined();
+    const seen: number[] = [];
+    b.on('beforeHit', ({ req }) => { if (req.source.id === w.id) seen.push(b.getStat(w, 'critDmg')); });
     b.performAbility(w, 'skill', foes[1], 'turn');
     expect(b.getBuff(w, 'lc.cosmosFell')).toBeDefined();
     expect(b.getStat(w, 'critDmg')).toBeCloseTo(0.5 + 0.2);
+    // Read from the target list before the hits: the triggering Skill is already boosted (lee 2026-12-19).
+    expect(seen.length).toBeGreaterThan(1);
+    for (const cd of seen) expect(cd).toBeCloseTo(0.7);
   });
 
   it('It\'s Showtime: every debuff the wearer inflicts = 1 Trick (+6% DMG, max 3); ATK +20% at 80%+ Effect Hit Rate', () => {

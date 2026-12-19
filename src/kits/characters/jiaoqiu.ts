@@ -80,15 +80,14 @@ export const jiaoqiu: CharacterKit = {
       'The Skill puts 2 stacks on the main target: 1 from the Skill and 1 from the Talent (E1: 3). Adjacent enemies get 1 from the Talent (E1: 2).',
       'The Ultimate first sets every enemy (also ones with no Ashen Roast) to the highest stack count on the field, then hits; the hit adds the Talent stack on top.',
       'The Zone counts down at the start of Jiaoqiu\'s turns: it lasts until the start of his 3rd turn after the Ultimate.',
-      'Confirmed by lee 2026-12-19: the Zone rolls when the enemy takes action, AFTER its turn-start DoTs tick, so a new stack only counts from the next tick. An enemy that loses its turn (Freeze, Rebloom) does not roll.',
-      'Confirmed by lee 2026-12-19: a Zone roll that misses (or is resisted) does not use up one of the 6 triggers; only stacks that land count.',
+      'Confirmed by lee 2026-12-19: the Zone rolls when the enemy takes action, AFTER its turn-start DoTs tick, so a new stack only counts from the next tick. An enemy that loses its turn (Freeze, Rebloom) does not roll. Once per enemy per turn, also for bosses that act more than once in a turn.',
+      'Confirmed by lee 2026-12-19: a Zone roll that misses (or is resisted) does not use up one of the 6 triggers; only rolls that land count, including a refresh on an enemy already at max stacks. Recasting the Ultimate resets the count to 6.',
       'Confirmed by lee 2026-12-19: Talent stacks are one roll per enemy hit per attack (not per hit of a multi-hit attack).',
       'Confirmed by lee 2026-12-19: A2 "regenerates 15 Energy" at battle start is boosted by Energy Regeneration Rate.',
       'Confirmed by lee 2026-12-19: A4 counts whole 15% steps only: 94.9% Effect Hit Rate gives no ATK yet, 95% gives the first +60%.',
       'Confirmed by lee 2026-12-19: E6 moves a defeated enemy\'s stacks to the living enemy with the fewest stacks (ties: first in line), capped at 9.',
       'Confirmed by lee 2026-12-19: default policy is Skill when there is a Skill Point, else Basic ATK, and Ultimate whenever ready.',
     ],
-    guesses: [],
   },
   baseStats: { hp: 1358.28, atk: 601.524, def: 509.355, spd: 98 },
   ultResource: { key: 'energy', label: 'Energy', cost: 100, max: 100 },
@@ -244,8 +243,15 @@ export const jiaoqiu: CharacterKit = {
 
     // Zone: when an enemy takes action (after its DoTs ticked), a chance of 1 more stack.
     // Only a stack that lands uses up one of the 6 triggers (lee 2026-12-19).
+    // Once per enemy per turn: a boss's extra actions in the same turn do not roll again (lee 2026-12-19).
+    const rolledThisTurn = new Set<string>();
+    ctx.on('turnStart', ({ unit }) => {
+      if (foe(unit)) rolledThisTurn.delete(unit.id);
+    });
     ctx.on('enemyAction', ({ unit }) => {
       if (!foe(unit) || !zoneActive(self) || Number(self.data[ZONE_LEFT] ?? 0) <= 0) return;
+      if (rolledThisTurn.has(unit.id)) return;
+      rolledThisTurn.add(unit.id);
       if (roast(ctx, unit, ctx.param('ult', 'chance'))) self.data[ZONE_LEFT] = Number(self.data[ZONE_LEFT]) - 1;
     });
 

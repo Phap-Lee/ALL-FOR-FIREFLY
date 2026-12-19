@@ -12,7 +12,8 @@ import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { bronya } from '../characters/bronya';
 import { himeko } from '../characters/himeko';
 import { luocha } from '../characters/luocha';
-import { SILVER_WOLF_BUGS, silverWolf } from '../characters/silverwolf';
+import { SILVER_WOLF_BUGS, implantBug, silverWolf } from '../characters/silverwolf';
+import { countDebuffs } from '../helpers';
 import { yukong } from '../characters/yukong';
 import { V1_1_CHARACTERS } from '../characters/v1-1';
 import { CHARACTERS } from '../index';
@@ -168,6 +169,39 @@ describe('Silver Wolf: Weakness implant', () => {
     expect(bugs[0]!.remaining).toBe(4); // 3 turns + 1 from A2
   });
 
+  it('Bugs: picks among the types the target lacks; with all 3 on it, refreshes one (lee 2026-12-19)', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const b = new Battle({ maxAv: 1000, seed });
+      const sw = b.addCharacter({ kit: silverWolf, build: build('silverwolf', { technique: false, relicStats: ehr }) });
+      const e = b.addEnemy({ def: sleepy() });
+      b.start([{ kit: silverWolf, build: build('silverwolf', { technique: false, relicStats: ehr }) }]);
+      const ctx = (b as any).meta(sw).ctx;
+      const bugs = () => e.buffs.filter((x) => (SILVER_WOLF_BUGS as readonly string[]).includes(x.def.id));
+      for (let i = 1; i <= 3; i++) {
+        implantBug(ctx, e, 1);
+        expect(bugs()).toHaveLength(i); // never doubles up while a type is missing
+      }
+      for (const x of bugs()) x.remaining = 1;
+      implantBug(ctx, e, 1);
+      expect(bugs()).toHaveLength(3);
+      expect(bugs().filter((x) => x.remaining! > 1)).toHaveLength(1); // one of the 3 refreshed
+    }
+  });
+
+  it('E2: a permanent, undispellable Vulnerability debuff from battle start that counts as a debuff (lee 2026-12-19)', () => {
+    const { b, foes } = setup([{ kit: silverWolf, build: build('silverwolf', { technique: false, eidolon: 2 }) }], [{ def: sleepy() }, { def: sleepy() }]);
+    for (const e of foes) {
+      const d = b.getBuff(e, 'silverwolf.e2');
+      expect(d?.def.kind).toBe('debuff');
+      expect(d?.def.dispellable).toBe(false);
+      expect(d?.remaining).toBeUndefined();
+      expect(b.getStat(e, 'vulnerability')).toBeCloseTo(0.2);
+      expect(countDebuffs(e)).toBe(1);
+      b.dispel(e, 'debuff', 5);
+      expect(b.getBuff(e, 'silverwolf.e2')).toBeDefined();
+    }
+  });
+
   it('A6: ATK +10% per 10% Effect Hit Rate, capped at +50%', () => {
     const atkOf = (rs: Record<string, number>) => {
       const { b, units } = setup([{ kit: silverWolf, build: build('silverwolf', { technique: false, relicStats: rs }) }], [{ def: sleepy() }]);
@@ -219,9 +253,139 @@ describe('Luocha', () => {
     expect(b.getBuff(lc!, 'luocha.autoCooldown')?.remaining).toBe(2);
     expect(b.getBuff(lc!, 'luocha.abyssFlower')?.stacks).toBe(1);
   });
+
+  it('the automatic Skill counts as a Skill cast: 30 Energy boosted by ERR, no SP (lee 2026-12-19)', () => {
+    const ally = simpleKit({ id: 'ally', spd: 100 });
+    const { b, units, foes } = setup(
+      [{ kit: luocha, build: build('luocha', { technique: false, relicStats: { energyRegen: 0.194 } }) }, { kit: ally, build: simpleBuild('ally') }],
+      [{ def: sleepy() }],
+    );
+    const [lc, al] = units;
+    const e0 = lc!.energy;
+    const sp0 = b.sp;
+    al!.hp = b.maxHp(al!) * 0.3;
+    b.performAbility(al!, 'basic', foes[0], 'turn');
+    expect(lc!.energy - e0).toBeCloseTo(30 * (1 + b.getStat(lc!, 'energyRegen')));
+    expect(b.getStat(lc!, 'energyRegen')).toBeGreaterThan(0.19);
+    expect(b.sp).toBe(Math.min(sp0 + 1, 5)); // only the ally's Basic ATK touched SP
+  });
+
+  it('the cooldown counts down at the start of his turns: ready again at the start of his 2nd turn', () => {
+    const ally = simpleKit({ id: 'ally', spd: 100 });
+    const seen: boolean[] = [];
+    const probe = {
+      ...luocha,
+      policy: {
+        ...luocha.policy!,
+        chooseAction(ctx: Parameters<NonNullable<typeof luocha.policy>['chooseAction']>[0]) {
+          seen.push(!!ctx.api.getBuff(ctx.self, 'luocha.autoCooldown'));
+          return luocha.policy!.chooseAction(ctx);
+        },
+      },
+    };
+    const { b, units, foes } = setup(
+      [{ kit: probe, build: build('luocha', { technique: false }) }, { kit: ally, build: simpleBuild('ally') }],
+      [{ def: sleepy() }],
+    );
+    const [lc, al] = units;
+    al!.hp = b.maxHp(al!) * 0.3;
+    b.performAbility(al!, 'basic', foes[0], 'turn'); // off-turn trigger
+    al!.hp = b.maxHp(al!);
+    (b as any).takeTurn(lc, false);
+    (b as any).takeTurn(lc, false);
+    expect(seen).toEqual([true, false]);
+  });
+
+  it('the Zone counts down at the start of his turns: opened on turn 1, gone when turn 3 begins (lee 2026-12-19)', () => {
+    const ally = simpleKit({ id: 'ally', spd: 100 });
+    const seen: boolean[] = [];
+    const probe = {
+      ...luocha,
+      policy: {
+        ...luocha.policy!,
+        chooseAction(ctx: Parameters<NonNullable<typeof luocha.policy>['chooseAction']>[0]) {
+          seen.push(!!ctx.api.getBuff(ctx.self, 'luocha.zone'));
+          return luocha.policy!.chooseAction(ctx);
+        },
+      },
+    };
+    const { b, units } = setup(
+      [{ kit: probe, build: build('luocha', { technique: false }) }, { kit: ally, build: simpleBuild('ally') }],
+      [{ def: sleepy() }],
+    );
+    const lc = units[0]!;
+    lc.energy = 0; // keep the Ultimate out of it
+    b.addBuff(lc, { id: 'luocha.abyssFlower', name: 'Abyss Flower', kind: 'neutral', maxStacks: 2, dispellable: false }, { source: lc });
+    (b as any).takeTurn(lc, false); // Skill -> 2nd Abyss Flower -> Zone opens on turn 1
+    expect(b.getBuff(lc, 'luocha.zone')?.remaining).toBe(2);
+    (b as any).takeTurn(lc, false);
+    expect(b.getBuff(lc, 'luocha.zone')?.remaining).toBe(1);
+    lc.energy = 0;
+    (b as any).takeTurn(lc, false);
+    expect(seen).toEqual([false, true, false]);
+    expect(b.getBuff(lc, 'luocha.abyssFlower')?.stacks).toBe(1); // turn 3 Skill already builds Abyss Flower
+  });
+
+  it('policy: saves the Ultimate while the Zone is up (lee 2026-12-19)', () => {
+    const { b, units } = setup([{ kit: luocha, build: build('luocha', { technique: false }) }], [{ def: sleepy() }]);
+    const lc = units[0]!;
+    const ctx = (b as any).meta(lc).ctx;
+    expect(luocha.policy!.wantsUlt!(ctx)).toBe(true);
+    b.addBuff(lc, { id: 'luocha.zone', name: 'Zone', kind: 'neutral', duration: 2, tick: 'holderTurnStart', dispellable: false }, { source: lc });
+    expect(luocha.policy!.wantsUlt!(ctx)).toBe(false);
+  });
+
+  it('cannot trigger while Luocha is Crowd Controlled, and a downed ally gets nothing', () => {
+    const ally = simpleKit({ id: 'ally', spd: 100 });
+    const { b, units, foes } = setup(
+      [{ kit: luocha, build: build('luocha', { technique: false }) }, { kit: ally, build: simpleBuild('ally') }],
+      [{ def: sleepy() }],
+    );
+    const [lc, al] = units;
+    b.addBuff(lc!, { id: 'test.freeze', name: 'Frozen', kind: 'debuff', duration: 1, flags: ['cc', 'skipTurn', 'frozen'] }, { source: foes[0]! });
+    al!.hp = b.maxHp(al!) * 0.3;
+    b.performAbility(al!, 'basic', foes[0], 'turn');
+    expect(al!.hp).toBeCloseTo(b.maxHp(al!) * 0.3);
+    expect(b.getBuff(lc!, 'luocha.autoCooldown')).toBeUndefined();
+    b.removeBuff(lc!, 'test.freeze');
+    al!.alive = false;
+    al!.hp = 0;
+    b.performAbility(lc!, 'basic', foes[0], 'turn');
+    expect(b.getBuff(lc!, 'luocha.autoCooldown')).toBeUndefined();
+  });
 });
 
 describe('Yukong', () => {
+  it('A6: +2 Energy (ERR) for every ally action while Roaring Bowstrings is up, Ultimates and follow-ups included (lee 2026-12-19)', () => {
+    const ally = simpleKit({ id: 'ally', spd: 100 });
+    const { b, units, foes } = setup(
+      [{ kit: yukong, build: build('yukong', { technique: true, relicStats: { energyRegen: 0.194 } }) }, { kit: ally, build: simpleBuild('ally') }],
+      [{ def: sleepy() }],
+    );
+    const [yk, al] = units;
+    const step = 2 * (1 + b.getStat(yk!, 'energyRegen'));
+    for (const [slot, kind] of [['ult', 'ult'], ['basic', 'followUp'], ['basic', 'counter'], ['basic', 'turn']] as const) {
+      const e0 = yk!.energy;
+      b.performAbility(al!, slot, foes[0], kind);
+      expect(yk!.energy - e0).toBeCloseTo(step);
+    }
+  });
+
+  it('E6: an Ultimate stack gained on her own turn without the Skill is used up when that turn ends (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: yukong, build: build('yukong', { technique: false, eidolon: 6 }) }], [{ def: sleepy() }]);
+    const yk = units[0]!;
+    yk.energy = 130;
+    b.performAbility(yk, 'ult', foes[0], 'ult');
+    expect(b.getBuff(yk, 'yukong.roaringBowstrings')?.stacks).toBe(1);
+    (b as any).emit('turnEnd', { unit: yk });
+    expect(b.getBuff(yk, 'yukong.roaringBowstrings')).toBeUndefined();
+    // Skill turn: the Skill's turn does not use one, Ultimate stack or not.
+    b.performAbility(yk, 'skill', yk, 'turn');
+    b.performAbility(yk, 'ult', foes[0], 'ult');
+    (b as any).emit('turnEnd', { unit: yk });
+    expect(b.getBuff(yk, 'yukong.roaringBowstrings')?.stacks).toBe(2);
+  });
+
   it('Roaring Bowstrings: +80% ATK, used up by ally turn ends but not on her Skill turn', () => {
     const ally = simpleKit({ id: 'ally', spd: 150 });
     /** Yukong (SPD 107) uses her Skill at 93.5 AV; the ally (SPD 150) acts at 66.7 and 133.3 AV. */

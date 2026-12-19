@@ -29,7 +29,9 @@ export const loop: LightConeDef = {
   name: 'Loop',
   rarity: 3,
   path: 'nihility',
-  meta: lcMeta(20011, '1.0', ['"Slowed" = any debuff that lowers SPD (Imprisonment included) or is flagged \'slow\'.']),
+  meta: lcMeta(20011, '1.0', [], [
+    'Confirmed by lee 2026-12-19: "Slowed" = any debuff that lowers SPD (Imprisonment included) or is flagged \'slow\'.',
+  ]),
   baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
   passive: {
     name: 'Pursuit',
@@ -44,7 +46,9 @@ export const hiddenShadow: LightConeDef = {
   name: 'Hidden Shadow',
   rarity: 3,
   path: 'nihility',
-  meta: lcMeta(20018, '1.0', ['The Additional DMG hits the main target of that Basic ATK and has the wearer\'s element.']),
+  meta: lcMeta(20018, '1.0', [], [
+    'Confirmed by lee 2026-12-19: The Additional DMG hits the main target of that Basic ATK and has the wearer\'s element.',
+  ]),
   baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
   passive: {
     name: 'Mechanism',
@@ -73,7 +77,7 @@ export const goodNightAndSleepWell: LightConeDef = {
   name: 'Good Night and Sleep Well',
   rarity: 4,
   path: 'nihility',
-  meta: lcMeta(21001, '1.0', ['Each debuff counts once whatever its stacks (Wind Shear x5 = 1).']),
+  meta: lcMeta(21001, '1.0', [], ['Confirmed by lee 2026-12-19: Each debuff counts once whatever its stacks (Wind Shear x5 = 1).']),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
     name: 'Toiler',
@@ -150,7 +154,7 @@ export const weWillMeetAgain: LightConeDef = {
   name: 'We Will Meet Again',
   rarity: 4,
   path: 'nihility',
-  meta: lcMeta(21029, '1.0', ['The Additional DMG has the wearer\'s element.']),
+  meta: lcMeta(21029, '1.0', [], ['Confirmed by lee 2026-12-19: The Additional DMG has the wearer\'s element.']),
   baseStats: { hp: 846.72, atk: 529.2, def: 330.75 },
   passive: {
     name: 'A Discourse in Arms',
@@ -204,10 +208,9 @@ export const beforeTheTutorialMissionStarts: LightConeDef = {
   name: 'Before the Tutorial Mission Starts',
   rarity: 4,
   path: 'nihility',
-  meta: lcMeta(22000, '1.1', [
-    'Once per attack, boosted by Energy Regeneration Rate.',
-  ], [
+  meta: lcMeta(22000, '1.1', [], [
     'lee 2026-12-17: only enemies that were already DEF-reduced when the attack began count; a DEF reduction the attack itself applies does not.',
+    'Confirmed by lee 2026-12-19: Once per attack, boosted by Energy Regeneration Rate.',
   ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
@@ -236,9 +239,9 @@ export const incessantRain: LightConeDef = {
   name: 'Incessant Rain',
   rarity: 5,
   path: 'nihility',
-  meta: lcMeta(23007, '1.1', [
-    'Aether Code is a debuff (Vulnerability) that counts down on the enemy\'s own turn, like other 1-turn debuffs.',
-    'The CRIT Rate bonus checks the target\'s debuffs at the moment of each hit.',
+  meta: lcMeta(23007, '1.1', [], [
+    'Confirmed by lee 2026-12-19: Aether Code is a debuff (Vulnerability) that counts down on the enemy\'s own turn, like other 1-turn debuffs.',
+    'Confirmed by lee 2026-12-19: The CRIT Rate bonus checks the target\'s debuffs at the moment of each hit.',
   ]),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {
@@ -281,10 +284,10 @@ export const patienceIsAllYouNeed: LightConeDef = {
   name: 'Patience Is All You Need',
   rarity: 5,
   path: 'nihility',
-  meta: lcMeta(23006, '1.2', [
-    'Erode is tried after each hit on an enemy that does not have it yet (one try per enemy per hit). DoT hits and Break DMG do not try.',
-    'Erode is flagged as Shock and as a DoT, so "Shocked" checks, DoT detonation (Kafka, ...) and DoT bonuses see it. It is the wearer\'s DoT.',
-    'The SPD stacks are permanent (the text gives no duration); every attack of the wearer adds one, Follow-Up ATKs included.',
+  meta: lcMeta(23006, '1.2', [], [
+    'Confirmed by lee 2026-12-19: Erode is tried after each hit on an enemy that does not have it yet (one try per enemy per hit). DoT hits and Break DMG do not try.',
+    'Confirmed by lee 2026-12-19: Erode is flagged as Shock and as a DoT, so "Shocked" checks, DoT detonation (Kafka, ...) and DoT bonuses see it. It is the wearer\'s DoT.',
+    'Confirmed by lee 2026-12-19: The SPD stacks are permanent (the text gives no duration); every attack of the wearer adds one, Follow-Up ATKs included.',
   ]),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {
@@ -331,10 +334,10 @@ export const solitaryHealing: LightConeDef = {
   name: 'Solitary Healing',
   rarity: 5,
   path: 'nihility',
-  meta: lcMeta(24003, '1.3', [
-    'The DoT bonus counts on the wearer\'s turns (2 turns; the Ultimate is cast between turns, so it covers the next 2 turns of the wearer).',
-    '"An enemy suffering from DoT imposed by the wearer" = it still had one of the wearer\'s DoTs when it was defeated (kit DoTs and Break Bleed / Burn / Shock / Wind Shear), whoever landed the kill.',
-    'The Energy is ERR-boosted (lee\'s rule for light cones that "regenerate" Energy).',
+  meta: lcMeta(24003, '1.3', [], [
+    'Confirmed by lee 2026-12-19: The DoT bonus counts on the wearer\'s turns (2 turns; the Ultimate is cast between turns, so it covers the next 2 turns of the wearer).',
+    'Confirmed by lee 2026-12-19: "An enemy suffering from DoT imposed by the wearer" = it still had one of the wearer\'s DoTs when it was defeated (kit DoTs and Break Bleed / Burn / Shock / Wind Shear), whoever landed the kill.',
+    'Confirmed by lee 2026-12-19: The Energy is ERR-boosted (lee\'s rule for light cones that "regenerate" Energy).',
   ]),
   baseStats: { hp: 1058.4, atk: 529.2, def: 396.9 },
   passive: {
@@ -369,9 +372,9 @@ export const itsShowtime: LightConeDef = {
   name: "It's Showtime",
   rarity: 4,
   path: 'nihility',
-  meta: lcMeta(21041, '2.0', [
-    'Every debuff the wearer inflicts (a refresh or one more stack too, and Weakness Break debuffs) gives 1 Trick stack and refreshes its 1 turn.',
-    'Trick lasts 1 turn and counts down at the end of the wearer\'s turn; gained during her own turn it lasts through her next turn (engine rule).',
+  meta: lcMeta(21041, '2.0', [], [
+    'Confirmed by lee 2026-12-19: Every debuff the wearer inflicts (a refresh or one more stack too, and Weakness Break debuffs) gives 1 Trick stack and refreshes its 1 turn.',
+    'Confirmed by lee 2026-12-19: Trick lasts 1 turn and counts down at the end of the wearer\'s turn; gained during her own turn it lasts through her next turn (engine rule).',
   ]),
   baseStats: { hp: 1058.4, atk: 476.28, def: 264.6 },
   passive: {
@@ -397,9 +400,9 @@ export const reforgedRemembrance: LightConeDef = {
   name: 'Reforged Remembrance',
   rarity: 5,
   path: 'nihility',
-  meta: lcMeta(23022, '2.0', [
-    'Any DMG from the wearer counts (her DoTs too). Black Swan\'s Arcana is Wind Shear, Burn, Shock and Bleed at once, so one hit on an enemy with Arcana gives all 4 stacks.',
-    'The DEF ignore applies to all of the wearer\'s DoT DMG, Break DoTs included.',
+  meta: lcMeta(23022, '2.0', [], [
+    'Confirmed by lee 2026-12-19: Any DMG from the wearer counts (her DoTs too). Black Swan\'s Arcana is Wind Shear, Burn, Shock and Bleed at once, so one hit on an enemy with Arcana gives all 4 stacks.',
+    'Confirmed by lee 2026-12-19: The DEF ignore applies to all of the wearer\'s DoT DMG, Break DoTs included.',
   ]),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {
@@ -444,10 +447,11 @@ export const alongThePassingShore: LightConeDef = {
   name: 'Along the Passing Shore',
   rarity: 5,
   path: 'nihility',
-  meta: lcMeta(23024, '2.1', [
-    'The extra Ultimate DMG (+24%) only counts against Mirage Fizzle targets, like the main bonus.',
-    'Mirage Fizzle is a debuff: it triggers Acheron\'s Talent and "after inflicting a debuff" effects.',
-  ], ['Confirmed by lee 2026-12-18: Mirage Fizzle is put on the enemy after the hit that lands it, so the first hit on a fresh enemy does not get the DMG bonus; later hits and attacks do.']),
+  meta: lcMeta(23024, '2.1', [], [
+    'Confirmed by lee 2026-12-18: Mirage Fizzle is put on the enemy after the hit that lands it, so the first hit on a fresh enemy does not get the DMG bonus; later hits and attacks do.',
+    'Confirmed by lee 2026-12-19: The extra Ultimate DMG (+24%) only counts against Mirage Fizzle targets, like the main bonus.',
+    'Confirmed by lee 2026-12-19: Mirage Fizzle is a debuff: it triggers Acheron\'s Talent and "after inflicting a debuff" effects.',
+  ]),
   baseStats: { hp: 1058.4, atk: 635.04, def: 396.9 },
   passive: {
     name: 'Steerer',
@@ -489,7 +493,9 @@ export const boundlessChoreo: LightConeDef = {
   name: 'Boundless Choreo',
   rarity: 4,
   path: 'nihility',
-  meta: lcMeta(21044, '2.2', ['Checked per hit: the target must be Slowed (any SPD-lowering debuff) or have a DEF-lowering debuff at that moment.']),
+  meta: lcMeta(21044, '2.2', [], [
+    'Confirmed by lee 2026-12-19: Checked per hit: the target must be Slowed (any SPD-lowering debuff) or have a DEF-lowering debuff at that moment.',
+  ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
     name: 'Scrutinize',

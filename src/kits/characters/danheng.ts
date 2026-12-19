@@ -32,12 +32,10 @@ export const danHeng: CharacterKit = {
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'All chances are rolled with the battle\'s seeded RNG (lee, 2026-12-17); base chances use Effect Hit Rate vs Effect RES. With averaged crits, the Skill\'s CRIT is rolled from its CRIT Rate before the Slow\'s own roll.',
-    ],
-    guesses: [
-      'Talent triggers when an ally\'s ability targets him, including all-ally abilities (Asta\'s Ultimate). Its cooldown counts 2 of his real turns from the turn after it triggers.',
-      'The Talent RES PEN is used up by his next attack (any attack, including the Ultimate).',
-      'E4 "takes action again" after an Ultimate kill is an extra turn (not a real turn, so no buff countdowns).',
-      'Any debuff flagged "slow" counts as Slowed for his Ultimate and A6.',
+      'Confirmed by lee 2026-12-19: Talent triggers when an ally\'s ability targets him, including all-ally abilities (Asta\'s Ultimate). Its cooldown counts 2 of his real turns from the turn after it triggers.',
+      'Confirmed by lee 2026-12-19: The Talent RES PEN is used up by his next attack (any attack, including the Ultimate).',
+      'Confirmed by lee 2026-12-19: E4 "takes action again" after an Ultimate kill is an extra turn (not a real turn, so no buff countdowns).',
+      'Confirmed by lee 2026-12-19: Any debuff flagged "slow" counts as Slowed for his Ultimate and A6.',
     ],
   },
   baseStats: { hp: 882, atk: 546.84, def: 396.9, spd: 110 },

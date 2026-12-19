@@ -23,10 +23,8 @@ export const arlan: CharacterKit = {
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Enemy hits take HP but never below 1, and his Skill cannot go below 1 either, so he soon sits at 1 HP (max Talent bonus). A6 is modelled (nullify all DMG until attacked, if he starts at 50% HP or lower: rare, fights start at full HP). A4 (DoT resist) has nothing to resist yet. E4 never triggers: allies are never knocked down.',
-    ],
-    guesses: [
-      'The Skill pays its HP before the hit, so the hit already gets the bigger Talent bonus.',
-      'Talent bonus grows in a straight line: 72% x missing HP %.',
+      'Confirmed by lee 2026-12-19: The Skill pays its HP before the hit, so the hit already gets the bigger Talent bonus.',
+      'Confirmed by lee 2026-12-19: Talent bonus grows in a straight line: 72% x missing HP %.',
     ],
   },
   baseStats: { hp: 1199.52, atk: 599.76, def: 330.75, spd: 102 },

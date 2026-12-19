@@ -52,7 +52,7 @@ changes. Memory of Chaos cycles are 150 AV for the first and 100 AV after
 ## 3. One hit (`Battle.dealDamage` -> `computeHit`)
 
 ```
-DMG = Base x CRIT x DMG% x DEF x RES x Vulnerability x Mitigation x Broken
+DMG = Base x CRIT x DMG% x Weaken x DEF x RES x Vulnerability x Mitigation x Broken
 ```
 
 | Zone | Formula | Where the number comes from |
@@ -60,6 +60,7 @@ DMG = Base x CRIT x DMG% x DEF x RES x Vulnerability x Mitigation x Broken
 | Base | `multiplier x ATK/HP/DEF + flat` | `DamageRequest.multiplier`, `total(source, scaling)` |
 | CRIT | expected: `1 + min(CR,100%) x CD` | `critRate`, `critDmg` stats (5% / 50% base) |
 | DMG% | `1 + dmgBoost + <element>DmgBoost` (tag bonuses via HitFilter) | attacker stats |
+| Weaken | `1 - weaken` (its own multiplier, not part of DMG%; lee 2026-12-19) | attacker `weaken` stat (Natasha's Technique, Luocha E4 on enemies) |
 | DEF | `1 - DEF / (DEF + 200 + 10 x attacker level)`, enemy DEF = `(200 + 10 x level) x (1 + DEF% - reduction - ignore)` | `defReduction` on enemy, `defIgnore` on attacker |
 | RES | `1 - clamp(RES - PEN, -100%, 90%)` | enemy RES (0 if natively weak, 20% default; an implanted weakness keeps the default, see kit-format.md 3b), `resReduction`, `resPen` |
 | Vulnerability | `1 + vulnerability` | enemy `vulnerability` stat |
@@ -172,8 +173,9 @@ end the turn: `characterTurn` asks the policy again, in the same turn, until it 
 ability (guard: 20 actions). Ultimates are still pressed only after the whole turn.
 
 **Kit crowd control.** A buff with the flag `'skipTurn'` (March 7th's Freeze) makes its holder
-lose its next real turn, after its turn-start effects. Unlike the Break Freeze there is no 50%
-advance afterwards; the buff's own duration (1 turn) ends it at that turn's end.
+lose its next real turn, after its turn-start effects; the buff's own duration (1 turn) ends it at
+that turn's end. If it is a Freeze (flag `'frozen'`), the enemy thaws like a Break Freeze: it is
+advanced 50% after its last lost turn (every Freeze does this, lee 2026-12-19).
 
 **Paying HP.** `api.consumeHp(unit, amount, label)` lowers HP without counting as damage and
 never below 1 (Arlan's Skill).
@@ -236,7 +238,7 @@ any SPD). How the engine treats it:
   counts toward the owner's damage per AV, and "after the wearer's Follow-Up ATK" gear sees it.
 - `allies()`, `enemies()` and `adjacent()` leave summons out: enemies never hit it, ally buffs and
   Action Advance never pick it, and `simulate()` does not list it in `units`.
-- A tie with its owner goes to the owner first (GUESS).
+- A tie with its owner goes to the owner first (confirmed by lee 2026-12-19).
 
 ## 5f. EX Eidolons (Affinitive Eidolons)
 
@@ -343,12 +345,20 @@ Still open:
 
 - Enemy attacks pick one ally for "when hit" effects by taunt-weighted chance even in 'expected'
   mode (asked lee 2026-12-17).
+- A kit Freeze that lasts more than one turn gives its 50% Action Advance only after its last
+  lost turn.
+
+- Relic main stat values in `src/ui/gear.ts` (not on nanoka.cc; the wiki page would not load here).
+
+Confirmed by lee on 2026-12-19 (from the guesses review doc):
 
 - Blast: "biggest enemy" is read from rank (Elite/Boss over Normal), not raw HP.
-- Single-target auto target: lowest HP % by default (only the Blast rule is confirmed).
+- Single-target auto target: lowest HP % by default.
 - Respawns enter after the action that killed them ends, before the next queued follow-up,
   Ultimate or extra turn, so a Resurgence extra turn can target the new copy.
-- Relic main stat values in `src/ui/gear.ts` (not on nanoka.cc; the wiki page would not load here).
+- An implanted Weakness (Silver Wolf) only lets that element reduce Toughness; the enemy keeps
+  its normal RES to it, and her Skill also lowers that RES by 20%.
+- A summon that ties with its owner on the timeline acts right after the owner.
 
 Confirmed by lee on 2026-12-16 (no longer guesses):
 

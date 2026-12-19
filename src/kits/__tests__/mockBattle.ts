@@ -18,6 +18,7 @@ import type {
   QueuedAction,
   StatModifier,
   SummonDef,
+  TargetType,
   UnitState,
 } from '../../core/types';
 import { createAbilityContext, createKitContext } from '../runtime';
@@ -140,6 +141,7 @@ export class MockBattle implements BattleApi {
   }
   maxHp(u: UnitState) { return this.maxHps.get(u.id) ?? this.total(u, 'hp'); }
   maxEnergy(u: UnitState) { return u.side === 'ally' ? 120 : 0; }
+  abilityTargets(): TargetType[] { return []; }
   dealDamage(req: DamageRequest): DamageResult {
     this.calls.push({ fn: 'dealDamage', args: [req] });
     this.emit('beforeHit', { req });

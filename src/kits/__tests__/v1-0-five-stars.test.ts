@@ -3,8 +3,9 @@ import { valueAt } from '../../core/scaling';
 import type { CharacterBuild, CharacterKit, EnemyDef } from '../../core/types';
 import { Battle } from '../../engine/battle';
 import { simulate } from '../../engine';
-import { dummyEnemy, simpleBuild } from '../../engine/fixtures';
+import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { bailu } from '../characters/bailu';
+import { natasha } from '../characters/natasha';
 import { bronya } from '../characters/bronya';
 import { clara } from '../characters/clara';
 import { gepard } from '../characters/gepard';
@@ -166,6 +167,22 @@ describe('kit mechanics', () => {
     expect(labelled(b, 'Welt Time Distortion').length).toBeGreaterThan(0);
   });
 
+  it('Welt A2: the attack on a Weightless enemy already gets its own Retribution stack (lee 2026-12-19)', () => {
+    const b = new Battle({ maxAv: 50 });
+    const w = b.addCharacter({ kit: welt, build: build('welt', { technique: false }) });
+    const ally = b.addCharacter({ kit: { ...simpleKit({ id: 'x', spd: 1 }), policy: { chooseAction: () => ({ slot: 'basic' as const }), wantsUlt: () => false } }, build: build('x') });
+    const e = b.addEnemy({ def: sleepyDummy() });
+    b.start();
+    w.energy = 120;
+    b.performAbility(w, 'ult', undefined, 'ult');
+    const boostAtHit: number[] = [];
+    b.on('beforeHit', ({ req }) => { if (req.source.id === ally.id) boostAtHit.push(b.getStat(ally, 'dmgBoost')); });
+    b.performAbility(ally, 'basic', e, 'turn');
+    expect(boostAtHit[0]).toBeCloseTo(0.1);
+    b.performAbility(ally, 'basic', e, 'turn');
+    expect(boostAtHit.at(-1)).toBeCloseTo(0.2);
+  });
+
   it('Clara: Svarog Counters an enemy that attacks her and marks it', () => {
     const b = new Battle({ maxAv: 150 });
     b.addCharacter({ kit: clara, build: build('clara') });
@@ -202,6 +219,60 @@ describe('kit mechanics', () => {
     b.run();
     const notes = b.log.flatMap((l) => (l.type === 'note' ? [l.text] : []));
     expect(notes.some((t) => t.startsWith('Bailu Invigoration: healed'))).toBe(true);
+  });
+
+  it.each([['Bailu', bailu], ['Natasha', natasha]] as const)('%s: uses her Ultimate only when at least one ally is below 60% HP (lee 2026-12-19)', (_n, kit) => {
+    const ults = (hurt: number) => {
+      const b = new Battle({ maxAv: 150 });
+      const bai = b.addCharacter({ kit, build: build(kit.id, { technique: false }) });
+      const ally = b.addCharacter({ kit: { ...simpleKit({ id: 'x', spd: 1 }), policy: { chooseAction: () => ({ slot: 'basic' as const }), wantsUlt: () => false } }, build: build('x') });
+      b.addEnemy({ def: sleepyDummy() });
+      b.on('battleStart', () => {
+        bai.energy = 100;
+        ally.hp = b.total(ally, 'hp') * hurt;
+      });
+      let n = 0;
+      b.on('ultUsed', ({ unit }) => { if (unit.id === bai.id) n++; });
+      b.run();
+      return n;
+    };
+    expect(ults(1)).toBe(0);
+    expect(ults(0.61)).toBe(0);
+    expect(ults(0.5)).toBeGreaterThan(0);
+  });
+
+  it('Yanqing: the follow-up fizzles when its target died; it never retargets (lee 2026-12-19)', () => {
+    const fuas = (targetHp: number) => {
+      let n = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const b = new Battle({ maxAv: 1, seed });
+        const y = b.addCharacter({ kit: yanqing, build: build('yanqing', { technique: false }) });
+        const weak = b.addEnemy({ def: dummyEnemy({ id: 'weak', baseStats: { hp: targetHp, atk: 1, spd: 1 } }) });
+        b.addEnemy({ def: sleepyDummy({ id: 'big' }) });
+        b.start();
+        b.performAbility(y, 'skill', weak, 'turn');
+        (b as unknown as { resolveQueue(): void }).resolveQueue();
+        n += b.log.filter((l) => l.type === 'damage' && l.label === 'Yanqing One With the Sword').length;
+      }
+      return n;
+    };
+    expect(fuas(1e9)).toBeGreaterThan(0); // alive target: the 60% follow-up shows up
+    expect(fuas(1)).toBe(0); // the Skill kills it: nothing follows
+  });
+
+  it('Yanqing E6: his kill extends Sync and the Ultimate CRIT Rate, not the Ultimate CRIT DMG (lee 2026-12-19)', () => {
+    const b = new Battle({ maxAv: 1 });
+    const y = b.addCharacter({ kit: yanqing, build: build('yanqing', { eidolon: 6, technique: false }) });
+    const weak = b.addEnemy({ def: dummyEnemy({ id: 'weak', baseStats: { hp: 1, atk: 1, spd: 1 } }) });
+    const big = b.addEnemy({ def: sleepyDummy({ id: 'big' }) });
+    b.start();
+    b.performAbility(y, 'skill', big, 'turn'); // Soulsteel Sync
+    const sync = b.getBuff(y, 'yanqing.soulsteelSync')!.remaining!;
+    y.energy = 140;
+    b.performAbility(y, 'ult', weak, 'ult'); // kills: E6 triggers
+    expect(b.getBuff(y, 'yanqing.soulsteelSync')!.remaining).toBe(sync + 1);
+    expect(b.getBuff(y, 'yanqing.ult')!.remaining).toBe(2);
+    expect(b.getBuff(y, 'yanqing.ultCritDmg')!.remaining).toBe(1);
   });
 
   it('Yanqing: Soulsteel Sync from his Skill is lost when he loses HP', () => {

@@ -79,7 +79,9 @@ export const championOfStreetwiseBoxing: RelicSetDef = {
   id: 'champion-of-streetwise-boxing',
   name: 'Champion of Streetwise Boxing',
   kind: 'relic',
-  meta: relicMeta(105, '1.0', ['"Is hit" = an enemy attack lands on the wearer (the "attacked" event). Follow-ups count as attacks.']),
+  meta: relicMeta(105, '1.0', [], [
+    'Confirmed by lee 2026-12-19: "Is hit" = an enemy attack lands on the wearer (the "attacked" event). Follow-ups count as attacks.',
+  ]),
   bonuses: {
     2: { text: 'Increases Physical DMG by 10%.', modifiers: [{ stat: 'physicalDmgBoost', value: 0.1 }] },
     4: {
@@ -167,8 +169,9 @@ export const bandOfSizzlingThunder: RelicSetDef = {
   id: 'band-of-sizzling-thunder',
   name: 'Band of Sizzling Thunder',
   kind: 'relic',
-  meta: relicMeta(109, '1.0', ['The ATK is gained as the Skill starts, so the Skill itself is boosted.'], [
+  meta: relicMeta(109, '1.0', [], [
     'Wiki gameplay notes: the buff does not count down at the end of the turn the Skill was used.',
+    'Confirmed by lee 2026-12-19: The ATK is gained as the Skill starts, so the Skill itself is boosted.',
   ]),
   bonuses: {
     2: { text: 'Increases Lightning DMG by 10%.', modifiers: [{ stat: 'lightningDmgBoost', value: 0.1 }] },
@@ -245,9 +248,9 @@ export const longevousDisciple: RelicSetDef = {
   id: 'longevous-disciple',
   name: 'Longevous Disciple',
   kind: 'relic',
-  meta: relicMeta(113, '1.2', [
-    '"Is hit" = an enemy attack lands on the wearer (the "attacked" event, one stack per attack). "HP consumed by an ally or themselves" = the "hpConsumed" event, even at 1 HP.',
-    'Each trigger adds 1 stack (max 2) and restarts the 2-turn duration of both stacks.',
+  meta: relicMeta(113, '1.2', [], [
+    'Confirmed by lee 2026-12-19: "Is hit" = an enemy attack lands on the wearer (the "attacked" event, one stack per attack). "HP consumed by an ally or themselves" = the "hpConsumed" event, even at 1 HP.',
+    'Confirmed by lee 2026-12-19: Each trigger adds 1 stack (max 2) and restarts the 2-turn duration of both stacks.',
   ]),
   bonuses: {
     2: { text: 'Max HP +12%.', modifiers: [{ stat: 'hpPct', value: 0.12 }] },
@@ -276,7 +279,7 @@ export const messengerTraversingHackerspace: RelicSetDef = {
   id: 'messenger-traversing-hackerspace',
   name: 'Messenger Traversing Hackerspace',
   kind: 'relic',
-  meta: relicMeta(114, '1.2', ['An "all allies" Ultimate counts as "used on an ally".']),
+  meta: relicMeta(114, '1.2', [], ['Confirmed by lee 2026-12-19: An "all allies" Ultimate counts as "used on an ally".']),
   bonuses: {
     2: { text: 'SPD +6%.', modifiers: [{ stat: 'spdPct', value: 0.06 }] },
     4: {
@@ -353,10 +356,11 @@ export const ashblazingGrandDuke: RelicSetDef = {
   id: 'the-ashblazing-grand-duke',
   name: 'The Ashblazing Grand Duke',
   kind: 'relic',
-  meta: relicMeta(115, '1.5', [
-    'ATK stacks are gained hit by hit during the Follow-Up ATK, so each hit is boosted by the hits before it. The old stacks go away at the first hit of the next Follow-Up ATK.',
-    'Any attack tagged as a Follow-Up ATK counts, e.g. Topaz\'s Skill and Numby\'s turns.',
-  ], ['Confirmed by lee 2026-12-17: every enemy damaged counts, so one hit on 3 enemies gives 3 stacks.']),
+  meta: relicMeta(115, '1.5', [], [
+    'Confirmed by lee 2026-12-17: every enemy damaged counts, so one hit on 3 enemies gives 3 stacks.',
+    'Confirmed by lee 2026-12-19: ATK stacks are gained hit by hit during the Follow-Up ATK, so each hit is boosted by the hits before it. The old stacks go away at the first hit of the next Follow-Up ATK.',
+    'Confirmed by lee 2026-12-19: Any attack tagged as a Follow-Up ATK counts, e.g. Topaz\'s Skill and Numby\'s turns.',
+  ]),
   bonuses: {
     2: { text: 'Increases the DMG dealt by Follow-Up ATK by 20%.', modifiers: [{ stat: 'dmgBoost', value: 0.2, when: { tags: ['followUp'] } }] },
     4: {
@@ -387,8 +391,8 @@ export const prisonerInDeepConfinement: RelicSetDef = {
   id: 'prisoner-in-deep-confinement',
   name: 'Prisoner in Deep Confinement',
   kind: 'relic',
-  meta: relicMeta(116, '1.5', [
-    'DoTs counted: kit DoTs from anyone and the Break DoTs (Bleed, Burn, Shock, Wind Shear). Wind Shear counts once however many stacks. Freeze and Entanglement are not DoTs.',
+  meta: relicMeta(116, '1.5', [], [
+    'Confirmed by lee 2026-12-19: DoTs counted: kit DoTs from anyone and the Break DoTs (Bleed, Burn, Shock, Wind Shear). Wind Shear counts once however many stacks. Freeze and Entanglement are not DoTs.',
   ]),
   bonuses: {
     2: { text: 'Increases ATK by 12%.', modifiers: [{ stat: 'atkPct', value: 0.12 }] },
@@ -405,9 +409,9 @@ export const pioneerDiverOfDeadWaters: RelicSetDef = {
   id: 'pioneer-diver-of-dead-waters',
   name: 'Pioneer Diver of Dead Waters',
   kind: 'relic',
-  meta: relicMeta(117, '2.0', [
-    '"After the wearer inflicts a debuff": any debuff she puts on an enemy (a refresh, one more stack, a Weakness Break debuff) doubles the 4-piece effects for 1 turn (counted down at the end of her turn; gained during her own turn it lasts through her next one).',
-    'Debuffs are counted on the enemy being hit; each debuff counts once whatever its stacks (Arcana = 1).',
+  meta: relicMeta(117, '2.0', [], [
+    'Confirmed by lee 2026-12-19: "After the wearer inflicts a debuff": any debuff she puts on an enemy (a refresh, one more stack, a Weakness Break debuff) doubles the 4-piece effects for 1 turn (counted down at the end of her turn; gained during her own turn it lasts through her next one).',
+    'Confirmed by lee 2026-12-19: Debuffs are counted on the enemy being hit; each debuff counts once whatever its stacks (Arcana = 1).',
   ]),
   bonuses: {
     2: {
@@ -445,9 +449,9 @@ export const watchmakerMasterOfDreamMachinations: RelicSetDef = {
   id: 'watchmaker-master-of-dream-machinations',
   name: 'Watchmaker, Master of Dream Machinations',
   kind: 'relic',
-  meta: relicMeta(118, '2.0', [
-    'An "all allies" Ultimate counts as "used on an ally" (as Messenger).',
-    'Two wearers share one buff (same id): the newest Ultimate refreshes it.',
+  meta: relicMeta(118, '2.0', [], [
+    'Confirmed by lee 2026-12-19: An "all allies" Ultimate counts as "used on an ally" (as Messenger).',
+    'Confirmed by lee 2026-12-19: Two wearers share one buff (same id): the newest Ultimate refreshes it.',
   ]),
   bonuses: {
     2: { text: 'Increases Break Effect by 16%.', modifiers: [{ stat: 'breakEffect', value: 0.16 }] },

@@ -251,6 +251,36 @@ describe('Yunli', () => {
     expect(cull[0]!.extraModifiers).toEqual(expect.arrayContaining([{ stat: 'critRate', value: 0.15 }, { stat: 'physicalResPen', value: 0.2 }]));
   });
 
+  it('E6: an enemy using a non-attacking ability during Parry also launches Cull; a skipped turn does not (lee 2026-12-19)', () => {
+    let used = 0;
+    const buffer = sleepy({
+      abilities: { buff: { name: 'Rally', targetType: 'self', run: () => { used++; } } as never },
+      policy: { chooseAction: () => ({ slot: 'buff' as never }), wantsUlt: () => false },
+    });
+    const { b, units, foes } = setup([yl({ eidolon: 6 }), filler('a')], [{ def: buffer }]);
+    const y = units[0]!;
+    castUlt(b, y);
+    const reqs = recordRequests(b);
+    internals(b).takeTurn(foes[0]!, false);
+    internals(b).resolveQueue();
+    expect(used).toBe(1);
+    expect(inParry(y)).toBe(false);
+    expect(reqs.filter((r) => r.label === 'Yunli Intuit: Cull').length).toBe(1 + 9);
+    expect(reqs.some((r) => r.label === 'Yunli Intuit: Slash')).toBe(false);
+
+    // Same enemy, but its turn is skipped: no Cull, Parry ends with Slash at the end of that turn.
+    const s = setup([yl({ eidolon: 6 }), filler('a')], [{ def: buffer }]);
+    castUlt(s.b, s.units[0]!);
+    s.b.addBuff(s.foes[0]!, { id: 'test.freeze', name: 'Freeze', kind: 'debuff', flags: ['skipTurn'] }, { source: s.units[1]!, duration: 1 });
+    const r2 = recordRequests(s.b);
+    used = 0;
+    internals(s.b).takeTurn(s.foes[0]!, false);
+    internals(s.b).resolveQueue();
+    expect(used).toBe(0);
+    expect(r2.some((r) => r.label === 'Yunli Intuit: Cull')).toBe(false);
+    expect(r2.filter((r) => r.label === 'Yunli Intuit: Slash').length).toBeGreaterThan(0);
+  });
+
   it('Technique: Intuit: Cull with +80% DMG when the battle starts, no Energy (lee 2026-12-19)', () => {
     const b = new Battle({ maxAv: 1 });
     const y = b.addCharacter(yl({ technique: true }));
@@ -261,6 +291,24 @@ describe('Yunli', () => {
     expect(cull.length).toBe(1 + 6);
     expect(cull[0]!.extraModifiers).toEqual(expect.arrayContaining([{ stat: 'dmgBoost', value: 0.8 }]));
     expect(y.energy).toBe(0);
+  });
+  it('Technique Cull ignores and keeps the Ultimate\'s +100% CRIT DMG; still counts as Ultimate + Counter with full Toughness (lee 2026-12-19)', () => {
+    const b = new Battle({ maxAv: 1 });
+    const y = b.addCharacter(yl({ technique: true, eidolon: 2 }));
+    b.addEnemy({ def: sleepy() });
+    // Pretend an Ultimate's CRIT DMG is already waiting when the Technique Cull plays.
+    b.on('beforeAction', ({ unit, label }) => {
+      if (unit === y && label === 'Yunli Intuit: Cull') y.data['yunliUltCritDmg'] = 1;
+    });
+    const reqs = recordRequests(b);
+    b.start([yl({ technique: true, eidolon: 2 })]);
+    const cull = reqs.filter((r) => r.label === 'Yunli Intuit: Cull');
+    expect(cull.length).toBe(1 + 9); // E1: 3 more bounces
+    expect(cull[0]!.extraModifiers!.some((m) => m.stat === 'critDmg')).toBe(false);
+    expect(cull[0]!.extraModifiers).toEqual(expect.arrayContaining([{ stat: 'defIgnore', value: 0.2 }]));
+    expect(cull[0]!.tags).toEqual(expect.arrayContaining(['ult', 'followUp', 'counter']));
+    expect(cull[0]!.toughness).toBe(20);
+    expect(y.data['yunliUltCritDmg']).toBe(1);
   });
 });
 
@@ -332,6 +380,33 @@ describe('Jiaoqiu', () => {
     turn(b, foes[0]!);
     expect(atTick).toEqual([1]);
     expect(ashenRoast(foes[0]!)).toBe(2);
+  });
+
+  it('Zone: once per enemy per turn, a 2nd action in the same turn does not roll again (lee 2026-12-19)', () => {
+    const team = [{ kit: jiaoqiu, build: { ...build('jiaoqiu', { traces: NO_TRACES }), relicStats: { effectHitRate: 3 } } }, filler('tank', { path: 'preservation' })];
+    const { b, units, foes } = setup(team, [{ def: bigDummy({ effectRes: 0 }) }]);
+    castUlt(b, units[0]!);
+    const e = foes[0]!;
+    turn(b, e); // real turn: rolls
+    expect(ashenRoast(e)).toBe(2);
+    (b as unknown as { takeTurn(u: UnitState, extra: boolean): void }).takeTurn(e, true); // extra action, same turn
+    expect(ashenRoast(e)).toBe(2);
+    turn(b, e); // next turn rolls again
+    expect(ashenRoast(e)).toBe(3);
+  });
+
+  it('Zone: refreshing an enemy already at max stacks uses a trigger; a new Ultimate resets the count to 6 (lee 2026-12-19)', () => {
+    const team = [{ kit: jiaoqiu, build: { ...build('jiaoqiu', { traces: NO_TRACES }), relicStats: { effectHitRate: 3 } } }, filler('tank', { path: 'preservation' })];
+    const { b, units, foes } = setup(team, [{ def: bigDummy({ effectRes: 0 }) }]);
+    const j = units[0]!;
+    const e = foes[0]!;
+    castUlt(b, j);
+    b.getBuff(e, 'jiaoqiu.ashenRoast')!.stacks = 5;
+    turn(b, e);
+    expect(ashenRoast(e)).toBe(5);
+    expect(j.data.jiaoqiuZoneLeft).toBe(5);
+    castUlt(b, j);
+    expect(j.data.jiaoqiuZoneLeft).toBe(6);
   });
 
   it('Zone: a roll that misses or is resisted keeps its trigger (lee 2026-12-19)', () => {
