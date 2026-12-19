@@ -1242,7 +1242,9 @@ export class Battle implements BattleApi {
         this.current = outer;
       }
     }
-    req.extraModifiers = req.extraModifiers ?? [];
+    // A fresh copy per hit: kits often pass one shared array to every hit of a multi-hit attack, and
+    // beforeHit handlers push into it, so without the copy their bonus would pile up hit after hit.
+    req.extraModifiers = [...(req.extraModifiers ?? [])];
     this.emit('beforeHit', { req });
     const prevReq = this.currentRequest;
     this.currentRequest = req;

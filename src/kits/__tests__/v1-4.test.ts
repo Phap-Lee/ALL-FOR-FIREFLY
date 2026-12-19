@@ -12,6 +12,7 @@ import { bronya } from '../characters/bronya';
 import { guinaifen } from '../characters/guinaifen';
 import { jingliu } from '../characters/jingliu';
 import { topaz } from '../characters/topaz';
+import { countDebuffs } from '../helpers';
 import { V1_4_CHARACTERS } from '../characters/v1-4';
 import { CHARACTERS, PLANAR_SETS, RELIC_SETS } from '../index';
 import { ALL_LIGHT_CONES, LIGHT_CONES } from '../lightcones';
@@ -233,6 +234,27 @@ describe('Topaz & Numby', () => {
     expect(before).toBeGreaterThan(62.5);
     b.performAbility(tz, 'skill', foes[0], 'turn');
     expect(before - b.timeline.avUntilTurn(numby.id)).toBeCloseTo(0.5 * (10000 / b.total(numby, 'spd')));
+  });
+
+  it('E1 Debtor: only Follow-Up ATK CRIT DMG on that enemy, a debuff of its own, cleared when Proof of Debt moves (lee 2026-12-19)', () => {
+    const ally = simpleKit({ id: 'ally', spd: 1 });
+    const { b, units, foes } = setup([{ kit: topaz, build: build('topaz', { eidolon: 1 }) }, { kit: ally, build: simpleBuild('ally') }], two);
+    const [tz, al] = units;
+    const [a, c] = [foes[0]!, foes[1]!];
+    b.performAbility(tz!, 'skill', a, 'turn');
+    expect(b.getBuff(a, 'topaz.debtor')?.stacks).toBe(1);
+    expect(countDebuffs(a)).toBe(2); // Proof of Debt + Debtor
+    const seen: { tags: readonly string[]; cd: number }[] = [];
+    b.on('beforeHit', ({ req }) => {
+      if (req.target.id !== a.id) return;
+      seen.push({ tags: req.tags, cd: (req.extraModifiers ?? []).filter((m) => m.stat === 'critDmg').reduce((s, m) => s + (m.value as number), 0) });
+    });
+    b.performAbility(al!, 'basic', a, 'turn');
+    expect(seen.at(-1)!.cd).toBe(0); // a Basic ATK gets nothing
+    b.performAbility(tz!, 'skill', a, 'turn');
+    expect(seen.filter((x) => x.tags.includes('followUp')).every((x) => x.cd === 0.25)).toBe(true);
+    b.performAbility(tz!, 'skill', c, 'turn'); // Proof of Debt moves -> Debtor clears
+    expect(b.getBuff(a, 'topaz.debtor')).toBeUndefined();
   });
 
   it('no Advance from attacks during Numby\'s own turn; A2 Basic ATK counts as a Follow-Up ATK', () => {
