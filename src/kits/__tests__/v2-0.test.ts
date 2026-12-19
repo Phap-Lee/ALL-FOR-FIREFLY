@@ -463,9 +463,14 @@ describe('2.0 light cones', () => {
     const [w] = units as [UnitState];
     b.performAbility(w, 'basic', foes[1], 'turn');
     expect(b.getBuff(w, 'lc.cosmosFell')).toBeUndefined();
+    const seen: number[] = [];
+    b.on('beforeHit', ({ req }) => { if (req.source.id === w.id) seen.push(b.getStat(w, 'critDmg')); });
     b.performAbility(w, 'skill', foes[1], 'turn');
     expect(b.getBuff(w, 'lc.cosmosFell')).toBeDefined();
     expect(b.getStat(w, 'critDmg')).toBeCloseTo(0.5 + 0.2);
+    // Read from the target list before the hits: the triggering Skill is already boosted (lee 2026-12-19).
+    expect(seen.length).toBeGreaterThan(1);
+    for (const cd of seen) expect(cd).toBeCloseTo(0.7);
   });
 
   it('It\'s Showtime: every debuff the wearer inflicts = 1 Trick (+6% DMG, max 3); ATK +20% at 80%+ Effect Hit Rate', () => {
