@@ -21,6 +21,7 @@ import { V2_5_CHARACTERS } from '../characters/v2-5';
 import { CHARACTERS, PLANAR_SETS, RELIC_SETS } from '../index';
 import { ALL_LIGHT_CONES, LIGHT_CONES } from '../lightcones';
 import { lushakaTheSunkenSeas, wondrousBananAmusementPark } from '../relics/planar';
+import { march7thHunt } from '../characters/march7th-hunt';
 
 const NO_TRACES = { a2: false, a4: false, a6: false };
 const build = (id: string, extra: Partial<CharacterBuild> = {}): CharacterBuild => ({ ...simpleBuild(id), technique: false, ...extra });
@@ -175,6 +176,18 @@ describe('engine additions (2.5)', () => {
     expect(b.getBuff(g, 'bronya.skillDmg')).toBeUndefined();
     expect(b.getBuff(c, 'bronya.skillDmg')).toBeDefined();
     expect(c.buffs.some((x) => x.sourceId === br.id)).toBe(true);
+    void foes;
+  });
+
+  it('Departed: an ability that cannot target the caster (March 7th (The Hunt)\'s Skill) becomes a Basic ATK when only the Departed ally is left', () => {
+    const { b, units, foes } = setup([{ kit: march7thHunt, build: build('march7th-hunt') }, filler('gone')], [{ def: sleepy() }]);
+    const [m7, g] = units as [UnitState, UnitState];
+    b.addBuff(g, { id: 'x.departed', name: 'Departed', kind: 'neutral', flags: ['departed'] }, { source: g });
+    const sp = b.sp;
+    use(b, m7, 'skill', g);
+    expect(b.sp).toBe(Math.min(b.maxSp, sp + 1));
+    expect(labels(b).at(-1)).toContain('March 7th');
+    expect(b.events.at(-1)?.slot).toBe('basic');
     void foes;
   });
 
@@ -463,7 +476,28 @@ describe('2.5 light cones and planar ornaments', () => {
     const h = units[0]!;
     const q = (tags: ('break' | 'dot' | 'superBreak')[]) => b.getStat(h, 'defIgnore', { attacker: h, target: foes[0]!, tags, element: 'quantum' });
     expect(q(['break'])).toBeCloseTo(0.1);
-    expect(q(['dot', 'break'])).toBeCloseTo(0);
+    expect(q(['dot'])).toBeCloseTo(0);
+  });
+
+  it('tag table (lee 2026-12-19): Break DoTs are tagged DoT only, Freeze / Entanglement damage is Additional DMG, and Break DMG bonuses skip both', () => {
+    const tagsOf = (element: 'physical' | 'ice', vuln: boolean) => {
+      const kit = { ...fillerKit('h'), element };
+      const { b, units, foes } = setup([{ kit, build: build('h') }], [{ def: bigDummy({ toughness: 1, weaknesses: [element], baseStats: { hp: 1e9, atk: 1, spd: 100 } }) }]);
+      const ticks: { tags: string[]; damage: number }[] = [];
+      b.on('dotDamage', ({ result }) => ticks.push({ tags: result.request.tags, damage: result.damage }));
+      use(b, units[0]!, 'basic', foes[0]);
+      if (vuln) b.addBuff(foes[0]!, { id: 'x.besotted', name: 'Break DMG taken', kind: 'debuff', modifiers: [{ stat: 'vulnerability', value: 1, when: { tags: ['break', 'superBreak'] } }] }, { source: units[0]! });
+      internals(b).takeTurn(foes[0]!, false);
+      const ev = b.events.filter((e) => e.label === 'Bleed' || e.label === 'Frozen');
+      return { ticks, damage: ev.reduce((s, e) => s + e.damage, 0), ev };
+    };
+    const bleed = tagsOf('physical', false);
+    expect(bleed.ticks[0]?.tags).toEqual(['dot']);
+    expect(tagsOf('physical', true).damage).toBeCloseTo(bleed.damage);
+    const ice = tagsOf('ice', false);
+    expect(ice.ticks).toEqual([]); // not a DoT
+    expect(ice.ev[0]?.action).toBe('break');
+    expect(tagsOf('ice', true).damage).toBeCloseTo(ice.damage);
   });
 
   it('Lushaka: wearer Energy Regen +5%; the first character gets ATK +12% per wearer not in slot 1 (stacks, lee 2026-12-19)', () => {

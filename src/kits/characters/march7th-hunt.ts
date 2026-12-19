@@ -189,6 +189,8 @@ export const march7thHunt: CharacterKit = {
         'with a Harmony / Nihility / Preservation / Abundance Shifu, reduce 100% more Toughness. Cannot be used with 7+ Charge.',
       tags: [],
       target: 'singleAlly',
+      // "Designates one ally (except this unit)": never on herself.
+      excludesSelf: true,
       energy: 30,
       params: {
         spd: table([0.06, 0.064, 0.068, 0.072, 0.076, 0.08, 0.085, 0.09, 0.095, 0.1, 0.104, 0.108, 0.112, 0.116, 0.12]),

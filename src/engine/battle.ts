@@ -582,7 +582,8 @@ export class Battle implements BattleApi {
 
   private pickTarget(unit: UnitState, ability: AbilityDef, wanted?: UnitState): UnitState {
     // A Departed ally cannot be an ability target (lee 2026-12-19). A single-ally ability aimed at one
-    // goes to the first other ally in lineup order who is not Departed, else the caster (GUESS).
+    // goes to the first other ally in lineup order who is not Departed, else the caster (abilities with
+    // `excludesSelf` use Basic ATK instead, see performAbility). Confirmed by lee 2026-12-19.
     if (wanted && wanted.alive && wanted.side === unit.side && wanted.id !== unit.id && isDeparted(wanted)) {
       return this.allies(unit).find((u) => u.id !== unit.id && u.kind === 'character') ?? unit;
     }
@@ -661,6 +662,12 @@ export class Battle implements BattleApi {
     const kit = m.kit!;
     const ability = kit.abilities[slot];
     if (!ability) throw new Error(`${kit.id} has no ability "${slot}"`);
+    // A single-ally ability aimed at a Departed teammate with nobody else to take it, that cannot be used on
+    // the caster (March 7th (The Hunt)'s Skill): Basic ATK instead (lee 2026-12-19).
+    if (ability.excludesSelf && slot !== 'basic' && kit.abilities.basic && wanted && wanted.side === unit.side && isDeparted(wanted) && !this.allies(unit).some((u) => u.id !== unit.id && u.kind === 'character')) {
+      this.performAbility(unit, 'basic', this.autoTarget(unit), kind);
+      return;
+    }
     const target = this.pickTarget(unit, ability, wanted);
     const targets = this.targetsFor(unit, ability, target);
     const info: ActionInfo = { unit, kind, slot, label: `${kit.name} ${ability.name}`, targets };
@@ -817,11 +824,11 @@ export class Battle implements BattleApi {
         this.breakTick(unit, b, 'dot');
       } else if (id === BREAK_BUFF.ice) {
         // Freeze: take Ice DMG, lose this turn, then act again sooner (advanced 50%).
-        this.breakTick(unit, b, 'dot');
+        this.breakTick(unit, b, 'break');
         this.removeBuff(unit, id);
         skip = true;
       } else if (id === BREAK_BUFF.quantum) {
-        this.breakTick(unit, b, 'dot');
+        this.breakTick(unit, b, 'break');
         this.removeBuff(unit, id);
       }
     }
@@ -1464,12 +1471,20 @@ export class Battle implements BattleApi {
    * One trigger of a Break effect at the enemy's turn start.
    * Uses the breaker's Break Effect at tick time, not a snapshot from when the Break happened
    * (confirmed by lee, 2026-12-16).
+   *
+   * Damage tags (lee's tag table, 2026-12-19): Break DoTs (Bleed, Burn, Shock, Wind Shear) are DoT DMG,
+   * tag ['dot'] only, NOT Break DMG; the delayed Freeze / Entanglement damage is Additional DMG
+   * (['additional']), neither Break DMG nor DoT. Both scale with Break Effect, but "Break DMG" effects
+   * (Break DMG taken / dealt +X%, Break DEF ignore, "after dealing Break DMG") do not apply, so the
+   * Break DMG bonus is 0 here. Universal effects (DEF shred, RES PEN, all-DMG Vulnerability) still do.
+   * Only the Weakness Break hit, Super Break and kit Break DMG carry 'break' / 'superBreak'.
    */
   private breakTick(target: UnitState, b: BuffInstance, action: SimAction, fraction = 1, label = b.def.name, detonated = false): number {
     const src = this.unit(b.sourceId);
     if (!src) return 0;
     const element = (Object.entries(BREAK_BUFF).find(([, v]) => v === b.def.id)?.[0] ?? 'physical') as Element;
-    const hit: HitInfo = { attacker: src, target, tags: ['dot', 'break'], element };
+    const tags: DamageTag[] = b.def.flags?.includes('dot') ? ['dot'] : ['additional'];
+    const hit: HitInfo = { attacker: src, target, tags, element };
     const dmg = breakDotDamage({
       ...this.defenderZones(src, target, element, hit),
       element,
@@ -1478,12 +1493,12 @@ export class Battle implements BattleApi {
       enemyMaxHp: this.maxHp(target),
       enemyRank: this.meta(target).enemy?.rank ?? 'normal',
       stacks: b.stacks,
-      breakDmgBonus: this.getStat(src, 'breakDmgBoost', hit),
+      breakDmgBonus: 0,
     }) * fraction;
     const prev = this.current;
     this.current = this.newRecord(src, action, label, [target], undefined, undefined, undefined);
-    this.applyDamage(src, target, dmg, ['dot', 'break']);
-    const result: DamageResult = { request: { source: src, target, label, tags: ['dot', 'break'], element, scaling: 'atk', multiplier: 0, dotId: b.def.id }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: false, killed: !target.alive };
+    this.applyDamage(src, target, dmg, tags);
+    const result: DamageResult = { request: { source: src, target, label, tags, element, scaling: 'atk', multiplier: 0, dotId: b.def.id }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: false, killed: !target.alive };
     this.recordHit(result);
     this.finishRecord();
     this.current = prev;

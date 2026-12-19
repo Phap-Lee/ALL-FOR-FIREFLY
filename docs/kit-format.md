@@ -435,6 +435,15 @@ One small engine addition (see ENGINE.md 5o): the `'departed'` buff flag and `Su
   self })`) that a teammate aims at one. A FIELD effect that still reaches them (Robin's Skill, Fu Xuan's
   Matrix) loops over `api.allies(self, { includeDeparted: true })` and passes `field: true` to `addBuff`.
   Auras (`addAura`) always reach them. When one character gives Energy to another, pass `by`.
+- **Break DMG vs DoT vs Additional DMG** (lee's tag table, 2026-12-19, the single source of truth): only
+  the Weakness Break hit, Super Break (`'superBreak'`) and kit Break DMG (`tags: ['break']`, Boothill's
+  Talent, Ruan Mei's Rebloom) are Break DMG. Break DoTs (Bleed, Burn, Shock, Wind Shear) carry only
+  `'dot'`, and the delayed Freeze / Entanglement damage is `'additional'`. Both still scale with Break
+  Effect and get universal effects (DEF shred, RES PEN, all-DMG Vulnerability), but filters on
+  `['break', 'superBreak']` (Break DMG taken, Break DEF ignore, "after dealing Break DMG") skip them, and
+  `breakDmgBoost` is not added to them. To spot a Break DoT, use `buff.def.id` / `dotId` (`break.bleed`, ...).
+- **A single-ally ability that cannot target the caster** ("one ally except this unit"): `excludesSelf:
+  true` on the AbilityDef. If its target is Departed and nobody else can take it, the unit uses Basic ATK.
 - **A Charge counter that the TEAM spends** (Moze's Prey): in `afterAttack` from any ally (summon attacks
   report their owner as `unit`), check `hits` for the Prey enemy; deal the Additional DMG with
   `ownRecord: true` so it is logged as his, spend 1, count a tally, and `queueFollowUp` every 3. His own

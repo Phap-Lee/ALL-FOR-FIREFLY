@@ -812,6 +812,11 @@ export interface AbilityDef {
   text: string;
   tags: DamageTag[];
   target: TargetType;
+  /**
+   * A single-ally ability that cannot be used on the caster (2.5; March 7th (The Hunt)'s Skill). Used when
+   * its target is Departed and nobody else can take it: the unit uses its Basic ATK instead.
+   */
+  excludesSelf?: boolean;
   /** Skill Point change when used by the player: basic +1, skill -1. Default by slot. */
   sp?: number;
   /** Energy gained on use (before ERR). */

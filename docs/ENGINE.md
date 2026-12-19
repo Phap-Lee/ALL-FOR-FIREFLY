@@ -351,9 +351,14 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
   (except `of` itself) unless `{ includeDeparted: true }` is passed, so "all allies" heals, buffs and
   policy target choices skip them. As a safety net `heal` from someone else, `addBuff` from a teammate
   (unless `opts.field`) and `gainEnergy` with `opts.by` set to someone else do nothing on a Departed unit,
-  and a single-ally ability aimed at one is re-aimed. Buffs it already had, auras (`addAura` predicates
+  and a single-ally ability aimed at one is re-aimed: to the first other ally in lineup order, else the
+  caster, unless the ability has `excludesSelf` (March 7th (The Hunt)'s Skill), which turns it into a
+  Basic ATK (lee 2026-12-19). Bronya's and Sparkle's Skills on themselves do not Advance them. Buffs it already had, auras (`addAura` predicates
   are not affected) and its own effects keep working. Field effects applied with `addBuff` pass
   `includeDeparted` + `field: true` (Robin's Skill, Fu Xuan's Matrix).
+- Damage tags of Break effects (lee 2026-12-19): the Weakness Break hit is `['break']`; Break DoTs are
+  `['dot']` only and the delayed Freeze / Entanglement damage is `['additional']` (logged in the Break
+  column of the results). Neither gets `breakDmgBoost` or any `['break', 'superBreak']`-filtered effect.
 - `SummonDef.countdown` is copied to `UnitState.countdown`. Robin's Concerto and Firefly's Complete
   Combustion countdowns set it, so "a target summoned by the wearer" checks can skip them.
 
@@ -365,8 +370,6 @@ Still open:
   mode (asked lee 2026-12-17).
 - A kit Freeze that lasts more than one turn gives its 50% Action Advance only after its last
   lost turn.
-- A single-ally ability aimed at a Departed ally goes to the first other ally in lineup order
-  (the caster if there is none) (2.5, `pickTarget`).
 
 - Relic main stat values in `src/ui/gear.ts` (not on nanoka.cc; the wiki page would not load here).
 

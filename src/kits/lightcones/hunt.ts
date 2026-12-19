@@ -531,7 +531,7 @@ export const sailingTowardsASecondLife: LightConeDef = {
   path: 'hunt',
   meta: lcMeta(23027, '2.2', [], [
     'Confirmed by lee 2026-12-19: with a Break Effect bonus that needs SPD (Talia: SPD 145 or more), each bonus counts for the other when its own threshold is met without it (150% Break Effect without Talia\'s +20% -> this SPD counts toward 145; 145 SPD without this bonus -> Talia\'s +20% counts toward 150%). Only the fully circular case (each needs the other) stays off. The reentrancy guard gives exactly this two-pass result without looping.',
-    'Confirmed by lee 2026-12-18: the DEF ignore applies to the initial Weakness Break DMG, Break DoTs and Super Break DMG (and "X% of Break DMG" hits such as Boothill\'s Talent).',
+    'Confirmed by lee 2026-12-19 (replaces the 2026-12-18 ruling): the DEF ignore applies to the initial Weakness Break DMG, kit Break DMG (Boothill\'s Talent, Ruan Mei\'s Rebloom) and Super Break DMG. Break DoTs (Bleed, Burn, Shock, Wind Shear) are DoT DMG and the delayed Freeze / Entanglement damage is Additional DMG, so neither counts as Break DMG.',
     'Confirmed by lee 2026-12-19: The SPD bonus is checked live: it turns on and off as the wearer\'s Break Effect crosses 150%.',
   ]),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
@@ -598,7 +598,7 @@ export const shadowedByNight: LightConeDef = {
       });
       ctx.on('afterHit', ({ result }) => {
         const { source, tags } = result.request;
-        if (source.id === self.id && !tags.includes('dot') && tags.some((t) => t === 'break' || t === 'superBreak')) trigger();
+        if (source.id === self.id && tags.some((t) => t === 'break' || t === 'superBreak')) trigger();
       });
     },
   },
