@@ -573,9 +573,10 @@ export const shadowedByNight: LightConeDef = {
   meta: lcMeta(
     21047,
     '2.5',
+    undefined,
     [
-      '"Break DMG" covers the Weakness Break hit, Break DoTs (Burn, Bleed, ...) and Super Break dealt by the wearer.',
-      '"Once per turn" is the wearer\'s own turn (lee\'s 2026-12-17 rule for light cones): the battle-start SPD uses the trigger until the wearer\'s first turn starts, so a Break before then gives no new SPD.',
+      'Confirmed by lee 2026-12-19: "Break DMG" is the Weakness Break hit, Super Break and kit Break DMG (Boothill\'s Talent, Ruan Mei\'s Rebloom). Break DoTs and the delayed Freeze / Entanglement damage are DoT DMG and do not trigger it.',
+      'Confirmed by lee 2026-12-19: "Once per turn" is the wearer\'s own turn (lee\'s 2026-12-17 rule for light cones): the battle-start SPD uses the trigger until the wearer\'s first turn starts, so a Break before then gives no new SPD.',
     ],
   ),
   baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
@@ -596,10 +597,8 @@ export const shadowedByNight: LightConeDef = {
         if (breaker.id === self.id) trigger();
       });
       ctx.on('afterHit', ({ result }) => {
-        if (result.request.source.id === self.id && result.request.tags.some((t) => t === 'break' || t === 'superBreak')) trigger();
-      });
-      ctx.on('dotDamage', ({ result }) => {
-        if (result.request.source.id === self.id && result.request.tags.includes('break')) trigger();
+        const { source, tags } = result.request;
+        if (source.id === self.id && !tags.includes('dot') && tags.some((t) => t === 'break' || t === 'superBreak')) trigger();
       });
     },
   },

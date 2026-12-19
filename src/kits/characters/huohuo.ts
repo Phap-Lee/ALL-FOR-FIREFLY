@@ -193,7 +193,7 @@ export const huohuo: CharacterKit = {
         const { api, self } = a;
         for (const u of api.allies(self)) {
           if (u.id === self.id || u.kind !== 'character') continue;
-          api.gainEnergy(u, a.param('ult', 'energy') * api.maxEnergy(u), { fixed: true });
+          api.gainEnergy(u, a.param('ult', 'energy') * api.maxEnergy(u), { fixed: true, by: self });
           const atk = a.param('ult', 'atk') + (a.traces.a4 && api.maxEnergy(u) >= 160 ? 0.24 : 0);
           api.addBuff(u, { id: ULT, name: 'Tail: Spiritual Domination', kind: 'buff', duration: a.param('ult', 'turns') }, { source: self, modifiers: [{ stat: 'atkPct', value: atk }] });
         }

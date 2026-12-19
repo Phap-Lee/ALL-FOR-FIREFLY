@@ -581,6 +581,11 @@ export class Battle implements BattleApi {
   }
 
   private pickTarget(unit: UnitState, ability: AbilityDef, wanted?: UnitState): UnitState {
+    // A Departed ally cannot be an ability target (lee 2026-12-19). A single-ally ability aimed at one
+    // goes to the first other ally in lineup order who is not Departed, else the caster (GUESS).
+    if (wanted && wanted.alive && wanted.side === unit.side && wanted.id !== unit.id && isDeparted(wanted)) {
+      return this.allies(unit).find((u) => u.id !== unit.id && u.kind === 'character') ?? unit;
+    }
     if (wanted && wanted.alive) return wanted;
     if (ability.target === 'self' || ability.target === 'none') return unit;
     if (ability.target === 'singleAlly' || ability.target === 'allAllies') return unit;
@@ -1106,8 +1111,10 @@ export class Battle implements BattleApi {
   }
 
   // Summons (Lightning-Lord) are never in these lists: they cannot be targeted by anyone.
-  allies(of: UnitState): UnitState[] {
-    return this.units.filter((u) => u.alive && u.side === of.side && u.kind !== 'summon');
+  allies(of: UnitState, opts?: { includeDeparted?: boolean }): UnitState[] {
+    // Departed teammates are off the field (lee 2026-12-19): they are left out unless asked for, so
+    // every "all allies" heal, buff and target choice skips them. `of` itself is always in the list.
+    return this.units.filter((u) => u.alive && u.side === of.side && u.kind !== 'summon' && (u.id === of.id || opts?.includeDeparted || !isDeparted(u)));
   }
 
   enemies(of: UnitState): UnitState[] {
@@ -1498,6 +1505,12 @@ export class Battle implements BattleApi {
   // =====================================================================
 
   addBuff(target: UnitState, def: BuffDef, opts: AddBuffOptions): BuffInstance {
+    // Departed (lee 2026-12-19): another ally's ability cannot target the unit, so buffs, shields and
+    // debuffs from teammates do not land. Its own effects do, and so do field effects (opts.field:
+    // Robin's Skill, Fu Xuan's Matrix). The instance is returned but not attached to anyone.
+    if (isDeparted(target) && opts.source.id !== target.id && opts.source.side === target.side && !opts.field) {
+      return { def, sourceId: opts.source.id, holderId: target.id, stacks: 0, remaining: 0, data: { ...(opts.data ?? {}) }, modifiers: opts.modifiers };
+    }
     const existing = target.buffs.find((b) => b.def.id === def.id);
     const shieldBefore = existing?.data.shield ?? 0;
     const add = opts.stacks ?? 1;
@@ -1606,7 +1619,9 @@ export class Battle implements BattleApi {
     this.emit('actionDelayed', { unit, pct, source });
   }
 
-  gainEnergy(unit: UnitState, amount: number, opts?: { fixed?: boolean }): void {
+  gainEnergy(unit: UnitState, amount: number, opts?: { fixed?: boolean; by?: UnitState }): void {
+    // Energy given by a teammate (opts.by) does not reach a Departed unit (lee 2026-12-19).
+    if (opts?.by && opts.by.id !== unit.id && isDeparted(unit)) return;
     const r = this.meta(unit).kit?.ultResource;
     // Units without an Energy bar (enemies, Feixiao-style custom resources) ignore Energy.
     if (!r || r.key !== 'energy') return;
@@ -1803,6 +1818,8 @@ export class Battle implements BattleApi {
   }
 
   heal(source: UnitState, target: UnitState, amount: number, label: string): void {
+    // Departed units cannot be targeted by teammates' heals (lee 2026-12-19); their own heals still work.
+    if (isDeparted(target) && source.id !== target.id) return;
     // Incoming enemy damage is not simulated yet, so healing mostly matters for logs and for
     // effects that count Outgoing Healing (Time Waits for No One counts overheal too).
     // Outgoing Healing of the healer x incoming healing of the target (Blade A4).

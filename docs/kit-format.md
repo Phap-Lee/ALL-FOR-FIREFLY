@@ -430,6 +430,11 @@ One small engine addition (see ENGINE.md 5o): the `'departed'` buff flag and `Su
   (single target, Blast, AoE) skip any ally with that flag, and the allies on either side of him count as
   neighbours for Blast. He can still use his Ultimate (the engine only checks Energy and `canUse`). When it
   ends, remove the buff and `api.rejoinTimeline(self, 1)` ("as if he had taken a turn"), then any Advance.
+- **Teammates cannot target a Departed ally either** (lee 2026-12-19): `api.allies(self)` already leaves
+  Departed teammates out, and the engine ignores heals, buffs/shields and Energy (`gainEnergy(u, x, { by:
+  self })`) that a teammate aims at one. A FIELD effect that still reaches them (Robin's Skill, Fu Xuan's
+  Matrix) loops over `api.allies(self, { includeDeparted: true })` and passes `field: true` to `addBuff`.
+  Auras (`addAura`) always reach them. When one character gives Energy to another, pass `by`.
 - **A Charge counter that the TEAM spends** (Moze's Prey): in `afterAttack` from any ally (summon attacks
   report their owner as `unit`), check `hits` for the Prey enemy; deal the Additional DMG with
   `ownRecord: true` so it is logged as his, spend 1, count a tally, and `queueFollowUp` every 3. His own

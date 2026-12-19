@@ -142,6 +142,51 @@ describe('engine additions (2.5)', () => {
     }
   });
 
+  it('Departed: teammates\' heals, shields, buffs and Energy skip the unit; field effects, old buffs and its own effects stay (lee 2026-12-19)', () => {
+    const { b, units } = setup([filler('healer'), filler('gone'), filler('c')], [{ def: sleepy() }]);
+    const [h, g] = units as [UnitState, UnitState];
+    b.addBuff(g, { id: 'x.old', name: 'Old buff', kind: 'buff', modifiers: [{ stat: 'atkPct', value: 0.1 }] }, { source: h });
+    b.addBuff(g, { id: 'x.departed', name: 'Departed', kind: 'neutral', flags: ['departed'] }, { source: g });
+    expect(b.allies(h).map((u) => u.id)).not.toContain(g.id);
+    expect(b.allies(h, { includeDeparted: true }).map((u) => u.id)).toContain(g.id);
+    expect(b.allies(g).map((u) => u.id)).toContain(g.id);
+    g.hp = 1;
+    b.heal(h, g, 1000, 'test heal');
+    expect(g.hp).toBe(1);
+    b.heal(g, g, 1000, 'own heal');
+    expect(g.hp).toBeGreaterThan(1);
+    b.addBuff(g, { id: 'x.shield', name: 'Shield', kind: 'buff', flags: ['shield'] }, { source: h, data: { shield: 500 } });
+    expect(b.getBuff(g, 'x.shield')).toBeUndefined();
+    b.addBuff(g, { id: 'x.field', name: 'Field', kind: 'buff' }, { source: h, field: true });
+    expect(b.getBuff(g, 'x.field')).toBeDefined();
+    expect(b.getBuff(g, 'x.old')).toBeDefined();
+    g.energy = 0;
+    b.gainEnergy(g, 30, { by: h });
+    expect(g.energy).toBe(0);
+    b.gainEnergy(g, 30);
+    expect(g.energy).toBeGreaterThan(0);
+  });
+
+  it('Departed: a single-ally ability aimed at the unit goes to the first other ally instead', () => {
+    const { b, units, foes } = setup([{ kit: bronya, build: build('bronya') }, filler('gone'), filler('c')], [{ def: sleepy() }]);
+    const [br, g, c] = units as [UnitState, UnitState, UnitState];
+    b.addBuff(g, { id: 'x.departed', name: 'Departed', kind: 'neutral', flags: ['departed'] }, { source: g });
+    use(b, br, 'skill', g);
+    expect(b.getBuff(g, 'bronya.skillDmg')).toBeUndefined();
+    expect(b.getBuff(c, 'bronya.skillDmg')).toBeDefined();
+    expect(c.buffs.some((x) => x.sourceId === br.id)).toBe(true);
+    void foes;
+  });
+
+  it('Robin\'s Skill (Aria) is a field effect: it still reaches a Departed Moze', () => {
+    const { b, units, foes } = setup([mz(), { kit: robin, build: build('robin') }, filler('x')], [{ def: sleepy() }]);
+    const [m, r] = units as [UnitState, UnitState];
+    use(b, m, 'skill', foes[0]);
+    expect(isDeparted(m)).toBe(true);
+    use(b, r, 'skill', r);
+    expect(b.getBuff(m, 'robin.aria')).toBeDefined();
+  });
+
   it('countdowns are flagged (Robin\'s Concerto) so they do not count as summoned targets', () => {
     const { b, units } = setup([{ kit: robin, build: build('robin') }], [{ def: sleepy() }]);
     castUlt(b, units[0]!);
@@ -393,11 +438,39 @@ describe('2.5 light cones and planar ornaments', () => {
     expect(b.getBuff(h, 'lc.shadowedByNight')).toBeDefined();
   });
 
-  it('Lushaka: wearer Energy Regen +5%; the first character gets ATK +12% only when the wearer is not first, once for two wearers', () => {
+  it('Shadowed by Night: Break DoTs are DoT DMG and do not trigger it (lee 2026-12-19)', () => {
+    const lc = LIGHT_CONES['shadowed-by-night']!;
+    const team: TeamMemberInput[] = [{ kit: { ...fillerKit('h', { path: 'hunt' }), element: 'physical' }, build: { ...build('h'), lightCone: { id: lc.id, superimposition: 1 } }, lightCone: lc }];
+    const { b, units, foes } = setup(team, [{ def: bigDummy({ toughness: 1, weaknesses: ['physical'], baseStats: { hp: 1e9, atk: 1, spd: 100 } }) }]);
+    const h = units[0]!;
+    use(b, h, 'basic', foes[0]); // Physical Weakness Break: Break Bleed, which ticks on the enemy's turn
+    expect(foes[0]!.broken).toBe(true);
+    b.removeBuff(h, 'lc.shadowedByNight');
+    h.data['oncePerTurn:lc.shadowedByNight'] = false;
+    let dots = 0;
+    b.on('dotDamage', ({ result }) => {
+      if (result.request.source.id === h.id) dots++;
+    });
+    internals(b).takeTurn(foes[0]!, false);
+    expect(dots).toBeGreaterThan(0);
+    expect(b.getBuff(h, 'lc.shadowedByNight')).toBeUndefined();
+  });
+
+  it('Iron Cavalry 4pc: the 10% DEF ignore skips Break DoTs (lee 2026-12-19)', () => {
+    const set = RELIC_SETS['iron-cavalry-against-the-scourge']!;
+    const team: TeamMemberInput[] = [{ kit: fillerKit('h'), build: build('h', { relicSets: [{ id: set.id, pieces: 4 }], relicStats: { breakEffect: 1.5 } }), relicSets: [set] }];
+    const { b, units, foes } = setup(team, [{ def: sleepy() }]);
+    const h = units[0]!;
+    const q = (tags: ('break' | 'dot' | 'superBreak')[]) => b.getStat(h, 'defIgnore', { attacker: h, target: foes[0]!, tags, element: 'quantum' });
+    expect(q(['break'])).toBeCloseTo(0.1);
+    expect(q(['dot', 'break'])).toBeCloseTo(0);
+  });
+
+  it('Lushaka: wearer Energy Regen +5%; the first character gets ATK +12% per wearer not in slot 1 (stacks, lee 2026-12-19)', () => {
     const lush = { relicSets: [{ id: lushakaTheSunkenSeas.id, pieces: 2 as const }] };
     const m = (id: string, wear: boolean): TeamMemberInput => ({ kit: fillerKit(id), build: build(id, wear ? lush : {}), relicSets: wear ? [lushakaTheSunkenSeas] : [] });
     const { b, units } = setup([m('a', false), m('b', true), m('c', true)], [{ def: sleepy() }]);
-    expect(b.getStat(units[0]!, 'atkPct')).toBeCloseTo(0.12);
+    expect(b.getStat(units[0]!, 'atkPct')).toBeCloseTo(0.24);
     expect(b.getStat(units[1]!, 'atkPct')).toBeCloseTo(0);
     expect(b.getStat(units[1]!, 'energyRegen')).toBeCloseTo(0.05);
     const solo = setup([m('a', true), m('b', false)], [{ def: sleepy() }]);

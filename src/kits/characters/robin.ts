@@ -104,7 +104,8 @@ export const robin: CharacterKit = {
           id: ARIA, name: 'Aria', kind: 'buff', duration: a.param('skill', 'turns'), tick: 'sourceTurnStart',
           modifiers: [{ stat: 'dmgBoost', value: a.param('skill', 'dmg') }],
         };
-        for (const u of api.allies(self)) api.addBuff(u, aria, { source: self });
+        // A field effect: it also reaches a Departed ally (Moze, lee 2026-12-19).
+        for (const u of api.allies(self, { includeDeparted: true })) api.addBuff(u, aria, { source: self, field: true });
         if (a.traces.a6) api.gainEnergy(self, 5);
       },
     },

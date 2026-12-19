@@ -131,7 +131,7 @@ export const tingyun: CharacterKit = {
       },
       run(a) {
         const t = a.target;
-        a.api.gainEnergy(t, a.param('ult', 'energy') + (a.eidolon >= 6 ? 10 : 0), { fixed: true });
+        a.api.gainEnergy(t, a.param('ult', 'energy') + (a.eidolon >= 6 ? 10 : 0), { fixed: true, by: a.self });
         a.api.addBuff(
           t,
           { id: 'tingyun.ult', name: 'Amidst the Rejoicing Clouds', kind: 'buff', duration: a.param('ult', 'turns') },

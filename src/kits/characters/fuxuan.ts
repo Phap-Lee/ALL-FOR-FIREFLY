@@ -32,13 +32,15 @@ function activateMatrix(ctx: KitContext, turns: number): void {
   // Her Max HP without flat HP from buffs (her own Knowledge, Lynx's Survival Response, ...); % buffs count.
   const hpFlat = ctx.param('skill', 'hp') * snapshotMaxHp(api, self);
   api.addBuff(self, { id: MATRIX, name: 'Matrix of Prescience', kind: 'buff', duration: turns, dispellable: false }, { source: self });
-  for (const u of api.allies(self)) {
+  for (const u of api.allies(self, { includeDeparted: true })) {
     if (u.kind !== 'character') continue;
     api.addBuff(
       u,
       { id: KNOWLEDGE, name: 'Knowledge', kind: 'buff', dispellable: false, distribute: ctx.param('skill', 'distribute') },
       {
         source: self,
+        // A field effect: it also reaches a Departed ally (Moze, lee 2026-12-19).
+        field: true,
         data: { hpFlat },
         modifiers: [
           { stat: 'hpFlat', value: hpFlat },
@@ -177,7 +179,7 @@ export const fuxuan: CharacterKit = {
     // Matrix ends: Knowledge (and the distribution) ends with it.
     ctx.on('buffRemoved', ({ buff }) => {
       if (buff.def.id !== MATRIX || buff.holderId !== self.id) return;
-      for (const u of api.allies(self)) {
+      for (const u of api.allies(self, { includeDeparted: true })) {
         const k = api.getBuff(u, KNOWLEDGE);
         if (k && k.sourceId === self.id) api.removeBuff(u, KNOWLEDGE);
       }

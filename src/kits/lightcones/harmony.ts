@@ -350,7 +350,7 @@ export const pastSelfInMirror: LightConeDef = {
         mirrorWaves.set(api, done);
         if (done.has(wave)) return;
         done.add(wave);
-        for (const ally of api.allies(self)) if (ally.kind === 'character') api.gainEnergy(ally, ctx.lc('energy'), { fixed: true });
+        for (const ally of api.allies(self)) if (ally.kind === 'character') api.gainEnergy(ally, ctx.lc('energy'), { fixed: true, by: self });
       });
     },
   },

@@ -41,7 +41,7 @@ export const fineFruit: LightConeDef = {
     params: { energy: [6, 7.5, 9, 10.5, 12] },
     setup(ctx) {
       ctx.on('battleStart', () => {
-        for (const ally of ctx.api.allies(ctx.self)) ctx.api.gainEnergy(ally, ctx.lc('energy'));
+        for (const ally of ctx.api.allies(ctx.self)) ctx.api.gainEnergy(ally, ctx.lc('energy'), { by: ctx.self });
       });
     },
   },
@@ -102,7 +102,7 @@ export const sharedFeeling: LightConeDef = {
     setup(ctx) {
       ctx.on('afterAction', ({ unit, slot }) => {
         if (unit.id !== ctx.self.id || !slot || !SKILL_SLOTS.includes(slot)) return;
-        for (const ally of ctx.api.allies(ctx.self)) ctx.api.gainEnergy(ally, ctx.lc('energy'));
+        for (const ally of ctx.api.allies(ctx.self)) ctx.api.gainEnergy(ally, ctx.lc('energy'), { by: ctx.self });
       });
     },
   },
@@ -146,7 +146,7 @@ export const quidProQuo: LightConeDef = {
         if (unit.id !== self.id) return;
         const low = api.allies(self).filter((a) => a.id !== self.id && api.maxEnergy(a) > 0 && a.energy < api.maxEnergy(a) * 0.5);
         const pick = pickRandom(api, low);
-        if (pick) api.gainEnergy(pick, ctx.lc('energy'));
+        if (pick) api.gainEnergy(pick, ctx.lc('energy'), { by: self });
       });
     },
   },
@@ -364,10 +364,10 @@ export const scentAloneStaysTrue: LightConeDef = {
   name: 'Scent Alone Stays True',
   rarity: 5,
   path: 'abundance',
-  meta: lcMeta(23032, '2.5', [
-    'Woefree goes on every enemy the Ultimate hit, after the Ultimate (so that Ultimate does not get it).',
-    'The extra +8% is checked once, when Woefree is applied: the wearer\'s Break Effect at 150% or more at that moment.',
-    'Woefree from two wearers does not stack: a new one replaces the old one on that enemy.',
+  meta: lcMeta(23032, '2.5', undefined, [
+    'Confirmed by lee 2026-12-19: Woefree goes on every enemy the Ultimate hit, after the Ultimate (so that Ultimate does not get it).',
+    'Confirmed by lee 2026-12-19: The extra +8% is checked once, when Woefree is applied: the wearer\'s Break Effect at 150% or more at that moment.',
+    'Confirmed by lee 2026-12-19: Woefree from two wearers does not stack: a new one replaces the old one on that enemy.',
   ]),
   baseStats: { hp: 1058.4, atk: 529.2, def: 529.2 },
   passive: {
