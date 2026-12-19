@@ -207,8 +207,11 @@ export const returnToDarkness: LightConeDef = {
   meta: lcMeta(
     21031,
     '1.0',
-    ['The first CRIT hit of an attack rolls the dispel chance; later hits of that attack do not.'],
-    ["In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (helpers.didCrit, confirmed by lee 2026-12-17)."],
+    [],
+    [
+      "In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (helpers.didCrit, confirmed by lee 2026-12-17).",
+      'Confirmed by lee 2026-12-19: "1 time per attack" caps successful dispels, not rolls: every CRIT hit of an attack rolls the fixed chance until a buff is dispelled, then the rest of that attack stops rolling.',
+    ],
   ),
   baseStats: { hp: 846.72, atk: 529.2, def: 330.75 },
   passive: {
@@ -222,9 +225,16 @@ export const returnToDarkness: LightConeDef = {
       const { api, self } = ctx;
       ctx.on('afterAttack', ({ unit, hits }) => {
         if (unit.id !== self.id) return;
-        const crit = hits.find((h) => h.request.source.id === self.id && h.request.target.side !== self.side && h.damage > 0 && didCrit(api, h));
-        if (!crit || !crit.request.target.alive) return;
-        if (api.rng() < ctx.lc('chance')) api.dispel(crit.request.target, 'buff', 1);
+        // "1 time per attack" caps successful dispels: every CRIT hit rolls until one buff is
+        // dispelled, then the rest of the attack stops rolling (lee 2026-12-19).
+        for (const h of hits) {
+          if (h.request.source.id !== self.id || h.request.target.side === self.side || h.damage <= 0) continue;
+          if (!h.request.target.alive || !didCrit(api, h)) continue;
+          if (api.rng() < ctx.lc('chance')) {
+            api.dispel(h.request.target, 'buff', 1);
+            return;
+          }
+        }
       });
     },
   },
@@ -268,10 +278,12 @@ export const sleepLikeTheDead: LightConeDef = {
     23012,
     '1.0',
     [
-      'Triggers when NONE of the hits of a Basic ATK or Skill crit.',
       'The 3-turn cooldown counts the wearer\'s real turns (it can trigger again on the 3rd turn after).',
     ],
-    ["In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (helpers.didCrit, confirmed by lee 2026-12-17)."],
+    [
+      "In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (helpers.didCrit, confirmed by lee 2026-12-17).",
+      'Confirmed by lee 2026-12-19: it checks hit by hit: the first non-CRIT hit of a Basic ATK or Skill turns it on right away, and the remaining hits of that attack get the CRIT Rate.',
+    ],
   ),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {
@@ -287,11 +299,13 @@ export const sleepLikeTheDead: LightConeDef = {
       ctx.on('turnStart', ({ unit }) => {
         if (unit.id === self.id) self.data.sleepLikeTheDeadCd = Math.max(0, (self.data.sleepLikeTheDeadCd as number) - 1);
       });
-      ctx.on('afterAttack', ({ unit, slot, hits }) => {
-        if (unit.id !== self.id || !slot || ![...BASIC_SLOTS, ...SKILL_SLOTS].includes(slot)) return;
-        if ((self.data.sleepLikeTheDeadCd as number) > 0) return;
-        const own = hits.filter((h) => h.request.source.id === self.id && h.damage > 0 && (h.request.tags.includes('basic') || h.request.tags.includes('skill')));
-        if (own.length === 0 || own.some((h) => didCrit(api, h))) return;
+      // Checked hit by hit: the first Basic ATK / Skill hit that does not crit turns it on at once, so the
+      // remaining hits of that same attack already get the CRIT Rate (lee 2026-12-19).
+      ctx.on('afterHit', ({ result }) => {
+        const req = result.request;
+        if (req.source.id !== self.id || req.target.side === self.side || result.damage <= 0) return;
+        if (!req.tags.includes('basic') && !req.tags.includes('skill')) return;
+        if ((self.data.sleepLikeTheDeadCd as number) > 0 || didCrit(api, result)) return;
         self.data.sleepLikeTheDeadCd = 3;
         buffSelf(ctx, { id: 'lc.sleepLikeTheDead', name: 'Sweet Dreams', kind: 'buff', duration: 1, modifiers: [{ stat: 'critRate', value: ctx.lc('critRate') }] });
       });

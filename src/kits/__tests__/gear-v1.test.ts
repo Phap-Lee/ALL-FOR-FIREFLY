@@ -292,6 +292,48 @@ describe('light cone mechanics', () => {
     expect(different).toBeGreaterThan(0);
   });
 
+  // A Hunt wearer whose Basic ATK is 5 hits on one enemy, critMode 'rolled'.
+  const hunter = (b: Battle, lc: LightConeDef, critRate: number) => {
+    const kit = simpleKit({ id: 'h', path: 'hunt', spd: 100 });
+    kit.abilities.basic.run = (a) => {
+      for (let i = 0; i < 5; i++) a.hit(a.target, 0.2, { toughness: 2 });
+    };
+    const m: TeamMemberInput = { kit, build: { ...simpleBuild('h'), relicStats: { critRate: critRate - 0.05 }, lightCone: { id: lc.id, superimposition: 1 } }, lightCone: lc };
+    const u = b.addCharacter(m);
+    return { u, m };
+  };
+
+  it('Return to Darkness: every CRIT hit rolls until one buff is dispelled, then stops (lee 2026-12-19)', () => {
+    const lc = LIGHT_CONES['return-to-darkness']!;
+    let attacksWithDispel = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const b = new Battle({ maxAv: 1, seed, critMode: 'rolled' });
+      const { u, m } = hunter(b, lc, 1 - 0.12); // 100% CRIT Rate with the cone's +12%
+      const e = b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+      b.start([m]);
+      for (let i = 0; i < 3; i++) b.addBuff(e, { id: `test.buff${i}`, name: 'Buff', kind: 'buff', dispellable: true }, { source: e });
+      b.performAbility(u, 'basic', e, 'turn');
+      const removed = 3 - e.buffs.filter((x) => x.def.id.startsWith('test.buff')).length;
+      expect(removed).toBeLessThanOrEqual(1);
+      attacksWithDispel += removed;
+    }
+    // 5 CRIT hits at 16% each: about 58% of attacks dispel (one roll per attack would give about 16%).
+    expect(attacksWithDispel).toBeGreaterThan(20);
+  });
+
+  it('Sleep Like the Dead: the first non-CRIT hit turns it on, and the rest of that attack gets the CRIT Rate (lee 2026-12-19)', () => {
+    const lc = LIGHT_CONES['sleep-like-the-dead']!;
+    const b = new Battle({ maxAv: 1, seed: 1, critMode: 'rolled' });
+    const { u, m } = hunter(b, lc, 0);
+    const e = b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
+    b.start([m]);
+    const rates: number[] = [];
+    b.on('beforeHit', ({ req }) => { if (req.source.id === u.id) rates.push(b.getStat(u, 'critRate')); });
+    b.performAbility(u, 'basic', e, 'turn');
+    expect(rates[0]).toBeCloseTo(0);
+    for (const r of rates.slice(1)) expect(r).toBeCloseTo(0.36);
+  });
+
   it('every Path has 1.0 light cones registered', () => {
     for (const p of PATHS) expect(Object.values(LIGHT_CONES).some((l) => l.path === p && l.meta.releasedIn === '1.0')).toBe(true);
   });
