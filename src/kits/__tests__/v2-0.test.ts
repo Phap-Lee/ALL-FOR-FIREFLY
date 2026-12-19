@@ -402,6 +402,23 @@ describe('2.0 light cones', () => {
     expect(boost('basic')).toBeCloseTo(0.12);
   });
 
+  it('Dreamville Adventure: two wearers share one Childishness, the latest to act overwrites it (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup(
+      [withLc(fillerKit('w', { path: 'harmony' }), 'dreamville-adventure'), withLc(fillerKit('v', { path: 'harmony' }), 'dreamville-adventure'), filler('x')],
+      [{ def: sleepy() }],
+    );
+    const [w, v, x] = units as [UnitState, UnitState, UnitState];
+    const e = foes[0]!;
+    const boost = (tag: 'basic' | 'skill') => b.getStat(x, 'dmgBoost', { attacker: x, target: e, tags: [tag], element: 'quantum' });
+    b.performAbility(w, 'skill', e, 'turn');
+    b.performAbility(v, 'basic', e, 'turn');
+    expect(boost('skill')).toBeCloseTo(0); // w's Skill Childishness was overwritten
+    expect(boost('basic')).toBeCloseTo(0.12); // counted once, not twice
+    b.performAbility(w, 'skill', e, 'turn');
+    expect(boost('skill')).toBeCloseTo(0.12);
+    expect(boost('basic')).toBeCloseTo(0);
+  });
+
   it('Final Victor: each CRIT hit = 1 Good Fortune (CD +8%, max 4), removed at the end of the wearer\'s turn', () => {
     const { b, units } = setup([withLc(fillerKit('w', { path: 'hunt' }), 'final-victor', { relicStats: { critRate: 1 } })], [{ def: sleepy() }]);
     const [w] = units as [UnitState];

@@ -359,7 +359,7 @@ export const dreamvilleAdventure: LightConeDef = {
   meta: lcMeta(21036, '2.0', [
     'Childishness switches to the new type right after the wearer\'s ability ends, so the ability itself is boosted only if it matches the previous type.',
     'A hit counts as that type by its tags (Basic ATK, Skill or Ultimate DMG), so a Skill that also counts as a Follow-Up ATK (Topaz) is still boosted by "Skill".',
-    'Two wearers: each one\'s own last type applies (they do not cancel each other).',
+    'Confirmed by lee 2026-12-19: "cannot be stacked" = one shared team Childishness. With two wearers, whoever acted most recently overwrites it with their ability type (and their superimposition\'s value).',
   ]),
   baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
   passive: {
@@ -370,16 +370,21 @@ export const dreamvilleAdventure: LightConeDef = {
     params: { dmg: [0.12, 0.14, 0.16, 0.18, 0.2] },
     setup(ctx) {
       const { api, self } = ctx;
-      const key = 'dreamvilleType';
+      // One Childishness for the whole team (lee 2026-12-19): the latest wearer to act overwrites it.
+      // It is kept on every ally's data under the same key; only the aura of the wearer who set it counts.
+      const key = 'dreamvilleTeam';
+      type Childishness = { type: DamageTag; value: number; owner: string };
       ctx.on('afterAction', ({ unit, slot }) => {
-        if (unit.id === self.id && slot && DREAMVILLE_TYPE[slot]) self.data[key] = DREAMVILLE_TYPE[slot];
+        if (unit.id !== self.id || !slot || !DREAMVILLE_TYPE[slot]) return;
+        const c: Childishness = { type: DREAMVILLE_TYPE[slot], value: ctx.lc('dmg'), owner: self.id };
+        for (const u of api.allies(self)) u.data[key] = c;
       });
       api.addAura(self, 'lc.dreamville', (u) => u.side === self.side, [
         {
           stat: 'dmgBoost',
           value: (q) => {
-            const type = self.data[key] as DamageTag | undefined;
-            return type && q.hit?.tags.includes(type) ? ctx.lc('dmg') : 0;
+            const c = self.data[key] as Childishness | undefined;
+            return c && c.owner === self.id && q.hit?.tags.includes(c.type) ? c.value : 0;
           },
         },
       ]);
