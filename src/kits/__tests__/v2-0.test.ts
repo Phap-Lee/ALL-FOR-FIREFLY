@@ -312,6 +312,25 @@ describe('Sparkle', () => {
 });
 
 describe('Misha', () => {
+  it('E6: DMG +30% ends with an off-turn Ultimate, but lasts to the end of his turn when cast during it (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: misha, build: build('misha', { eidolon: 6, traces: NO_TRACES }) }], [{ def: sleepy() }]);
+    const mi = units[0]!;
+    const ev = (e: string) => (b as unknown as { emit(e: string, p: unknown): void }).emit(e, { unit: mi });
+    const base = b.getStat(mi, 'dmgBoost');
+    const seen: number[] = [];
+    b.on('beforeHit', ({ req }) => { if (req.source.id === mi.id) seen.push(b.getStat(mi, 'dmgBoost') - base); });
+    b.performAbility(mi, 'ult', foes[0], 'ult'); // off-turn
+    expect(seen.every((x) => Math.abs(x - 0.3) < 1e-9)).toBe(true);
+    expect(b.getBuff(mi, 'misha.e6')).toBeUndefined();
+    ev('turnStart');
+    b.performAbility(mi, 'ult', foes[0], 'ult'); // during his turn, before acting
+    seen.length = 0;
+    b.performAbility(mi, 'basic', foes[0], 'turn');
+    expect(seen[0]).toBeCloseTo(0.3);
+    ev('turnEnd');
+    expect(b.getBuff(mi, 'misha.e6')).toBeUndefined();
+  });
+
   it('Skill Points spent by allies add Ultimate hits (his Skill = 2 hits); the Ultimate has 3 + that, then resets', () => {
     const { b, units, foes } = setup([{ kit: misha, build: build('misha', { traces: NO_TRACES }) }, filler('x')], [{ def: sleepy() }]);
     const [mi, x] = units as [UnitState, UnitState];
