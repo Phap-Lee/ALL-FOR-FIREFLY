@@ -260,6 +260,21 @@ describe('kit mechanics', () => {
     expect(fuas(1)).toBe(0); // the Skill kills it: nothing follows
   });
 
+  it('Yanqing E6: his kill extends Sync and the Ultimate CRIT Rate, not the Ultimate CRIT DMG (lee 2026-12-19)', () => {
+    const b = new Battle({ maxAv: 1 });
+    const y = b.addCharacter({ kit: yanqing, build: build('yanqing', { eidolon: 6, technique: false }) });
+    const weak = b.addEnemy({ def: dummyEnemy({ id: 'weak', baseStats: { hp: 1, atk: 1, spd: 1 } }) });
+    const big = b.addEnemy({ def: sleepyDummy({ id: 'big' }) });
+    b.start();
+    b.performAbility(y, 'skill', big, 'turn'); // Soulsteel Sync
+    const sync = b.getBuff(y, 'yanqing.soulsteelSync')!.remaining!;
+    y.energy = 140;
+    b.performAbility(y, 'ult', weak, 'ult'); // kills: E6 triggers
+    expect(b.getBuff(y, 'yanqing.soulsteelSync')!.remaining).toBe(sync + 1);
+    expect(b.getBuff(y, 'yanqing.ult')!.remaining).toBe(2);
+    expect(b.getBuff(y, 'yanqing.ultCritDmg')!.remaining).toBe(1);
+  });
+
   it('Yanqing: Soulsteel Sync from his Skill is lost when he loses HP', () => {
     const b = new Battle({ maxAv: 10 });
     const y = b.addCharacter({ kit: yanqing, build: build('yanqing') });
