@@ -110,9 +110,7 @@ export const topaz: CharacterKit = {
       'Confirmed by lee 2026-12-19 (replaces the 2026-12-17 ruling that the two add up): a Follow-Up ATK on the Proof of Debt enemy advances Numby 50% (Talent), and in Windfall Bonanza! a Basic ATK / Skill / Ultimate on it does too, but one attack advances Numby only ONCE (50%), even her Skill and A2 Basic ATK that count as both. Once per attack whatever its number of hits, after the attack, never from Numby\'s own attack.',
       'Confirmed by lee 2026-12-17: Technique Energy comes after Numby\'s first attack, Skill or turn. Default policy: Skill when there is a Skill Point (on the Proof of Debt enemy when there is one), else Basic ATK; Ultimate when ready and not already in Windfall Bonanza!.',
       'Confirmed by lee 2026-12-17: E6 Fire RES PEN +10% applies to all of Numby\'s attacks (Skill and turns).',
-    ],
-    guesses: [
-      'Proof of Debt is a debuff (counts for "debuffed enemy" effects) that cannot be dispelled.',
+      'Confirmed by lee 2026-12-19: Proof of Debt is a debuff (counts for "debuffed enemy" effects) that cannot be dispelled.',
     ],
   },
   baseStats: { hp: 931.392, atk: 620.928, def: 412.335, spd: 110 },

@@ -238,7 +238,7 @@ any SPD). How the engine treats it:
   counts toward the owner's damage per AV, and "after the wearer's Follow-Up ATK" gear sees it.
 - `allies()`, `enemies()` and `adjacent()` leave summons out: enemies never hit it, ally buffs and
   Action Advance never pick it, and `simulate()` does not list it in `units`.
-- A tie with its owner goes to the owner first (GUESS).
+- A tie with its owner goes to the owner first (confirmed by lee 2026-12-19).
 
 ## 5f. EX Eidolons (Affinitive Eidolons)
 
@@ -345,12 +345,20 @@ Still open:
 
 - Enemy attacks pick one ally for "when hit" effects by taunt-weighted chance even in 'expected'
   mode (asked lee 2026-12-17).
+- A kit Freeze that lasts more than one turn gives its 50% Action Advance only after its last
+  lost turn.
+
+- Relic main stat values in `src/ui/gear.ts` (not on nanoka.cc; the wiki page would not load here).
+
+Confirmed by lee on 2026-12-19 (from the guesses review doc):
 
 - Blast: "biggest enemy" is read from rank (Elite/Boss over Normal), not raw HP.
-- Single-target auto target: lowest HP % by default (only the Blast rule is confirmed).
+- Single-target auto target: lowest HP % by default.
 - Respawns enter after the action that killed them ends, before the next queued follow-up,
   Ultimate or extra turn, so a Resurgence extra turn can target the new copy.
-- Relic main stat values in `src/ui/gear.ts` (not on nanoka.cc; the wiki page would not load here).
+- An implanted Weakness (Silver Wolf) only lets that element reduce Toughness; the enemy keeps
+  its normal RES to it, and her Skill also lowers that RES by 20%.
+- A summon that ties with its owner on the timeline acts right after the owner.
 
 Confirmed by lee on 2026-12-16 (no longer guesses):
 

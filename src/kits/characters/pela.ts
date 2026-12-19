@@ -25,11 +25,9 @@ export const pela: CharacterKit = {
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
-    ],
-    guesses: [
-      'Talent Energy and E6 check every enemy the attack hit: if any is debuffed, she gets the Energy once (E6 adds its hit on each debuffed target). ',
-      'The Technique\'s DEF -20% is a different debuff from the Ultimate\'s Exposed, so both can be up at once.',
-      'A6 "next attack" DMG +20% is for the attack AFTER the Skill that dispelled (the Skill itself does not get it), and is used up by her next attack of any kind.',
+      'Confirmed by lee 2026-12-19: Talent Energy and E6 check every enemy the attack hit: if any is debuffed, she gets the Energy once (E6 adds its hit on each debuffed target). ',
+      'Confirmed by lee 2026-12-19: The Technique\'s DEF -20% is a different debuff from the Ultimate\'s Exposed, so both can be up at once.',
+      'Confirmed by lee 2026-12-19: A6 "next attack" DMG +20% is for the attack AFTER the Skill that dispelled (the Skill itself does not get it), and is used up by her next attack of any kind.',
     ],
   },
   baseStats: { hp: 987.84, atk: 546.84, def: 463.05, spd: 105 },

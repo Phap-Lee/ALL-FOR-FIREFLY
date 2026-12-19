@@ -38,11 +38,13 @@ export const herta: CharacterKit = {
     gameVersion: '4.7',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1013', 'https://honkai-star-rail.fandom.com/wiki/Herta'],
-    notes: ['Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.'],
+    notes: [
+      'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
+      'Confirmed by lee 2026-12-19: The follow-up gives her 5 Energy (the Talent\'s Energy value on nanoka.cc).',
+      'Confirmed by lee 2026-12-19: E2 CRIT Rate stacks last the whole battle.',
+    ],
     guesses: [
       'Confirmed by lee: one follow-up for EACH enemy that drops from above 50% to 50% or lower, by any ally hit except DoT/Break DMG (her own follow-up counts too).',
-      'The follow-up gives her 5 Energy (the Talent\'s Energy value on nanoka.cc).',
-      'E2 CRIT Rate stacks last the whole battle.',
     ],
   },
   baseStats: { hp: 952.56, atk: 582.12, def: 396.9, spd: 100 },

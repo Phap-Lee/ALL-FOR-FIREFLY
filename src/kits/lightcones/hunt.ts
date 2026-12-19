@@ -285,12 +285,11 @@ export const sleepLikeTheDead: LightConeDef = {
   meta: lcMeta(
     23012,
     '1.0',
-    [
-      'The 3-turn cooldown counts the wearer\'s real turns (it can trigger again on the 3rd turn after).',
-    ],
+    [],
     [
       "In 'expected' crit mode each hit rolls the wearer's CRIT Rate to decide if it crit (helpers.didCrit, confirmed by lee 2026-12-17).",
       'Confirmed by lee 2026-12-19: it checks hit by hit: the first non-CRIT hit of a Basic ATK or Skill turns it on right away, and the remaining hits of that attack get the CRIT Rate.',
+      'Confirmed by lee 2026-12-19: The 3-turn cooldown counts the wearer\'s real turns (it can trigger again on the 3rd turn after).',
     ],
   ),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
@@ -405,8 +404,7 @@ export const worrisomeBlissful: LightConeDef = {
   path: 'hunt',
   meta: lcMeta(23016, '1.4', [
     'Confirmed by lee 2026-12-17: Tame goes on every enemy hit by the wearer\'s Follow-Up ATK (Topaz\'s Skill, A2 Basic ATK and Numby count, as they are her Follow-Up ATKs), after that attack, so it helps the next hits.',
-    'Tame is a debuff with no duration that cannot be dispelled.',
-  ]),
+  ], ['Confirmed by lee 2026-12-19: Tame is a debuff with no duration that cannot be dispelled.']),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {
     name: 'One At A Time',
@@ -450,10 +448,11 @@ export const baptismOfPureThought: LightConeDef = {
   meta: lcMeta(
     23020,
     '1.6',
-    ['The per-debuff CRIT DMG counts the debuffs on the target of each hit, read at the hit.'],
+    [],
     [
       'Confirmed by lee 2026-12-17: Disputation is given when the Ultimate starts, so it already boosts that Ultimate\'s DMG.',
       'Wiki: if the Ultimate is used in the wearer\'s turn, Disputation does not count down at the end of that turn (engine rule).',
+      'Confirmed by lee 2026-12-19: The per-debuff CRIT DMG counts the debuffs on the target of each hit, read at the hit.',
     ],
   ),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
@@ -494,9 +493,9 @@ export const finalVictor: LightConeDef = {
   name: 'Final Victor',
   rarity: 4,
   path: 'hunt',
-  meta: lcMeta(21037, '2.0', [
-    'Good Fortune is gained per CRIT hit (expected crit mode rolls the wearer\'s CRIT Rate for each hit), so later hits of the same attack already use it.',
-    'Removed at the end of the wearer\'s real turns only, so stacks from Follow-Up ATKs and Ultimates outside her turn carry into her next turn.',
+  meta: lcMeta(21037, '2.0', [], [
+    'Confirmed by lee 2026-12-19: Good Fortune is gained per CRIT hit (expected crit mode rolls the wearer\'s CRIT Rate for each hit), so later hits of the same attack already use it.',
+    'Confirmed by lee 2026-12-19: Removed at the end of the wearer\'s real turns only, so stacks from Follow-Up ATKs and Ultimates outside her turn carry into her next turn.',
   ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
@@ -529,11 +528,10 @@ export const sailingTowardsASecondLife: LightConeDef = {
   name: 'Sailing Towards a Second Life',
   rarity: 5,
   path: 'hunt',
-  meta: lcMeta(23027, '2.2', [
-    'The SPD bonus is checked live: it turns on and off as the wearer\'s Break Effect crosses 150%.',
-  ], [
+  meta: lcMeta(23027, '2.2', [], [
     'Confirmed by lee 2026-12-19: with a Break Effect bonus that needs SPD (Talia: SPD 145 or more), each bonus counts for the other when its own threshold is met without it (150% Break Effect without Talia\'s +20% -> this SPD counts toward 145; 145 SPD without this bonus -> Talia\'s +20% counts toward 150%). Only the fully circular case (each needs the other) stays off. The reentrancy guard gives exactly this two-pass result without looping.',
     'Confirmed by lee 2026-12-18: the DEF ignore applies to the initial Weakness Break DMG, Break DoTs and Super Break DMG (and "X% of Break DMG" hits such as Boothill\'s Talent).',
+    'Confirmed by lee 2026-12-19: The SPD bonus is checked live: it turns on and off as the wearer\'s Break Effect crosses 150%.',
   ]),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {

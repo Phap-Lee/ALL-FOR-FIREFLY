@@ -98,9 +98,7 @@ export const firefly: CharacterKit = {
       'Confirmed by lee 2026-12-18: Talent DMG Reduction grows in a straight line from 0% at full HP to the maximum at 20% HP.',
       'Confirmed by lee 2026-12-18: A2: every enemy Broken by an Enhanced Basic ATK / Enhanced Skill counts as one of the 3 countdown delays (one attack Breaking 2 enemies uses 2).',
       'Confirmed by lee 2026-12-18: A4: the hit that Breaks an enemy does not count toward Super Break; later hits of the same attack do.',
-    ],
-    guesses: [
-      'Default policy: Ultimate whenever ready; in Complete Combustion Enhanced Skill when there is a Skill Point (always at E1), else Enhanced Basic ATK; outside it Skill when there is a Skill Point, else Basic ATK.',
+      'Confirmed by lee 2026-12-19: Default policy: Ultimate whenever ready; in Complete Combustion Enhanced Skill when there is a Skill Point (always at E1), else Enhanced Basic ATK; outside it Skill when there is a Skill Point, else Basic ATK.',
     ],
   },
   baseStats: { hp: 814.968, atk: 523.908, def: 776.16, spd: 104 },

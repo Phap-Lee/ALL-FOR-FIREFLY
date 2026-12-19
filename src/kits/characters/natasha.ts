@@ -46,10 +46,11 @@ export const natasha: CharacterKit = {
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
       'E1 and E4 react to enemy attacks (the attacked event). The Technique\'s Weaken lowers the enemy\'s DMG by 30% (the weaken stat on the debuff).',
+      'Confirmed by lee 2026-12-19: Heal-over-time heals at the start of the holder\'s real turns (extra turns are not turns).',
+      'Confirmed by lee 2026-12-19: E1 heal gets her Outgoing Healing and her Talent bonus (she is at 30% HP or lower when it fires).',
     ],
     guesses: [
-      'Heal-over-time heals at the start of the holder\'s real turns (extra turns are not turns).',
-      'E1 heal gets her Outgoing Healing and her Talent bonus (she is at 30% HP or lower when it fires).',
+      'Two Weaken sources on one enemy (her Technique and Luocha\'s E4) add up: 30% + 12% = 42% less DMG (x 0.58).',
     ],
   },
   baseStats: { hp: 1164.24, atk: 476.28, def: 507.15, spd: 98 },

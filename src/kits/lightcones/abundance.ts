@@ -132,8 +132,8 @@ export const quidProQuo: LightConeDef = {
   name: 'Quid Pro Quo',
   rarity: 4,
   path: 'abundance',
-  meta: lcMeta(21021, '1.0', [
-    'Only allies that use Energy can be picked (the wiki says the game may pick a no-Energy ally and waste it; we skip them).',
+  meta: lcMeta(21021, '1.0', [], [
+    'Confirmed by lee 2026-12-19: Only allies that use Energy can be picked (the wiki says the game may pick a no-Energy ally and waste it; we skip them).',
   ]),
   baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
   passive: {
@@ -184,11 +184,12 @@ export const timeWaitsForNoOne: LightConeDef = {
   meta: lcMeta(
     23013,
     '1.0',
+    [],
     [
-      'The record adds up every heal (overheal included) and is emptied each time it deals its Additional DMG.',
-      '"Not affected by other buffs": no DMG Boost, CRIT, DEF ignore or RES PEN; enemy DEF, RES, Vulnerability and Broken still apply.',
+      '"1 time per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17).',
+      'Confirmed by lee 2026-12-19: The record adds up every heal (overheal included) and is emptied each time it deals its Additional DMG.',
+      'Confirmed by lee 2026-12-19: "Not affected by other buffs": no DMG Boost, CRIT, DEF ignore or RES PEN; enemy DEF, RES, Vulnerability and Broken still apply.',
     ],
-    ['"1 time per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17).'],
   ),
   baseStats: { hp: 1270.08, atk: 476.28, def: 463.05 },
   passive: {
@@ -239,9 +240,9 @@ export const echoesOfTheCoffin: LightConeDef = {
   name: 'Echoes of the Coffin',
   rarity: 5,
   path: 'abundance',
-  meta: lcMeta(23008, '1.1', [
-    'Energy: once per attack, 3 for every different enemy the attack hit (at most 3 enemies), boosted by Energy Regeneration Rate. Follow-ups and summon attacks count (the wiki notes Lingsha\'s Fuyuan does).',
-    'SPD +12 lasts for each ally\'s next turn (counts down at the end of that ally\'s turn).',
+  meta: lcMeta(23008, '1.1', [], [
+    'Confirmed by lee 2026-12-19: Energy: once per attack, 3 for every different enemy the attack hit (at most 3 enemies), boosted by Energy Regeneration Rate. Follow-ups and summon attacks count (the wiki notes Lingsha\'s Fuyuan does).',
+    'Confirmed by lee 2026-12-19: SPD +12 lasts for each ally\'s next turn (counts down at the end of that ally\'s turn).',
   ]),
   baseStats: { hp: 1164.24, atk: 582.12, def: 396.9 },
   passive: {
@@ -275,8 +276,8 @@ export const heyOverHere: LightConeDef = {
   name: 'Hey, Over Here',
   rarity: 4,
   path: 'abundance',
-  meta: lcMeta(22001, '1.5', [
-    'The Outgoing Healing buff is given when the Skill starts, so it boosts that Skill\'s own heal. It lasts 2 of the wearer\'s turns after that one (engine rule).',
+  meta: lcMeta(22001, '1.5', [], [
+    'Confirmed by lee 2026-12-19: The Outgoing Healing buff is given when the Skill starts, so it boosts that Skill\'s own heal. It lasts 2 of the wearer\'s turns after that one (engine rule).',
   ]),
   baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
   passive: {
@@ -339,7 +340,7 @@ export const whatIsReal: LightConeDef = {
   name: 'What Is Real?',
   rarity: 4,
   path: 'abundance',
-  meta: lcMeta(21035, '2.0', ['The heal comes after the Basic ATK ends (enhanced Basic ATKs count).']),
+  meta: lcMeta(21035, '2.0', [], ['Confirmed by lee 2026-12-19: The heal comes after the Basic ATK ends (enhanced Basic ATKs count).']),
   baseStats: { hp: 1058.4, atk: 423.36, def: 330.75 },
   passive: {
     name: 'Hypothesis',

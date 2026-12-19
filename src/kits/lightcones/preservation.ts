@@ -76,7 +76,7 @@ export const dayOneOfMyNewLife: LightConeDef = {
   name: 'Day One of My New Life',
   rarity: 4,
   path: 'preservation',
-  meta: lcMeta(21002, '1.0', ['Two wearers do not stack (same buff id).']),
+  meta: lcMeta(21002, '1.0', [], ['Confirmed by lee 2026-12-19: Two wearers do not stack (same buff id).']),
   baseStats: { hp: 952.56, atk: 370.44, def: 463.05 },
   passive: {
     name: 'At This Very Moment',
@@ -116,7 +116,7 @@ export const trendOfTheUniversalMarket: LightConeDef = {
   name: 'Trend of the Universal Market',
   rarity: 4,
   path: 'preservation',
-  meta: lcMeta(21016, '1.0', ['The Burn is Fire DoT scaling on the wearer\'s DEF when it ticks.']),
+  meta: lcMeta(21016, '1.0', [], ['Confirmed by lee 2026-12-19: The Burn is Fire DoT scaling on the wearer\'s DEF when it ticks.']),
   baseStats: { hp: 1058.4, atk: 370.44, def: 396.9 },
   passive: {
     name: 'A New Round of Shuffling',
@@ -178,7 +178,9 @@ export const thisIsMe: LightConeDef = {
   name: 'This Is Me!',
   rarity: 4,
   path: 'preservation',
-  meta: lcMeta(21030, '1.0', ['The bonus is flat DMG added to the first Ultimate hit on each enemy (before DMG Boost, CRIT, DEF and RES).']),
+  meta: lcMeta(21030, '1.0', [], [
+    'Confirmed by lee 2026-12-19: The bonus is flat DMG added to the first Ultimate hit on each enemy (before DMG Boost, CRIT, DEF and RES).',
+  ]),
   baseStats: { hp: 846.72, atk: 370.44, def: 529.2 },
   passive: {
     name: 'New Chapter',
@@ -236,9 +238,7 @@ export const textureOfMemories: LightConeDef = {
   name: 'Texture of Memories',
   rarity: 5,
   path: 'preservation',
-  meta: lcMeta(24002, '1.0', [
-    'The 3-turn cooldown counts the wearer\'s real turns.',
-  ]),
+  meta: lcMeta(24002, '1.0', [], ['Confirmed by lee 2026-12-19: The 3-turn cooldown counts the wearer\'s real turns.']),
   baseStats: { hp: 1058.4, atk: 423.36, def: 529.2 },
   passive: {
     name: 'Treasure',
@@ -274,9 +274,10 @@ export const sheAlreadyShutHerEyes: LightConeDef = {
   rarity: 5,
   path: 'preservation',
   meta: lcMeta(23011, '1.3', [
-    '"The wearer\'s HP is reduced" = any HP loss (the hpReduced event): enemy hits, DMG distributed to the wearer (Fu Xuan) and paying HP. A hit fully absorbed by a Shield does not count.',
-    'The DMG bonus is a buff on each ally that lasts 2 of THAT ally\'s turns, refreshed by every new HP loss.',
     'Confirmed by lee 2026-12-19: the wave-start "restores HP equal to 80% of their lost HP" is an HP restoration, not a heal (like Fu Xuan\'s Talent): Outgoing/Incoming Healing do not change it and it triggers no heal effects. Only wave 1 exists in the simulator and everyone starts at full HP, so it does nothing yet.',
+  ], [
+    'Confirmed by lee 2026-12-19: "The wearer\'s HP is reduced" = any HP loss (the hpReduced event): enemy hits, DMG distributed to the wearer (Fu Xuan) and paying HP. A hit fully absorbed by a Shield does not count.',
+    'Confirmed by lee 2026-12-19: The DMG bonus is a buff on each ally that lasts 2 of THAT ally\'s turns, refreshed by every new HP loss.',
   ]),
   baseStats: { hp: 1270.08, atk: 423.36, def: 529.2 },
   passive: {
@@ -322,7 +323,7 @@ export const destinysThreadsForewoven: LightConeDef = {
   name: "Destiny's Threads Forewoven",
   rarity: 4,
   path: 'preservation',
-  meta: lcMeta(21039, '2.0', ['"For every 100 DEF" counts whole 100s of the wearer\'s total DEF, read live.']),
+  meta: lcMeta(21039, '2.0', [], ['Confirmed by lee 2026-12-19: "For every 100 DEF" counts whole 100s of the wearer\'s total DEF, read live.']),
   baseStats: { hp: 952.56, atk: 370.44, def: 463.05 },
   passive: {
     name: 'Insight',
@@ -344,9 +345,9 @@ export const inherentlyUnjustDestiny: LightConeDef = {
   name: 'Inherently Unjust Destiny',
   rarity: 5,
   path: 'preservation',
-  meta: lcMeta(23023, '2.1', [
-    '"Provides a Shield to an ally" counts every Shield the wearer gives, to themself too, and a top-up of a stacking Shield (Fortified Wager).',
-    'Every Follow-Up ATK hit rolls the 100% base chance (Effect Hit Rate and Effect RES apply) and refreshes the vulnerability.',
+  meta: lcMeta(23023, '2.1', [], [
+    'Confirmed by lee 2026-12-19: "Provides a Shield to an ally" counts every Shield the wearer gives, to themself too, and a top-up of a stacking Shield (Fortified Wager).',
+    'Confirmed by lee 2026-12-19: Every Follow-Up ATK hit rolls the 100% base chance (Effect Hit Rate and Effect RES apply) and refreshes the vulnerability.',
   ]),
   baseStats: { hp: 1058.4, atk: 423.36, def: 661.5 },
   passive: {
@@ -379,7 +380,9 @@ export const concertForTwo: LightConeDef = {
   name: 'Concert for Two',
   rarity: 4,
   path: 'preservation',
-  meta: lcMeta(21043, '2.1', ['"On-field characters" = every character of the team, the wearer included (not summons, not enemies), counted live.']),
+  meta: lcMeta(21043, '2.1', [], [
+    'Confirmed by lee 2026-12-19: "On-field characters" = every character of the team, the wearer included (not summons, not enemies), counted live.',
+  ]),
   baseStats: { hp: 952.56, atk: 370.44, def: 463.05 },
   passive: {
     name: 'Inspire',

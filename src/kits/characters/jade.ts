@@ -133,10 +133,8 @@ export const jade: CharacterKit = {
       'E6: while an ally is the Debt Collector, Jade has the Debt Collector state too (Additional DMG after her own attacks, no SPD, no HP cost).',
       'Confirmed by lee 2026-12-18: Charge of 16 or more fires Follow-ups one after another (each takes 8) until less than 8 is left.',
       'Confirmed by lee 2026-12-18: Jade\'s Ultimate gives Charge like her other attacks ("after Jade attacks"); her own Follow-up gives none.',
-    ],
-    guesses: [
-      'A2: +1 Pawned Asset for every enemy at battle start and for every enemy that joins later (respawns).',
-      'E2 counts from 15 stacks up ("when there are 15 stacks").',
+      'Confirmed by lee 2026-12-19: A2: +1 Pawned Asset for every enemy at battle start and for every enemy that joins later (respawns).',
+      'Confirmed by lee 2026-12-19: E2 counts from 15 stacks up ("when there are 15 stacks").',
     ],
   },
   baseStats: { hp: 1086.624, atk: 659.736, def: 509.355, spd: 103 },

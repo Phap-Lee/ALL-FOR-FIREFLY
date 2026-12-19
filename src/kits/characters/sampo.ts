@@ -48,10 +48,8 @@ export const sampo: CharacterKit = {
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'A6: Sampo takes 15% less DMG from enemies that carry Wind Shear (a dmgReduction on Sampo that checks the attacker, from any source of Wind Shear).',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17): each hit rolls for 1 stack of Wind Shear. Skill bounce targets are random (seeded).',
-    ],
-    guesses: [
-      'Wind Shear is tried once per hit (each Skill bounce), and a new stack refreshes the duration of all stacks.',
-      'Technique: every fight is assumed to start by attacking a Blinded enemy, so all enemies are delayed 25%.',
+      'Confirmed by lee 2026-12-19: Wind Shear is tried once per hit (each Skill bounce), and a new stack refreshes the duration of all stacks.',
+      'Confirmed by lee 2026-12-19: Technique: every fight is assumed to start by attacking a Blinded enemy, so all enemies are delayed 25%.',
     ],
   },
   baseStats: { hp: 1023.12, atk: 617.4, def: 396.9, spd: 102 },

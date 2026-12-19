@@ -79,12 +79,10 @@ export const sushang: CharacterKit = {
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'All chances are rolled with the battle\'s seeded RNG (lee, 2026-12-17); base chances use Effect Hit Rate vs Effect RES: Sword Stance rolls 33% on an unbroken enemy and always triggers on a Broken one.',
-    ],
-    guesses: [
-      'Each of the Ultimate\'s 2 extra Sword Stance chances is its own 33% (guaranteed on a Broken target), at 50% DMG.',
-      'The Skill checks Broken after its own hit, so a Skill that breaks the enemy gets a guaranteed Sword Stance.',
-      'A4 stacks last the whole battle and each Sword Stance uses the stacks from before it.',
-      'A6 looks for any Broken enemy after the action ends.',
+      'Confirmed by lee 2026-12-19: Each of the Ultimate\'s 2 extra Sword Stance chances is its own 33% (guaranteed on a Broken target), at 50% DMG.',
+      'Confirmed by lee 2026-12-19: The Skill checks Broken after its own hit, so a Skill that breaks the enemy gets a guaranteed Sword Stance.',
+      'Confirmed by lee 2026-12-19: A4 stacks last the whole battle and each Sword Stance uses the stacks from before it.',
+      'Confirmed by lee 2026-12-19: A6 looks for any Broken enemy after the action ends.',
     ],
   },
   baseStats: { hp: 917.28, atk: 564.48, def: 418.95, spd: 107 },

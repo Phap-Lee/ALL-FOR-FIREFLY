@@ -74,10 +74,8 @@ export const fuxuan: CharacterKit = {
       'Confirmed by lee 2026-12-19: HP Restore (90% of missing HP) is an HP reversal, not a heal: Outgoing Healing, Incoming Healing and healing-reduction effects do not change it, and it triggers nothing that reacts to heals. Her A4 Ultimate team heal (5% Max HP + 133) IS a real heal.',
       'Confirmed by lee 2026-12-17: HP Restore checks after every HP loss (hits, distributed DMG), but not on a hit that would have downed her (killing blow); she stays at 1 HP until healed.',
       'E2 "struck by a killing blow" = an enemy hit that would have taken the ally\'s last HP (HP stops at 1 in this simulator).',
-    ],
-    guesses: [
-      'E4: +5 Energy each time an enemy attack lands on another ally who has Knowledge.',
-      'Default policy: Skill when the Matrix is down or in its last turn, otherwise Basic ATK. Ultimate whenever it is ready.',
+      'Confirmed by lee 2026-12-19: E4: +5 Energy each time an enemy attack lands on another ally who has Knowledge.',
+      'Confirmed by lee 2026-12-19: Default policy: Skill when the Matrix is down or in its last turn, otherwise Basic ATK. Ultimate whenever it is ready.',
     ],
   },
   baseStats: { hp: 1474.704, atk: 465.696, def: 606.375, spd: 100 },

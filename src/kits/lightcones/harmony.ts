@@ -35,7 +35,9 @@ export const chorus: LightConeDef = {
   name: 'Chorus',
   rarity: 3,
   path: 'harmony',
-  meta: lcMeta(20005, '1.0', ['Two Chorus wearers do not stack: both use the same buff id, so the second only refreshes it.']),
+  meta: lcMeta(20005, '1.0', [], [
+    'Confirmed by lee 2026-12-19: Two Chorus wearers do not stack: both use the same buff id, so the second only refreshes it.',
+  ]),
   baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
   passive: {
     name: 'Concerted',
@@ -59,8 +61,11 @@ export const meshingCogs: LightConeDef = {
   meta: lcMeta(
     20012,
     '1.0',
-    ['"Gets hit" = an enemy attack lands on the wearer (the "attacked" event).'],
-    ['"Once per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17), so hits on enemy turns give Energy at most once between the wearer\'s turns.'],
+    [],
+    [
+      '"Once per turn" = once per the wearer\'s own turn (confirmed by lee 2026-12-17), so hits on enemy turns give Energy at most once between the wearer\'s turns.',
+      'Confirmed by lee 2026-12-19: "Gets hit" = an enemy attack lands on the wearer (the "attacked" event).',
+    ],
   ),
   baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
   passive: {
@@ -85,7 +90,7 @@ export const mediation: LightConeDef = {
   name: 'Mediation',
   rarity: 3,
   path: 'harmony',
-  meta: lcMeta(20019, '1.0', ['Two Mediation wearers do not stack (same buff id).']),
+  meta: lcMeta(20019, '1.0', [], ['Confirmed by lee 2026-12-19: Two Mediation wearers do not stack (same buff id).']),
   baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
   passive: {
     name: 'Family',
@@ -129,8 +134,9 @@ export const planetaryRendezvous: LightConeDef = {
   name: 'Planetary Rendezvous',
   rarity: 4,
   path: 'harmony',
-  meta: lcMeta(21011, '1.0', ['Two wearers of the same element each add their bonus (the text does not say it cannot stack).'], [
+  meta: lcMeta(21011, '1.0', [], [
     'Wiki gameplay notes: the wearer also gets the bonus.',
+    'Confirmed by lee 2026-12-19: Two wearers of the same element each add their bonus (the text does not say it cannot stack).',
   ]),
   baseStats: { hp: 1058.4, atk: 423.36, def: 330.75 },
   passive: {
@@ -171,7 +177,9 @@ export const pastAndFuture: LightConeDef = {
   name: 'Past and Future',
   rarity: 4,
   path: 'harmony',
-  meta: lcMeta(21025, '1.0', ['"Next ally taking action" counts turns and extra turns, not follow-ups or Ultimates (same reading lee confirmed for But the Battle Isn\'t Over).']),
+  meta: lcMeta(21025, '1.0', [], [
+    'Confirmed by lee 2026-12-19: "Next ally taking action" counts turns and extra turns, not follow-ups or Ultimates (same reading lee confirmed for But the Battle Isn\'t Over).',
+  ]),
   baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
   passive: {
     name: 'Kites From the Past',
@@ -188,8 +196,11 @@ export const carveTheMoonWeaveTheClouds: LightConeDef = {
   name: 'Carve the Moon, Weave the Clouds',
   rarity: 4,
   path: 'harmony',
-  meta: lcMeta(21032, '1.0', ['The effect is picked with the battle\'s seeded random numbers, so a given seed always plays the same way.'], [
+  meta: lcMeta(21032, '1.0', [
+    'Two wearers rolling the same stat with the same value: the copy from the wearer first by unit id counts (the game does not say which).',
+  ], [
     'Confirmed by lee 2026-12-19: each wearer has their own effect and their own "not the same as last time" rule; a wearer\'s new pick replaces only their own. "Effects of the same type cannot be stacked" is per stat: two wearers on ATK give ATK once (the stronger), while ATK from one and CRIT DMG from the other are both active. If one wearer is knocked down, the other\'s effect stays.',
+    'Confirmed by lee 2026-12-19: The effect is picked with the battle\'s seeded random numbers, so a given seed always plays the same way.',
   ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
@@ -302,13 +313,12 @@ export const pastSelfInMirror: LightConeDef = {
   meta: lcMeta(
     23019,
     '1.6',
-    [
-      'The Skill Point is given when the Ultimate is used, if the wearer\'s Break Effect is 150% or more at that moment.',
-      'With two wearers, each one\'s Ultimate gives its own DMG buff (same id, so the newest refreshes it); the wave Energy is given once.',
-    ],
+    [],
     [
       'Wiki: the wave Energy is NOT boosted by Energy Regeneration Rate.',
       'Wiki: the DMG buff counts down on each ally\'s own turns; given during an ally\'s turn, that turn does not count (engine rule).',
+      'Confirmed by lee 2026-12-19: The Skill Point is given when the Ultimate is used, if the wearer\'s Break Effect is 150% or more at that moment.',
+      'Confirmed by lee 2026-12-19: With two wearers, each one\'s Ultimate gives its own DMG buff (same id, so the newest refreshes it); the wave Energy is given once.',
     ],
   ),
   baseStats: { hp: 1058.4, atk: 529.2, def: 529.2 },
@@ -357,9 +367,10 @@ export const dreamvilleAdventure: LightConeDef = {
   rarity: 4,
   path: 'harmony',
   meta: lcMeta(21036, '2.0', [
-    'Childishness switches to the new type right after the wearer\'s ability ends, so the ability itself is boosted only if it matches the previous type.',
-    'A hit counts as that type by its tags (Basic ATK, Skill or Ultimate DMG), so a Skill that also counts as a Follow-Up ATK (Topaz) is still boosted by "Skill".',
     'Confirmed by lee 2026-12-19: "cannot be stacked" = one shared team Childishness. With two wearers, whoever acted most recently overwrites it with their ability type (and their superimposition\'s value).',
+  ], [
+    'Confirmed by lee 2026-12-19: Childishness switches to the new type right after the wearer\'s ability ends, so the ability itself is boosted only if it matches the previous type.',
+    'Confirmed by lee 2026-12-19: A hit counts as that type by its tags (Basic ATK, Skill or Ultimate DMG), so a Skill that also counts as a Follow-Up ATK (Topaz) is still boosted by "Skill".',
   ]),
   baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
   passive: {
@@ -400,12 +411,11 @@ export const earthlyEscapade: LightConeDef = {
   meta: lcMeta(
     23021,
     '2.0',
-    [
-      'Gaining Mask while it is already up refreshes it to 4 turns.',
-    ],
+    [],
     [
       'Mask counts down at the end of the wearer\'s turns. Overflowing Skill Points count (spChanged "overflow").',
       'Confirmed by lee 2026-12-18: Radiant Flame counts one Skill Point at a time (an Ultimate recovering 6 gives Mask and 2 stacks), and Skill Points Sparkle pays back from her record count again.',
+      'Confirmed by lee 2026-12-19: Gaining Mask while it is already up refreshes it to 4 turns.',
     ],
   ),
   baseStats: { hp: 1164.24, atk: 529.2, def: 463.05 },
@@ -459,7 +469,9 @@ export const forTomorrowsJourney: LightConeDef = {
   name: "For Tomorrow's Journey",
   rarity: 4,
   path: 'harmony',
-  meta: lcMeta(22002, '2.2', ['The DMG buff is given after the Ultimate is over, so it does not boost that Ultimate.']),
+  meta: lcMeta(22002, '2.2', [], [
+    'Confirmed by lee 2026-12-19: The DMG buff is given after the Ultimate is over, so it does not boost that Ultimate.',
+  ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
     name: 'Bonds',
@@ -480,9 +492,9 @@ export const flowingNightglow: LightConeDef = {
   name: 'Flowing Nightglow',
   rarity: 5,
   path: 'harmony',
-  meta: lcMeta(23026, '2.2', [
-    'Cantillation: 1 stack per attack of any ally unit (the wearer and summons included).',
-    'Cadenza is gained when the Ultimate is cast, so it already boosts that Ultimate. It lasts until the end of the wearer\'s next real turn (for Robin: the turn right after Concerto).',
+  meta: lcMeta(23026, '2.2', [], [
+    'Confirmed by lee 2026-12-19: Cantillation: 1 stack per attack of any ally unit (the wearer and summons included).',
+    'Confirmed by lee 2026-12-19: Cadenza is gained when the Ultimate is cast, so it already boosts that Ultimate. It lasts until the end of the wearer\'s next real turn (for Robin: the turn right after Concerto).',
   ]),
   baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
   passive: {

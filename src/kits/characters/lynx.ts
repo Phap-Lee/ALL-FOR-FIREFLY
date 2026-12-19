@@ -86,10 +86,10 @@ export const lynx: CharacterKit = {
       'Continuous healing heals at the start of the holder\'s real turns (extra turns are not turns).',
       'Confirmed by lee 2026-12-17: Survival Response\'s Max HP bonus (and the E4 ATK) is a snapshot of Lynx\'s Max HP when it is applied, taken like Fu Xuan\'s (flat HP from other abilities left out). It lasts 2 of the HOLDER\'s turns.',
       'A4 (resist Crowd Control) and E2 (resist 1 debuff) do nothing here: enemies do not inflict debuffs yet.',
+      'Confirmed by lee 2026-12-19: E4: the ATK bonus lasts 1 of the holder\'s turns and is a snapshot of 3% of Lynx\'s Max HP.',
+      'Confirmed by lee 2026-12-19: A2: +2 Energy for every enemy attack that lands on an ally who has Survival Response (AoE = 1 per ally hit).',
     ],
     guesses: [
-      'E4: the ATK bonus lasts 1 of the holder\'s turns and is a snapshot of 3% of Lynx\'s Max HP.',
-      'A2: +2 Energy for every enemy attack that lands on an ally who has Survival Response (AoE = 1 per ally hit).',
       'Default policy: Skill (when there is a Skill Point) on an ally at 50% HP or lower, or to put Survival Response on a Destruction/Preservation ally (else the lowest HP % ally) when nobody has it. Otherwise Basic ATK.',
     ],
   },

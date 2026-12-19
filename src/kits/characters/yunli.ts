@@ -177,7 +177,9 @@ export const yunli: CharacterKit = {
       'Confirmed by lee 2026-12-19: the Technique Cull does NOT get the Ultimate\'s +100% CRIT DMG (and does not use it up). It still counts as a Counter and Ultimate DMG, deals full Cull Toughness, and triggers A6, E1, E2, E4 and E6.',
       'Confirmed by lee 2026-12-19: default policy is Skill when there is a Skill Point, else Basic ATK; Ultimate when the next turn on the timeline is an enemy\'s, or when the bar is full (240).',
     ],
-    guesses: [],
+    guesses: [
+      'E6 on an enemy ability that is not an attack (buff, heal, shield, summon): Cull goes off when that enemy\'s action ends, not when it starts. An attack on another ally still triggers it at the hit.',
+    ],
   },
   baseStats: { hp: 1358.28, atk: 679.14, def: 460.845, spd: 94 },
   ultResource: { key: 'energy', label: 'Energy', cost: 120, max: 240 },

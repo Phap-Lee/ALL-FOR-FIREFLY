@@ -365,7 +365,7 @@ export class Battle implements BattleApi {
   /**
    * Brings back the enemies queued in pendingRespawns. Each new copy stands right after the
    * dead one in this.units, so it takes the same place in the line.
-   * GUESS: reinforcements enter once the action that killed them has finished, before any
+   * Confirmed by lee (2026-12-19): reinforcements enter once the action that killed them has finished, before any
    * queued follow-up, Ultimate or extra turn (so Seele's Resurgence turn can target them).
    * Confirmed by lee (2026-12-17): they enter with a full Action Gauge and are not affected by
    * Techniques or other battle-start effects that the first enemies got.
@@ -593,7 +593,7 @@ export class Battle implements BattleApi {
   /**
    * Single-target auto-battle choice, set per fight with BattleOptions.targeting.
    * Ties always go to the enemy first in line (leftmost).
-   * GUESS: lee confirmed the Blast rule only; 'lowestHpPct' keeps what the default policy always did.
+   * Confirmed by lee (2026-12-19): 'lowestHpPct' (lowest HP %) is the default.
    */
   autoTarget(of: UnitState): UnitState | undefined {
     const foes = this.enemies(of);
@@ -615,7 +615,7 @@ export class Battle implements BattleApi {
    *     sits at the edge (Elite left of two Normals: the Elite is the centre).
    *  2) Among those, hit as many enemies as possible.
    *  3) Still tied: the one nearest the middle of the line.
-   * GUESS: "biggest" is read from the enemy rank, not from raw HP numbers.
+   * Confirmed by lee (2026-12-19): "biggest" is read from the enemy rank, not from raw HP numbers.
    */
   private blastTarget(foes: UnitState[]): UnitState {
     const rankOrder = { normal: 0, elite: 1, boss: 2 } as const;
@@ -856,6 +856,7 @@ export class Battle implements BattleApi {
     // Kit crowd control (March 7th's Freeze): a buff flagged 'skipTurn' costs the holder this turn.
     // A kit Freeze (flag 'frozen') thaws like the Break Freeze above: when its last turn is lost, the
     // enemy is advanced 50% (every Freeze, confirmed by lee 2026-12-19).
+    // GUESS: a Freeze that lasts more than one turn advances only after its LAST lost turn.
     const cc = unit.buffs.find((b) => b.def.flags?.includes('skipTurn'));
     if (cc && !extra) {
       this.note(unit, `${cc.def.name}: turn skipped`);
@@ -1183,7 +1184,7 @@ export class Battle implements BattleApi {
   /**
    * Enemy RES to an element before RES PEN: native weakness 0%, listed RES, else 20%, plus RES
    * buffs/debuffs. An implanted weakness (Silver Wolf) does NOT drop the RES to 0%: it only lets
-   * the element reduce Toughness, which is why her Skill also lowers that RES by 20% (GUESS, 1.1 batch).
+   * the element reduce Toughness, which is why her Skill also lowers that RES by 20% (confirmed by lee 2026-12-19).
    */
   private resistance(target: UnitState, element: Element, hit: HitInfo): number {
     const def = this.meta(target).enemy;
@@ -1686,7 +1687,7 @@ export class Battle implements BattleApi {
       freshBuffs: new Set(),
     });
     this.units.push(unit);
-    // Ties with its owner: the summon goes right after the owner (GUESS).
+    // Ties with its owner: the summon goes right after the owner (confirmed by lee 2026-12-19).
     this.timeline.add(id, def.fixedSpd ? def.spd : this.total(unit, 'spd'), ownerMeta.slot + 0.5);
     this.note(owner, `${def.name} is summoned (SPD ${def.spd})`);
     return unit;

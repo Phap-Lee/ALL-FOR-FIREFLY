@@ -189,10 +189,8 @@ export const danhengil: CharacterKit = {
       'Confirmed by lee 2026-12-17: default policy = Fulgurant Leap whenever he can pay 3 (Skill Points + Squama), otherwise the plain Beneficent Lotus (gives a Skill Point). Transcendence and Divine Spear are only used if you set self.data.dhilEnhance yourself. Ultimate whenever it is ready.',
       'Confirmed by lee 2026-12-17: EX Eidolon: every Skill Point spent by any ally counts, Squama included, and the leftover carries over (7 spent = 1 attack + 2 toward the next). The DMG +240% lasts 3 of HIS turns and is refreshed by the next trigger. The Follow-Up gives 10 Energy and 10 Toughness to each enemy (wiki), split like its damage, and adds Righteous Heart stacks (it is an attack).',
       'Righteous Heart stacks gained in his Ultimate (cast between turns) stay until the end of his next turn, so they help his next Basic ATK.',
-    ],
-    guesses: [
-      'E6 stacks are spent by the next Fulgurant Leap even if no stack was used by a Transcendence or Divine Spear in between.',
-      'Technique damage deals no Toughness and gives no Righteous Heart.',
+      'Confirmed by lee 2026-12-19: E6 stacks are spent by the next Fulgurant Leap even if no stack was used by a Transcendence or Divine Spear in between.',
+      'Confirmed by lee 2026-12-19: Technique damage deals no Toughness and gives no Righteous Heart.',
     ],
   },
   baseStats: { hp: 1241.856, atk: 698.544, def: 363.825, spd: 102 },

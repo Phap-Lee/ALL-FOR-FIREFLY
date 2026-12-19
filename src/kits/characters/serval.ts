@@ -42,10 +42,8 @@ export const serval: CharacterKit = {
       'Confirmed by lee 2026-12-19: E2 gives 4 Energy for EACH Shocked enemy that takes the Talent\'s Additional DMG (3 Shocked enemies = 12), not 4 once per attack. Energy Regeneration Rate boosts it.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
-    ],
-    guesses: [
-      'Skill and Technique Shock are the same status: a new one replaces the old one (with its own DoT multiplier and duration).',
-      'E1 ("60% of Basic ATK DMG" to a random adjacent enemy) is modelled as a hit of 60% x the Basic ATK multiplier.',
+      'Confirmed by lee 2026-12-19: Skill and Technique Shock are the same status: a new one replaces the old one (with its own DoT multiplier and duration).',
+      'Confirmed by lee 2026-12-19: E1 ("60% of Basic ATK DMG" to a random adjacent enemy) is modelled as a hit of 60% x the Basic ATK multiplier.',
     ],
   },
   baseStats: { hp: 917.28, atk: 652.68, def: 374.85, spd: 104 },

@@ -37,9 +37,7 @@ export const hook: CharacterKit = {
       'Burn from the Technique (50% ATK) and from the Skill (65% ATK) are the same status: the newer one replaces the older.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
       'Confirmed by lee: the Talent checks only the main target, before the hit lands.',
-    ],
-    guesses: [
-      'E4 Burns the adjacent enemies right after the Talent triggers.',
+      'Confirmed by lee 2026-12-19: E4 Burns the adjacent enemies right after the Talent triggers.',
     ],
   },
   baseStats: { hp: 1340.64, atk: 617.4, def: 352.8, spd: 94 },

@@ -88,7 +88,6 @@ export const jiaoqiu: CharacterKit = {
       'Confirmed by lee 2026-12-19: E6 moves a defeated enemy\'s stacks to the living enemy with the fewest stacks (ties: first in line), capped at 9.',
       'Confirmed by lee 2026-12-19: default policy is Skill when there is a Skill Point, else Basic ATK, and Ultimate whenever ready.',
     ],
-    guesses: [],
   },
   baseStats: { hp: 1358.28, atk: 601.524, def: 509.355, spd: 98 },
   ultResource: { key: 'energy', label: 'Energy', cost: 100, max: 100 },
