@@ -824,11 +824,12 @@ export class Battle implements BattleApi {
         this.breakTick(unit, b, 'dot');
       } else if (id === BREAK_BUFF.ice) {
         // Freeze: take Ice DMG, lose this turn, then act again sooner (advanced 50%).
-        this.breakTick(unit, b, 'break');
+        // Additional DMG (lee 2026-12-19): logged like other Additional DMG ('other').
+        this.breakTick(unit, b, 'other');
         this.removeBuff(unit, id);
         skip = true;
       } else if (id === BREAK_BUFF.quantum) {
-        this.breakTick(unit, b, 'break');
+        this.breakTick(unit, b, 'other');
         this.removeBuff(unit, id);
       }
     }

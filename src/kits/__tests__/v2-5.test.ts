@@ -496,7 +496,7 @@ describe('2.5 light cones and planar ornaments', () => {
     expect(tagsOf('physical', true).damage).toBeCloseTo(bleed.damage);
     const ice = tagsOf('ice', false);
     expect(ice.ticks).toEqual([]); // not a DoT
-    expect(ice.ev[0]?.action).toBe('break');
+    expect(ice.ev[0]?.action).toBe('other');
     expect(tagsOf('ice', true).damage).toBeCloseTo(ice.damage);
   });
 

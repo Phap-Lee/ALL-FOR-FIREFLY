@@ -357,8 +357,8 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
   are not affected) and its own effects keep working. Field effects applied with `addBuff` pass
   `includeDeparted` + `field: true` (Robin's Skill, Fu Xuan's Matrix).
 - Damage tags of Break effects (lee 2026-12-19): the Weakness Break hit is `['break']`; Break DoTs are
-  `['dot']` only and the delayed Freeze / Entanglement damage is `['additional']` (logged in the Break
-  column of the results). Neither gets `breakDmgBoost` or any `['break', 'superBreak']`-filtered effect.
+  `['dot']` only and the delayed Freeze / Entanglement damage is `['additional']` (logged as 'other',
+  like any Additional DMG). Neither gets `breakDmgBoost` or any `['break', 'superBreak']`-filtered effect.
 - `SummonDef.countdown` is copied to `UnitState.countdown`. Robin's Concerto and Firefly's Complete
   Combustion countdowns set it, so "a target summoned by the wearer" checks can skip them.
 
