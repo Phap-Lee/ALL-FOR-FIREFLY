@@ -36,7 +36,7 @@ function pickImplant(ctx: KitContext, target: UnitState): Element | undefined {
   return (free ?? team[0])?.element;
 }
 
-/** Talent "Bug": one of three debuffs at random (equal chance). */
+/** Talent "Bug": one of three debuffs (see implantBug for how the type is picked). */
 function bugDef(ctx: KitContext, which: number): BuffDef {
   const turns = ctx.param('talent', 'turns') + (ctx.traces.a2 ? 1 : 0);
   if (which === 0) return { id: SILVER_WOLF_BUGS[0], name: 'Bug: ATK down', kind: 'debuff', duration: turns, modifiers: [{ stat: 'atkPct', value: -ctx.param('talent', 'atk') }] };
@@ -44,10 +44,16 @@ function bugDef(ctx: KitContext, which: number): BuffDef {
   return { id: SILVER_WOLF_BUGS[2], name: 'Bug: SPD down', kind: 'debuff', duration: turns, flags: ['slow'], modifiers: [{ stat: 'spdPct', value: -ctx.param('talent', 'spd') }] };
 }
 
-/** Roll a random Bug onto `target` with a base chance (Effect Hit Rate vs Effect RES). */
+/**
+ * Roll a Bug onto `target` with a base chance (Effect Hit Rate vs Effect RES).
+ * The type is picked at random among the Bugs the target does NOT have yet; only when it has all 3
+ * is it picked among all 3, refreshing that one (lee 2026-12-19).
+ */
 export function implantBug(ctx: KitContext, target: UnitState, baseChance: number): void {
   if (!target.alive) return;
-  const which = Math.min(2, Math.floor(ctx.api.rng() * 3));
+  const missing = [0, 1, 2].filter((i) => !target.buffs.some((b) => b.def.id === SILVER_WOLF_BUGS[i]));
+  const pool = missing.length > 0 ? missing : [0, 1, 2];
+  const which = pool[Math.min(pool.length - 1, Math.floor(ctx.api.rng() * pool.length))]!;
   applyDebuff(ctx, target, bugDef(ctx, which), baseChance);
 }
 
@@ -64,6 +70,8 @@ export const silverWolf: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1006', 'https://honkai-star-rail.fandom.com/wiki/Silver_Wolf'],
     notes: [
+      'Confirmed by lee 2026-12-19: a Bug is picked at random among the types the target does not have yet; only when all 3 are already on it is one of the 3 picked at random and refreshed.',
+      'Confirmed by lee 2026-12-19: E2 Vulnerability +20% is a permanent, undispellable debuff put on enemies as they enter battle, so it counts for debuff counts (her E1/E4/E6, Good Night and Sleep Well, Pioneer Diver of Dead Waters, Dr. Ratio, ...).',
       'lee 2026-12-17: the implant goes to the first lineup slot (1, 2, 3, 4) whose Type the enemy is not natively weak to; if it is weak to all of them, slot 1\'s Type with no RES reduction. Implants never move to another enemy when the holder dies; a respawned enemy starts with none. Skilling the same enemy again re-applies the same Type and its RES -20% for 3 more turns.',
       'Skill and Ultimate apply their debuffs BEFORE their damage, so the hit already uses them, and a fresh implant lets the Skill hit reduce Toughness (confirmed by lee 2026-12-17).',
       'Live kit = the 3.4 Novaflare rework (nanoka enhanced["1"]); the 4.7 live and 4.7.55 beta data are the same.',
@@ -71,11 +79,10 @@ export const silverWolf: CharacterKit = {
       'No EX Eidolon on nanoka.',
     ],
     guesses: [
+      'E2 debuff lands on every enemy as the battle starts and on enemies that join later (always lands, no Effect Hit Rate roll). It counts as a debuff being inflicted: at battle start it joins the other battle-start debuffs for Acheron\'s Slashed Dream; on an enemy that joins mid-fight it is applied outside any ability use, so Acheron gets nothing from it.',
       'The implant (with its Type RES -20%), the All-Type RES down, the Ultimate DEF down and each Bug type count as separate debuffs.',
-      'Random Bug: each of the three types has the same chance; a Bug that is already there is refreshed.',
       'Talent and E2 Bugs: one roll per enemy hit by the attack (the AoE Ultimate rolls for every enemy). E2 also rolls after her own attacks, on top of the Talent roll.',
       'E1: debuffs are counted on every enemy the Ultimate hit (after its DEF down and Talent Bugs), 7 Energy each, at most 5 in total per Ultimate. Energy is boosted by Energy Regeneration Rate.',
-      'E2 Vulnerability +20% is a hidden effect, not a debuff (it does not count for debuff counts).',
       'E4: per enemy hit by the Ultimate, one 20% ATK Additional DMG per debuff it has, at most 5 per enemy.',
     ],
   },
@@ -203,8 +210,12 @@ export const silverWolf: CharacterKit = {
         { stat: 'atkPct', value: (q) => Math.min(0.5, Math.floor(q.api.getStat(self, 'effectHitRate') / 0.1 + 1e-9) * 0.1) },
       ]);
     }
-    // E2: hidden Vulnerability on every enemy. E6: +20% DMG per debuff on the target, up to +100%.
-    if (ctx.eidolon >= 2) api.addAura(self, 'silverwolf.e2', (u) => u.side !== self.side, [{ stat: 'vulnerability', value: 0.2 }]);
+    // E2: a permanent, undispellable Vulnerability debuff on every enemy entering battle; it counts as a debuff. E6: +20% DMG per debuff on the target, up to +100%.
+    const e2 = (e: UnitState) => {
+      if (ctx.eidolon < 2 || !e.alive || e.side === self.side) return;
+      api.addBuff(e, { id: 'silverwolf.e2', name: 'Zombie Network (Vulnerability)', kind: 'debuff', dispellable: false, modifiers: [{ stat: 'vulnerability', value: 0.2 }] }, { source: self });
+    };
+    ctx.on('unitSpawned', ({ unit }) => e2(unit));
     if (ctx.eidolon >= 6) {
       api.addAura(self, 'silverwolf.e6', (u) => u.id === self.id, [
         { stat: 'dmgBoost', value: (q) => (q.hit ? Math.min(1, 0.2 * countDebuffs(q.hit.target)) : 0) },
@@ -212,6 +223,7 @@ export const silverWolf: CharacterKit = {
     }
 
     ctx.on('battleStart', () => {
+      for (const e of api.enemies(self)) e2(e);
       if (ctx.traces.a4) api.gainEnergy(self, 20);
       if (!ctx.techniqueUsed) return;
       for (const e of api.enemies(self)) {

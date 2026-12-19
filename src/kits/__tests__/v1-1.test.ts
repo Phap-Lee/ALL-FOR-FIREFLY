@@ -12,7 +12,8 @@ import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { bronya } from '../characters/bronya';
 import { himeko } from '../characters/himeko';
 import { luocha } from '../characters/luocha';
-import { SILVER_WOLF_BUGS, silverWolf } from '../characters/silverwolf';
+import { SILVER_WOLF_BUGS, implantBug, silverWolf } from '../characters/silverwolf';
+import { countDebuffs } from '../helpers';
 import { yukong } from '../characters/yukong';
 import { V1_1_CHARACTERS } from '../characters/v1-1';
 import { CHARACTERS } from '../index';
@@ -166,6 +167,39 @@ describe('Silver Wolf: Weakness implant', () => {
     const bugs = foes[0]!.buffs.filter((x) => (SILVER_WOLF_BUGS as readonly string[]).includes(x.def.id));
     expect(bugs.length).toBeGreaterThan(0);
     expect(bugs[0]!.remaining).toBe(4); // 3 turns + 1 from A2
+  });
+
+  it('Bugs: picks among the types the target lacks; with all 3 on it, refreshes one (lee 2026-12-19)', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const b = new Battle({ maxAv: 1000, seed });
+      const sw = b.addCharacter({ kit: silverWolf, build: build('silverwolf', { technique: false, relicStats: ehr }) });
+      const e = b.addEnemy({ def: sleepy() });
+      b.start([{ kit: silverWolf, build: build('silverwolf', { technique: false, relicStats: ehr }) }]);
+      const ctx = (b as any).meta(sw).ctx;
+      const bugs = () => e.buffs.filter((x) => (SILVER_WOLF_BUGS as readonly string[]).includes(x.def.id));
+      for (let i = 1; i <= 3; i++) {
+        implantBug(ctx, e, 1);
+        expect(bugs()).toHaveLength(i); // never doubles up while a type is missing
+      }
+      for (const x of bugs()) x.remaining = 1;
+      implantBug(ctx, e, 1);
+      expect(bugs()).toHaveLength(3);
+      expect(bugs().filter((x) => x.remaining! > 1)).toHaveLength(1); // one of the 3 refreshed
+    }
+  });
+
+  it('E2: a permanent, undispellable Vulnerability debuff from battle start that counts as a debuff (lee 2026-12-19)', () => {
+    const { b, foes } = setup([{ kit: silverWolf, build: build('silverwolf', { technique: false, eidolon: 2 }) }], [{ def: sleepy() }, { def: sleepy() }]);
+    for (const e of foes) {
+      const d = b.getBuff(e, 'silverwolf.e2');
+      expect(d?.def.kind).toBe('debuff');
+      expect(d?.def.dispellable).toBe(false);
+      expect(d?.remaining).toBeUndefined();
+      expect(b.getStat(e, 'vulnerability')).toBeCloseTo(0.2);
+      expect(countDebuffs(e)).toBe(1);
+      b.dispel(e, 'debuff', 5);
+      expect(b.getBuff(e, 'silverwolf.e2')).toBeDefined();
+    }
   });
 
   it('A6: ATK +10% per 10% Effect Hit Rate, capped at +50%', () => {
