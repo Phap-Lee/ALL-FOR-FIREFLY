@@ -124,6 +124,17 @@ describe('Engine additions (2.0)', () => {
 });
 
 describe('Black Swan', () => {
+  it('policy: Skill only with more than 3 Skill Points (lee 2026-12-19)', () => {
+    const { b, units } = setup([sureSwan()], [{ def: sleepy() }]);
+    const ctx = (b as unknown as { meta(u: UnitState): { ctx: never } }).meta(units[0]!).ctx;
+    const pick = (sp: number) => {
+      (b as unknown as { _sp: number })._sp = sp;
+      return blackswan.policy!.chooseAction(ctx).slot;
+    };
+    expect(pick(3)).toBe('basic');
+    expect(pick(4)).toBe('skill');
+  });
+
   it('A2: every enemy she attacks gets 5 Arcana; Arcana counts as Wind Shear, Bleed, Burn and Shock and cannot be dispelled', () => {
     const { b, units, foes } = setup([sureSwan({ traces: { a2: true, a4: false, a6: false } })], three());
     b.performAbility(units[0]!, 'skill', foes[1], 'turn');

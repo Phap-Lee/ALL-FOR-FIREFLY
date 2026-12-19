@@ -99,6 +99,7 @@ export const blackswan: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Loom_of_Fate%27s_Caprice',
     ],
     notes: [
+      'Confirmed by lee 2026-12-19 (default policy): Skill only when more than 3 Skill Points are available (4+), else Basic ATK. Ultimate whenever it is ready.',
       'Uses her reworked kit (nanoka enhanced["1"]): Arcana goes past 50 stacks and is cut back after it deals DMG, halves instead of resetting to 1, Epiphany adds stacks, A2 gives 5 stacks per enemy she attacks, A6 raises the whole team\'s DMG. Same text in 4.7 live and 4.7.55 beta. No EX Eidolon.',
       'Arcana is one debuff that is also Wind Shear, Bleed, Burn and Shock (so "vs Burned" effects and E1 see all four). It cannot be dispelled. Its turn-start tick comes after every other DoT on the enemy (wiki Gameplay Notes).',
       'Talent: every DoT instance on an enemy (Break DoTs, any character\'s DoT, detonations by Kafka, Arcana itself and its splash) has a 65% base chance to add 1 Arcana.',
@@ -111,7 +112,6 @@ export const blackswan: CharacterKit = {
       'The splash on adjacent enemies is Arcana DMG (ignores 20% DEF) and is a DoT instance, so it can give them Arcana through the Talent.',
       'E6 doubles the stacks she inflicts; Epiphany\'s 50% extra rolls on the stacks before that doubling.',
       'E4 Energy (8 per Epiphany enemy turn start or kill) has no limit, and is boosted by Energy Regeneration Rate.',
-      'Default policy: Skill when there is a Skill Point, else Basic ATK. Ultimate whenever it is ready.',
     ],
   },
   baseStats: { hp: 1086.624, atk: 659.736, def: 485.1, spd: 102 },
@@ -320,7 +320,8 @@ export const blackswan: CharacterKit = {
   },
 
   policy: {
-    chooseAction: (ctx) => (ctx.api.sp > 0 ? { slot: 'skill' } : { slot: 'basic', target: autoTargetEnemy(ctx) }),
+    // Skill only with more than 3 Skill Points (lee 2026-12-19), so she leaves SP for the team.
+    chooseAction: (ctx) => (ctx.api.sp > 3 ? { slot: 'skill' } : { slot: 'basic', target: autoTargetEnemy(ctx) }),
     wantsUlt: () => true,
   },
 };
