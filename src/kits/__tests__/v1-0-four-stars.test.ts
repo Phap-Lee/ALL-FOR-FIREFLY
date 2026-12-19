@@ -69,6 +69,31 @@ describe('HSR 1.0 4-star batch', () => {
   });
 });
 
+describe('Sampo E4 (lee 2026-12-19)', () => {
+  // Another ally's Wind Shear-type DoT (like Black Swan's Arcana), so Sampo's own rolls don't change the count.
+  const run = (stacks: number[]) => {
+    const b = new Battle({ maxAv: 1 });
+    const s = b.addCharacter({ kit: sampo, build: { ...simpleBuild('sampo'), eidolon: 4, technique: false } });
+    const o = b.addCharacter({ kit: sampo, build: { ...simpleBuild('other'), technique: false } });
+    const e = b.addEnemy({ def: bigDummy({ effectRes: 1 }) }); // Sampo's own Wind Shear never lands
+    b.start();
+    stacks.forEach((n, i) => b.addBuff(e, { id: `other.ws${i}`, name: 'Wind Shear', kind: 'debuff', maxStacks: 9, flags: ['dot', 'windShear'], dot: { element: 'wind', multiplier: 0.2, scaling: 'atk' } }, { source: o, stacks: n }));
+    const det: string[] = [];
+    b.on('dotDamage', ({ buff, detonated }) => {
+      if (detonated) det.push(buff.def.id);
+    });
+    b.performAbility(s, 'skill', e, 'turn');
+    return { det };
+  };
+  it('detonates 8% of every Wind Shear on each of the 6 Skill bounces when the target has 5+ stacks in total', () => {
+    expect(run([3]).det).toHaveLength(0);
+    expect(run([5]).det).toHaveLength(6);
+    const mixed = run([3, 2]); // 3 + 2 = 5 across two Wind Shears: both go off on every bounce
+    expect(mixed.det.filter((id) => id === 'other.ws0')).toHaveLength(6);
+    expect(mixed.det.filter((id) => id === 'other.ws1')).toHaveLength(6);
+  });
+});
+
 describe('engine pieces added for this batch', () => {
   it('Qingque: her Skill does not end the turn; she keeps drawing until Hidden Hand or out of SP', () => {
     const { b } = fight([qingque], [{ def: bigDummy() }], 110); // one turn at 98 SPD
