@@ -70,10 +70,10 @@ describe('HSR 1.0 4-star batch', () => {
 });
 
 describe('Serval E2 (lee 2026-12-19)', () => {
-  it('gives 4 Energy for each Shocked enemy her Talent hits', () => {
-    const gain = (eidolon: 0 | 2) => {
+  it('gives 4 Energy for each Shocked enemy her Talent hits, boosted by Energy Regeneration Rate', () => {
+    const gain = (eidolon: 0 | 2, energyRegen = 0) => {
       const b = new Battle({ maxAv: 1 });
-      const s = b.addCharacter({ kit: serval, build: build('serval', { eidolon, technique: false }) });
+      const s = b.addCharacter({ kit: serval, build: build('serval', { eidolon, technique: false, relicStats: { energyRegen } }) });
       const foes = [0, 1, 2].map((i) => b.addEnemy({ def: bigDummy({ id: `d${i}` }) }));
       b.start();
       for (const e of foes) b.addBuff(e, { id: 'serval.shock', name: 'Shock', kind: 'debuff', duration: 2, flags: ['dot', 'shock'], dot: { element: 'lightning', multiplier: 0.1, scaling: 'atk' } }, { source: s });
@@ -82,6 +82,7 @@ describe('Serval E2 (lee 2026-12-19)', () => {
       return s.energy;
     };
     expect(gain(2) - gain(0)).toBeCloseTo(12);
+    expect(gain(2, 0.2) - gain(0, 0.2)).toBeCloseTo(12 * 1.2); // boosted by Energy Regeneration Rate
   });
 });
 

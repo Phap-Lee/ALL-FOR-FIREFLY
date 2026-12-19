@@ -39,7 +39,7 @@ export const serval: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1103', 'https://honkai-star-rail.fandom.com/wiki/Serval'],
     notes: [
-      'Confirmed by lee 2026-12-19: E2 gives 4 Energy for EACH Shocked enemy that takes the Talent\'s Additional DMG (3 Shocked enemies = 12), not 4 once per attack.',
+      'Confirmed by lee 2026-12-19: E2 gives 4 Energy for EACH Shocked enemy that takes the Talent\'s Additional DMG (3 Shocked enemies = 12), not 4 once per attack. Energy Regeneration Rate boosts it.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
     ],
