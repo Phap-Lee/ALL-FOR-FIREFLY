@@ -244,6 +244,25 @@ describe('Fu Xuan: Matrix of Prescience', () => {
     expect(fx.hp).toBeLessThan(0.5 * max);
   });
 
+  it('HP Restore is an HP reversal, not a heal: Outgoing/Incoming Healing do not change it (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: fuxuan, build: build('fuxuan') }], [{ def: sleepy({ baseStats: { hp: 1e9, atk: 1000, spd: 1 } }) }]);
+    const fx = units[0]!;
+    const max = b.maxHp(fx);
+    b.addBuff(fx, { id: 'test.heal', name: 'Heal boosts', kind: 'buff', modifiers: [{ stat: 'healBoost', value: 0.5 }, { stat: 'incomingHealBoost', value: 0.5 }] }, { source: fx });
+    let heals = 0;
+    b.on('healed', () => heals++);
+    fx.hp = 0.52 * max;
+    const n0 = b.hpEvents.length;
+    enemyHit(b)(foes[0]!, fx, 1, 'physical');
+    const events = b.hpEvents.slice(n0);
+    const hit = events.find((e) => e.kind === 'hit')!;
+    const restore = events.find((e) => e.label === 'Fu Xuan HP Restore')!;
+    expect(restore.kind).toBe('set');
+    expect(events.some((e) => e.kind === 'heal')).toBe(false);
+    expect(fx.hp).toBeCloseTo(hit.hpAfter + 0.9 * (max - hit.hpAfter));
+    expect(heals).toBe(0);
+  });
+
   it('Technique: the Matrix is up from the start of battle', () => {
     const { b, units } = setup([{ kit: fuxuan, build: build('fuxuan', { technique: true }) }, filler('x')], [{ def: sleepy() }]);
     expect(b.getBuff(units[0]!, 'fuxuan.matrix')?.remaining).toBe(2);
