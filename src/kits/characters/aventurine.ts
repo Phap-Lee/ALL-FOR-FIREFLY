@@ -6,7 +6,7 @@
  *  - A STACKING team Shield (Fortified Wager): every new one adds to the old amount, capped at 200% of
  *    the Skill's Shield. The buff is flagged 'stackingShield' so the results only count what was added.
  *  - A charge counter (Blind Bet) filled when Shielded allies are attacked, spent on a 7-hit Follow-Up
- *    ATK. "Shielded when attacked" is read from a snapshot taken at the start of the enemy's turn, since
+ *    ATK. "Shielded when attacked" is read from a snapshot taken at the start of each enemy attack, since
  *    the `attacked` event comes after the hit (a Shield the hit broke is already gone).
  *  - DEF scaling hits (`scaling: 'def'`), a CRIT Rate that grows with DEF, and a debuff that raises the
  *    CRIT DMG of allies who hit it (Unnerved, read in `beforeHit`).
@@ -128,11 +128,11 @@ export const aventurine: CharacterKit = {
       'Fortified Wager from every source (Skill, A4, A6, E1) is one Shield per ally: a new one adds to it, up to 200% of the Skill\'s current Shield, and resets the duration to 3 turns.',
       'Talent Follow-Up ATK: 10/3 Toughness per hit (wiki: the menu shows 3), 1 Energy per hit.',
       'Enemies never inflict Crowd Control here, so the Talent\'s CC resistance does nothing.',
+      'Confirmed by lee 2026-12-19: an ally counts as Shielded for the Talent if they had Fortified Wager at the start of that enemy ATTACK (before its damage breaks the Shield), not the start of the enemy\'s turn: a second action in the same turn against the now-unshielded ally gives nothing. Aventurine himself gets +2 when hit with Fortified Wager, so an AoE on 4 shielded allies gives 5.',
       'Confirmed by lee 2026-12-18: the Technique counts as DEF +60% (you can reroll it, and 60% is guaranteed within 5 uses per the wiki).',
     ],
     guesses: [
       '"Every 100 DEF over 1600" counts whole 100s (1699 DEF = +0%, 1700 = +2%).',
-      'An ally counts as Shielded for the Talent if they had Fortified Wager at the start of the enemy\'s turn, or still have it after the hit.',
       'A2 Bingo! counts any attack with Follow-Up ATK DMG by a Fortified Wager teammate (3 per Aventurine turn).',
       'Unnerved and E2\'s RES reduction always land (no base chance in the text).',
       'Default policy: Skill when an ally has no Fortified Wager or less than one Skill\'s worth, else Basic ATK. Ultimate whenever it is ready.',
@@ -272,10 +272,13 @@ export const aventurine: CharacterKit = {
       if (ctx.traces.a4) fwTeam(ctx, skillShield(ctx));
     });
 
-    // Who had Fortified Wager when the enemy's turn began.
     ctx.on('turnStart', ({ unit }) => {
       if (unit.id === self.id) self.data.aventurineBingo = 0;
-      if (!isAlly(unit)) self.data.aventurineFwAtEnemyTurn = teamChars(ctx).filter(hasFw).map((u) => u.id);
+    });
+    // Who had Fortified Wager when each enemy attack began (lee 2026-12-19): a Shield the attack breaks
+    // still counts for it, but a second action in the same turn sees the ally unshielded.
+    ctx.on('enemyAction', () => {
+      self.data.aventurineFwAtEnemyTurn = teamChars(ctx).filter(hasFw).map((u) => u.id);
     });
     ctx.on('attacked', ({ target }) => {
       if (!isAlly(target)) return;

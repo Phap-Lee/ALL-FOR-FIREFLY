@@ -320,6 +320,21 @@ describe('Aventurine', () => {
     expect(blindBet(a)).toBe(0);
   });
 
+  it('Talent: Shielded = had Fortified Wager when that enemy attack began; a 2nd action on the unshielded ally gives nothing (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([av({ traces: NO_TRACES }), filler('x')], [{ def: sleepy() }]);
+    const [a, x] = units as [UnitState, UnitState];
+    const e = foes[0]!;
+    const ev = (name: string, p: unknown) => (b as unknown as { emit(n: string, p: unknown): void }).emit(name, p);
+    b.performAbility(a, 'skill', undefined, 'turn');
+    ev('enemyAction', { unit: e, extra: false }); // 1st action: x shielded at its start
+    b.removeBuff(x, 'aventurine.fortifiedWager'); // the hit breaks the Shield
+    attacked(b, e, x);
+    expect(blindBet(a)).toBe(1);
+    ev('enemyAction', { unit: e, extra: true }); // 2nd action in the same turn
+    attacked(b, e, x);
+    expect(blindBet(a)).toBe(1);
+  });
+
   it('A2 Leverage: CRIT Rate +2% per whole 100 DEF over 1600, up to 48%', () => {
     const { b, units } = setup([av({ traces: { a2: true, a4: false, a6: false }, relicStats: { defFlat: 2000 } })], [{ def: sleepy() }]);
     const a = units[0]!;
