@@ -262,6 +262,25 @@ describe('enemy attacks: shields, Counter and "when attacked" (after PR 8)', () 
     }
   });
 
+  it('March 7th: an AoE that hits two Shielded allies triggers only 1 Counter (lee 2026-12-19)', async () => {
+    const { MockBattle } = await import('./mockBattle');
+    const m = new MockBattle();
+    const { ctx } = m.addCharacter(march7th);
+    const { unit: a } = m.addCharacter(herta);
+    const { unit: c } = m.addCharacter(arlan);
+    const enemy = m.addEnemy('e1', 1e6);
+    m.use(march7th, ctx, 'skill', a);
+    m.use(march7th, ctx, 'skill', c);
+    // One AoE: both hits land before the queue plays.
+    m.emit('attacked', { attacker: enemy, target: a, damage: 0, hpLost: 0 });
+    m.emit('attacked', { attacker: enemy, target: c, damage: 0, hpLost: 0 });
+    m.flush();
+    expect(m.hits.filter((h) => h.request.label === 'March 7th Counter')).toHaveLength(1);
+    // The next attack can trigger the second Counter.
+    m.fakeAttacked(enemy, a);
+    expect(m.hits.filter((h) => h.request.label === 'March 7th Counter')).toHaveLength(2);
+  });
+
   it('March 7th: her Skill Shield taunts (+500% aggro) only while the holder has 30% HP or more', async () => {
     const { MockBattle } = await import('./mockBattle');
     const m = new MockBattle();
