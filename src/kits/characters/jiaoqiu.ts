@@ -81,7 +81,7 @@ export const jiaoqiu: CharacterKit = {
       'The Ultimate first sets every enemy (also ones with no Ashen Roast) to the highest stack count on the field, then hits; the hit adds the Talent stack on top.',
       'The Zone counts down at the start of Jiaoqiu\'s turns: it lasts until the start of his 3rd turn after the Ultimate.',
       'Confirmed by lee 2026-12-19: the Zone rolls when the enemy takes action, AFTER its turn-start DoTs tick, so a new stack only counts from the next tick. An enemy that loses its turn (Freeze, Rebloom) does not roll. Once per enemy per turn, also for bosses that act more than once in a turn.',
-      'Confirmed by lee 2026-12-19: a Zone roll that misses (or is resisted) does not use up one of the 6 triggers; only stacks that land count.',
+      'Confirmed by lee 2026-12-19: a Zone roll that misses (or is resisted) does not use up one of the 6 triggers; only rolls that land count, including a refresh on an enemy already at max stacks. Recasting the Ultimate resets the count to 6.',
       'Confirmed by lee 2026-12-19: Talent stacks are one roll per enemy hit per attack (not per hit of a multi-hit attack).',
       'Confirmed by lee 2026-12-19: A2 "regenerates 15 Energy" at battle start is boosted by Energy Regeneration Rate.',
       'Confirmed by lee 2026-12-19: A4 counts whole 15% steps only: 94.9% Effect Hit Rate gives no ATK yet, 95% gives the first +60%.',

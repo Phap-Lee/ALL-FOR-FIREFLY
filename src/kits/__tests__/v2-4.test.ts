@@ -347,6 +347,20 @@ describe('Jiaoqiu', () => {
     expect(ashenRoast(e)).toBe(3);
   });
 
+  it('Zone: refreshing an enemy already at max stacks uses a trigger; a new Ultimate resets the count to 6 (lee 2026-12-19)', () => {
+    const team = [{ kit: jiaoqiu, build: { ...build('jiaoqiu', { traces: NO_TRACES }), relicStats: { effectHitRate: 3 } } }, filler('tank', { path: 'preservation' })];
+    const { b, units, foes } = setup(team, [{ def: bigDummy({ effectRes: 0 }) }]);
+    const j = units[0]!;
+    const e = foes[0]!;
+    castUlt(b, j);
+    b.getBuff(e, 'jiaoqiu.ashenRoast')!.stacks = 5;
+    turn(b, e);
+    expect(ashenRoast(e)).toBe(5);
+    expect(j.data.jiaoqiuZoneLeft).toBe(5);
+    castUlt(b, j);
+    expect(j.data.jiaoqiuZoneLeft).toBe(6);
+  });
+
   it('Zone: a roll that misses or is resisted keeps its trigger (lee 2026-12-19)', () => {
     const team = [{ kit: jiaoqiu, build: build('jiaoqiu', { traces: NO_TRACES }) }, filler('tank', { path: 'preservation' })];
     const { b, units, foes } = setup(team, [{ def: bigDummy({ effectRes: 1 }) }]);
