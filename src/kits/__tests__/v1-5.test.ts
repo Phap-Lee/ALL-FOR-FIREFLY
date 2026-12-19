@@ -176,6 +176,22 @@ describe('Hanya', () => {
     expect(b.getBuff(foes[1]!, 'hanya.burden')).toBeUndefined();
   });
 
+  it('a Skill recast on the Burden enemy adds 1 to its counter instead of resetting it (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: hanya, build: build('hanya') }, filler('x')], three());
+    const hy = units[0]!;
+    b.performAbility(hy, 'skill', foes[1], 'turn');
+    expect(b.getBuff(foes[1]!, 'hanya.burden')?.data.uses).toBe(1);
+    const sp = b.sp;
+    b.performAbility(hy, 'skill', foes[1], 'turn'); // 2nd use -> Skill Point
+    expect(b.sp).toBe(sp - 1 + 1);
+    const burden = b.getBuff(foes[1]!, 'hanya.burden')!;
+    expect(burden.data.uses).toBe(0);
+    expect(burden.data.triggers).toBe(1);
+    b.performAbility(hy, 'skill', foes[0], 'turn'); // a different enemy: fresh counter at 1
+    expect(b.getBuff(foes[1]!, 'hanya.burden')).toBeUndefined();
+    expect(b.getBuff(foes[0]!, 'hanya.burden')?.data).toMatchObject({ uses: 1, triggers: 0 });
+  });
+
   it('Talent: DMG +30% for the ally acting on the Burden enemy, given before that attack', () => {
     const { b, units, foes } = setup([{ kit: hanya, build: build('hanya') }, filler('x')], three());
     const [hy, x] = units;
