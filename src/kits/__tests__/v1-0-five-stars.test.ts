@@ -3,7 +3,7 @@ import { valueAt } from '../../core/scaling';
 import type { CharacterBuild, CharacterKit, EnemyDef } from '../../core/types';
 import { Battle } from '../../engine/battle';
 import { simulate } from '../../engine';
-import { dummyEnemy, simpleBuild } from '../../engine/fixtures';
+import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { bailu } from '../characters/bailu';
 import { bronya } from '../characters/bronya';
 import { clara } from '../characters/clara';
@@ -202,6 +202,26 @@ describe('kit mechanics', () => {
     b.run();
     const notes = b.log.flatMap((l) => (l.type === 'note' ? [l.text] : []));
     expect(notes.some((t) => t.startsWith('Bailu Invigoration: healed'))).toBe(true);
+  });
+
+  it('Bailu: uses her Ultimate only when at least one ally is below 60% HP (lee 2026-12-19)', () => {
+    const ults = (hurt: number) => {
+      const b = new Battle({ maxAv: 150 });
+      const bai = b.addCharacter({ kit: bailu, build: build('bailu', { technique: false }) });
+      const ally = b.addCharacter({ kit: { ...simpleKit({ id: 'x', spd: 1 }), policy: { chooseAction: () => ({ slot: 'basic' as const }), wantsUlt: () => false } }, build: build('x') });
+      b.addEnemy({ def: sleepyDummy() });
+      b.on('battleStart', () => {
+        bai.energy = 100;
+        ally.hp = b.total(ally, 'hp') * hurt;
+      });
+      let n = 0;
+      b.on('ultUsed', ({ unit }) => { if (unit.id === bai.id) n++; });
+      b.run();
+      return n;
+    };
+    expect(ults(1)).toBe(0);
+    expect(ults(0.61)).toBe(0);
+    expect(ults(0.5)).toBeGreaterThan(0);
   });
 
   it('Yanqing: Soulsteel Sync from his Skill is lost when he loses HP', () => {

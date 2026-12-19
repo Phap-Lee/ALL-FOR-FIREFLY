@@ -62,6 +62,7 @@ export const bailu: CharacterKit = {
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version, same numbers in both. Every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Allies are never downed here (HP stops at 1, lee 2026-12-17), so her revive (Talent second half) and E6 never trigger.',
       'Invigoration heals only when enemies attack, so pick enemies that attack to see it work.',
+      'Default policy (lee 2026-12-19): Skill the lowest-HP ally when someone is below 60% HP, otherwise Basic ATK; Ultimate only when at least one ally is below 60% HP.',
     ],
     guesses: [
       'Skill bounces: each heal is 15% smaller than the one before (100%, 85%, 72.25%).',
@@ -69,7 +70,6 @@ export const bailu: CharacterKit = {
       'Invigoration keeps its A6 DMG reduction after its heals are used up; it ends only when its turns run out.',
       'Ultimate on an ally who already has Invigoration adds 1 turn and does not refill its heal uses.',
       'E1 checks the ally\'s HP when Invigoration runs out (expires), not when it is removed in another way.',
-      'Default policy: Skill the lowest-HP ally when someone is below 60% HP, otherwise Basic ATK; Ultimate whenever ready.',
     ],
   },
   baseStats: { hp: 1319.472, atk: 562.716, def: 485.1, spd: 98 },
@@ -207,6 +207,7 @@ export const bailu: CharacterKit = {
       if (ctx.api.sp > 0 && hpPct(ctx, low) < 0.6) return { slot: 'skill', target: low };
       return { slot: 'basic', target: autoTargetEnemy(ctx) };
     },
-    wantsUlt: () => true,
+    // Ultimate when at least one ally is below 60% HP (lee 2026-12-19).
+    wantsUlt: (ctx) => ctx.api.allies(ctx.self).some((u) => u.kind !== 'summon' && hpPct(ctx, u) < 0.6),
   },
 };
