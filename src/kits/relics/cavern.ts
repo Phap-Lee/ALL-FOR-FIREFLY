@@ -306,7 +306,8 @@ export const ironCavalryAgainstTheScourge: RelicSetDef = {
   name: 'Iron Cavalry Against the Scourge',
   kind: 'relic',
   meta: relicMeta(119, '2.3', undefined, [
-    'Break Effect is read live at each hit. "Break DMG" covers the Weakness Break hit, Break DoTs, Super Break and "X% of Break DMG" hits; Super Break gets both parts (25% at 250% Break Effect).',
+    'Break Effect is read live at each hit. "Break DMG" covers the Weakness Break hit, Super Break and "X% of Break DMG" hits; Super Break gets both parts (25% at 250% Break Effect).',
+    'Confirmed by lee 2026-12-19: Break DoTs (Bleed, Burn, Shock, Wind Shear) are DoT DMG and the delayed Freeze / Entanglement damage is Additional DMG, so neither counts as Break DMG, so they do not get the DEF ignore (they carry no \'break\' tag).',
   ]),
   bonuses: {
     2: { text: 'Break Effect +16%.', modifiers: [{ stat: 'breakEffect', value: 0.16 }] },

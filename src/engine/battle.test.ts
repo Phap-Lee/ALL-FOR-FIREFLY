@@ -114,7 +114,9 @@ describe('Weakness Break', () => {
     b.addCharacter(member(simpleKit({ id: 'breaker', spd: 200, element: 'ice' })));
     b.addEnemy({ def: dummyEnemy({ id: 'e', toughness: 20, weaknesses: ['ice'], baseStats: { hp: 1e12, atk: 1, spd: 100 } }) });
     b.run();
-    const freeze = b.events.find((e) => e.action === 'dot')!;
+    // The delayed Freeze DMG is Additional DMG, neither DoT nor Break DMG (lee 2026-12-19).
+    const freeze = b.events.find((e) => e.label === 'Frozen')!;
+    expect(freeze.action).toBe('other');
     expect(freeze.av).toBe(125);
     expect(freeze.damage).toBeCloseTo(LV80 * 1 * 0.5, 3);
     // No attack at 125: the turn is lost.

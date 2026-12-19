@@ -11,6 +11,7 @@
 import type { LightConeDef, StatQuery } from '../../core/types';
 import { countDebuffs, didCrit, hpPct } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onAttacked, onKill } from './common';
+import { oncePerTurn } from '../runtime';
 
 /** Stacks of "for every 10 SPD over 100", max 6. */
 const spdStacks = (q: StatQuery) => Math.min(6, Math.max(0, Math.floor((q.api.total(q.holder, 'spd') - 100) / 10)));
@@ -530,7 +531,7 @@ export const sailingTowardsASecondLife: LightConeDef = {
   path: 'hunt',
   meta: lcMeta(23027, '2.2', [], [
     'Confirmed by lee 2026-12-19: with a Break Effect bonus that needs SPD (Talia: SPD 145 or more), each bonus counts for the other when its own threshold is met without it (150% Break Effect without Talia\'s +20% -> this SPD counts toward 145; 145 SPD without this bonus -> Talia\'s +20% counts toward 150%). Only the fully circular case (each needs the other) stays off. The reentrancy guard gives exactly this two-pass result without looping.',
-    'Confirmed by lee 2026-12-18: the DEF ignore applies to the initial Weakness Break DMG, Break DoTs and Super Break DMG (and "X% of Break DMG" hits such as Boothill\'s Talent).',
+    'Confirmed by lee 2026-12-19 (replaces the 2026-12-18 ruling): the DEF ignore applies to the initial Weakness Break DMG, kit Break DMG (Boothill\'s Talent, Ruan Mei\'s Rebloom) and Super Break DMG. Break DoTs (Bleed, Burn, Shock, Wind Shear) are DoT DMG and the delayed Freeze / Entanglement damage is Additional DMG, so neither counts as Break DMG.',
     'Confirmed by lee 2026-12-19: The SPD bonus is checked live: it turns on and off as the wearer\'s Break Effect crosses 150%.',
   ]),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
@@ -562,6 +563,47 @@ export const sailingTowardsASecondLife: LightConeDef = {
   },
 };
 
+// ───────────── 2.5 ─────────────
+
+export const shadowedByNight: LightConeDef = {
+  id: 'shadowed-by-night',
+  name: 'Shadowed by Night',
+  rarity: 4,
+  path: 'hunt',
+  meta: lcMeta(
+    21047,
+    '2.5',
+    undefined,
+    [
+      'Confirmed by lee 2026-12-19: "Break DMG" is the Weakness Break hit, Super Break and kit Break DMG (Boothill\'s Talent, Ruan Mei\'s Rebloom). Break DoTs and the delayed Freeze / Entanglement damage are DoT DMG and do not trigger it.',
+      'Confirmed by lee 2026-12-19: "Once per turn" is the wearer\'s own turn (lee\'s 2026-12-17 rule for light cones): the battle-start SPD uses the trigger until the wearer\'s first turn starts, so a Break before then gives no new SPD.',
+    ],
+  ),
+  baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Concealment',
+    text: "Increases the wearer's Break Effect by 28%. When entering battle or after dealing Break DMG, increases SPD by 8% for 2 turns. Can only trigger once per turn.",
+    params: { be: [0.28, 0.35, 0.42, 0.49, 0.56], spd: [0.08, 0.09, 0.1, 0.11, 0.12], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const once = oncePerTurn(ctx, 'lc.shadowedByNight');
+      const trigger = () => {
+        if (!self.alive || !once()) return;
+        buffSelf(ctx, { id: 'lc.shadowedByNight', name: 'Concealment', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'spdPct', value: ctx.lc('spd') }] });
+      };
+      ctx.on('battleStart', trigger);
+      ctx.on('weaknessBreak', ({ breaker }) => {
+        if (breaker.id === self.id) trigger();
+      });
+      ctx.on('afterHit', ({ result }) => {
+        const { source, tags } = result.request;
+        if (source.id === self.id && tags.some((t) => t === 'break' || t === 'superBreak')) trigger();
+      });
+    },
+  },
+};
+
 export const HUNT_LIGHT_CONES: LightConeDef[] = [
   arrows,
   dartingArrow,
@@ -579,4 +621,5 @@ export const HUNT_LIGHT_CONES: LightConeDef[] = [
   baptismOfPureThought,
   finalVictor,
   sailingTowardsASecondLife,
+  shadowedByNight,
 ];

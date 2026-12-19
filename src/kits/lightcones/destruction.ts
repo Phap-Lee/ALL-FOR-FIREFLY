@@ -454,8 +454,8 @@ export const whereaboutsShouldDreamsRest: LightConeDef = {
     undefined,
     [
       'Confirmed by lee 2026-12-18: Routed always lands (no Effect Hit Rate / Effect RES roll), like the Break debuffs.',
-      'Confirmed by lee 2026-12-18: Routed is applied right after the Break DMG that caused it, so the first Weakness Break hit does not get its own bonus; later Break DMG (Break DoTs, Super Break) does.',
-      '"Break DMG" here covers the Weakness Break hit, Break DoTs (Burn, Bleed, ...) and Super Break.',
+      'Confirmed by lee 2026-12-18: Routed is applied right after the Break DMG that caused it, so the first Weakness Break hit does not get its own bonus; later Break DMG (Super Break, kit Break DMG) does.',
+      'Confirmed by lee 2026-12-19 (replaces part of the 2026-12-18 ruling): "Break DMG" is the Weakness Break hit, Super Break and kit Break DMG (Boothill\'s Talent, Ruan Mei\'s Rebloom). Break DoTs (Bleed, Burn, Shock, Wind Shear) are DoT DMG and the delayed Freeze / Entanglement damage is Additional DMG, so neither counts as Break DMG: they neither trigger / refresh Routed nor get its bonus.',
       'Only the wearer\'s Break DMG gets the bonus. Another wearer\'s Routed does not stack with it.',
     ],
   ),
@@ -483,9 +483,6 @@ export const whereaboutsShouldDreamsRest: LightConeDef = {
       });
       ctx.on('afterHit', ({ result }) => {
         if (result.request.source.id === self.id && result.request.tags.some((t) => t === 'break' || t === 'superBreak')) rout(result.request.target);
-      });
-      ctx.on('dotDamage', ({ holder, result }) => {
-        if (result.request.source.id === self.id && result.request.tags.includes('break')) rout(holder);
       });
     },
   },

@@ -217,6 +217,12 @@ export interface UnitState {
   readonly element?: Element;
   readonly path?: Path;
   readonly ownerId?: string;        // for summons / memosprites
+  /**
+   * Summons only (2.5): true for a countdown that is not a real summoned target (Robin's Concerto,
+   * Firefly's Complete Combustion). "While a target summoned by the wearer is on the field" (The
+   * Wondrous BananAmusement Park) skips these.
+   */
+  readonly countdown?: boolean;
   /** Character level (80) or enemy level. Used by the DEF and Break formulas. */
   readonly level?: number;
 
@@ -335,6 +341,12 @@ export interface AddBuffOptions {
   /** Per-instance modifiers (for snapshot buffs). */
   modifiers?: StatModifier[];
   data?: Record<string, number>;
+  /**
+   * A field effect rather than an ability aimed at the holder (2.5, lee 2026-12-19): it still reaches a
+   * Departed unit (Robin's Skill, Fu Xuan's Matrix of Prescience). Without it, a buff from a teammate on a
+   * Departed unit does not land.
+   */
+  field?: boolean;
 }
 
 // ───────────────────────────── Damage ─────────────────────────────
@@ -581,7 +593,24 @@ export interface SummonDef {
    * fixed SPD of 90"). Default false: SPD buffs on the summon count.
    */
   fixedSpd?: boolean;
+  /**
+   * A countdown rather than a summoned target (2.5): copied to UnitState.countdown so effects that
+   * look for "a target summoned by the wearer" (The Wondrous BananAmusement Park) leave it out.
+   */
+  countdown?: boolean;
 }
+
+/**
+ * Buff flag for the Departed state (2.5, Moze): "Targets in the Departed state cannot be designated as
+ * ability targets and will not appear in the Action Order. Departed units disappear from the battlefield
+ * and thus are not vulnerable to multi-target attacks." The kit takes the unit off the timeline itself
+ * (api.leaveTimeline); the engine reads this flag so enemy attacks (single, Blast and AoE) skip the unit.
+ */
+export const DEPARTED_FLAG = 'departed';
+// Since lee 2026-12-19: teammates' abilities cannot target a Departed unit either. The engine skips their
+// heals (api.heal), buffs/shields (api.addBuff unless opts.field) and Energy (api.gainEnergy with opts.by),
+// and re-aims single-ally abilities. Buffs it already had, auras and its own effects keep working.
+export const isDeparted = (u: UnitState): boolean => u.buffs.some((b) => b.def.flags?.includes(DEPARTED_FLAG));
 
 export interface BattleApi {
   /** Current position on the Action Value timeline. */
@@ -590,8 +619,12 @@ export interface BattleApi {
   readonly maxSp: number;
 
   unit(id: string): UnitState | undefined;
-  /** Living units on the same side as `of` (includes `of`). */
-  allies(of: UnitState): UnitState[];
+  /**
+   * Living units on the same side as `of` (includes `of`). Departed teammates (2.5, Moze) are left out
+   * unless `includeDeparted` is set: use that only for field effects that still reach them (Robin's
+   * Skill, Fu Xuan's Matrix) or to clean up buffs.
+   */
+  allies(of: UnitState, opts?: { includeDeparted?: boolean }): UnitState[];
   /** Living units on the opposing side. */
   enemies(of: UnitState): UnitState[];
   /** Units next to `target` on its side (for Blast). */
@@ -663,7 +696,11 @@ export interface BattleApi {
   delayAction(unit: UnitState, pct: number, source?: UnitState): void;
 
   /** Energy gain. Non-fixed amounts are multiplied by Energy Regeneration Rate. */
-  gainEnergy(unit: UnitState, amount: number, opts?: { fixed?: boolean }): void;
+  /**
+   * `by`: the teammate whose effect gives the Energy (2.5). Energy from a teammate does not reach a
+   * Departed unit (lee 2026-12-19); pass it whenever one character gives Energy to another.
+   */
+  gainEnergy(unit: UnitState, amount: number, opts?: { fixed?: boolean; by?: UnitState }): void;
   /** Custom resource (CharacterKit.ultResource). Clamped to its max. */
   gainResource(unit: UnitState, key: string, amount: number): void;
   gainSP(amount: number, by?: UnitState): void;
@@ -775,6 +812,11 @@ export interface AbilityDef {
   text: string;
   tags: DamageTag[];
   target: TargetType;
+  /**
+   * A single-ally ability that cannot be used on the caster (2.5; March 7th (The Hunt)'s Skill). Used when
+   * its target is Departed and nobody else can take it: the unit uses its Basic ATK instead.
+   */
+  excludesSelf?: boolean;
   /** Skill Point change when used by the player: basic +1, skill -1. Default by slot. */
   sp?: number;
   /** Energy gained on use (before ERR). */

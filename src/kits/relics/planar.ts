@@ -344,6 +344,51 @@ export const forgeOfTheKalpagniLantern: RelicSetDef = {
   },
 };
 
+// ───────────── Version 2.5 ─────────────
+
+export const lushakaTheSunkenSeas: RelicSetDef = {
+  id: 'lushaka-the-sunken-seas',
+  name: 'Lushaka, the Sunken Seas',
+  kind: 'planar',
+  meta: relicMeta(317, '2.5', undefined, [
+    'Confirmed by lee 2026-12-19: it stacks across wearers (no "does not stack" clause, like Fleet of the Ageless): 2 wearers = +24% ATK for the first character, 3 = +36%.',
+    'Confirmed by lee 2026-12-19: the first character is the one in lineup slot 1, for the whole battle.',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's Energy Regeneration Rate by 5%. If the wearer is not the first character in the team lineup, increases the ATK of the first character in the lineup by 12%.",
+      modifiers: [{ stat: 'energyRegen', value: 0.05 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        ctx.on('battleStart', () => {
+          const first = api.allies(self).find((u) => u.kind === 'character');
+          if (!first || first.id === self.id) return;
+          // One buff per wearer (its own id), so several wearers add up.
+          api.addBuff(first, { id: `planar.lushaka.${self.id}`, name: 'Lushaka, the Sunken Seas', kind: 'buff', dispellable: false, modifiers: [{ stat: 'atkPct', value: 0.12 }] }, { source: self });
+        });
+      },
+    },
+  },
+};
+
+export const wondrousBananAmusementPark: RelicSetDef = {
+  id: 'the-wondrous-bananamusement-park',
+  name: 'The Wondrous BananAmusement Park',
+  kind: 'planar',
+  meta: relicMeta(318, '2.5', undefined, [
+    'Confirmed by lee 2026-12-19: "A target summoned by the wearer" counts real summons (Numby, Lightning-Lord, Fuyuan, ...) but not countdowns (Robin\'s Concerto, Firefly\'s Complete Combustion).',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's CRIT DMG by 16%. When a target summoned by the wearer is on the field, CRIT DMG increases by an extra 32%.",
+      modifiers: [
+        { stat: 'critDmg', value: 0.16 },
+        { stat: 'critDmg', value: (q) => (q.api.turnOrder().some((u) => u.kind === 'summon' && u.ownerId === q.holder.id && !u.countdown) ? 0.32 : 0) },
+      ],
+    },
+  },
+};
+
 export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   spaceSealingStation,
   fleetOfTheAgeless,
@@ -361,4 +406,6 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   sigoniaTheUnclaimedDesolation,
   izumoGenseiAndTakamaDivineRealm,
   forgeOfTheKalpagniLantern,
+  lushakaTheSunkenSeas,
+  wondrousBananAmusementPark,
 ];

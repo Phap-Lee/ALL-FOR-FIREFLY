@@ -4,7 +4,7 @@
  *
  * Shows:
  *  - "Takes X% more Break DMG": a `vulnerability` modifier with `when: { tags: ['break', 'superBreak'] }`.
- *    Break DoTs carry the 'break' tag too, so Burn/Shock/... from Weakness Break count.
+ *    Break DoTs carry only the 'dot' tag (lee 2026-12-19), so they do not get it.
  *  - A heal on the ATTACKER whenever an ally attacks a Besotted enemy (`afterAttack` + `attackedEnemies`).
  *  - An Enhanced Basic ATK given by the Ultimate (Nectar Blitz, slot 'enhancedBasic' with `canUse`), and
  *    an Action Advance of 100% right after the Ultimate (A4).
@@ -61,7 +61,7 @@ export const gallagher: CharacterKit = {
     notes: [
       'No rework ("enhanced") kit on nanoka; same numbers in 4.7 live and the 4.7.55 beta. No EX Eidolon.',
       'Hit splits from the wiki: Basic ATK 50% + 50% (5 + 5 Toughness), Nectar Blitz 25% + 15% + 60% (30 Toughness split the same way).',
-      'Besotted\'s +12% Break DMG taken counts for Weakness Break DMG, Break DoTs and Super Break.',
+      'Confirmed by lee 2026-12-19: Besotted\'s +12% Break DMG taken counts for the Weakness Break hit, Super Break and kit Break DMG (Boothill\'s Talent, Ruan Mei\'s Rebloom). Break DoTs (Bleed, Burn, Shock, Wind Shear) are DoT DMG and the delayed Freeze / Entanglement damage is Additional DMG, so neither counts as Break DMG.',
       'Confirmed by lee 2026-12-18: the Talent heals the attacker once per Besotted enemy the attack hit (an AoE on 3 Besotted enemies heals 3 times).',
       'Confirmed by lee 2026-12-19: Besotted and Nectar Blitz\'s ATK reduction always land (no base chance in the text).',
       'Confirmed by lee 2026-12-19: E1 Energy (20) is boosted by Energy Regeneration Rate, like other "regenerates Energy" effects.',

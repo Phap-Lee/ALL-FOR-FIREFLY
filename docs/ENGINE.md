@@ -339,6 +339,29 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
   recovered from Break, and only when the turn was not lost (Freeze, Rebloom, skipTurn). Jiaoqiu's Zone rolls
   here, so a new Ashen Roast stack only counts from the next DoT tick (lee 2026-12-19).
 
+## 5o. Departed allies and summon countdowns (2.5 batch)
+
+- A unit holding a buff flagged `'departed'` (`DEPARTED_FLAG` / `isDeparted` in core/types.ts) is off the
+  battlefield: `enemyDefaultAttack` leaves it out of the team before choosing the attack's targets, so
+  single-target, Blast and AoE attacks never reach it, and Blast neighbours are taken from the remaining
+  allies (the two allies on either side of a Departed one become adjacent). A Taunt from a Departed ally is
+  ignored. If every ally is Departed the enemy does not attack. The kit removes the unit from the timeline
+  itself with `leaveTimeline` (Moze).
+- Teammates cannot target a Departed unit either (lee 2026-12-19): `allies(of)` leaves Departed units out
+  (except `of` itself) unless `{ includeDeparted: true }` is passed, so "all allies" heals, buffs and
+  policy target choices skip them. As a safety net `heal` from someone else, `addBuff` from a teammate
+  (unless `opts.field`) and `gainEnergy` with `opts.by` set to someone else do nothing on a Departed unit,
+  and a single-ally ability aimed at one is re-aimed: to the first other ally in lineup order, else the
+  caster, unless the ability has `excludesSelf` (March 7th (The Hunt)'s Skill), which turns it into a
+  Basic ATK (lee 2026-12-19). Bronya's and Sparkle's Skills on themselves do not Advance them. Buffs it already had, auras (`addAura` predicates
+  are not affected) and its own effects keep working. Field effects applied with `addBuff` pass
+  `includeDeparted` + `field: true` (Robin's Skill, Fu Xuan's Matrix).
+- Damage tags of Break effects (lee 2026-12-19): the Weakness Break hit is `['break']`; Break DoTs are
+  `['dot']` only and the delayed Freeze / Entanglement damage is `['additional']` (logged as 'other',
+  like any Additional DMG). Neither gets `breakDmgBoost` or any `['break', 'superBreak']`-filtered effect.
+- `SummonDef.countdown` is copied to `UnitState.countdown`. Robin's Concerto and Firefly's Complete
+  Combustion countdowns set it, so "a target summoned by the wearer" checks can skip them.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

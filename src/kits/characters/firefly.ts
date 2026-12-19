@@ -222,6 +222,7 @@ export const firefly: CharacterKit = {
           name: 'Complete Combustion',
           spd: a.param('ult', 'countdownSpd'),
           fixedSpd: true,
+          countdown: true,
           label: 'Firefly Complete Combustion ends',
           canAct: () => false,
           onTurn: () => {},
