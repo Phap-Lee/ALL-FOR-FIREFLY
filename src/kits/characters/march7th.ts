@@ -69,6 +69,7 @@ export const march7th: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1001', 'https://honkai-star-rail.fandom.com/wiki/March_7th'],
     notes: [
+      'Confirmed by lee 2026-12-19: default policy is Skill (Shield) on the ally with the lowest HP % when no ally has her Skill Shield, otherwise Basic ATK; Ultimate as soon as it is ready.',
       'Confirmed by lee 2026-12-19: an AoE that hits more than one Shielded ally triggers only 1 Counter (one per enemy attack). The Counter limit (2, E4: 3) resets at the start of March 7th\'s own real turn.',
       'Confirmed by lee 2026-12-19: her Freeze skips the enemy\'s turn, then the enemy is advanced 50% (every Freeze thaws like a Break Freeze).',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
@@ -79,7 +80,6 @@ export const march7th: CharacterKit = {
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17): a Freeze either lands (turn skipped) or it does not.',
       'The frozen enemy takes the Ice Additional DMG at the start of its turn, right before the skipped action.',
       'Counter gives 10 Energy (nanoka sp_base) and deals 10 Toughness to the attacker.',
-      'Default policy: Skill (Shield) the ally with the lowest HP % when no ally has her Skill Shield, otherwise Basic ATK.',
     ],
   },
   baseStats: { hp: 1058.4, atk: 511.56, def: 573.3, spd: 101 },
