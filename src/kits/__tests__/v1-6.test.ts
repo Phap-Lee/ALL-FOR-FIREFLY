@@ -289,9 +289,11 @@ describe('Xueyi', () => {
       b.performAbility(xy, slot, foes[1], 'turn');
     };
     act('skill'); // 4
-    act('skill'); // 8 -> Follow-Up queued
-    expect(b.getBuff(xy, 'xueyi.karma')).toBeUndefined();
-    act('skill'); // 4 more while it waits
+    act('skill'); // 8 -> Follow-Up queued; Karma stays at 8 until it plays (lee 2026-12-19)
+    expect(b.getBuff(xy, 'xueyi.karma')?.stacks).toBe(8);
+    act('skill'); // 4 more while it waits -> A6 tally
+    expect(b.getBuff(xy, 'xueyi.karma')?.stacks).toBe(8);
+    expect(xy.data.xueyiTally).toBe(4);
     flushQueue(b);
     expect(hitsLabelled(b, 'Karmic Perpetuation')).toHaveLength(3);
     expect(b.getBuff(xy, 'xueyi.karma')?.stacks).toBe(4);
@@ -305,6 +307,24 @@ describe('Xueyi', () => {
     expect(xy.data.xueyiTally).toBe(2);
     flushQueue(b);
     expect(b.getBuff(xy, 'xueyi.karma')?.stacks).toBe(2);
+  });
+
+  it('E6: a full tally of 6 gained while the Follow-Up waits chains straight into a second one (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: xueyi, build: build('xueyi', { eidolon: 6 }) }], three({ toughness: 1000, weaknesses: ['quantum'] }));
+    const xy = units[0]!;
+    const act = () => {
+      xy.energy = 0;
+      b.performAbility(xy, 'skill', foes[1], 'turn');
+    };
+    act(); // 4
+    act(); // 8 -> capped at 6, Follow-Up queued, 2 tallied
+    act(); // +4 tallied -> 6
+    expect(b.getBuff(xy, 'xueyi.karma')?.stacks).toBe(6);
+    expect(xy.data.xueyiTally).toBe(6);
+    flushQueue(b);
+    expect(hitsLabelled(b, 'Karmic Perpetuation')).toHaveLength(6);
+    expect(b.getBuff(xy, 'xueyi.karma')).toBeUndefined();
+    expect(xy.data.xueyiTally).toBe(0);
   });
 
   it('Ultimate: +15% DMG per 10 Toughness it removes (max 60%), ignores Weakness; A4 +10% at 50%+ Toughness', () => {
