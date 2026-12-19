@@ -224,6 +224,17 @@ describe('Topaz & Numby', () => {
     expect(b.getBuff(tz, 'topaz.windfall')?.stacks).toBe(2);
   });
 
+  it('Windfall Bonanza!: her Skill (Skill + Follow-Up ATK) advances Numby only once, 50% (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: topaz, build: build('topaz') }], [{ def: sleepy() }]);
+    const tz = units[0]!;
+    const numby = b.unit(String(tz.data.numbyId))!;
+    b.performAbility(tz, 'ult', undefined, 'ult');
+    const before = b.timeline.avUntilTurn(numby.id);
+    expect(before).toBeGreaterThan(62.5);
+    b.performAbility(tz, 'skill', foes[0], 'turn');
+    expect(before - b.timeline.avUntilTurn(numby.id)).toBeCloseTo(0.5 * (10000 / b.total(numby, 'spd')));
+  });
+
   it('no Advance from attacks during Numby\'s own turn; A2 Basic ATK counts as a Follow-Up ATK', () => {
     const { b, units, foes } = setup([{ kit: topaz, build: build('topaz') }], [{ def: sleepy() }]);
     const tz = units[0]!;
