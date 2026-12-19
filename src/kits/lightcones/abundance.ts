@@ -357,6 +357,41 @@ export const whatIsReal: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.5 ─────────────
+
+export const scentAloneStaysTrue: LightConeDef = {
+  id: 'scent-alone-stays-true',
+  name: 'Scent Alone Stays True',
+  rarity: 5,
+  path: 'abundance',
+  meta: lcMeta(23032, '2.5', [
+    'Woefree goes on every enemy the Ultimate hit, after the Ultimate (so that Ultimate does not get it).',
+    'The extra +8% is checked once, when Woefree is applied: the wearer\'s Break Effect at 150% or more at that moment.',
+    'Woefree from two wearers does not stack: a new one replaces the old one on that enemy.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 529.2, def: 529.2 },
+  passive: {
+    name: 'Contentment',
+    text:
+      "Increases the wearer's Break Effect by 60%. After the wearer uses Ultimate to attack enemies, inflicts Woefree on them for 2 turns: they take 10% more DMG, " +
+      "or 18% if the wearer's Break Effect is 150% or higher.",
+    params: { be: [0.6, 0.7, 0.8, 0.9, 1], vuln: [0.1, 0.12, 0.14, 0.16, 0.18], threshold: [1.5, 1.5, 1.5, 1.5, 1.5], extra: [0.08, 0.1, 0.12, 0.14, 0.16], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAttack', ({ unit, kind, hits }) => {
+        if (unit.id !== self.id || kind !== 'ult') return;
+        const high = api.getStat(self, 'breakEffect') >= ctx.lc('threshold') - 1e-9;
+        const vuln = ctx.lc('vuln') + (high ? ctx.lc('extra') : 0);
+        for (const e of attackedEnemies(self, hits)) {
+          if (!e.alive) continue;
+          api.addBuff(e, { id: 'lc.woefree', name: 'Woefree', kind: 'debuff', duration: ctx.lc('turns'), modifiers: [{ stat: 'vulnerability', value: vuln }] }, { source: self });
+        }
+      });
+    },
+  },
+};
+
 export const ABUNDANCE_LIGHT_CONES: LightConeDef[] = [
   cornucopia,
   fineFruit,
@@ -371,4 +406,5 @@ export const ABUNDANCE_LIGHT_CONES: LightConeDef[] = [
   heyOverHere,
   nightOfFright,
   whatIsReal,
+  scentAloneStaysTrue,
 ];

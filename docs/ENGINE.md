@@ -339,6 +339,17 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
   recovered from Break, and only when the turn was not lost (Freeze, Rebloom, skipTurn). Jiaoqiu's Zone rolls
   here, so a new Ashen Roast stack only counts from the next DoT tick (lee 2026-12-19).
 
+## 5o. Departed allies and summon countdowns (2.5 batch)
+
+- A unit holding a buff flagged `'departed'` (`DEPARTED_FLAG` / `isDeparted` in core/types.ts) is off the
+  battlefield: `enemyDefaultAttack` leaves it out of the team before choosing the attack's targets, so
+  single-target, Blast and AoE attacks never reach it, and Blast neighbours are taken from the remaining
+  allies (the two allies on either side of a Departed one become adjacent). A Taunt from a Departed ally is
+  ignored. If every ally is Departed the enemy does not attack. The kit removes the unit from the timeline
+  itself with `leaveTimeline` (Moze).
+- `SummonDef.countdown` is copied to `UnitState.countdown`. Robin's Concerto and Firefly's Complete
+  Combustion countdowns set it, so "a target summoned by the wearer" checks can skip them.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

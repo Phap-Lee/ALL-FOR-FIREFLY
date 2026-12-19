@@ -217,6 +217,12 @@ export interface UnitState {
   readonly element?: Element;
   readonly path?: Path;
   readonly ownerId?: string;        // for summons / memosprites
+  /**
+   * Summons only (2.5): true for a countdown that is not a real summoned target (Robin's Concerto,
+   * Firefly's Complete Combustion). "While a target summoned by the wearer is on the field" (The
+   * Wondrous BananAmusement Park) skips these.
+   */
+  readonly countdown?: boolean;
   /** Character level (80) or enemy level. Used by the DEF and Break formulas. */
   readonly level?: number;
 
@@ -581,7 +587,21 @@ export interface SummonDef {
    * fixed SPD of 90"). Default false: SPD buffs on the summon count.
    */
   fixedSpd?: boolean;
+  /**
+   * A countdown rather than a summoned target (2.5): copied to UnitState.countdown so effects that
+   * look for "a target summoned by the wearer" (The Wondrous BananAmusement Park) leave it out.
+   */
+  countdown?: boolean;
 }
+
+/**
+ * Buff flag for the Departed state (2.5, Moze): "Targets in the Departed state cannot be designated as
+ * ability targets and will not appear in the Action Order. Departed units disappear from the battlefield
+ * and thus are not vulnerable to multi-target attacks." The kit takes the unit off the timeline itself
+ * (api.leaveTimeline); the engine reads this flag so enemy attacks (single, Blast and AoE) skip the unit.
+ */
+export const DEPARTED_FLAG = 'departed';
+export const isDeparted = (u: UnitState): boolean => u.buffs.some((b) => b.def.flags?.includes(DEPARTED_FLAG));
 
 export interface BattleApi {
   /** Current position on the Action Value timeline. */

@@ -82,7 +82,7 @@ import type {
   UnitState,
   SummonDef,
 } from '../core/types';
-import { PATH_TAUNT } from '../core/types';
+import { isDeparted, PATH_TAUNT } from '../core/types';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
 import type { HpEvent, SimAction, SimEvent } from './sim-types';
@@ -893,13 +893,17 @@ export class Battle implements BattleApi {
    *  3) Everyone hit takes damage (enemyHitAlly), gains the enemy's hitEnergy and fires `attacked`.
    */
   private enemyDefaultAttack(enemy: UnitState): void {
-    const team = this.enemies(enemy);
+    // Departed allies (2.5, Moze) are off the battlefield: no attack, single or AoE, can reach them,
+    // and the allies on either side of one become neighbours for Blast attacks.
+    const team = this.enemies(enemy).filter((u) => !isDeparted(u));
     if (team.length === 0) return;
     const def = this.meta(enemy).enemy;
     const energy = def?.hitEnergy ?? ENEMY_HIT_ENERGY;
     const kind = this.rollAttackKind(def?.attackPattern);
-    const main = this.tauntedBy(enemy) ?? this.aggroPick(team);
-    const hit = kind === 'aoe' ? team : kind === 'blast' ? [main, ...this.adjacent(main)] : [main];
+    const taunter = this.tauntedBy(enemy);
+    const main = taunter && team.includes(taunter) ? taunter : this.aggroPick(team);
+    const at = team.indexOf(main);
+    const hit = kind === 'aoe' ? team : kind === 'blast' ? [main, team[at - 1], team[at + 1]].filter((u): u is UnitState => !!u) : [main];
     this.current!.event.label = `${enemy.name} attack (${kind === 'aoe' ? 'AoE' : kind === 'blast' ? 'Blast' : 'single target'})`;
     this.current!.event.targetIds = hit.map((u) => u.id);
     const mult = def?.attackMultiplier ?? {};
@@ -1664,6 +1668,7 @@ export class Battle implements BattleApi {
       kind: 'summon',
       element: owner.element,
       ownerId: owner.id,
+      ...(def.countdown ? { countdown: true } : {}),
       level: owner.level,
       hp: 1,
       energy: 0,

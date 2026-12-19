@@ -11,6 +11,7 @@
 import type { LightConeDef, StatQuery } from '../../core/types';
 import { countDebuffs, didCrit, hpPct } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onAttacked, onKill } from './common';
+import { oncePerTurn } from '../runtime';
 
 /** Stacks of "for every 10 SPD over 100", max 6. */
 const spdStacks = (q: StatQuery) => Math.min(6, Math.max(0, Math.floor((q.api.total(q.holder, 'spd') - 100) / 10)));
@@ -562,6 +563,48 @@ export const sailingTowardsASecondLife: LightConeDef = {
   },
 };
 
+// ───────────── 2.5 ─────────────
+
+export const shadowedByNight: LightConeDef = {
+  id: 'shadowed-by-night',
+  name: 'Shadowed by Night',
+  rarity: 4,
+  path: 'hunt',
+  meta: lcMeta(
+    21047,
+    '2.5',
+    [
+      '"Break DMG" covers the Weakness Break hit, Break DoTs (Burn, Bleed, ...) and Super Break dealt by the wearer.',
+      '"Once per turn" is the wearer\'s own turn (lee\'s 2026-12-17 rule for light cones): the battle-start SPD uses the trigger until the wearer\'s first turn starts, so a Break before then gives no new SPD.',
+    ],
+  ),
+  baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Concealment',
+    text: "Increases the wearer's Break Effect by 28%. When entering battle or after dealing Break DMG, increases SPD by 8% for 2 turns. Can only trigger once per turn.",
+    params: { be: [0.28, 0.35, 0.42, 0.49, 0.56], spd: [0.08, 0.09, 0.1, 0.11, 0.12], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const once = oncePerTurn(ctx, 'lc.shadowedByNight');
+      const trigger = () => {
+        if (!self.alive || !once()) return;
+        buffSelf(ctx, { id: 'lc.shadowedByNight', name: 'Concealment', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'spdPct', value: ctx.lc('spd') }] });
+      };
+      ctx.on('battleStart', trigger);
+      ctx.on('weaknessBreak', ({ breaker }) => {
+        if (breaker.id === self.id) trigger();
+      });
+      ctx.on('afterHit', ({ result }) => {
+        if (result.request.source.id === self.id && result.request.tags.some((t) => t === 'break' || t === 'superBreak')) trigger();
+      });
+      ctx.on('dotDamage', ({ result }) => {
+        if (result.request.source.id === self.id && result.request.tags.includes('break')) trigger();
+      });
+    },
+  },
+};
+
 export const HUNT_LIGHT_CONES: LightConeDef[] = [
   arrows,
   dartingArrow,
@@ -579,4 +622,5 @@ export const HUNT_LIGHT_CONES: LightConeDef[] = [
   baptismOfPureThought,
   finalVictor,
   sailingTowardsASecondLife,
+  shadowedByNight,
 ];

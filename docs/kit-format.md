@@ -421,6 +421,33 @@ Two small engine additions (see ENGINE.md 5n): `api.turnOrder()` and `api.usedTe
   those enemies; the Break effect still follows the hit's own element.
 - **"Whenever a teammate uses Technique"**: `api.usedTechnique(u)` for each other character.
 
+## 3n. Departed, Charge spent by the team, summons with an action count (added with the 2.5 batch)
+
+One small engine addition (see ENGINE.md 5o): the `'departed'` buff flag and `SummonDef.countdown`.
+
+- **Departed** (Moze: "cannot be designated as ability targets and will not appear in the Action Order"):
+  put a neutral buff with `flags: [DEPARTED_FLAG]` on him and call `api.leaveTimeline(self)`. Enemy attacks
+  (single target, Blast, AoE) skip any ally with that flag, and the allies on either side of him count as
+  neighbours for Blast. He can still use his Ultimate (the engine only checks Energy and `canUse`). When it
+  ends, remove the buff and `api.rejoinTimeline(self, 1)` ("as if he had taken a turn"), then any Advance.
+- **A Charge counter that the TEAM spends** (Moze's Prey): in `afterAttack` from any ally (summon attacks
+  report their owner as `unit`), check `hits` for the Prey enemy; deal the Additional DMG with
+  `ownRecord: true` so it is logged as his, spend 1, count a tally, and `queueFollowUp` every 3. His own
+  Skill, Ultimate and Follow-ups are ally attacks too, so they spend Charge as well (KQM).
+- **A summon with a number of actions** (Lingsha's Fuyuan): keep the count as stacks on a neutral buff on
+  the owner, take 1 off in `onTurn`, and `api.removeSummon` at 0. "Summons it, or adds N if it is already
+  there (max 5)" is one helper that checks for the living summon first.
+- **A bounce that prefers some enemies** ("prioritizes targets with Toughness and a Fire Weakness"): filter
+  `api.enemies(self)` for the preferred ones and `pickRandom` among them, or among all if none.
+- **"When an ally takes DMG or consumes HP, if anyone is at X% HP or lower"** (Lingsha A6): listen to
+  `hpReduced` (enemy hits, Fu Xuan's shared DMG and HP costs all fire it), then check the whole team.
+  A cooldown "after 2 turns" is a neutral buff with `duration: 2` on the caster.
+- **"While a target summoned by the wearer is on the field"** (The Wondrous BananAmusement Park):
+  `q.api.turnOrder()` holds the summons; keep `kind === 'summon' && ownerId === wearer && !countdown`.
+  Countdowns (Robin's Concerto, Firefly's Complete Combustion) set `countdown: true` on their SummonDef.
+- **"The first character in the team lineup"** (Lushaka): `api.allies(self).find((u) => u.kind ===
+  'character')`; units are kept in lineup order.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:

@@ -138,6 +138,7 @@ export const robin: CharacterKit = {
           name: 'Concerto',
           spd: a.param('ult', 'countdownSpd'),
           fixedSpd: true,
+          countdown: true,
           label: 'Robin Concerto ends',
           canAct: () => false,
           onTurn: () => {},

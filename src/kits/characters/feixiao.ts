@@ -57,6 +57,7 @@ export const feixiao: CharacterKit = {
   element: 'wind',
   meta: {
     gameVersion: '4.2',
+    releasedIn: '2.5',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1220', 'https://www.prydwen.gg/star-rail/characters/feixiao'],
     notes: [
