@@ -356,6 +356,36 @@ describe('Luocha', () => {
 });
 
 describe('Yukong', () => {
+  it('A6: +2 Energy (ERR) for every ally action while Roaring Bowstrings is up, Ultimates and follow-ups included (lee 2026-12-19)', () => {
+    const ally = simpleKit({ id: 'ally', spd: 100 });
+    const { b, units, foes } = setup(
+      [{ kit: yukong, build: build('yukong', { technique: true, relicStats: { energyRegen: 0.194 } }) }, { kit: ally, build: simpleBuild('ally') }],
+      [{ def: sleepy() }],
+    );
+    const [yk, al] = units;
+    const step = 2 * (1 + b.getStat(yk!, 'energyRegen'));
+    for (const [slot, kind] of [['ult', 'ult'], ['basic', 'followUp'], ['basic', 'counter'], ['basic', 'turn']] as const) {
+      const e0 = yk!.energy;
+      b.performAbility(al!, slot, foes[0], kind);
+      expect(yk!.energy - e0).toBeCloseTo(step);
+    }
+  });
+
+  it('E6: an Ultimate stack gained on her own turn without the Skill is used up when that turn ends (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: yukong, build: build('yukong', { technique: false, eidolon: 6 }) }], [{ def: sleepy() }]);
+    const yk = units[0]!;
+    yk.energy = 130;
+    b.performAbility(yk, 'ult', foes[0], 'ult');
+    expect(b.getBuff(yk, 'yukong.roaringBowstrings')?.stacks).toBe(1);
+    (b as any).emit('turnEnd', { unit: yk });
+    expect(b.getBuff(yk, 'yukong.roaringBowstrings')).toBeUndefined();
+    // Skill turn: the Skill's turn does not use one, Ultimate stack or not.
+    b.performAbility(yk, 'skill', yk, 'turn');
+    b.performAbility(yk, 'ult', foes[0], 'ult');
+    (b as any).emit('turnEnd', { unit: yk });
+    expect(b.getBuff(yk, 'yukong.roaringBowstrings')?.stacks).toBe(2);
+  });
+
   it('Roaring Bowstrings: +80% ATK, used up by ally turn ends but not on her Skill turn', () => {
     const ally = simpleKit({ id: 'ally', spd: 150 });
     /** Yukong (SPD 107) uses her Skill at 93.5 AV; the ally (SPD 150) acts at 66.7 and 133.3 AV. */
