@@ -219,6 +219,67 @@ describe('Luocha', () => {
     expect(b.getBuff(lc!, 'luocha.autoCooldown')?.remaining).toBe(2);
     expect(b.getBuff(lc!, 'luocha.abyssFlower')?.stacks).toBe(1);
   });
+
+  it('the automatic Skill counts as a Skill cast: 30 Energy boosted by ERR, no SP (lee 2026-12-19)', () => {
+    const ally = simpleKit({ id: 'ally', spd: 100 });
+    const { b, units, foes } = setup(
+      [{ kit: luocha, build: build('luocha', { technique: false, relicStats: { energyRegen: 0.194 } }) }, { kit: ally, build: simpleBuild('ally') }],
+      [{ def: sleepy() }],
+    );
+    const [lc, al] = units;
+    const e0 = lc!.energy;
+    const sp0 = b.sp;
+    al!.hp = b.maxHp(al!) * 0.3;
+    b.performAbility(al!, 'basic', foes[0], 'turn');
+    expect(lc!.energy - e0).toBeCloseTo(30 * (1 + b.getStat(lc!, 'energyRegen')));
+    expect(b.getStat(lc!, 'energyRegen')).toBeGreaterThan(0.19);
+    expect(b.sp).toBe(Math.min(sp0 + 1, 5)); // only the ally's Basic ATK touched SP
+  });
+
+  it('the cooldown counts down at the start of his turns: ready again at the start of his 2nd turn', () => {
+    const ally = simpleKit({ id: 'ally', spd: 100 });
+    const seen: boolean[] = [];
+    const probe = {
+      ...luocha,
+      policy: {
+        ...luocha.policy!,
+        chooseAction(ctx: Parameters<NonNullable<typeof luocha.policy>['chooseAction']>[0]) {
+          seen.push(!!ctx.api.getBuff(ctx.self, 'luocha.autoCooldown'));
+          return luocha.policy!.chooseAction(ctx);
+        },
+      },
+    };
+    const { b, units, foes } = setup(
+      [{ kit: probe, build: build('luocha', { technique: false }) }, { kit: ally, build: simpleBuild('ally') }],
+      [{ def: sleepy() }],
+    );
+    const [lc, al] = units;
+    al!.hp = b.maxHp(al!) * 0.3;
+    b.performAbility(al!, 'basic', foes[0], 'turn'); // off-turn trigger
+    al!.hp = b.maxHp(al!);
+    (b as any).takeTurn(lc, false);
+    (b as any).takeTurn(lc, false);
+    expect(seen).toEqual([true, false]);
+  });
+
+  it('cannot trigger while Luocha is Crowd Controlled, and a downed ally gets nothing', () => {
+    const ally = simpleKit({ id: 'ally', spd: 100 });
+    const { b, units, foes } = setup(
+      [{ kit: luocha, build: build('luocha', { technique: false }) }, { kit: ally, build: simpleBuild('ally') }],
+      [{ def: sleepy() }],
+    );
+    const [lc, al] = units;
+    b.addBuff(lc!, { id: 'test.freeze', name: 'Frozen', kind: 'debuff', duration: 1, flags: ['cc', 'skipTurn', 'frozen'] }, { source: foes[0]! });
+    al!.hp = b.maxHp(al!) * 0.3;
+    b.performAbility(al!, 'basic', foes[0], 'turn');
+    expect(al!.hp).toBeCloseTo(b.maxHp(al!) * 0.3);
+    expect(b.getBuff(lc!, 'luocha.autoCooldown')).toBeUndefined();
+    b.removeBuff(lc!, 'test.freeze');
+    al!.alive = false;
+    al!.hp = 0;
+    b.performAbility(lc!, 'basic', foes[0], 'turn');
+    expect(b.getBuff(lc!, 'luocha.autoCooldown')).toBeUndefined();
+  });
 });
 
 describe('Yukong', () => {
