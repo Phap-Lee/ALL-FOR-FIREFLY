@@ -85,12 +85,19 @@ function talentHeal(ctx: KitContext, ally: UnitState): void {
   const pct = ctx.param('talent', 'heal');
   const add = ctx.param('talent', 'flat');
   const label = 'Huohuo Possession: Ethereal Metaflow';
+  let heals = 0;
+  const healOne = (u: UnitState) => {
+    if (!u.alive) return;
+    hhHeal(ctx, u, pct, add, label, () => talentCleanse(ctx, u));
+    heals += 1;
+  };
   const first = new Set([ally, lowestHpAlly(ctx)]);
-  for (const u of first) hhHeal(ctx, u, pct, add, label, () => talentCleanse(ctx, u));
+  for (const u of first) healOne(u);
   for (const u of api.allies(self)) {
-    if (u.kind === 'character' && hpPct(ctx, u) <= ctx.param('talent', 'threshold') + 1e-9) hhHeal(ctx, u, pct, add, label, () => talentCleanse(ctx, u));
+    if (u.kind === 'character' && hpPct(ctx, u) <= ctx.param('talent', 'threshold') + 1e-9) healOne(u);
   }
-  if (ctx.traces.a6) api.gainEnergy(self, 1);
+  // A6: 1 Energy (ERR applies) per heal instance, not per trigger (lee 2026-12-19).
+  if (ctx.traces.a6 && heals > 0) api.gainEnergy(self, heals);
 }
 
 const provisionTurns = (ctx: KitContext) => ctx.param('talent', 'turns') + (ctx.eidolon >= 1 ? 1 : 0);
@@ -115,6 +122,8 @@ export const huohuo: CharacterKit = {
       'Live kit is her rework (nanoka enhanced["1"], same in 4.7 live and 4.7.55 beta). No EX Eidolon.',
       'Wiki: Basic ATK in 4 hits, 20% + 20% + 20% + 40%. Allies next to the Skill target are not "targeted" by it.',
       'Wiki: an Ultimate used during an ally\'s turn does not lose a turn of its ATK buff at the end of that turn. The engine already does this for every buff.',
+      'Confirmed by lee 2026-12-19: A6 gives 1 Energy (boosted by ERR) per heal instance of a Talent trigger, not once per trigger: healing the acting ally, the lowest-HP ally and two allies at 50% HP or lower = 4 Energy.',
+      'Confirmed by lee 2026-12-19: E2 (with Divine Provision, a hit that would down an ally restores 50% of their Max HP right after, twice per battle; HP never drops below 1 in this sim) also takes 1 turn off Divine Provision. The restore is flat, not changed by Outgoing/Incoming Healing or E4.',
       'Confirmed by lee 2026-12-17: the 6-time limit is for the Talent\'s DISPELS only and goes down only when a debuff is really removed. The Talent heals on every ally turn start and Ultimate while she has Divine Provision.',
       'Confirmed by lee 2026-12-17: on her own turn start the Talent heals (and dispels) first, then Divine Provision loses 1 turn. Extra turns and summon turns do not trigger it.',
       'Confirmed by lee 2026-12-17: A2\'s 30 Energy is fixed (Energy Regeneration Rate does not boost it).',
@@ -122,9 +131,8 @@ export const huohuo: CharacterKit = {
     ],
     guesses: [
       'If the triggering ally is also the lowest-HP ally, they are healed once. Allies at 50% HP or lower are checked after those heals and get one more heal.',
-      'A6 gives 1 Energy per Talent trigger, not per ally healed.',
       'E4: Outgoing Healing + 80% x (1 - target HP %), read before the heal.',
-      'E2: with Divine Provision, a hit that would down an ally heals them for 50% of their Max HP right after (HP never drops below 1 in this sim). Twice per battle.',
+      'E2: the 50% Max HP restore is not a heal, but it still counts as Huohuo healing that ally for E6 (DMG +50%).',
       'E6: any heal from Huohuo (Skill, Talent, E2) gives that ally DMG +50% for 2 turns.',
       'Technique: 100% base chance (Effect Hit Rate and Effect RES apply) to lower every enemy\'s ATK by 25% for 2 turns.',
       'Default policy: Skill on the lowest-HP ally when Divine Provision is down or on its last turn, or when an ally is at 50% HP or lower; else Basic ATK. Ultimate whenever ready.',
@@ -254,10 +262,12 @@ export const huohuo: CharacterKit = {
     ctx.on('ultUsed', ({ unit }) => talentHeal(ctx, unit));
 
     // E6: allies she heals deal 50% more DMG for 2 turns.
+    const e6Buff = (target: UnitState) =>
+      api.addBuff(target, { id: E6, name: 'Woven Together, Cohere Forever', kind: 'buff', duration: 2, modifiers: [{ stat: 'dmgBoost', value: 0.5 }] }, { source: self });
     if (ctx.eidolon >= 6) {
       ctx.on('healed', ({ source, target }) => {
         if (source.id !== self.id || target.side !== self.side) return;
-        api.addBuff(target, { id: E6, name: 'Woven Together, Cohere Forever', kind: 'buff', duration: 2, modifiers: [{ stat: 'dmgBoost', value: 0.5 }] }, { source: self });
+        e6Buff(target);
       });
     }
 
@@ -267,7 +277,9 @@ export const huohuo: CharacterKit = {
       ctx.on('hpReduced', ({ unit, wouldKill, cause }) => {
         if (!wouldKill || cause === 'cost' || unit.side !== self.side || left <= 0 || !provision(self)) return;
         left -= 1;
-        api.heal(self, unit, 0.5 * api.maxHp(unit), 'Huohuo Sealed in Tail, Wraith Subdued');
+        // A flat revive restore, not a heal: no Outgoing/Incoming Healing, no E4 (lee 2026-12-19).
+        api.setHp(unit, unit.hp + 0.5 * api.maxHp(unit), 'Huohuo Sealed in Tail, Wraith Subdued');
+        if (ctx.eidolon >= 6) e6Buff(unit);
         shortenProvision(ctx);
       });
     }

@@ -256,7 +256,7 @@ describe('Huohuo (reworked kit)', () => {
     emit(b, 'turnStart', { unit: x });
     expect(x!.hp - 900_000).toBeCloseTo(heal);
     expect(y!.hp - 100_000).toBeCloseTo(2 * heal); // lowest HP, then again for being at 50% or lower
-    expect(hh!.energy - en).toBeCloseTo(1);
+    expect(hh!.energy - en).toBeCloseTo(3 * (1 + b.getStat(hh!, 'energyRegen'))); // A6: 1 per heal instance (lee 2026-12-19)
     for (let i = 0; i < 9; i++) emit(b, 'turnStart', { unit: x });
     expect(x!.hp - 900_000).toBeCloseTo(10 * heal);
     emit(b, 'turnStart', { unit: hh });
@@ -297,6 +297,16 @@ describe('Huohuo (reworked kit)', () => {
     emit(b, 'hpReduced', { unit: x, amount: 999, cause: 'hit', by: foes[0], wouldKill: true });
     expect(x!.hp).toBeGreaterThan(0.5 * b.maxHp(x!) - 1);
     expect(b.getBuff(hh!, 'huohuo.divineProvision')?.stacks ?? 0).toBe(turns - 1);
+  });
+
+  it('E2: the 50% restore is flat, Outgoing/Incoming Healing do not change it (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: huohuo, build: build('huohuo', { eidolon: 2 }) }, filler('x', { hp: 1000 })], [{ def: sleepy() }]);
+    const [hh, x] = units;
+    b.addBuff(hh!, { id: 'test.ob', name: 'OHB', kind: 'buff', modifiers: [{ stat: 'healBoost', value: 0.5 }] }, { source: hh! });
+    b.addBuff(x!, { id: 'test.ib', name: 'IHB', kind: 'buff', modifiers: [{ stat: 'incomingHealBoost', value: 0.5 }] }, { source: x! });
+    x!.hp = 1;
+    emit(b, 'hpReduced', { unit: x, amount: 999, cause: 'hit', by: foes[0], wouldKill: true });
+    expect(x!.hp).toBeCloseTo(1 + 0.5 * b.maxHp(x!));
   });
 
   it('Technique: enemies lose 25% ATK for 2 turns', () => {
