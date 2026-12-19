@@ -69,6 +69,22 @@ describe('HSR 1.0 4-star batch', () => {
   });
 });
 
+describe('Serval E2 (lee 2026-12-19)', () => {
+  it('gives 4 Energy for each Shocked enemy her Talent hits', () => {
+    const gain = (eidolon: 0 | 2) => {
+      const b = new Battle({ maxAv: 1 });
+      const s = b.addCharacter({ kit: serval, build: build('serval', { eidolon, technique: false }) });
+      const foes = [0, 1, 2].map((i) => b.addEnemy({ def: bigDummy({ id: `d${i}` }) }));
+      b.start();
+      for (const e of foes) b.addBuff(e, { id: 'serval.shock', name: 'Shock', kind: 'debuff', duration: 2, flags: ['dot', 'shock'], dot: { element: 'lightning', multiplier: 0.1, scaling: 'atk' } }, { source: s });
+      s.energy = 0;
+      b.performAbility(s, 'basic', foes[1], 'turn');
+      return s.energy;
+    };
+    expect(gain(2) - gain(0)).toBeCloseTo(12);
+  });
+});
+
 describe('Sampo E4 (lee 2026-12-19)', () => {
   // Another ally's Wind Shear-type DoT (like Black Swan's Arcana), so Sampo's own rolls don't change the count.
   const run = (stacks: number[]) => {
