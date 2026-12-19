@@ -334,6 +334,19 @@ describe('Jiaoqiu', () => {
     expect(ashenRoast(foes[0]!)).toBe(2);
   });
 
+  it('Zone: once per enemy per turn, a 2nd action in the same turn does not roll again (lee 2026-12-19)', () => {
+    const team = [{ kit: jiaoqiu, build: { ...build('jiaoqiu', { traces: NO_TRACES }), relicStats: { effectHitRate: 3 } } }, filler('tank', { path: 'preservation' })];
+    const { b, units, foes } = setup(team, [{ def: bigDummy({ effectRes: 0 }) }]);
+    castUlt(b, units[0]!);
+    const e = foes[0]!;
+    turn(b, e); // real turn: rolls
+    expect(ashenRoast(e)).toBe(2);
+    (b as unknown as { takeTurn(u: UnitState, extra: boolean): void }).takeTurn(e, true); // extra action, same turn
+    expect(ashenRoast(e)).toBe(2);
+    turn(b, e); // next turn rolls again
+    expect(ashenRoast(e)).toBe(3);
+  });
+
   it('Zone: a roll that misses or is resisted keeps its trigger (lee 2026-12-19)', () => {
     const team = [{ kit: jiaoqiu, build: build('jiaoqiu', { traces: NO_TRACES }) }, filler('tank', { path: 'preservation' })];
     const { b, units, foes } = setup(team, [{ def: bigDummy({ effectRes: 1 }) }]);
