@@ -11,7 +11,7 @@
  *  - A limited-use enhancement of the Follow-up from the Ultimate (2 uses).
  */
 import { basic, flat, skill, table } from '../../core/scaling';
-import type { BuffDef, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
+import type { BuffDef, CharacterKit, KitContext, RotationPolicy, TargetType, UnitState } from '../../core/types';
 import { attackedEnemies } from '../helpers';
 import { additionalDamage } from '../runtime';
 
@@ -43,9 +43,15 @@ const jadePolicy: RotationPolicy = {
     if (api.sp > 0 && !debtCollector(api, self)) {
       const others = api.allies(self).filter((u) => u.id !== self.id && u.kind === 'character');
       const preferred = self.data.skillTargetId as string | undefined;
+      // A teammate with AoE attacks first, else one with Blast attacks, else anyone (lee 2026-12-19);
+      // the highest ATK among them.
+      const hasType = (u: UnitState, t: TargetType) => api.abilityTargets(u).includes(t);
+      const aoe = others.filter((u) => hasType(u, 'allEnemies'));
+      const blast = others.filter((u) => hasType(u, 'blast'));
+      const pool = aoe.length > 0 ? aoe : blast.length > 0 ? blast : others;
       const target =
         api.allies(self).find((u) => u.id === preferred) ??
-        others.reduce<UnitState | undefined>((b, u) => (!b || api.total(u, 'atk') > api.total(b, 'atk') ? u : b), undefined) ??
+        pool.reduce<UnitState | undefined>((b, u) => (!b || api.total(u, 'atk') > api.total(b, 'atk') ? u : b), undefined) ??
         self;
       return { slot: 'skill', target };
     }
@@ -119,6 +125,7 @@ export const jade: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Fang_of_Flare_Flaying',
     ],
     notes: [
+      'Confirmed by lee 2026-12-19 (default policy): Skill (when there is no Debt Collector and a Skill Point) on a teammate with AoE attacks, else one with Blast attacks, else any teammate; the highest ATK among them (self.data.skillTargetId overrides). Else Basic ATK. Ultimate whenever ready.',
       'No rework and no EX Eidolon: 4.7 live and 4.7.55 beta have the same kit.',
       'Wiki: Charge is capped at 40. Follow-up hit split 15/15/15/15/40, enhanced by the Ultimate 10/10/10/10/60.',
       'The Follow-up ATK gives no Charge. The Debt Collector\'s Additional DMG is not an attack, so it gives no Charge either.',
@@ -130,7 +137,6 @@ export const jade: CharacterKit = {
     guesses: [
       'A2: +1 Pawned Asset for every enemy at battle start and for every enemy that joins later (respawns).',
       'E2 counts from 15 stacks up ("when there are 15 stacks").',
-      'Default policy: Skill on the highest-ATK teammate (or self.data.skillTargetId) when there is no Debt Collector and a Skill Point; else Basic ATK. Ultimate whenever ready.',
     ],
   },
   baseStats: { hp: 1086.624, atk: 659.736, def: 509.355, spd: 103 },

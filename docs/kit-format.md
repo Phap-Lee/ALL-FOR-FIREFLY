@@ -215,6 +215,8 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
   `turnStart`, so the order (heal first, then count down) is under the kit's control.
 - **Energy as a share of each ally's own Max Energy** (Huohuo's Ultimate):
   `api.gainEnergy(u, pct * api.maxEnergy(u), { fixed: true })`.
+- **Picking a teammate by how they attack** (Jade's Skill policy): `api.abilityTargets(u)` lists the
+  target types of that character's abilities (`'allEnemies'`, `'blast'`, ...), read from its kit.
 - **Counting DoTs on a target** (Prisoner in Deep Confinement): `countDots(u)` in `helpers.ts` counts
   kit DoTs and Break DoTs (Bleed, Burn, Shock, Wind Shear); Wind Shear counts once.
 

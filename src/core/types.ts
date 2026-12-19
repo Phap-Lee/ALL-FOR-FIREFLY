@@ -621,6 +621,12 @@ export interface BattleApi {
   maxHp(unit: UnitState): number;
   /** Max Energy of a character (its Ultimate's Energy cost cap). 0 for units with no Energy. */
   maxEnergy(unit: UnitState): number;
+  /**
+   * Target types of a character's own abilities (Basic ATK, Skill, Ultimate, enhanced ones), read
+   * from its kit (2.3, Jade's policy picks a teammate with AoE or Blast attacks). Empty for units
+   * with no kit.
+   */
+  abilityTargets(unit: UnitState): TargetType[];
 
   dealDamage(req: DamageRequest): DamageResult;
   /** Heal `amount` (before the source's Outgoing Healing, which the engine adds). Emits `healed`. */

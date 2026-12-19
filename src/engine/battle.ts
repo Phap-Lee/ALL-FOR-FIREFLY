@@ -78,6 +78,7 @@ import type {
   StatQuery,
   StatReadOptions,
   TargetPriority,
+  TargetType,
   UnitState,
   SummonDef,
 } from '../core/types';
@@ -1166,6 +1167,11 @@ export class Battle implements BattleApi {
   maxEnergy(unit: UnitState): number {
     const r = this.internal.get(unit.id)?.kit?.ultResource;
     return r && r.key === 'energy' ? r.max : 0;
+  }
+
+  abilityTargets(unit: UnitState): TargetType[] {
+    const kit = this.internal.get(unit.id)?.kit;
+    return kit ? Object.values(kit.abilities).flatMap((ab) => (ab ? [ab.target] : [])) : [];
   }
 
   // =====================================================================
