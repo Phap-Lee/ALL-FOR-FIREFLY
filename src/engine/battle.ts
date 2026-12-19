@@ -39,6 +39,7 @@ import {
   breakDotDamage,
   computeHit,
   superBreakDamage,
+  weakenMultiplier,
   type CritMode,
   type DefenderZones,
 } from '../core/damage';
@@ -933,7 +934,9 @@ export class Battle implements BattleApi {
     element: Element,
   ): { damage: number; hpLost: number; distributed?: { to: UnitState; damage: number; hpLost: number } } {
     const dmgBoost = this.getStat(enemy, 'dmgBoost', { attacker: enemy, target, tags: [], element }) + this.getStat(enemy, `${element}DmgBoost`, { attacker: enemy, target, tags: [], element });
-    const raw = Math.max(0, this.total(enemy, 'atk') * multiplier * (1 + dmgBoost));
+    // Weaken is its own multiplier (1 - Weaken%), not a minus in the DMG Boost bucket (lee 2026-12-19).
+    const weaken = weakenMultiplier(this.getStat(enemy, 'weaken', { attacker: enemy, target, tags: [], element }));
+    const raw = Math.max(0, this.total(enemy, 'atk') * multiplier * (1 + dmgBoost) * weaken);
 
     const dist = target.buffs.find((b) => (b.def.distribute ?? 0) > 0 && b.sourceId !== target.id && this.unit(b.sourceId)?.alive);
     const receiver = dist ? this.unit(dist.sourceId)! : undefined;
@@ -1292,6 +1295,7 @@ export class Battle implements BattleApi {
         critDmg,
         critMode,
         dmgBonus: req.noAttackerBuffs ? 0 : this.getStat(source, 'dmgBoost', hit) + this.getStat(source, `${req.element}DmgBoost`, hit),
+        weaken: req.noAttackerBuffs ? 0 : this.getStat(source, 'weaken', hit),
       });
       // A separate final multiplier (Acheron's The Abyss, 2.1): multiplies on top of every zone.
       const finalMult = req.finalMultiplier ?? 1;

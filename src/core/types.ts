@@ -105,6 +105,7 @@ export type StatKey =
   | 'defReduction'                   // holder's DEF reduced by X%
   | 'resReduction'                   // holder's RES reduced by X% (all types)
   | 'dmgReduction'                   // holder takes X% less DMG (multiplicative per source, see engine)
+  | 'weaken'                         // holder is Weakened: deals X% less DMG, its own multiplier (1 - X), lee 2026-12-19
   | 'tauntPct'
   | 'incomingHealBoost'; // holder receives X% more healing (Blade A4)
 

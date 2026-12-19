@@ -22,7 +22,7 @@ function lowestHpAlly(ctx: KitContext): UnitState {
 
 /** E4: the Zone makes every enemy Weakened (deal 12% less DMG). A real debuff, it always lands. */
 function weaken(ctx: KitContext, e: UnitState): void {
-  const def: BuffDef = { id: E4_WEAKEN, name: 'Weakened (Luocha)', kind: 'debuff', flags: ['weaken'], modifiers: [{ stat: 'dmgBoost', value: -0.12 }] };
+  const def: BuffDef = { id: E4_WEAKEN, name: 'Weakened (Luocha)', kind: 'debuff', flags: ['weaken'], modifiers: [{ stat: 'weaken', value: 0.12 }] };
   ctx.api.addBuff(e, def, { source: ctx.self });
 }
 

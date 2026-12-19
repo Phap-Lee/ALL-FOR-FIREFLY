@@ -41,14 +41,14 @@ export const natasha: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1105', 'https://honkai-star-rail.fandom.com/wiki/Natasha'],
     notes: [
+      'Confirmed by lee 2026-12-19: Weaken is its own multiplier (1 - 30%), not a -30% in the enemy\'s DMG Boost: +50% DMG Boost and 30% Weaken give 1.5 x 0.7 = 1.05.',
       'Default policy (lee 2026-12-19): Skill the lowest-HP ally when someone is below 60% HP and has no heal-over-time, otherwise Basic ATK; Ultimate only when at least one ally is below 60% HP (same as Bailu).',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
-      'E1 and E4 react to enemy attacks (the attacked event). The Technique\'s Weaken lowers the enemy\'s DMG by 30% (a dmgBoost -30% on the debuff).',
+      'E1 and E4 react to enemy attacks (the attacked event). The Technique\'s Weaken lowers the enemy\'s DMG by 30% (the weaken stat on the debuff).',
     ],
     guesses: [
       'Heal-over-time heals at the start of the holder\'s real turns (extra turns are not turns).',
-      'Weaken is modelled as -30% DMG Boost on the enemy (added to its other DMG Boosts), not as its own multiplier.',
       'E1 heal gets her Outgoing Healing and her Talent bonus (she is at 30% HP or lower when it fires).',
     ],
   },
@@ -156,7 +156,7 @@ export const natasha: CharacterKit = {
       for (const e of api.enemies(self)) {
         applyDebuff(
           ctx, e,
-          { id: 'natasha.weaken', name: 'Weaken', kind: 'debuff', duration: ctx.param('technique', 'turns'), flags: ['weaken'], modifiers: [{ stat: 'dmgBoost', value: -ctx.param('technique', 'weaken') }] },
+          { id: 'natasha.weaken', name: 'Weaken', kind: 'debuff', duration: ctx.param('technique', 'turns'), flags: ['weaken'], modifiers: [{ stat: 'weaken', value: ctx.param('technique', 'weaken') }] },
           ctx.param('technique', 'chance'),
         );
       }

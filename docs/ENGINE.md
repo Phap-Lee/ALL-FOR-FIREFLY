@@ -52,7 +52,7 @@ changes. Memory of Chaos cycles are 150 AV for the first and 100 AV after
 ## 3. One hit (`Battle.dealDamage` -> `computeHit`)
 
 ```
-DMG = Base x CRIT x DMG% x DEF x RES x Vulnerability x Mitigation x Broken
+DMG = Base x CRIT x DMG% x Weaken x DEF x RES x Vulnerability x Mitigation x Broken
 ```
 
 | Zone | Formula | Where the number comes from |
@@ -60,6 +60,7 @@ DMG = Base x CRIT x DMG% x DEF x RES x Vulnerability x Mitigation x Broken
 | Base | `multiplier x ATK/HP/DEF + flat` | `DamageRequest.multiplier`, `total(source, scaling)` |
 | CRIT | expected: `1 + min(CR,100%) x CD` | `critRate`, `critDmg` stats (5% / 50% base) |
 | DMG% | `1 + dmgBoost + <element>DmgBoost` (tag bonuses via HitFilter) | attacker stats |
+| Weaken | `1 - weaken` (its own multiplier, not part of DMG%; lee 2026-12-19) | attacker `weaken` stat (Natasha's Technique, Luocha E4 on enemies) |
 | DEF | `1 - DEF / (DEF + 200 + 10 x attacker level)`, enemy DEF = `(200 + 10 x level) x (1 + DEF% - reduction - ignore)` | `defReduction` on enemy, `defIgnore` on attacker |
 | RES | `1 - clamp(RES - PEN, -100%, 90%)` | enemy RES (0 if natively weak, 20% default; an implanted weakness keeps the default, see kit-format.md 3b), `resReduction`, `resPen` |
 | Vulnerability | `1 + vulnerability` | enemy `vulnerability` stat |

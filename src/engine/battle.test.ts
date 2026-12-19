@@ -142,6 +142,20 @@ describe('Weakness Break', () => {
     expect(avAfter(['cc', 'skipTurn'])).toBeCloseTo(100);
   });
 
+  it('Weaken is its own multiplier: +50% DMG Boost and 30% Weaken give x1.05, not x1.2 (lee 2026-12-19)', () => {
+    const hit = (mods: { stat: 'dmgBoost' | 'weaken'; value: number }[]) => {
+      const b = new Battle({ maxAv: 1 });
+      const ally = b.addCharacter(member(simpleKit({ id: 'a', spd: 1 })));
+      const e = b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1000, spd: 1 } }) });
+      b.start();
+      if (mods.length) b.addBuff(e, { id: 'test.mods', name: 'Test', kind: 'neutral', modifiers: mods }, { source: e });
+      const r = (b as unknown as { enemyHitAlly(e: unknown, t: unknown, m: number, el: string): { damage: number } }).enemyHitAlly(e, ally, 1, 'physical');
+      return r.damage;
+    };
+    const plain = hit([]);
+    expect(hit([{ stat: 'dmgBoost', value: 0.5 }, { stat: 'weaken', value: 0.3 }]) / plain).toBeCloseTo(1.05);
+  });
+
   it('Quantum: extra delay of 20% x (1 + Break Effect)', () => {
     const { b } = breakBattle('quantum', { breakEffect: 1 });
     b.run();
