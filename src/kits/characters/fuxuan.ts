@@ -70,12 +70,12 @@ export const fuxuan: CharacterKit = {
       'A6 (resist Crowd Control) does nothing here: enemies do not inflict debuffs yet.',
       'Confirmed by lee 2026-12-17: Knowledge\'s Max HP bonus is a snapshot of Fu Xuan\'s Max HP when the Matrix is activated, refreshed on each recast. Max HP % buffs from others count (buff her before the Skill to raise it); flat HP from other abilities (Knowledge, Survival Response) does not.',
       'Confirmed by lee 2026-12-17: A2 gives +20 Energy on every Skill, because the Skill itself activates the Matrix.',
+      'Confirmed by lee 2026-12-19: E6 tally = HP lost by every team member (hits, distributed DMG, DoTs, HP costs) from the first time the Matrix is active, and it keeps counting even if the Matrix drops later. Capped at 120% of her Max HP; her Ultimate adds 200% of it to its base DMG on each enemy (up to 240% of her Max HP, before DMG Boost, CRIT, DEF and RES), then it resets. (Enemies here do not put DoTs on allies yet.)',
       'Confirmed by lee 2026-12-19: HP Restore (90% of missing HP) is an HP reversal, not a heal: Outgoing Healing, Incoming Healing and healing-reduction effects do not change it, and it triggers nothing that reacts to heals. Her A4 Ultimate team heal (5% Max HP + 133) IS a real heal.',
       'Confirmed by lee 2026-12-17: HP Restore checks after every HP loss (hits, distributed DMG), but not on a hit that would have downed her (killing blow); she stays at 1 HP until healed.',
       'E2 "struck by a killing blow" = an enemy hit that would have taken the ally\'s last HP (HP stops at 1 in this simulator).',
     ],
     guesses: [
-      'E6 tally: HP lost by every team member (hits, distributed DMG, HP costs) from the first time the Matrix is active, capped at 120% of her Max HP, added as flat damage to each enemy hit by her Ultimate, reset after the Ultimate.',
       'E4: +5 Energy each time an enemy attack lands on another ally who has Knowledge.',
       'Default policy: Skill when the Matrix is down or in its last turn, otherwise Basic ATK. Ultimate whenever it is ready.',
     ],

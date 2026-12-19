@@ -263,6 +263,29 @@ describe('Fu Xuan: Matrix of Prescience', () => {
     expect(heals).toBe(0);
   });
 
+  it('E6 tally: keeps counting after the Matrix drops, capped at 120% Max HP, Ultimate adds 200% of it, then resets (lee 2026-12-19)', () => {
+    const { b, units, foes } = setup([{ kit: fuxuan, build: build('fuxuan', { eidolon: 6 }) }, filler('x', 1e6)], [{ def: sleepy({ baseStats: { hp: 1e9, atk: 1000, spd: 1 } }) }]);
+    const [fx, x] = units;
+    expect(fx!.data.fuxuanTally ?? 0).toBe(0);
+    b.performAbility(fx!, 'skill', fx, 'turn'); // first Matrix
+    b.removeBuff(fx!, 'fuxuan.matrix');
+    const hp0 = x!.hp;
+    enemyHit(b)(foes[0]!, x!, 1, 'physical');
+    expect(fx!.data.fuxuanTally).toBeCloseTo(hp0 - x!.hp); // still tracked with the Matrix down
+    const max = b.maxHp(fx!);
+    const ultDmg = (tally: number) => {
+      fx!.data.fuxuanTally = tally;
+      const d0 = damageBy(b, fx!.id);
+      b.performAbility(fx!, 'ult', foes[0], 'ult');
+      expect(fx!.data.fuxuanTally).toBe(0);
+      return damageBy(b, fx!.id) - d0;
+    };
+    const none = ultDmg(0);
+    const half = ultDmg(0.5 * max);
+    const over = ultDmg(5 * max);
+    expect((over - none) / (half - none)).toBeCloseTo(2.4); // capped at 1.2 x Max HP, x2 each
+  });
+
   it('Technique: the Matrix is up from the start of battle', () => {
     const { b, units } = setup([{ kit: fuxuan, build: build('fuxuan', { technique: true }) }, filler('x')], [{ def: sleepy() }]);
     expect(b.getBuff(units[0]!, 'fuxuan.matrix')?.remaining).toBe(2);
