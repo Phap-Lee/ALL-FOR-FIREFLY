@@ -167,6 +167,22 @@ describe('kit mechanics', () => {
     expect(labelled(b, 'Welt Time Distortion').length).toBeGreaterThan(0);
   });
 
+  it('Welt A2: the attack on a Weightless enemy already gets its own Retribution stack (lee 2026-12-19)', () => {
+    const b = new Battle({ maxAv: 50 });
+    const w = b.addCharacter({ kit: welt, build: build('welt', { technique: false }) });
+    const ally = b.addCharacter({ kit: { ...simpleKit({ id: 'x', spd: 1 }), policy: { chooseAction: () => ({ slot: 'basic' as const }), wantsUlt: () => false } }, build: build('x') });
+    const e = b.addEnemy({ def: sleepyDummy() });
+    b.start();
+    w.energy = 120;
+    b.performAbility(w, 'ult', undefined, 'ult');
+    const boostAtHit: number[] = [];
+    b.on('beforeHit', ({ req }) => { if (req.source.id === ally.id) boostAtHit.push(b.getStat(ally, 'dmgBoost')); });
+    b.performAbility(ally, 'basic', e, 'turn');
+    expect(boostAtHit[0]).toBeCloseTo(0.1);
+    b.performAbility(ally, 'basic', e, 'turn');
+    expect(boostAtHit.at(-1)).toBeCloseTo(0.2);
+  });
+
   it('Clara: Svarog Counters an enemy that attacks her and marks it', () => {
     const b = new Battle({ maxAv: 150 });
     b.addCharacter({ kit: clara, build: build('clara') });
