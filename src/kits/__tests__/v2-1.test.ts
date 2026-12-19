@@ -176,6 +176,35 @@ describe('Acheron', () => {
     expect(knots(foes[0]!)).toBe(1);
   });
 
+  it('Talent: debuffs on several enemies with equal Crimson Knot -> the Knot goes to a random one of them (lee 2026-12-19)', () => {
+    const base = fillerKit('aoe');
+    const aoe: CharacterKit = {
+      ...base,
+      abilities: {
+        ...base.abilities,
+        basic: {
+          ...base.abilities.basic,
+          run(a) {
+            for (const e of a.api.enemies(a.self)) a.api.addBuff(e, { id: 'aoe.d', name: 'd', kind: 'debuff', duration: 2 }, { source: a.self });
+          },
+        },
+      },
+    };
+    const picked = new Set<string>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const b = new Battle({ maxAv: 1000, seed });
+      const team: TeamMemberInput[] = [ach({ traces: NO_TRACES }), { kit: aoe, build: build('aoe') }];
+      const units = team.map((m) => b.addCharacter(m));
+      const foes = three().map((e) => b.addEnemy(e));
+      b.start(team);
+      b.performAbility(units[1]!, 'basic', foes[1], 'turn');
+      const hit = foes.filter((e) => knots(e) === 1);
+      expect(hit).toHaveLength(1);
+      picked.add(hit[0]!.id);
+    }
+    expect(picked.size).toBeGreaterThan(1); // not always the main target
+  });
+
   it('Red Oni: Slashed Dream past 9 becomes Quadrivalent Ascendance (max 3), turned back after her Ultimate', () => {
     const t: TeamMemberInput = { kit: debufferKit('deb'), build: build('deb') };
     const { b, units, foes } = setup([ach(), t], [{ def: sleepy() }]);

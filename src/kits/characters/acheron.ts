@@ -55,6 +55,15 @@ function mostKnots(ctx: KitContext, among?: UnitState[], prefer?: UnitState): Un
   return prefer && tied.includes(prefer) ? prefer : tied[0];
 }
 
+/** Talent pick among the debuffed enemies: the most Crimson Knot, ties broken at random (lee 2026-12-19). */
+function mostKnotsRandomTie(ctx: KitContext, among: UnitState[]): UnitState | undefined {
+  const list = among.filter((e) => e.alive);
+  if (list.length === 0) return undefined;
+  const top = Math.max(...list.map(knots));
+  const tied = list.filter((e) => knots(e) === top);
+  return tied[Math.min(tied.length - 1, Math.floor(ctx.api.rng() * tied.length))];
+}
+
 /** Total Crimson Knot on the field. */
 const knotTotal = (ctx: KitContext) => ctx.api.enemies(ctx.self).reduce((s, e) => s + knots(e), 0);
 
@@ -100,7 +109,7 @@ function talentTrigger(ctx: KitContext, foes: UnitState[], main?: UnitState): vo
   // No Slashed Dream and no Crimson Knot from her Talent during her own Ultimate (lee 2026-12-18).
   if (inUlt(ctx)) return;
   gainSlashedDream(ctx, 1);
-  addKnots(ctx, mostKnots(ctx, foes, main) ?? mostKnots(ctx, undefined, main), 1);
+  addKnots(ctx, mostKnotsRandomTie(ctx, foes) ?? mostKnots(ctx, undefined, main), 1);
 }
 
 /** Close a window: if any debuff landed on an enemy in it, the Talent triggers once. */
@@ -169,11 +178,11 @@ export const acheron: CharacterKit = {
       'The Abyss is a separate multiplier (x1.15 / x1.6), not DMG Boost, on her Basic ATK, Skill and Ultimate DMG (EX Follow-Up included).',
       'Debuffs inflicted while the battle starts (Techniques, "when an enemy enters combat" effects) count as one ability use for her Talent (wiki: they count when that character starts the fight with their overworld attack).',
       'EX Eidolon toughness: 10 per enemy from the 300% hit, the 6 bounces reduce none (wiki).',
+      'Confirmed by lee 2026-12-19: Talent: when one ability inflicts debuffs on several enemies, the 1 Crimson Knot goes on the one of them with the most stacks, ties broken at random among the tied debuffed enemies. It lands after the attack\'s last hit, before "after the attack" effects (so her EX Eidolon sees it). Never during her Ultimate. Her Skill plus a light cone debuff (Along the Passing Shore) = the Skill\'s own stack on the main target + the Talent\'s stack on the debuffed enemy with the most = 2 Slashed Dream.',
       'Confirmed by lee 2026-12-18: no Slashed Dream and no Crimson Knot from her Talent during her own Ultimate (debuffs it inflicts, like its RES reduction or Mirage Fizzle, give nothing); Quadrivalent Ascendance still pays out right after it. Thunder Core\'s stack comes after the Rainblade hit that earns it. Stygian Resurge clearing Crimson Knot deals no Crimson Knot removal DMG.',
       'Confirmed by lee 2026-12-18: a debuff an enemy inflicts on itself or another enemy (DEF reduction, DMG taken, ...) during its turn counts as one ability use for her Talent (once per enemy turn). Other debuffs outside ally abilities (DoT ticks at an enemy\'s turn start, respawned enemies, ally effects during an enemy\'s attack) do not.',
     ],
     guesses: [
-      'Talent: when one ability inflicts debuffs on several enemies, the 1 Crimson Knot goes on the one of them with the most stacks; on a tie, the ability\'s main target, else the first in line. It is placed after the attack\'s last hit, before "after the attack" effects (so her EX Eidolon sees it).',
       'E1 counts Crimson Knot as a debuff: no (it is a mark here).',
       'EX Eidolon Follow-Up ATK reduces Toughness only on Weakness (only her Ultimate and E6 say "regardless of Weakness Types").',
       'Default policy: Skill when there is a Skill Point, else Basic ATK. Ultimate whenever it is ready, aimed at the enemy with the most Crimson Knot.',
