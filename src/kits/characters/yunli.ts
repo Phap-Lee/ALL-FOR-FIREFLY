@@ -115,7 +115,8 @@ function intuit(ctx: KitContext, kind: 'slash' | 'cull', target: UnitState | und
       api.dealDamage({ ...req, target: t, multiplier: ctx.param('ult', 'bounce'), toughness: 2.5 });
     }
   }
-  api.gainEnergy(self, 10);
+  // The Technique's Cull gives no Energy (lee 2026-12-19).
+  if (techniqueBonus <= 0) api.gainEnergy(self, 10);
   if (ctx.eidolon >= 4) {
     api.addBuff(self, { id: 'yunli.e4', name: "Artisan's Ironsong", kind: 'buff', duration: 1, modifiers: [{ stat: 'effectRes', value: 0.5 }] }, { source: self });
   }
@@ -160,16 +161,15 @@ export const yunli: CharacterKit = {
       'Her damage depends on being hit: put enemies that attack in the enemy line.',
       'A4 (resist Crowd Control while in Parry) does nothing here: enemies do not use crowd control. The 20% DMG reduction works.',
       'E4 (+50% Effect RES) does nothing yet for the same reason.',
+      'Confirmed by lee 2026-12-19: Ultimate Toughness is 20 to the main target and 10 to adjacent (nanoka; the wiki infobox says 10 main); each Cull bounce 2.5.',
+      'Confirmed by lee 2026-12-19: a Talent Counter gives 10 Energy (nanoka; the wiki Talent page says 5), plus 15 when attacked; each Intuit gives 10.',
+      'Confirmed by lee 2026-12-19: Parry ends at the end of the next REAL turn of anyone (extra turns are not turns). If no Counter came, Slash goes off right then.',
+      'Confirmed by lee 2026-12-19: one Counter per enemy attack; an AoE that hits Yunli and others gives one Counter.',
+      'Confirmed by lee 2026-12-19: E6 also launches Cull when an enemy attack hits only other allies during Parry; an enemy whose turn is skipped (Frozen, kept Broken by Ruan Mei) does not.',
+      'Confirmed by lee 2026-12-19: the Technique casts Cull on a random enemy at battle start with +80% DMG, gives NO Energy, and does not use up the A2 "next Slash is Cull".',
+      'Confirmed by lee 2026-12-19: default policy is Skill when there is a Skill Point, else Basic ATK; Ultimate when the next turn on the timeline is an enemy\'s, or when the bar is full (240).',
     ],
-    guesses: [
-      'Ultimate Toughness from nanoka: 20 to the main target, 10 to adjacent; Cull bounces 2.5 each (wiki). The wiki infobox says 10 main.',
-      'Energy: Talent Counter 10 (nanoka) + 15 when attacked (Talent text); each Intuit 10 (wiki). The wiki Talent page says 5 for the Counter.',
-      'Parry ends at the end of the next REAL turn of anyone (extra turns are not turns, lee\'s rule). If no Counter came, Slash goes off right then.',
-      'One Counter per enemy attack: an AoE that hits Yunli and others gives one Counter.',
-      'E6: an enemy attack that hits only other allies while Parry is up also launches Cull (on that enemy). An enemy whose turn is skipped (Frozen, Broken by Ruan Mei) does not.',
-      'Technique: Cull on a random enemy when the battle starts, +80% DMG, 10 Energy; it does not use up the A2 "next Slash is Cull".',
-      'Default policy: Skill when there is a Skill Point, else Basic ATK. Ultimate when the next turn on the timeline is an enemy\'s, or when the bar is full (240).',
-    ],
+    guesses: [],
   },
   baseStats: { hp: 1358.28, atk: 679.14, def: 460.845, spd: 94 },
   ultResource: { key: 'energy', label: 'Energy', cost: 120, max: 240 },

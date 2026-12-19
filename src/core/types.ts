@@ -514,6 +514,12 @@ export interface BattleEvents {
    * next turn then, so Ruan Mei only keeps the enemy Broken and triggers nothing.
    */
   breakRecover: { unit: UnitState; frozenTurn: boolean; outcome: { prevent: boolean } };
+  /**
+   * An enemy is about to take its action (2.4): its turn-start DoTs have ticked, it recovered from
+   * Break, and its turn was not lost (Freeze, Rebloom, skipTurn crowd control). Fires in enemy extra
+   * turns too (`extra: true`). For "when an enemy takes action" effects such as Jiaoqiu's Zone.
+   */
+  enemyAction: { unit: UnitState; extra: boolean };
 }
 export type BattleEventName = keyof BattleEvents;
 export type EventHandler<E extends BattleEventName> = (ev: BattleEvents[E]) => void;

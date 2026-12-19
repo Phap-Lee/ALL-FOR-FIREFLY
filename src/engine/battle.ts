@@ -860,6 +860,9 @@ export class Battle implements BattleApi {
     }
 
     // 3) Act. Without an enemy script, it attacks once and the team gains energy as if hit.
+    //    "When an enemy takes action" effects (Jiaoqiu's Zone) go first, after the DoTs above.
+    this.emit('enemyAction', { unit, extra });
+    if (!unit.alive) return;
     const m = this.meta(unit);
     this.current = this.newRecord(unit, 'enemy', `${unit.name} attack`, [], undefined, undefined, undefined);
     this.logAction(unit, extra ? 'extraTurn' : 'turn', undefined, `${unit.name} attack`);

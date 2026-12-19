@@ -501,8 +501,9 @@ export const danceAtSunset: LightConeDef = {
   meta: lcMeta(
     23030,
     '2.4',
-    ['"Greatly increases the chance of getting attacked" = +500% aggro (tauntPct +5, the hidden 4th value on nanoka), like Clara\'s Ultimate.'],
+    [],
     [
+      'Confirmed by lee 2026-12-19: "Greatly increases the chance of getting attacked" = +500% aggro (tauntPct +5, the hidden 4th value on nanoka), like Clara\'s Ultimate and Technique.',
       'Firedance boosts every Follow-up ATK DMG of the wearer, so Yunli\'s Talent Counters and her Intuit: Slash / Cull (Ultimate DMG that is also Follow-up ATK DMG) all get it.',
       'Each Ultimate adds 1 stack and refreshes the 2-turn duration of both stacks.',
     ],

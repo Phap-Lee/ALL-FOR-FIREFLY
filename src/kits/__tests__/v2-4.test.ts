@@ -251,15 +251,16 @@ describe('Yunli', () => {
     expect(cull[0]!.extraModifiers).toEqual(expect.arrayContaining([{ stat: 'critRate', value: 0.15 }, { stat: 'physicalResPen', value: 0.2 }]));
   });
 
-  it('Technique: Intuit: Cull with +80% DMG when the battle starts', () => {
+  it('Technique: Intuit: Cull with +80% DMG when the battle starts, no Energy (lee 2026-12-19)', () => {
     const b = new Battle({ maxAv: 1 });
-    b.addCharacter(yl({ technique: true }));
+    const y = b.addCharacter(yl({ technique: true }));
     b.addEnemy({ def: sleepy() });
     const reqs = recordRequests(b);
     b.start([yl({ technique: true })]);
     const cull = reqs.filter((r) => r.label === 'Yunli Intuit: Cull');
     expect(cull.length).toBe(1 + 6);
     expect(cull[0]!.extraModifiers).toEqual(expect.arrayContaining([{ stat: 'dmgBoost', value: 0.8 }]));
+    expect(y.energy).toBe(0);
   });
 });
 
@@ -318,6 +319,35 @@ describe('Jiaoqiu', () => {
     expect(j.data.jiaoqiuZoneLeft).toBe(2);
     for (let i = 0; i < 4; i++) turn(b, foes[0]!);
     expect(j.data.jiaoqiuZoneLeft).toBe(0);
+  });
+
+  it('Zone rolls when the enemy acts, after its DoTs ticked: the new stack misses that tick (lee 2026-12-19)', () => {
+    const team = [{ kit: jiaoqiu, build: { ...build('jiaoqiu', { traces: NO_TRACES }), relicStats: { effectHitRate: 3 } } }, filler('tank', { path: 'preservation' })];
+    const { b, units, foes } = setup(team, [{ def: bigDummy({ effectRes: 0 }) }]);
+    const j = units[0]!;
+    castUlt(b, j);
+    expect(ashenRoast(foes[0]!)).toBe(1);
+    const atTick: number[] = [];
+    b.on('dotDamage', ({ holder }) => atTick.push(ashenRoast(holder)));
+    turn(b, foes[0]!);
+    expect(atTick).toEqual([1]);
+    expect(ashenRoast(foes[0]!)).toBe(2);
+  });
+
+  it('Zone: a roll that misses or is resisted keeps its trigger (lee 2026-12-19)', () => {
+    const team = [{ kit: jiaoqiu, build: build('jiaoqiu', { traces: NO_TRACES }) }, filler('tank', { path: 'preservation' })];
+    const { b, units, foes } = setup(team, [{ def: bigDummy({ effectRes: 1 }) }]);
+    const j = units[0]!;
+    castUlt(b, j);
+    expect(ashenRoast(foes[0]!)).toBe(0);
+    for (let i = 0; i < 3; i++) turn(b, foes[0]!);
+    expect(ashenRoast(foes[0]!)).toBe(0);
+    expect(j.data.jiaoqiuZoneLeft).toBe(6);
+  });
+
+  it('A4: 94.9% Effect Hit Rate gives no ATK yet (lee 2026-12-19)', () => {
+    const { b, units } = setup([{ kit: jiaoqiu, build: { ...build('jiaoqiu'), relicStats: { effectHitRate: 0.949 - 0.28 } } }], [{ def: sleepy() }]);
+    expect(b.getStat(units[0]!, 'atkPct')).toBeCloseTo(0);
   });
 
   it('A4: every 15% Effect Hit Rate above 80% gives ATK +60%, up to +240%', () => {
@@ -502,6 +532,9 @@ describe('2.4 light cones', () => {
     const cornered = foes[0]!.buffs.find((x) => x.def.name === 'Cornered');
     expect(cornered).toBeDefined();
     expect(b.getStat(foes[0]!, 'vulnerability')).toBeCloseTo(0.15 + 0.24);
+    // While Cornered is up, the wearer cannot inflict Unarmored on it (lee 2026-12-19).
+    use(b, units[0]!, 'basic', foes[0]);
+    expect(foes[0]!.buffs.some((x) => x.def.name === 'Unarmored')).toBe(false);
   });
 
   it('Poised to Bloom: ATK +16%; characters sharing a Path get CRIT DMG +16% once, even with two wearers', () => {

@@ -515,10 +515,11 @@ export const thoseManySprings: LightConeDef = {
   meta: lcMeta(
     23029,
     '2.4',
+    [],
     [
-      'Rolled for every enemy the Basic ATK / Skill / Ultimate hit, not only the main target.',
-      'The upgrade to Cornered is rolled right after Unarmored, in the same attack, when the enemy has a DoT from the wearer (Jiaoqiu\'s Ashen Roast counts, and it is applied first).',
-      'Cornered replaces Unarmored (24% in total at S1) and lasts 2 turns from the upgrade. Each wearer has their own Unarmored / Cornered.',
+      'Confirmed by lee 2026-12-19: Unarmored is rolled for every enemy the Basic ATK / Skill / Ultimate hit, not only the main target.',
+      'Confirmed by lee 2026-12-19: the upgrade to Cornered is rolled right after Unarmored, in the same attack, when the enemy has a DoT from the wearer (Jiaoqiu\'s Ashen Roast counts, and it is applied first).',
+      'Confirmed by lee 2026-12-19: Cornered replaces Unarmored (24% in total at S1) and lasts 2 turns from the upgrade; while it is up the wearer cannot inflict Unarmored on that enemy. Each wearer has their own Unarmored / Cornered.',
     ],
   ),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },

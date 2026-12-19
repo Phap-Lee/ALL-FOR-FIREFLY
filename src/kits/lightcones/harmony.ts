@@ -501,8 +501,11 @@ export const poisedToBloom: LightConeDef = {
   meta: lcMeta(
     21046,
     '2.4',
-    ['Checked once when the battle starts (characters only, summons and later changes do not count).'],
-    ['"Abilities of the same type cannot stack": with two wearers, each character keeps one CRIT DMG bonus, the bigger one.'],
+    [],
+    [
+      'Confirmed by lee 2026-12-19: Paths are checked once when the battle starts (characters only, summons and later changes do not count).',
+      'Confirmed by lee 2026-12-19: "Abilities of the same type cannot stack": with two wearers, each character keeps one CRIT DMG bonus, the bigger one (higher Superimposition wins).',
+    ],
   ),
   baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
   passive: {

@@ -333,6 +333,9 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
   not. Yunli's policy uses it to cast her Ultimate right before an enemy's turn.
 - `api.usedTechnique(unit)` returns that character's Technique toggle (`CharacterBuild.technique`), false
   for enemies and summons. March 7th (The Hunt) gains 1 Charge per teammate that used theirs.
+- `enemyAction { unit, extra }` fires right before an enemy acts: after its turn-start DoTs ticked and it
+  recovered from Break, and only when the turn was not lost (Freeze, Rebloom, skipTurn). Jiaoqiu's Zone rolls
+  here, so a new Ashen Roast stack only counts from the next DoT tick (lee 2026-12-19).
 
 ## 6. Things to verify (search the code for `GUESS`)
 

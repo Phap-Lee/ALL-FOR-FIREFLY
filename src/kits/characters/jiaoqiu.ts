@@ -9,7 +9,7 @@
  *    so "first stack 15%, then 5% each" needs no special engine support.
  *  - A field-wide Zone (a buff on Jiaoqiu that counts down at the start of HIS turns) that changes every
  *    enemy through an aura: Ultimate DMG taken +15%, and a chance of 1 more stack when an enemy acts
- *    (6 times per Zone, once per enemy turn).
+ *    after its DoTs ticked (6 stacks per Zone; a missed roll does not count).
  *  - "Set every enemy's stacks to the highest on the field" (Ultimate) by writing BuffInstance.stacks.
  *  - Effect Hit Rate converted to ATK (A4), marked `conversion: true`.
  */
@@ -80,16 +80,15 @@ export const jiaoqiu: CharacterKit = {
       'The Skill puts 2 stacks on the main target: 1 from the Skill and 1 from the Talent (E1: 3). Adjacent enemies get 1 from the Talent (E1: 2).',
       'The Ultimate first sets every enemy (also ones with no Ashen Roast) to the highest stack count on the field, then hits; the hit adds the Talent stack on top.',
       'The Zone counts down at the start of Jiaoqiu\'s turns: it lasts until the start of his 3rd turn after the Ultimate.',
+      'Confirmed by lee 2026-12-19: the Zone rolls when the enemy takes action, AFTER its turn-start DoTs tick, so a new stack only counts from the next tick. An enemy that loses its turn (Freeze, Rebloom) does not roll.',
+      'Confirmed by lee 2026-12-19: a Zone roll that misses (or is resisted) does not use up one of the 6 triggers; only stacks that land count.',
+      'Confirmed by lee 2026-12-19: Talent stacks are one roll per enemy hit per attack (not per hit of a multi-hit attack).',
+      'Confirmed by lee 2026-12-19: A2 "regenerates 15 Energy" at battle start is boosted by Energy Regeneration Rate.',
+      'Confirmed by lee 2026-12-19: A4 counts whole 15% steps only: 94.9% Effect Hit Rate gives no ATK yet, 95% gives the first +60%.',
+      'Confirmed by lee 2026-12-19: E6 moves a defeated enemy\'s stacks to the living enemy with the fewest stacks (ties: first in line), capped at 9.',
+      'Confirmed by lee 2026-12-19: default policy is Skill when there is a Skill Point, else Basic ATK, and Ultimate whenever ready.',
     ],
-    guesses: [
-      'Zone "when taking action": the chance is rolled when the enemy\'s turn starts (before its DoTs tick), so a stack added then also boosts that turn\'s DoT damage.',
-      'Talent stacks: one roll per enemy hit per attack (not per hit of a multi-hit attack).',
-      'A2 "regenerates 15 Energy" at battle start is boosted by Energy Regeneration Rate (like lee\'s light cone ruling).',
-      'A4 counts whole 15% steps only ("for every 15%").',
-      'Zone: each enemy turn in the Zone uses up 1 of the 6 triggers, whether the 60% chance lands or not.',
-      'E6: the stacks of a defeated enemy move to the living enemy with the fewest stacks (ties: first in line), capped at 9.',
-      'Default policy: Skill when there is a Skill Point, else Basic ATK. Ultimate whenever ready.',
-    ],
+    guesses: [],
   },
   baseStats: { hp: 1358.28, atk: 601.524, def: 509.355, spd: 98 },
   ultResource: { key: 'energy', label: 'Energy', cost: 100, max: 100 },
@@ -127,7 +126,7 @@ export const jiaoqiu: CharacterKit = {
       name: 'Pyrograph Arcanum',
       text:
         'Sets every enemy\'s Ashen Roast stacks to the highest number on the field, then activates a Zone and deals Fire DMG equal to 100% of Jiaoqiu\'s ATK to all enemies. ' +
-        'In the Zone, enemies take 15% more Ultimate DMG and have a 60% base chance to gain 1 Ashen Roast stack when they act (up to 6 times per Zone, once per enemy turn). ' +
+        'In the Zone, enemies take 15% more Ultimate DMG and have a 60% base chance to gain 1 Ashen Roast stack when they act (up to 6 stacks per Zone, at most once per enemy action). ' +
         'The Zone lasts 3 turns and counts down at the start of Jiaoqiu\'s turns.',
       tags: ['ult'],
       target: 'allEnemies',
@@ -243,11 +242,11 @@ export const jiaoqiu: CharacterKit = {
       for (const e of attackedEnemies(self, hits)) roast(ctx, e, ctx.param('talent', 'chance'), n);
     });
 
-    // Zone: when an enemy takes its turn, a chance of 1 more stack (6 per Zone).
-    ctx.on('turnStart', ({ unit }) => {
+    // Zone: when an enemy takes action (after its DoTs ticked), a chance of 1 more stack.
+    // Only a stack that lands uses up one of the 6 triggers (lee 2026-12-19).
+    ctx.on('enemyAction', ({ unit }) => {
       if (!foe(unit) || !zoneActive(self) || Number(self.data[ZONE_LEFT] ?? 0) <= 0) return;
-      self.data[ZONE_LEFT] = Number(self.data[ZONE_LEFT]) - 1;
-      roast(ctx, unit, ctx.param('ult', 'chance'));
+      if (roast(ctx, unit, ctx.param('ult', 'chance'))) self.data[ZONE_LEFT] = Number(self.data[ZONE_LEFT]) - 1;
     });
 
     // A6: enemies joining while the Zone is up get the highest stack count (at least 1).

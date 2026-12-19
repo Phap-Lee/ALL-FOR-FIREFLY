@@ -406,6 +406,8 @@ Two small engine additions (see ENGINE.md 5n): `api.turnOrder()` and `api.usedTe
   call `addBuff` (it refreshes the duration), then write `inst.stacks` yourself.
 - **A Zone** (Jiaoqiu): a neutral buff on the caster with `tick: 'holderTurnStart'` ("decreases at the start
   of this unit's turn") plus auras on enemies whose value checks the buff is there.
+- **"When an enemy takes action"** (Jiaoqiu's Zone roll): listen to `enemyAction`. It fires after the enemy's
+  turn-start DoTs ticked and only when it really acts (not when Frozen or kept Broken).
 - **A followed ally** (March 7th's Shifu): a buff on that ally with the caster as source; find it with
   `api.allies(self)` + `b.sourceId === self.id`. "After Shifu attacks or uses an Ultimate, +1 (at most 1
   each time)": count in `afterAttack`, then in `afterAction` for `kind === 'ult'` if not counted yet.
