@@ -489,6 +489,48 @@ export const whereaboutsShouldDreamsRest: LightConeDef = {
   },
 };
 
+// ───────────── 2.4 ─────────────
+
+const FIREDANCE = 'lc.danceAtSunset.firedance';
+
+export const danceAtSunset: LightConeDef = {
+  id: 'dance-at-sunset',
+  name: 'Dance at Sunset',
+  rarity: 5,
+  path: 'destruction',
+  meta: lcMeta(
+    23030,
+    '2.4',
+    [],
+    [
+      'Confirmed by lee 2026-12-19: "Greatly increases the chance of getting attacked" = +500% aggro (tauntPct +5, the hidden 4th value on nanoka), like Clara\'s Ultimate and Technique.',
+      'Firedance boosts every Follow-up ATK DMG of the wearer, so Yunli\'s Talent Counters and her Intuit: Slash / Cull (Ultimate DMG that is also Follow-up ATK DMG) all get it.',
+      'Each Ultimate adds 1 stack and refreshes the 2-turn duration of both stacks.',
+    ],
+  ),
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
+  passive: {
+    name: 'Deeply Engrossed',
+    text:
+      "Greatly increases the wearer's chance of getting attacked and increases CRIT DMG by 36%. After the wearer uses Ultimate, they gain 1 stack of Firedance for 2 turns, up to 2 stacks. " +
+      "Each stack increases the DMG dealt by the wearer's Follow-Up ATK by 36%.",
+    params: { cd: [0.36, 0.42, 0.48, 0.54, 0.6], maxStacks: [2, 2, 2, 2, 2], fua: [0.36, 0.42, 0.48, 0.54, 0.6], aggro: [5, 5, 5, 5, 5] },
+    stats: (lc) => [
+      { stat: 'critDmg', value: lc('cd') },
+      { stat: 'tauntPct', value: lc('aggro') },
+    ],
+    setup(ctx) {
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id !== ctx.self.id) return;
+        buffSelf(ctx, {
+          id: FIREDANCE, name: 'Firedance', kind: 'buff', duration: 2, maxStacks: ctx.lc('maxStacks'),
+          modifiers: [{ stat: 'dmgBoost', value: ctx.lc('fua'), when: { tags: ['followUp'] } }],
+        });
+      });
+    },
+  },
+};
+
 export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   collapsingSky,
   shatteredHome,
@@ -506,4 +548,5 @@ export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   flamesAfar,
   indeliblePromise,
   whereaboutsShouldDreamsRest,
+  danceAtSunset,
 ];

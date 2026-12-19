@@ -384,6 +384,40 @@ No engine changes were needed for 2.3: everything below is built from tools that
   `afterHit` with tags `break`/`superBreak`, and `dotDamage` for Break DoTs. "Takes X% more Break DMG from
   the wearer" is a `breakDmgBoost` aura on the wearer whose value checks `q.hit.target`.
 
+## 3m. Parry Counters, stacks with a first-stack value and a followed ally (added with the 2.4 batch)
+
+Two small engine additions (see ENGINE.md 5n): `api.turnOrder()` and `api.usedTechnique(unit)`.
+
+- **Damage that counts as two kinds** (Yunli's Intuit: "considered both Ultimate DMG and Follow-up ATK
+  DMG"): give the hit every tag, `['ult', 'followUp', 'counter']`. A modifier filtered on `ult` and one
+  filtered on `followUp` then both apply; ONE modifier that lists both tags (Inert Salsotto) applies once.
+- **A state that ends "at the end of the next ally's or enemy's turn"** (Parry): listen to `turnEnd`
+  (any unit, real turns only; summons and extra turns never fire it). Ultimates are only cast between
+  turns, so the next `turnEnd` is always the next turn's.
+- **"Taunts all enemies"**: a debuff flagged `'taunt'` on every enemy (the engine sends their single
+  target and Blast attacks at its source). Remove it when the state ends.
+- **Holding an Ultimate for the right moment**: in `wantsUlt`, read `api.turnOrder()` (next to act first;
+  skip `kind === 'summon'`). Yunli presses hers when an enemy acts next or her bar is full.
+- **A 240 Energy bar with a 120 Energy Ultimate**: `ultResource: { cost: 120, max: 240 }`.
+- **Stacks whose first stack is worth more** ("15% at 1 stack, then +5% per stack", Ashen Roast): leave
+  the modifiers off the debuff and add an aura from the caster whose value reads the stack count:
+  `first + per x (stacks - 1)`. A DoT that does NOT grow with stacks: `dot.perStack: 0`.
+- **"Sets the stacks to N"**: `api.addBuff` adds a stack to an existing copy, so read the old count first,
+  call `addBuff` (it refreshes the duration), then write `inst.stacks` yourself.
+- **A Zone** (Jiaoqiu): a neutral buff on the caster with `tick: 'holderTurnStart'` ("decreases at the start
+  of this unit's turn") plus auras on enemies whose value checks the buff is there.
+- **"When an enemy takes action"** (Jiaoqiu's Zone roll): listen to `enemyAction`. It fires after the enemy's
+  turn-start DoTs ticked and only when it really acts (not when Frozen or kept Broken).
+- **A followed ally** (March 7th's Shifu): a buff on that ally with the caster as source; find it with
+  `api.allies(self)` + `b.sourceId === self.id`. "After Shifu attacks or uses an Ultimate, +1 (at most 1
+  each time)": count in `afterAttack`, then in `afterAction` for `kind === 'ult'` if not counted yet.
+- **"Immediately takes action"** when a counter reaches a value: `api.advanceAction(self, 1, self)` once,
+  when the value crosses the threshold.
+- **"Fixed chance of one more hit, up to N"**: after the last hit, roll `api.rng()` again for each extra.
+- **"Can reduce Toughness of enemies weak to X"** (March 7th A4): `ignoreWeakness: true` on hits against
+  those enemies; the Break effect still follows the hit's own element.
+- **"Whenever a teammate uses Technique"**: `api.usedTechnique(u)` for each other character.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:

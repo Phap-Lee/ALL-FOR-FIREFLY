@@ -214,6 +214,9 @@ export class MockBattle implements BattleApi {
   leaveTimeline(u: UnitState) { this.offTimeline.add(u.id); this.calls.push({ fn: 'leaveTimeline', args: [u.id] }); }
   rejoinTimeline(u: UnitState, gauge = 0) { this.offTimeline.delete(u.id); this.calls.push({ fn: 'rejoinTimeline', args: [u.id, gauge] }); }
   onTimeline(u: UnitState) { return u.alive && !this.offTimeline.has(u.id); }
+  turnOrder() { return this.units.filter((u) => u.alive && !this.offTimeline.has(u.id)); }
+  techniqueUsedBy = new Set<string>();
+  usedTechnique(u: UnitState) { return this.techniqueUsedBy.has(u.id); }
   rng() { return this.rngValue; }
   note() {}
 

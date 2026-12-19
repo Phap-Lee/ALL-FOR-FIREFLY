@@ -33,15 +33,19 @@ describe("timeline action type labels", () => {
   });
 
   it("every ally action from the real engine gets a type", () => {
+    // Every character in one fight: every ally action must get a type.
     const slots = Object.keys(CHARACTERS).map((id) => ({ ...emptySlot(), characterId: id }));
     const { result } = runFight(slots, DEFAULT_SETTINGS);
     const allyIds = new Set(result.units.filter((u) => u.kind === "ally").map((u) => u.id));
-    const labels = result.events.filter((e) => allyIds.has(e.actorId)).map(timelineLabel);
+    for (const e of result.events.filter((x) => allyIds.has(x.actorId))) expect(actionTypeName(e)).toBeDefined();
+    // Exact labels from a small team (the whole-roster fight ends too fast to show every Feixiao action).
+    const small = runFight(["seele", "feixiao", "bronya"].map((id) => ({ ...emptySlot(), characterId: id })), DEFAULT_SETTINGS).result;
+    const smallAllies = new Set(small.units.filter((u) => u.kind === "ally").map((u) => u.id));
+    const labels = small.events.filter((e) => smallAllies.has(e.actorId)).map(timelineLabel);
     expect(labels).toContain("Seele Sheathed Blade (Skill)");
     expect(labels).toContain("Feixiao Thunderhunt (Follow-up)");
     expect(labels).toContain("Feixiao Thunderhunt (Follow-up, from Skill)");
     expect(labels).toContain("Feixiao Stormborn (Technique)");
     expect(labels).toContain("Seele Phantom Illusion (Technique)");
-    for (const e of result.events.filter((x) => allyIds.has(x.actorId))) expect(actionTypeName(e)).toBeDefined();
   });
 });

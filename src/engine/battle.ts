@@ -860,6 +860,9 @@ export class Battle implements BattleApi {
     }
 
     // 3) Act. Without an enemy script, it attacks once and the team gains energy as if hit.
+    //    "When an enemy takes action" effects (Jiaoqiu's Zone) go first, after the DoTs above.
+    this.emit('enemyAction', { unit, extra });
+    if (!unit.alive) return;
     const m = this.meta(unit);
     this.current = this.newRecord(unit, 'enemy', `${unit.name} attack`, [], undefined, undefined, undefined);
     this.logAction(unit, extra ? 'extraTurn' : 'turn', undefined, `${unit.name} attack`);
@@ -1692,6 +1695,17 @@ export class Battle implements BattleApi {
     // Same tie-break order as when the unit was first put on the timeline (lineup slot).
     this.timeline.add(unit.id, this.total(unit, 'spd'), this.meta(unit).slot, Math.max(0, gauge) * ACTION_GAUGE);
     this.note(unit, `${unit.name} returns to the Action Order`);
+  }
+
+  turnOrder(): UnitState[] {
+    return this.timeline
+      .order()
+      .map((id) => this.unit(id))
+      .filter((u): u is UnitState => !!u && u.alive);
+  }
+
+  usedTechnique(unit: UnitState): boolean {
+    return this.internal.get(unit.id)?.ctx?.techniqueUsed ?? false;
   }
 
   onTimeline(unit: UnitState): boolean {

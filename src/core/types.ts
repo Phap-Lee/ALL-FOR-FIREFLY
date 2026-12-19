@@ -514,6 +514,12 @@ export interface BattleEvents {
    * next turn then, so Ruan Mei only keeps the enemy Broken and triggers nothing.
    */
   breakRecover: { unit: UnitState; frozenTurn: boolean; outcome: { prevent: boolean } };
+  /**
+   * An enemy is about to take its action (2.4): its turn-start DoTs have ticked, it recovered from
+   * Break, and its turn was not lost (Freeze, Rebloom, skipTurn crowd control). Fires in enemy extra
+   * turns too (`extra: true`). For "when an enemy takes action" effects such as Jiaoqiu's Zone.
+   */
+  enemyAction: { unit: UnitState; extra: boolean };
 }
 export type BattleEventName = keyof BattleEvents;
 export type EventHandler<E extends BattleEventName> = (ev: BattleEvents[E]) => void;
@@ -593,6 +599,18 @@ export interface BattleApi {
    * target priority (see TargetPriority). Kits use it when they need to pick a target themselves.
    */
   autoTarget(of: UnitState): UnitState | undefined;
+
+  /**
+   * Living units on the Action Value timeline in the order their next turns come, the next one first
+   * (2.4). Summons are included (check `kind`); units taken off with leaveTimeline are not. For kits
+   * that care who acts next, such as Yunli holding her Ultimate until an enemy's turn is next.
+   */
+  turnOrder(): UnitState[];
+  /**
+   * Did this character use their Technique before the fight (CharacterBuild.technique)? 2.4, for
+   * March 7th (The Hunt): "gains 1 Charge whenever a teammate uses Technique". False for enemies.
+   */
+  usedTechnique(unit: UnitState): boolean;
 
   /** Final resolved stat value (base + all modifiers). `hit` enables conditional modifiers. */
   getStat(unit: UnitState, stat: StatKey, hit?: HitInfo, opts?: StatReadOptions): number;
