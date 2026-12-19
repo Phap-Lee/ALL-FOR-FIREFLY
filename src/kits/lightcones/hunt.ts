@@ -103,8 +103,11 @@ export const swordplay: LightConeDef = {
   meta: lcMeta(
     21010,
     '1.0',
-    ['A stack is gained after each hit, so it boosts the following hits. On a Blast/AoE every hit on a new target resets the count first.'],
-    ['One stack per HIT, so a 3-hit Skill gives 3 stacks (confirmed by lee 2026-12-17).'],
+    [],
+    [
+      'One stack per HIT, so a 3-hit Skill gives 3 stacks (confirmed by lee 2026-12-17).',
+      'Confirmed by lee 2026-12-19: the stack lands on each hit before its damage, so a 4-hit Skill on a fresh target deals its hits at 1, 2, 3, 4 stacks. On a Blast/AoE each hit on a new target resets the count to 1. Additional DMG neither adds nor resets stacks.',
+    ],
   ),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
@@ -116,9 +119,12 @@ export const swordplay: LightConeDef = {
     setup(ctx) {
       const { api, self } = ctx;
       const id = 'lc.swordplay';
-      ctx.on('afterHit', ({ result }) => {
-        const t = result.request.target;
-        if (result.request.source.id !== self.id || t.side === self.side || result.request.tags.includes('dot')) return;
+      // The stack lands as each hit starts, before its damage: hit 1 on a fresh target already has 1
+      // stack (a 4-hit Skill deals its hits at 1, 2, 3, 4 stacks). Additional DMG and DoTs neither add
+      // nor reset stacks (lee 2026-12-19).
+      ctx.on('beforeHit', ({ req }) => {
+        const t = req.target;
+        if (req.source.id !== self.id || t.side === self.side || req.tags.includes('dot') || req.tags.includes('additional')) return;
         if (self.data.swordplayTarget !== t.id) {
           api.removeBuff(self, id);
           self.data.swordplayTarget = t.id;
@@ -134,7 +140,9 @@ export const subscribeForMore: LightConeDef = {
   name: 'Subscribe for More!',
   rarity: 4,
   path: 'hunt',
-  meta: lcMeta(21017, '1.0', ['Energy is checked when each hit lands, before the Energy that ability gives.']),
+  meta: lcMeta(21017, '1.0', [], [
+    'Confirmed by lee 2026-12-19: Energy is checked at each hit, before the Energy that ability gives, so Energy gained mid-attack counts for the later hits. Only Basic ATK and Skill DMG is boosted, not Additional DMG attached to them (Sushang\'s Sword Stance).',
+  ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
     name: 'Like Before You Leave!',

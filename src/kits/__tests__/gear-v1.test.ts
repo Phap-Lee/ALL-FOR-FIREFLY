@@ -121,8 +121,13 @@ describe('light cone mechanics', () => {
     const me = b.addCharacter({ kit, build, lightCone: swordplay });
     const e = b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
     b.start([{ kit, build, lightCone: swordplay }]);
+    const boost: number[] = [];
+    // Runs after the cone's own beforeHit handler (registered first), right before the damage.
+    b.on('beforeHit', ({ req }) => { if (req.source.id === me.id) boost.push(b.getStat(me, 'dmgBoost')); });
     b.performAbility(me, 'skill', e, 'turn');
     expect(b.getBuff(me, 'lc.swordplay')?.stacks).toBe(3);
+    // The stack lands before each hit's damage: hits at 1, 2, 3 stacks (lee 2026-12-19).
+    expect(boost.map((x) => +x.toFixed(4))).toEqual([0.08, 0.16, 0.24]);
   });
 
   it('The Moles Welcome You: one stack per kind of ability, max 3', () => {
