@@ -172,8 +172,9 @@ end the turn: `characterTurn` asks the policy again, in the same turn, until it 
 ability (guard: 20 actions). Ultimates are still pressed only after the whole turn.
 
 **Kit crowd control.** A buff with the flag `'skipTurn'` (March 7th's Freeze) makes its holder
-lose its next real turn, after its turn-start effects. Unlike the Break Freeze there is no 50%
-advance afterwards; the buff's own duration (1 turn) ends it at that turn's end.
+lose its next real turn, after its turn-start effects; the buff's own duration (1 turn) ends it at
+that turn's end. If it is a Freeze (flag `'frozen'`), the enemy thaws like a Break Freeze: it is
+advanced 50% after its last lost turn (every Freeze does this, lee 2026-12-19).
 
 **Paying HP.** `api.consumeHp(unit, amount, label)` lowers HP without counting as damage and
 never below 1 (Arlan's Skill).

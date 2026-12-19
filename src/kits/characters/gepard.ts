@@ -45,13 +45,13 @@ export const gepard: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1104', 'https://honkai-star-rail.fandom.com/wiki/Gepard'],
     notes: [
+      'Confirmed by lee 2026-12-19: his Skill Freeze skips the enemy\'s next turn, then the enemy is advanced 50% (every Freeze thaws like a Break Freeze).',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version, same numbers in both. Every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Allies are never downed here (HP stops at 1, lee 2026-12-17), so his Talent (revive at 50% HP), A4 (Energy refill on revive) and E6 never trigger.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
     ],
     guesses: [
       'A2 Integrity ("higher chance to be attacked", hidden value 3 on nanoka) is +300% aggro (tauntPct +3), on the same scale as March 7th\'s Skill taunt.',
-      'Skill Freeze skips the enemy\'s next turn with no Action Advance afterwards (only Break Freeze advances 50%), like March 7th.',
       'E2 SPD -20% is applied when his Freeze ends at the frozen enemy\'s turn end, and lasts that enemy\'s next turn.',
       'Default policy: Basic ATK, Skill only when SP is 4 or more (so SP is not wasted); Ultimate as soon as it is ready.',
     ],

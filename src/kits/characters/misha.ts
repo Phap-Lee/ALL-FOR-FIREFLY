@@ -51,11 +51,11 @@ export const misha: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/G%E2%80%94Gonna_Be_Late!',
     ],
     notes: [
+      'Confirmed by lee 2026-12-19: his Freeze skips the enemy\'s turn, then the enemy is advanced 50% (every Freeze thaws like a Break Freeze); the frozen enemy takes Ice Additional DMG equal to 30% of his ATK at the start of that turn.',
       'No rework and no EX Eidolon (nanoka 4.7 live = 4.7.55 beta).',
       'Every Skill Point any ally spends adds 1 hit to his next Ultimate and gives him 2 Energy, his own Skill included, so his Skill adds 2 hits in total.',
       'Confirmed by lee 2026-12-18: E1\'s extra hits (1 per enemy, up to 5) go on top of the 10-hit limit, up to 15 in total.',
       'Toughness (wiki): Basic 10, Skill 20 main / 10 adjacent, Ultimate 10 on the first hit and 5 on each later hit.',
-      'Freeze from his kit skips the enemy\'s turn with no Action Advance afterwards (as March 7th\'s); the frozen enemy takes Ice Additional DMG equal to 30% of his ATK at the start of that turn.',
     ],
     guesses: [
       'The Freeze roll and E2\'s DEF reduction roll come just before each hit; a hit on an enemy that is already Frozen rolls again and refreshes it.',

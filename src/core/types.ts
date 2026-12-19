@@ -274,7 +274,8 @@ export interface BuffDef {
   /**
    * Free-form labels other kits can look for: 'amplification', 'dot', 'cc', 'shield', 'slow',
    * 'frozen', ... Flags the engine reads: 'skipTurn' = the holder loses its next real turn
-   * while it has this buff (March 7th's Freeze). Turn-start effects still happen first.
+   * while it has this buff (March 7th's Freeze). Turn-start effects still happen first. With 'frozen' too,
+   * the holder is advanced 50% after its last lost turn, like a Break Freeze (lee 2026-12-19).
    * 'shield' = a Shield (amount in data.shield). 'stackingShield' (2.1, Aventurine's Fortified Wager):
    * a Shield whose kit adds to the old amount when it is given again, so the "shield given" record
    * only counts the part that was added, not the whole new total.

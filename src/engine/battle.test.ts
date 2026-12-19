@@ -123,6 +123,25 @@ describe('Weakness Break', () => {
     expect(b.timeline.avUntilTurn('e')).toBeCloseTo(50);
   });
 
+  it('a kit Freeze (skipTurn + frozen) also thaws with a 50% advance; other skipTurn effects do not (lee 2026-12-19)', () => {
+    const avAfter = (flags: string[]) => {
+      const kit = simpleKit({ id: 'cc', spd: 200 });
+      kit.abilities.basic.run = (a) => {
+        a.hit(a.target, 1);
+        a.api.addBuff(a.target, { id: 'test.cc', name: 'Test CC', kind: 'debuff', duration: 1, flags }, { source: a.self });
+      };
+      kit.abilities.skill.sp = -99;
+      const b = new Battle({ maxAv: 100 });
+      b.addCharacter(member(kit));
+      b.addEnemy({ def: dummyEnemy({ id: 'e', baseStats: { hp: 1e12, atk: 1, spd: 100 } }) });
+      b.run();
+      expect(b.events.some((e) => e.actorId === 'e' && e.action === 'enemy')).toBe(false);
+      return b.timeline.avUntilTurn('e');
+    };
+    expect(avAfter(['cc', 'frozen', 'skipTurn'])).toBeCloseTo(50);
+    expect(avAfter(['cc', 'skipTurn'])).toBeCloseTo(100);
+  });
+
   it('Quantum: extra delay of 20% x (1 + Break Effect)', () => {
     const { b } = breakBattle('quantum', { breakEffect: 1 });
     b.run();

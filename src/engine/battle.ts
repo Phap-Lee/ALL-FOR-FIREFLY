@@ -852,10 +852,12 @@ export class Battle implements BattleApi {
       return;
     }
     // Kit crowd control (March 7th's Freeze): a buff flagged 'skipTurn' costs the holder this turn.
-    // Unlike the Break Freeze above there is no 50% advance afterwards.
+    // A kit Freeze (flag 'frozen') thaws like the Break Freeze above: when its last turn is lost, the
+    // enemy is advanced 50% (every Freeze, confirmed by lee 2026-12-19).
     const cc = unit.buffs.find((b) => b.def.flags?.includes('skipTurn'));
     if (cc && !extra) {
       this.note(unit, `${cc.def.name}: turn skipped`);
+      if (cc.def.flags?.includes('frozen') && (cc.remaining === undefined || cc.remaining <= 1)) this.advanceAction(unit, FREEZE_THAW_ADVANCE);
       return;
     }
 

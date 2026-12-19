@@ -96,7 +96,8 @@ Helpers in `runtime.ts` added with the 1.0 4-star batch:
 
 Two ability/buff switches the engine reads:
 - `AbilityDef.endsTurn: false`: using it does not end the turn (Qingque's Skill).
-- `BuffDef.flags: ['skipTurn']`: the holder loses its next real turn (March 7th's Freeze).
+- `BuffDef.flags: ['skipTurn']`: the holder loses its next real turn (March 7th's Freeze). Add `'frozen'` for a
+  Freeze: the engine then advances the enemy 50% after the lost turn, like a Break Freeze.
 
 ## 3a. Summons and EX Eidolons (added with the 1.0 5★ batch)
 
