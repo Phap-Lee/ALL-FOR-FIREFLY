@@ -59,9 +59,10 @@ function endParry(ctx: KitContext): void {
 }
 
 /** Modifiers every Counter of hers gets: the Ultimate's "next Counter" CRIT DMG and E2 DEF ignore. */
-function counterMods(ctx: KitContext, intuit: boolean): StatModifier[] {
+function counterMods(ctx: KitContext, intuit: boolean, technique = false): StatModifier[] {
   const mods: StatModifier[] = [];
-  const cd = Number(ctx.self.data[ULT_CD] ?? 0);
+  // The Technique's Cull never gets (or uses up) the Ultimate's CRIT DMG (lee 2026-12-19).
+  const cd = technique ? 0 : Number(ctx.self.data[ULT_CD] ?? 0);
   if (cd > 0) mods.push({ stat: 'critDmg', value: cd });
   if (ctx.eidolon >= 2) mods.push({ stat: 'defIgnore', value: 0.2 });
   if (intuit && ctx.eidolon >= 1) mods.push({ stat: 'dmgBoost', value: 0.2 });
@@ -103,9 +104,10 @@ function intuit(ctx: KitContext, kind: 'slash' | 'cull', target: UnitState | und
   const main = target?.alive ? target : randomEnemy(ctx);
   if (!main) return;
   trueSunder(ctx);
-  const extraModifiers = counterMods(ctx, true);
-  if (techniqueBonus > 0) extraModifiers.push({ stat: 'dmgBoost', value: techniqueBonus });
-  self.data[ULT_CD] = 0;
+  const technique = techniqueBonus > 0;
+  const extraModifiers = counterMods(ctx, true, technique);
+  if (technique) extraModifiers.push({ stat: 'dmgBoost', value: techniqueBonus });
+  else self.data[ULT_CD] = 0;
   const label = kind === 'cull' ? 'Yunli Intuit: Cull' : 'Yunli Intuit: Slash';
   const req = { source: self, label, slot: 'ult' as const, tags: INTUIT_TAGS, element: 'physical' as const, scaling: 'atk' as const, extraModifiers };
   const adj = api.adjacent(main);
@@ -172,6 +174,7 @@ export const yunli: CharacterKit = {
       'Confirmed by lee 2026-12-19: E6 also launches Cull when an enemy attack hits only other allies during Parry; an enemy whose turn is skipped (Frozen, kept Broken by Ruan Mei) does not.',
       'Confirmed by lee 2026-12-19: E6 counts ANY ability an enemy actively uses during Parry, not only attacks (buffs, heals, shields, summons): Cull on that enemy and Parry ends.',
       'Confirmed by lee 2026-12-19: the Technique casts Cull on a random enemy at battle start with +80% DMG, gives NO Energy, and does not use up the A2 "next Slash is Cull".',
+      'Confirmed by lee 2026-12-19: the Technique Cull does NOT get the Ultimate\'s +100% CRIT DMG (and does not use it up). It still counts as a Counter and Ultimate DMG, deals full Cull Toughness, and triggers A6, E1, E2, E4 and E6.',
       'Confirmed by lee 2026-12-19: default policy is Skill when there is a Skill Point, else Basic ATK; Ultimate when the next turn on the timeline is an enemy\'s, or when the bar is full (240).',
     ],
     guesses: [],

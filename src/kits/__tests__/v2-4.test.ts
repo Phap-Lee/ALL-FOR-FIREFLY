@@ -292,6 +292,24 @@ describe('Yunli', () => {
     expect(cull[0]!.extraModifiers).toEqual(expect.arrayContaining([{ stat: 'dmgBoost', value: 0.8 }]));
     expect(y.energy).toBe(0);
   });
+  it('Technique Cull ignores and keeps the Ultimate\'s +100% CRIT DMG; still counts as Ultimate + Counter with full Toughness (lee 2026-12-19)', () => {
+    const b = new Battle({ maxAv: 1 });
+    const y = b.addCharacter(yl({ technique: true, eidolon: 2 }));
+    b.addEnemy({ def: sleepy() });
+    // Pretend an Ultimate's CRIT DMG is already waiting when the Technique Cull plays.
+    b.on('beforeAction', ({ unit, label }) => {
+      if (unit === y && label === 'Yunli Intuit: Cull') y.data['yunliUltCritDmg'] = 1;
+    });
+    const reqs = recordRequests(b);
+    b.start([yl({ technique: true, eidolon: 2 })]);
+    const cull = reqs.filter((r) => r.label === 'Yunli Intuit: Cull');
+    expect(cull.length).toBe(1 + 9); // E1: 3 more bounces
+    expect(cull[0]!.extraModifiers!.some((m) => m.stat === 'critDmg')).toBe(false);
+    expect(cull[0]!.extraModifiers).toEqual(expect.arrayContaining([{ stat: 'defIgnore', value: 0.2 }]));
+    expect(cull[0]!.tags).toEqual(expect.arrayContaining(['ult', 'followUp', 'counter']));
+    expect(cull[0]!.toughness).toBe(20);
+    expect(y.data['yunliUltCritDmg']).toBe(1);
+  });
 });
 
 describe('Jiaoqiu', () => {
