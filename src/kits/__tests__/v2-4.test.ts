@@ -251,6 +251,36 @@ describe('Yunli', () => {
     expect(cull[0]!.extraModifiers).toEqual(expect.arrayContaining([{ stat: 'critRate', value: 0.15 }, { stat: 'physicalResPen', value: 0.2 }]));
   });
 
+  it('E6: an enemy using a non-attacking ability during Parry also launches Cull; a skipped turn does not (lee 2026-12-19)', () => {
+    let used = 0;
+    const buffer = sleepy({
+      abilities: { buff: { name: 'Rally', targetType: 'self', run: () => { used++; } } as never },
+      policy: { chooseAction: () => ({ slot: 'buff' as never }), wantsUlt: () => false },
+    });
+    const { b, units, foes } = setup([yl({ eidolon: 6 }), filler('a')], [{ def: buffer }]);
+    const y = units[0]!;
+    castUlt(b, y);
+    const reqs = recordRequests(b);
+    internals(b).takeTurn(foes[0]!, false);
+    internals(b).resolveQueue();
+    expect(used).toBe(1);
+    expect(inParry(y)).toBe(false);
+    expect(reqs.filter((r) => r.label === 'Yunli Intuit: Cull').length).toBe(1 + 9);
+    expect(reqs.some((r) => r.label === 'Yunli Intuit: Slash')).toBe(false);
+
+    // Same enemy, but its turn is skipped: no Cull, Parry ends with Slash at the end of that turn.
+    const s = setup([yl({ eidolon: 6 }), filler('a')], [{ def: buffer }]);
+    castUlt(s.b, s.units[0]!);
+    s.b.addBuff(s.foes[0]!, { id: 'test.freeze', name: 'Freeze', kind: 'debuff', flags: ['skipTurn'] }, { source: s.units[1]!, duration: 1 });
+    const r2 = recordRequests(s.b);
+    used = 0;
+    internals(s.b).takeTurn(s.foes[0]!, false);
+    internals(s.b).resolveQueue();
+    expect(used).toBe(0);
+    expect(r2.some((r) => r.label === 'Yunli Intuit: Cull')).toBe(false);
+    expect(r2.filter((r) => r.label === 'Yunli Intuit: Slash').length).toBeGreaterThan(0);
+  });
+
   it('Technique: Intuit: Cull with +80% DMG when the battle starts, no Energy (lee 2026-12-19)', () => {
     const b = new Battle({ maxAv: 1 });
     const y = b.addCharacter(yl({ technique: true }));

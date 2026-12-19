@@ -45,8 +45,12 @@ const yunliPolicy: RotationPolicy = {
 const INTUIT_TAGS: DamageTag[] = ['ult', 'followUp', 'counter'];
 const TALENT_TAGS: DamageTag[] = ['talent', 'followUp', 'counter'];
 
+/** E6: the enemy that is acting while Parry is up (set on enemyAction, checked when its turn ends). */
+const E6_ACTOR = 'yunli.e6Actor';
+
 function endParry(ctx: KitContext): void {
   const { api, self } = ctx;
+  delete self.data[E6_ACTOR];
   api.removeBuff(self, PARRY);
   for (const e of api.enemies(self)) {
     const t = api.getBuff(e, TAUNT);
@@ -166,6 +170,7 @@ export const yunli: CharacterKit = {
       'Confirmed by lee 2026-12-19: Parry ends at the end of the next REAL turn of anyone (extra turns are not turns). If no Counter came, Slash goes off right then.',
       'Confirmed by lee 2026-12-19: one Counter per enemy attack; an AoE that hits Yunli and others gives one Counter.',
       'Confirmed by lee 2026-12-19: E6 also launches Cull when an enemy attack hits only other allies during Parry; an enemy whose turn is skipped (Frozen, kept Broken by Ruan Mei) does not.',
+      'Confirmed by lee 2026-12-19: E6 counts ANY ability an enemy actively uses during Parry, not only attacks (buffs, heals, shields, summons): Cull on that enemy and Parry ends.',
       'Confirmed by lee 2026-12-19: the Technique casts Cull on a random enemy at battle start with +80% DMG, gives NO Energy, and does not use up the A2 "next Slash is Cull".',
       'Confirmed by lee 2026-12-19: default policy is Skill when there is a Skill Point, else Basic ATK; Ultimate when the next turn on the timeline is an enemy\'s, or when the bar is full (240).',
     ],
@@ -293,8 +298,27 @@ export const yunli: CharacterKit = {
       if (ctx.eidolon >= 6 && inParry(self) && !pending) parryCull(ctx, attacker);
     });
 
+    // E6: an enemy that actively uses any ability (attack, buff, heal, shield, summon) while Parry is up
+    // triggers Cull, even if it never hits Yunli (lee 2026-12-19). Attacks on other allies are handled in
+    // 'attacked' above; anything else is caught when the enemy's (extra) turn ends. An enemy whose turn is
+    // skipped (Frozen, kept Broken by Rebloom) never fires enemyAction, so it does not count.
+    ctx.on('enemyAction', ({ unit }) => {
+      if (ctx.eidolon >= 6 && self.alive && inParry(self) && unit.side !== self.side) self.data[E6_ACTOR] = unit.id;
+    });
+    const e6Check = (unit: UnitState): boolean => {
+      if (self.data[E6_ACTOR] !== unit.id) return false;
+      delete self.data[E6_ACTOR];
+      if (!self.alive || !inParry(self)) return false;
+      parryCull(ctx, unit);
+      return true;
+    };
+    ctx.on('extraTurnEnd', ({ unit }) => {
+      e6Check(unit);
+    });
+
     // Parry lasts until the end of the next (real) turn. No Counter by then: Intuit: Slash (A2: Cull every other time).
-    ctx.on('turnEnd', () => {
+    ctx.on('turnEnd', ({ unit }) => {
+      if (e6Check(unit)) return;
       if (!self.alive || !inParry(self)) return;
       endParry(ctx);
       const cull = ctx.traces.a2 && !!self.data[CULL_NEXT];
