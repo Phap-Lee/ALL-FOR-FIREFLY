@@ -530,6 +530,41 @@ export const danceAtSunset: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.6 ─────────────
+
+export const ninjaRecordSoundHunt: LightConeDef = {
+  id: 'ninja-record-sound-hunt',
+  name: 'Ninja Record: Sound Hunt',
+  rarity: 4,
+  path: 'destruction',
+  meta: lcMeta(22003, '2.6', [], [
+    'Confirmed by lee 2026-12-20: "losing HP" = any real HP loss of the wearer (the hpReduced event: enemy hits, HP costs, distributed DMG, DoT ticks); a hit a Shield fully absorbs does not count.',
+    'Confirmed by lee 2026-12-20: "restoring HP" = any heal the wearer receives (the healed event), even at full HP; HP changes that are not heals (Fu Xuan\'s Talent) do not count.',
+    'Confirmed by lee 2026-12-20: "once per turn" = once per the wearer\'s own turn, reset at the start of their real turn; triggered during their own turn, that turn does not tick the buff down.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 476.28, def: 264.6 },
+  passive: {
+    name: 'Curtains Up!',
+    text: "Increases the wearer's Max HP by 12%. When losing or restoring this unit's HP, increases CRIT DMG by 18% for 2 turns. Can only trigger once per turn.",
+    params: { hp: [0.12, 0.15, 0.18, 0.21, 0.24], cd: [0.18, 0.225, 0.27, 0.315, 0.36], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'hpPct', value: lc('hp') }],
+    setup(ctx) {
+      const { self } = ctx;
+      const once = oncePerTurn(ctx, 'lc.ninjaRecord');
+      const trigger = () => {
+        if (!once()) return;
+        buffSelf(ctx, { id: 'lc.ninjaRecord', name: 'Curtains Up!', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'critDmg', value: ctx.lc('cd') }] });
+      };
+      ctx.on('hpReduced', ({ unit }) => {
+        if (unit.id === self.id) trigger();
+      });
+      ctx.on('healed', ({ target }) => {
+        if (target.id === self.id) trigger();
+      });
+    },
+  },
+};
+
 export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   collapsingSky,
   shatteredHome,
@@ -548,4 +583,5 @@ export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   indeliblePromise,
   whereaboutsShouldDreamsRest,
   danceAtSunset,
+  ninjaRecordSoundHunt,
 ];

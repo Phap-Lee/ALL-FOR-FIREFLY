@@ -362,6 +362,18 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
 - `SummonDef.countdown` is copied to `UnitState.countdown`. Robin's Concerto and Firefly's Complete
   Combustion countdowns set it, so "a target summoned by the wearer" checks can skip them.
 
+## 5p. Front-of-queue extra turns and Break DMG that reduces Toughness (2.6 batch)
+
+- `queueExtraTurn(unit, { front: true })` puts the extra turn at the FRONT of `actionQueue`, so it plays
+  right after the current action, ahead of follow-ups, extra turns and Ultimates already waiting (Rappa's
+  Ultimate, wiki). Ultimates that become ready during it join the back as usual.
+- `DamageRequest.reduceToughness`: a hit tagged `'break'` normally reduces no Toughness; with this flag it
+  reduces `toughness` like a normal hit (Weakness or `ignoreWeakness`, Break Efficiency, can Weakness
+  Break, reports `toughnessDealt` on Broken enemies). Rappa's Talent and Technique.
+- `ActionInfo.targetType` (beforeAction / afterAction / beforeAttack / afterAttack) is the used ability's
+  `AbilityDef.target`, for "uses Skill or Ultimate on one ally" (Sacerdos' Relived Ordeal). Unset for
+  follow-ups.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

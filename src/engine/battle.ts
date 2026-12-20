@@ -670,7 +670,7 @@ export class Battle implements BattleApi {
     }
     const target = this.pickTarget(unit, ability, wanted);
     const targets = this.targetsFor(unit, ability, target);
-    const info: ActionInfo = { unit, kind, slot, label: `${kit.name} ${ability.name}`, targets };
+    const info: ActionInfo = { unit, kind, slot, label: `${kit.name} ${ability.name}`, targets, targetType: ability.target };
 
     const prev = this.current;
     this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target, {
@@ -1345,7 +1345,8 @@ export class Battle implements BattleApi {
     // Toughness. Only hits of an element the enemy is weak to (or "ignores Weakness") reduce it.
     // Toughness comes only from the request: AbilityDef.toughness is display data (kits pass it per hit).
     const toughness = req.toughness ?? 0;
-    const isBreakDamage = req.tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak');
+    // Break DMG with reduceToughness (2.6, Rappa's Talent / Technique) reduces Toughness like a normal hit.
+    const isBreakDamage = !req.reduceToughness && req.tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak');
     if (!isBreakDamage && toughness > 0 && target.side === 'enemy' && (req.ignoreWeakness || target.weaknesses.includes(req.element))) {
       const eff = Math.min(1 + this.getStat(source, 'breakEfficiency', hit), BREAK_EFFICIENCY_MULT_CAP);
       const amount = toughness * eff;
@@ -1684,9 +1685,12 @@ export class Battle implements BattleApi {
     else this.actionQueue.push(entry);
   }
 
-  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean }): void {
+  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean }): void {
     this.queueReadyUlts();
-    this.actionQueue.push({ type: 'extraTurn', unit, label: opts?.label, allowUlt: opts?.allowUlt ?? true });
+    const entry: QueuedEntry = { type: 'extraTurn', unit, label: opts?.label, allowUlt: opts?.allowUlt ?? true };
+    // front (2.6, Rappa): plays right after the current action, ahead of everything already waiting.
+    if (opts?.front) this.actionQueue.unshift(entry);
+    else this.actionQueue.push(entry);
   }
 
   addSummon(owner: UnitState, def: SummonDef): UnitState {
