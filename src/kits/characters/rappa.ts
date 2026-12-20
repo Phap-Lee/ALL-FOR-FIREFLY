@@ -361,7 +361,7 @@ export const rappa: CharacterKit = {
 
     // E4: SPD +12% for all allies while she is in Sealform.
     if (ctx.eidolon >= 4) {
-      api.addAura(self, 'rappa.e4', (u) => u.side === self.side && u.kind === 'character', [{ stat: 'spdPct', value: () => (inSealform(self) ? 0.12 : 0) }]);
+      api.addAura(self, 'rappa.e4', (u) => u.side === self.side && (u.kind === 'character' || u.kind === 'memosprite'), [{ stat: 'spdPct', value: () => (inSealform(self) ? 0.12 : 0) }]);
     }
 
     // A4 Sea Echo: each Enhanced Basic ATK hit (and the Talent hit) on an already Broken enemy -> 60% Super Break.

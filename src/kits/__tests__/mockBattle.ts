@@ -15,6 +15,8 @@ import type {
   DamageResult,
   EventHandler,
   KitContext,
+  MemospriteAction,
+  MemospriteDef,
   QueuedAction,
   StatModifier,
   SummonDef,
@@ -221,6 +223,19 @@ export class MockBattle implements BattleApi {
   usedTechnique(u: UnitState) { return this.techniqueUsedBy.has(u.id); }
   rng() { return this.rngValue; }
   setExtraToughness(target: UnitState, layer: UnitState['extraToughness']) { this.calls.push({ fn: 'setExtraToughness', args: [target, layer] }); if (layer) target.extraToughness = { ...layer }; else delete target.extraToughness; }
+  summonMemosprite(owner: UnitState, def: MemospriteDef): UnitState {
+    const old = this.memospriteOf(owner);
+    if (old) return old;
+    const u = makeUnit({ id: `${owner.id}.${def.id}`, side: owner.side, kind: 'memosprite', ownerId: owner.id });
+    this.static.set(u.id, { base: { hp: def.maxHp, atk: 0, def: 0, spd: def.spd }, mods: [] });
+    this.units.push(u);
+    this.calls.push({ fn: 'summonMemosprite', args: [owner.id, def.id] });
+    return u;
+  }
+  memospriteOf(owner: UnitState): UnitState | undefined { return this.units.find((u) => u.kind === 'memosprite' && u.ownerId === owner.id && u.alive); }
+  memomasterOf(memo: UnitState): UnitState | undefined { return memo.ownerId ? this.unit(memo.ownerId) : undefined; }
+  removeMemosprite(memo: UnitState, reason: string) { memo.alive = false; this.calls.push({ fn: 'removeMemosprite', args: [memo.id, reason] }); }
+  memospriteAct(memo: UnitState, action: MemospriteAction) { this.calls.push({ fn: 'memospriteAct', args: [memo.id, action.label] }); }
   note() {}
 
   called(fn: string) { return this.calls.filter((c) => c.fn === fn).map((c) => c.args); }

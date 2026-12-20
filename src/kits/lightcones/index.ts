@@ -11,6 +11,7 @@ import { HARMONY_LIGHT_CONES } from './harmony';
 import { HUNT_LIGHT_CONES } from './hunt';
 import { NIHILITY_LIGHT_CONES } from './nihility';
 import { PRESERVATION_LIGHT_CONES } from './preservation';
+import { REMEMBRANCE_LIGHT_CONES } from './remembrance';
 
 export * from './abundance';
 export * from './destruction';
@@ -19,6 +20,7 @@ export * from './harmony';
 export * from './hunt';
 export * from './nihility';
 export * from './preservation';
+export * from './remembrance';
 
 export const ALL_LIGHT_CONES: LightConeDef[] = [
   ...DESTRUCTION_LIGHT_CONES,
@@ -28,6 +30,7 @@ export const ALL_LIGHT_CONES: LightConeDef[] = [
   ...NIHILITY_LIGHT_CONES,
   ...PRESERVATION_LIGHT_CONES,
   ...ABUNDANCE_LIGHT_CONES,
+  ...REMEMBRANCE_LIGHT_CONES,
 ];
 
 export const LIGHT_CONES: Record<string, LightConeDef> = Object.fromEntries(ALL_LIGHT_CONES.map((lc) => [lc.id, lc]));

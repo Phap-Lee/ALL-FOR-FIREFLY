@@ -3,7 +3,10 @@
  * summon) act at once, and turns his Ultimate target into "The Beatified" (CRIT DMG from his own). 2.7.
  * No rework and no EX Eidolon (nanoka 4.7 live = 4.7.55 beta).
  *
- * Shows (2.7):
+ * Shows (2.7, memosprites 3.0):
+ *  - Memosprites (3.0) are "their summon" too, but they are real units with their own stats: the Skill's
+ *    DMG Boost, the Talent's CRIT Rate, E1, The Beatified and E6 are put on the memosprite as well (lee
+ *    2026-12-20), and the memosprite is advanced right after its memomaster.
  *  - "The target and their summon": the Skill also advances the target's summon (Jing Yuan's
  *    Lightning-Lord, Topaz's Numby, Lingsha's Fuyuan) by 100%, character first. Countdowns (Robin's
  *    Concerto, Firefly's Complete Combustion) are not summons for this.
@@ -26,14 +29,25 @@ const TECHNIQUE = 'sunday.gloriousMysteries';
 const TECH_USED = 'sundayTechniqueUsed';
 const E2_DONE = 'sundayE2Done';
 
-/** The target's summons that count as "their summon" (no countdowns). */
+/**
+ * The target's summons that count as "their summon" (no countdowns): summons (Lightning-Lord, Numby, Fuyuan)
+ * and, from 3.0, memosprites (Garmentmaker, Mem), which the game also counts as summons.
+ */
 export function summonsOf(ctx: KitContext, owner: UnitState): UnitState[] {
-  return ctx.api.turnOrder().filter((u) => u.kind === 'summon' && u.ownerId === owner.id && !u.countdown && u.alive);
+  return ctx.api.turnOrder().filter((u) => (u.kind === 'summon' || u.kind === 'memosprite') && u.ownerId === owner.id && !u.countdown && u.alive);
 }
 
-/** Who holds The Beatified from this Sunday right now (only his most recent Ultimate target). */
+/**
+ * Who holds The Beatified from this Sunday right now: his most recent Ultimate target (the character, not
+ * its memosprite, which holds a copy of its own).
+ */
 export function beatifiedHolder(ctx: KitContext): UnitState | undefined {
-  return ctx.api.allies(ctx.self, { includeDeparted: true }).find((u) => u.buffs.some((b) => b.def.id === BEATIFIED && b.sourceId === ctx.self.id));
+  return ctx.api.allies(ctx.self, { includeDeparted: true }).find((u) => u.kind === 'character' && u.buffs.some((b) => b.def.id === BEATIFIED && b.sourceId === ctx.self.id));
+}
+
+/** Every unit (character and memosprite) holding this Sunday's Beatified. */
+function beatifiedHolders(ctx: KitContext): UnitState[] {
+  return ctx.api.allies(ctx.self, { includeDeparted: true }).filter((u) => u.buffs.some((b) => b.def.id === BEATIFIED && b.sourceId === ctx.self.id));
 }
 
 /**
@@ -105,7 +119,7 @@ export const sunday: CharacterKit = {
       'Toughness (nanoka show_stance_list / 3): Basic ATK 10. Skill and Ultimate none.',
       'Energy (nanoka): Basic ATK 20, Skill 30, Ultimate 5. Max Energy 130.',
       'Wiki: the Skill\'s "immediate action" always makes the character act before their summon.',
-      'Wiki: the Skill and Ultimate also land on the target\'s memosprite (no memosprites in the sim yet). Summon damage here is dealt with the owner as source, so the owner\'s buffs already cover it.',
+      'Wiki: the Skill and Ultimate also land on the target\'s memosprite. Summon damage here is dealt with the owner as source, so the owner\'s buffs already cover it; memosprites (3.0) deal DMG with their own stats, so the Skill DMG Boost, Talent CRIT Rate, E1, The Beatified and E6 are copied onto them (lee 2026-12-20: Skill/Ultimate/Talent apply to both directly).',
       'Knock-downs are not simulated (HP never drops below 1), so "When Sunday is knocked down, The Beatified is dispelled" never happens.',
       'Confirmed by lee 2026-12-20: The Beatified counts down at the start of his real turns (ends at the start of his 3rd turn after the cast) and only his latest Ultimate target holds it; a self-Ultimate gives Energy and light cone / relic procs but no Beatified.',
       'Confirmed by lee 2026-12-20: "their summon" = Lightning-Lord, Numby, Fuyuan (memosprites later), only if it is on the field when he uses the Skill (else no +50%). Robin\'s Concerto and Firefly\'s countdown do not count.',
@@ -116,7 +130,12 @@ export const sunday: CharacterKit = {
       'Confirmed by lee 2026-12-20: The Beatified\'s CRIT DMG is a SNAPSHOT of Sunday\'s CRIT DMG at cast (without converted CRIT DMG on him), like Bronya\'s Ultimate and Sparkle\'s Skill; later changes to his CRIT DMG do not move it.',
       'Confirmed by lee 2026-12-20: Default policy: Skill every turn there is a Skill Point on the highest-ATK non-Harmony teammate (or the UI pick), Ultimate on the same ally whenever ready.',
     ],
-    guesses: [],
+    guesses: [
+      'GUESS (3.0): a memosprite counts as "their summon" for the extra +50% DMG and is advanced 100% right after its memomaster (none for a Harmony memomaster).',
+      'GUESS (3.0): A6 dispel and the Technique +50% stay on the target character only (the texts say "the target"); the Beatified Skill Point checks the character.',
+      'GUESS (3.0): E1 gives a memosprite 40% DEF ignore on all its hits (it is a summon), 16% for the character, even inside a joint attack where the memosprite deals its own hits.',
+      'GUESS (3.0): a memosprite summoned AFTER the Skill/Ultimate does not get those buffs; a memosprite\'s copies count down on its own turns (The Beatified still on Sunday\'s turns).',
+    ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1241.856, atk: 640.332, def: 533.61, spd: 96 },
@@ -148,13 +167,21 @@ export const sunday: CharacterKit = {
         const { api, self } = a;
         const target = a.target.side === self.side ? a.target : self;
         const summons = summonsOf(a, target);
+        const memos = summons.filter((u) => u.kind === 'memosprite');
         const modifiers: StatModifier[] = [{ stat: 'dmgBoost', value: a.param('skill', 'dmg') + (summons.length > 0 ? a.param('skill', 'summonDmg') : 0) }];
-        api.addBuff(target, { id: BENISON, name: 'Benison of Paper and Rites', kind: 'buff', duration: a.param('skill', 'turns'), modifiers }, { source: self });
+        const benison: BuffDef = { id: BENISON, name: 'Benison of Paper and Rites', kind: 'buff', duration: a.param('skill', 'turns'), modifiers };
+        api.addBuff(target, benison, { source: self });
         giveTalent(a, target);
+        // Memosprites deal DMG with their own stats, so they get their own copies (lee 2026-12-20).
+        for (const m of memos) {
+          api.addBuff(m, benison, { source: self });
+          giveTalent(a, m);
+        }
         if (a.eidolon >= 1) {
-          // 16% for the character's own hits, 40% for its summon's (not 56%).
-          const ignore: StatModifier = { stat: 'defIgnore', value: (q) => (q.hit?.bySummon ? 0.4 : 0.16) };
+          // 16% for the character's own hits, 40% for its summon's (not 56%). A memosprite is a summon: 40% on all its hits.
+          const ignore: StatModifier = { stat: 'defIgnore', value: (q) => (q.hit?.bySummon || q.holder.kind === 'memosprite' ? 0.4 : 0.16) };
           api.addBuff(target, { id: E1, name: "Millennium's Quietus", kind: 'buff', duration: 2, modifiers: [ignore] }, { source: self });
+          for (const m of memos) api.addBuff(m, { id: E1, name: "Millennium's Quietus", kind: 'buff', duration: 2, modifiers: [ignore] }, { source: self });
         }
         if (a.traces.a6) api.dispel(target, 'debuff', 1);
         techniqueBuff(a, target);
@@ -188,20 +215,22 @@ export const sunday: CharacterKit = {
         if (a.traces.a2) energy = Math.max(energy, 40);
         api.gainEnergy(target, energy, { fixed: true, by: self });
         if (target.id !== self.id) {
-          const old = beatifiedHolder(a);
-          if (old) api.removeBuff(old, BEATIFIED);
+          for (const old of beatifiedHolders(a)) api.removeBuff(old, BEATIFIED);
           // Snapshot at cast of his CRIT DMG without converted CRIT DMG on him (Bronya's Ultimate, Sparkle's
           // Skill), like Bronya and Sparkle (lee 2026-12-20: safer default until verified in-game).
           const own = api.getStat(self, 'critDmg', undefined, { excludeConversion: true });
           const critDmg = a.param('ult', 'cdPct') * own + a.param('ult', 'cdFlat');
           const modifiers: StatModifier[] = [{ stat: 'critDmg', value: critDmg, conversion: true }];
           if (a.eidolon >= 2) modifiers.push({ stat: 'dmgBoost', value: 0.3 });
-          api.addBuff(
-            target,
-            { id: BEATIFIED, name: 'The Beatified', kind: 'buff', dispellable: false, duration: a.param('ult', 'turns'), tick: 'sourceTurnStart' },
-            { source: self, modifiers, data: { critDmg } },
-          );
-          if (a.eidolon >= 6) giveTalent(a, target);
+          // "Turns them and their summon into The Beatified": a memosprite gets the same snapshot.
+          for (const u of [target, ...summonsOf(a, target).filter((m) => m.kind === 'memosprite')]) {
+            api.addBuff(
+              u,
+              { id: BEATIFIED, name: 'The Beatified', kind: 'buff', dispellable: false, duration: a.param('ult', 'turns'), tick: 'sourceTurnStart' },
+              { source: self, modifiers, data: { critDmg } },
+            );
+            if (a.eidolon >= 6) giveTalent(a, u);
+          }
         }
         techniqueBuff(a, target);
         if (a.eidolon >= 2 && !self.data[E2_DONE]) {

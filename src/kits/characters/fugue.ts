@@ -186,7 +186,7 @@ export const fugue: CharacterKit = {
         clearFoxian(a);
         api.addBuff(self, { id: TORRID, name: 'Torrid Scorch', kind: 'buff', dispellable: false, duration: a.param('skill', 'turns'), tick: 'holderTurnStart' }, { source: self });
         const def = foxianDef(a);
-        const holders = a.eidolon >= 6 ? api.allies(self).filter((u) => u.kind === 'character') : [target];
+        const holders = a.eidolon >= 6 ? api.allies(self).filter((u) => u.kind === 'character' || u.kind === 'memosprite') : [target];
         if (!holders.includes(target)) holders.push(target);
         for (const u of holders) api.addBuff(u, def, { source: self });
         // A4: the first Skill of the battle recovers 1 Skill Point.
@@ -213,7 +213,7 @@ export const fugue: CharacterKit = {
           }
         }
         // E2: all allies advance 24%.
-        if (a.eidolon >= 2) for (const u of api.allies(self)) if (u.kind === 'character') api.advanceAction(u, 0.24, self);
+        if (a.eidolon >= 2) for (const u of api.allies(self)) if (u.kind === 'character' || u.kind === 'memosprite') api.advanceAction(u, 0.24, self);
       },
     },
     talent: {

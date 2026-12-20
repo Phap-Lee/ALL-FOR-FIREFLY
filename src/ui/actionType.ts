@@ -49,6 +49,7 @@ const ACTION_NAMES: Record<string, string> = {
   break: "Break",
   superbreak: "Super Break",
   additional: "Additional DMG",
+  memosprite: "Memosprite",
 };
 
 /** The action type on its own, e.g. "Skill", or "Skill, Extra Turn". Undefined if unknown. */

@@ -4,7 +4,7 @@
  * A 4-piece wearer also has the 2-piece bonus (the engine runs both).
  */
 import type { KitContext, RelicSetDef } from '../../core/types';
-import { countDebuffs, countDots, hasDebuff, hasStatus, hpPct, onDebuffInflicted } from '../helpers';
+import { buffWithMemosprite, countDebuffs, countDots, hasDebuff, hasStatus, hpPct, isMemospriteOf, memospriteAttacked, onDebuffInflicted } from '../helpers';
 import { NANOKA_RELICS, relicMeta } from './common';
 
 const isSkill = (slot?: string) => slot === 'skill' || slot === 'enhancedSkill';
@@ -532,6 +532,63 @@ export const scholarLostInErudition: RelicSetDef = {
   },
 };
 
+// ───────────── Version 3.0 ─────────────
+
+export const heroOfTriumphantSong: RelicSetDef = {
+  id: 'hero-of-triumphant-song',
+  name: 'Hero of Triumphant Song',
+  kind: 'relic',
+  meta: relicMeta(123, '3.0', [
+    'GUESS: when the memosprite attacks on its own action, the CRIT DMG is given before that attack (it already boosts it). When its hits are part of the memomaster\'s action (Aglaea\'s joint Basic ATK, Mem in the Trailblazer\'s Ultimate) it is given after that action.',
+    'GUESS: each copy counts down on its holder\'s own turns; a memosprite summoned later does not get a copy already running; re-triggering refreshes it (no stacking).',
+  ]),
+  bonuses: {
+    2: { text: 'Increases ATK by 12%.', modifiers: [{ stat: 'atkPct', value: 0.12 }] },
+    4: {
+      text: "While the wearer's memosprite is on the field, increases the wearer's SPD by 6%. When the wearer's memosprite attacks, increases the wearer's and memosprite's CRIT DMG by 30%, lasting for 2 turn(s).",
+      setup(ctx) {
+        const { api, self } = ctx;
+        const cd = () => buffWithMemosprite(api, self, { id: 'relic.heroTriumphant', name: 'Hero of Triumphant Song', kind: 'buff', duration: 2, modifiers: [{ stat: 'critDmg', value: 0.3 }] });
+        ctx.on('battleStart', () => {
+          api.addAura(self, 'relic.heroTriumphant.spd', (u) => u.id === self.id && api.memospriteOf(self) !== undefined, [{ stat: 'spdPct', value: 0.06 }]);
+        });
+        ctx.on('beforeAttack', ({ unit }) => {
+          if (isMemospriteOf(unit, self)) cd();
+        });
+        ctx.on('afterAttack', (info) => {
+          if (!isMemospriteOf(info.unit, self) && memospriteAttacked(self, info)) cd();
+        });
+      },
+    },
+  },
+};
+
+export const poetOfMourningCollapse: RelicSetDef = {
+  id: 'poet-of-mourning-collapse',
+  name: 'Poet of Mourning Collapse',
+  kind: 'relic',
+  meta: relicMeta(124, '3.0', [
+    'GUESS: "before entering battle" = the wearer\'s SPD at the start of the battle, with the -8% already counted and before Technique/battle-start effects; the CRIT Rate then stays for the whole battle even if SPD changes.',
+    'Wiki/nanoka: the CRIT Rate also applies to the wearer\'s memosprite (an aura on whichever memosprite is out). Below 95 SPD gives +32% (not +20% +32%).',
+  ]),
+  bonuses: {
+    2: { text: 'Increases Quantum DMG by 10%.', modifiers: [{ stat: 'quantumDmgBoost', value: 0.1 }] },
+    4: {
+      text:
+        "Decreases the wearer's SPD by 8%. Before entering battle, if the wearer's SPD is lower than 110/95, increases the wearer's CRIT Rate by 20%/32%. " +
+        "This effect applies to the wearer's memosprite at the same time.",
+      modifiers: [{ stat: 'spdPct', value: -0.08 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        // "Before entering battle": read while the scripts are set up, before any battle-start effect.
+        const spd = api.total(self, 'spd');
+        const cr = spd < 95 ? 0.32 : spd < 110 ? 0.2 : 0;
+        if (cr > 0) api.addAura(self, 'relic.poetMourning', (u) => u.id === self.id || isMemospriteOf(u, self), [{ stat: 'critRate', value: cr }]);
+      },
+    },
+  },
+};
+
 export const CAVERN_RELICS: RelicSetDef[] = [
   passerbyOfWanderingCloud,
   musketeerOfWildWheat,
@@ -555,4 +612,6 @@ export const CAVERN_RELICS: RelicSetDef[] = [
   watchmakerMasterOfDreamMachinations,
   sacerdosRelivedOrdeal,
   scholarLostInErudition,
+  heroOfTriumphantSong,
+  poetOfMourningCollapse,
 ];
