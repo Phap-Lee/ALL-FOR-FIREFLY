@@ -399,10 +399,9 @@ export const dreamsMontage: LightConeDef = {
   name: "Dream's Montage",
   rarity: 4,
   path: 'abundance',
-  meta: lcMeta(21048, '2.6', [
-    'One trigger per attack that hit at least one Weakness Broken enemy (not one per Broken enemy); an enemy Broken by that same attack counts.',
-    '"Up to 2 times per turn" counts per the wearer\'s own turn (resets at the start of their turn), like lee\'s "once per turn" ruling. Follow-ups count as attacks.',
-    'The 3 Energy is boosted by Energy Regeneration Rate (lee\'s light cone Energy ruling).',
+  meta: lcMeta(21048, '2.6', [], [
+    'Confirmed by lee 2026-12-20: one trigger per attack that hit at least one Weakness Broken enemy (not one per enemy); "after attacking" is checked after DMG and Toughness, so an enemy Broken by that attack counts.',
+    'Confirmed by lee 2026-12-20: "2 times per turn" resets at the start of the wearer\'s own turn; Follow-up ATKs count (Lingsha\'s Fuyuan included). The 3 Energy is boosted by Energy Regeneration Rate.',
   ]),
   baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
   passive: {

@@ -537,10 +537,10 @@ export const ninjaRecordSoundHunt: LightConeDef = {
   name: 'Ninja Record: Sound Hunt',
   rarity: 4,
   path: 'destruction',
-  meta: lcMeta(22003, '2.6', [
-    '"Losing HP" = any HP loss of the wearer (the hpReduced event: enemy hits, HP costs, DMG distributed to them); a hit fully absorbed by a Shield does not count.',
-    '"Restoring HP" = any heal the wearer receives (the healed event), even one that lands at full HP.',
-    '"Once per turn" = once per the wearer\'s own turn (lee\'s ruling for light cones); it resets at the start of their turn.',
+  meta: lcMeta(22003, '2.6', [], [
+    'Confirmed by lee 2026-12-20: "losing HP" = any real HP loss of the wearer (the hpReduced event: enemy hits, HP costs, distributed DMG, DoT ticks); a hit a Shield fully absorbs does not count.',
+    'Confirmed by lee 2026-12-20: "restoring HP" = any heal the wearer receives (the healed event), even at full HP; HP changes that are not heals (Fu Xuan\'s Talent) do not count.',
+    'Confirmed by lee 2026-12-20: "once per turn" = once per the wearer\'s own turn, reset at the start of their real turn; triggered during their own turn, that turn does not tick the buff down.',
   ]),
   baseStats: { hp: 1058.4, atk: 476.28, def: 264.6 },
   passive: {

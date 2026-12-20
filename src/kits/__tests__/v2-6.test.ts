@@ -288,25 +288,29 @@ describe('Rappa', () => {
     expect(b.total(units[1]!, 'spd')).toBeCloseTo(spd);
   });
 
-  it('Technique: 30 Toughness on the entry enemy regardless of Weakness + 200% Break DMG, 180% Break DMG next to it, 10 Energy', () => {
+  it('Technique (lee 2026-12-20): every enemy takes 30 Toughness regardless of Weakness + 200% Break DMG and splashes 180% Break DMG on its neighbours; 10 Energy', () => {
     const hits: { target: string; mult: number }[] = [];
-    const b = new Battle({ maxAv: 1000 });
-    const team = [{ kit: rappa, build: { ...build('rappa', { traces: NO_TRACES }), technique: true } }];
-    const r = b.addCharacter(team[0]!);
-    const foes = three({ toughness: 40, weaknesses: ['fire'] }).map((e) => b.addEnemy(e));
-    b.on('afterHit', ({ result }) => {
-      if (result.request.tags.includes('technique')) hits.push({ target: result.request.target.id, mult: result.request.multiplier });
-    });
-    b.start(team);
-    const main = hits.find((h) => h.mult === 2)!;
-    // The auto-battle target is the left enemy, so only the middle one is next to it.
-    expect(main.target).toBe('l');
-    expect(hits).toHaveLength(2);
-    expect(hits.filter((h) => h.mult === 1.8).map((h) => h.target)).toEqual(['m']);
-    const mainFoe = foes.find((f) => f.id === main.target)!;
-    expect(lost(mainFoe)).toBeCloseTo(30);
-    expect(foes.filter((f) => f !== mainFoe).every((f) => lost(f) === 0)).toBe(true);
-    expect(r.energy).toBeGreaterThan(0);
+    const run = (technique: boolean) => {
+      const b = new Battle({ maxAv: 1000 });
+      const team = [{ kit: rappa, build: { ...build('rappa', { traces: NO_TRACES }), technique } }];
+      const r = b.addCharacter(team[0]!);
+      const foes = three({ toughness: 40, weaknesses: ['fire'] }).map((e) => b.addEnemy(e));
+      if (technique) {
+        b.on('afterHit', ({ result }) => {
+          if (result.request.tags.includes('technique')) hits.push({ target: result.request.target.id, mult: result.request.multiplier });
+        });
+      }
+      b.start(team);
+      return { r, foes };
+    };
+    const off = run(false);
+    const on = run(true);
+    expect(on.foes.every((f) => lost(f) === 30)).toBe(true);
+    const of = (id: string, mult: number) => hits.filter((h) => h.target === id && h.mult === mult).length;
+    expect([of('l', 2), of('m', 2), of('r', 2)]).toEqual([1, 1, 1]);
+    expect([of('l', 1.8), of('m', 1.8), of('r', 1.8)]).toEqual([1, 2, 1]);
+    expect(hits).toHaveLength(7);
+    expect(on.r.energy - off.r.energy).toBeCloseTo(10);
   });
 
   it('default policy: Skill with Skill Points, Basic ATK without; Enhanced Basic ATK in Sealform; Ultimate only outside it', () => {
@@ -380,20 +384,34 @@ describe('2.6 light cones', () => {
 });
 
 describe('2.6 relic sets', () => {
-  it("Sacerdos' Relived Ordeal: SPD +6%; Skill / Ultimate on ONE ally gives that ally CRIT DMG +18% for 2 turns, up to 2 stacks", () => {
+  it("Sacerdos' Relived Ordeal: SPD +6%; Skill / Ultimate on ONE ally gives that ally CRIT DMG +18% for 2 turns, up to 2 stacks per wearer", () => {
     const set = { relicSets: [{ id: sacerdosRelivedOrdeal.id, pieces: 4 as const }] };
     const { b, units } = setup([{ kit: bronya, build: build('bronya', set), relicSets: [sacerdosRelivedOrdeal] }, filler('x'), filler('y')], [{ def: sleepy() }]);
     const [br, x, y] = units;
+    const sac = (u: UnitState) => b.getBuff(u, `relic.sacerdos.${br!.id}`);
     expect(b.getStat(br!, 'spdPct')).toBeCloseTo(0.06);
     use(b, br!, 'skill', x);
-    expect(b.getBuff(x!, 'relic.sacerdos')?.stacks).toBe(1);
+    expect(sac(x!)?.stacks).toBe(1);
     use(b, br!, 'skill', x);
     use(b, br!, 'skill', x);
-    expect(b.getBuff(x!, 'relic.sacerdos')?.stacks).toBe(2);
+    expect(sac(x!)?.stacks).toBe(2);
     castUlt(b, br!); // Bronya's Ultimate hits all allies: not "one ally"
-    expect(b.getBuff(y!, 'relic.sacerdos')).toBeUndefined();
+    expect(sac(y!)).toBeUndefined();
     use(b, br!, 'basic', b.units.find((u) => u.side === 'enemy'));
-    expect(b.getBuff(br!, 'relic.sacerdos')).toBeUndefined();
+    expect(sac(br!)).toBeUndefined();
+  });
+
+  it("Sacerdos' Relived Ordeal: two wearers stack up to 4 on the same ally (lee 2026-12-20)", () => {
+    const set = { relicSets: [{ id: sacerdosRelivedOrdeal.id, pieces: 4 as const }] };
+    const wearer = (id: string): TeamMemberInput => ({ kit: { ...bronya, id }, build: build(id, set), relicSets: [sacerdosRelivedOrdeal] });
+    const { b, units } = setup([wearer('b1'), wearer('b2'), filler('x')], [{ def: sleepy() }]);
+    const [b1, b2, x] = units;
+    const cd = b.getStat(x!, 'critDmg');
+    for (let i = 0; i < 3; i++) {
+      use(b, b1!, 'skill', x);
+      use(b, b2!, 'skill', x);
+    }
+    expect(b.getStat(x!, 'critDmg') - cd).toBeCloseTo(0.72);
   });
 
   it('Scholar Lost in Erudition: CRIT Rate +8%; Skill and Ultimate DMG +20%; the next Skill after an Ultimate +25% more', () => {

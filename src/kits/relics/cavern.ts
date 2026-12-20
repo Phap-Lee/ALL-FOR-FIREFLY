@@ -481,9 +481,9 @@ export const sacerdosRelivedOrdeal: RelicSetDef = {
   id: 'sacerdos-relived-ordeal',
   name: "Sacerdos' Relived Ordeal",
   kind: 'relic',
-  meta: relicMeta(121, '2.6', [
-    '"On one ally target" = an ability whose target type is a single ally (Skill, Enhanced Skill or Ultimate); self-only, all-ally and enemy abilities do not count. Casting it on the wearer themselves counts.',
-    'Stacks from two wearers share one buff (same id): each trigger adds 1 stack (max 2) and refreshes the 2 turns for both stacks; turns count on the buffed ally\'s turns.',
+  meta: relicMeta(121, '2.6', [], [
+    'Confirmed by lee 2026-12-20: "On one ally target" = an ability whose target type is a single ally (Skill, Enhanced Skill or Ultimate); self-only, all-ally, Blast and enemy abilities do not count. Casting it on the wearer themselves counts.',
+    'Confirmed by lee 2026-12-20: no "cannot be stacked" clause: each wearer puts their OWN 2-stack buff on the target (buff id per wearer), so two wearers can give up to 4 stacks (+72% CRIT DMG); each trigger adds 1 stack to that wearer\'s buff and refreshes its 2 turns, counted on the buffed ally\'s turns.',
   ]),
   bonuses: {
     2: { text: 'Increases SPD by 6%.', modifiers: [{ stat: 'spdPct', value: 0.06 }] },
@@ -496,7 +496,8 @@ export const sacerdosRelivedOrdeal: RelicSetDef = {
           if (!target || !target.alive || target.side !== ctx.self.side) return;
           ctx.api.addBuff(
             target,
-            { id: 'relic.sacerdos', name: "Sacerdos' Relived Ordeal", kind: 'buff', duration: 2, maxStacks: 2, modifiers: [{ stat: 'critDmg', value: 0.18 }] },
+            // One buff per wearer (lee 2026-12-20): two wearers stack up to 4.
+            { id: `relic.sacerdos.${ctx.self.id}`, name: "Sacerdos' Relived Ordeal", kind: 'buff', duration: 2, maxStacks: 2, modifiers: [{ stat: 'critDmg', value: 0.18 }] },
             { source: ctx.self, stacks: 1 },
           );
         });
@@ -509,8 +510,8 @@ export const scholarLostInErudition: RelicSetDef = {
   id: 'scholar-lost-in-erudition',
   name: 'Scholar Lost in Erudition',
   kind: 'relic',
-  meta: relicMeta(122, '2.6', [
-    'The extra +25% goes to the next Skill or Enhanced Skill after the Ultimate and is used up when that Skill ends (all its hits get it); a second Ultimate before it does not stack it.',
+  meta: relicMeta(122, '2.6', [], [
+    'Confirmed by lee 2026-12-20: the extra +25% goes to every hit of the next Skill or Enhanced Skill after the Ultimate and is used up when that Skill ends, even a Skill that deals no DMG; a second Ultimate before it does not stack it.',
   ]),
   bonuses: {
     2: { text: 'Increases CRIT Rate by 8%.', modifiers: [{ stat: 'critRate', value: 0.08 }] },

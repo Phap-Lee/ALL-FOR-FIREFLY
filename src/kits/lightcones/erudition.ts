@@ -393,10 +393,9 @@ export const ninjutsuInscriptionDazzlingEvilbreaker: LightConeDef = {
   name: 'Ninjutsu Inscription: Dazzling Evilbreaker',
   rarity: 5,
   path: 'erudition',
-  meta: lcMeta(23033, '2.6', [
-    'Enhanced Basic ATKs count as Basic ATKs for Raiton (Rappa\'s Ningu: Demonbane Petalblade), extra-turn ones included.',
-    'Only Basic ATKs used AFTER the Ultimate count; a new Ultimate starts the count again from 0. Without Raiton, Basic ATKs do nothing.',
-    'The 30 Energy at the start of battle is boosted by Energy Regeneration Rate (lee\'s light cone Energy ruling).',
+  meta: lcMeta(23033, '2.6', [], [
+    'Confirmed by lee 2026-12-20: Enhanced Basic ATKs count as Basic ATKs for Raiton: the one in Rappa\'s Ultimate extra turn is 1/2, the next one on her real turn is 2/2 and Advances her 50% toward the third.',
+    'Confirmed by lee 2026-12-20: only Basic ATKs after the Ultimate count; a new Ultimate restarts the count at 0; without Raiton, Basic ATKs do nothing. The 30 Energy at the start of battle is boosted by Energy Regeneration Rate.',
   ]),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
   passive: {

@@ -132,23 +132,19 @@ export const rappa: CharacterKit = {
       'Wiki: A6 Withered Leaf cannot be dispelled. ATK that comes from another character\'s stats (Robin\'s Ultimate) does not count toward it (ATK read without conversion buffs).',
       'The Talent and Technique hits are Break DMG (tag \'break\'): Break DMG bonuses and Break DMG taken (Befog, Withered Leaf) apply; DMG Boost and CRIT do not.',
       'Not modelled: Crowd Control that forces a Basic ATK (Dominated, Outrage) making her use her normal Basic ATK in Sealform (no enemy here does that).',
+      'Confirmed by lee 2026-12-20: every Weakness Break of any enemy, by anyone (her own Talent and Technique included), gives 1 Charge (max 10, 15 at E6); A2 adds +1 Charge and 10 Energy (ERR-boosted) for elite and boss enemies.',
+      'Confirmed by lee 2026-12-20: Charge is read and cleared when the Talent hit launches, so enemies that hit Breaks give fresh Charge for the next Enhanced Basic ATK.',
+      'Confirmed by lee 2026-12-20: the Talent hit comes after hit 3 of every Enhanced Basic ATK, even at 0 Charge (60%, 2 Toughness at Talent Lv10). Its (2 + Charge) Toughness ignores Weakness Type at FULL value (not halved like hits 1-3).',
+      'Confirmed by lee 2026-12-20: Sealform\'s +50% Weakness Break Efficiency applies to the Talent hit ((2 + Charge) x (1 + WBE)). The Technique happens at battle start, before Sealform, so only other Break Efficiency active by then (Ruan Mei\'s Technique Skill) boosts it.',
+      'Confirmed by lee 2026-12-20: off-Weakness Toughness x0.5; E2 x1.5 on hits 1-2 against the main target only, multiplying with the 0.5 and with Break Efficiency (10 -> 15 -> 7.5); not adjacent targets or hit 3.',
+      'Confirmed by lee 2026-12-20: A4: the hit that Breaks an enemy does not convert; each later hit (and the Talent hit) on an already Broken enemy gives its own 60% Super Break right after it lands, from its Break-Efficiency-scaled Toughness.',
+      'Confirmed by lee 2026-12-20: A6 goes on after the Weakness Break hit (that hit does not get it): 2% + min(8%, floor(max(0, ATK - 2400) / 100) x 1%), ATK at the moment of the Break, 2 enemy turns, ignores Effect RES, is a debuff, a new Break overwrites it. It boosts Break and Super Break DMG, not Break DoTs.',
+      'Confirmed by lee 2026-12-20: "elite-level or higher" = elite and boss enemies. E1 DEF ignore covers all her Sealform DMG (Break and Super Break included); ERR boosts E1\'s 20 Energy.',
+      'Confirmed by lee 2026-12-20: E4 +12% SPD (of base SPD) for every team character while she is in Sealform, not summons. E6 +5 Charge comes after the Talent hit spent the old Charge (cap 15).',
+      'Confirmed by lee 2026-12-20: Technique hits EVERY enemy: each takes 30 Toughness (any Weakness) and 200% Imaginary Break DMG, and splashes 180% (no Toughness) on each of its neighbours. In [A, B, C]: A and C take 200% + 180%, B takes 200% + 180% + 180%. 10 Energy, ERR-boosted.',
+      'Confirmed by lee 2026-12-20: Default policy: Ultimate whenever ready outside Sealform; in Sealform Enhanced Basic ATK; outside it Skill when there is a Skill Point, else Basic ATK.',
     ],
-    guesses: [
-      'Talent Charge: every Weakness Break of any enemy, by anyone (her own Talent and Technique hits included), gives 1 Charge; Charge is spent BEFORE the Talent hit lands, so enemies that hit Breaks give Charge for the next one.',
-      'Talent hit: dealt after hit 3 of every Enhanced Basic ATK, even at 0 Charge (60% multiplier, 2 Toughness).',
-      'Weakness Break Efficiency (Sealform +50%) applies to the Talent\'s and Technique\'s Toughness reduction too.',
-      'Enhanced Basic ATK on an enemy without Imaginary Weakness: Toughness x 0.5; E2\'s +50% on the main target multiplies with it (10 -> 15 -> 7.5).',
-      'A4 Sea Echo: the hit that Breaks an enemy does not convert; later hits do (same rule lee set for Firefly\'s A4). The Super Break is dealt right after each hit.',
-      'A4 Sea Echo also converts the Talent hit\'s Toughness, but only during Sealform (the Talent hit is always inside an Enhanced Basic ATK, so always).',
-      'A6 Withered Leaf: applied when the enemy becomes Broken, AFTER the Weakness Break hit (the Break hit itself does not get it); +1% per FULL 100 ATK above 2400 (floor), ATK read at that moment; lasts 2 of the enemy\'s turns; a new Break replaces the old one.',
-      'A6 Withered Leaf raises Break DMG and Super Break DMG taken (tags break / superBreak), not Break DoTs (lee\'s tag table).',
-      'A2 Sky High: "elite-level or higher" = enemies of rank elite or boss.',
-      'E1 DEF ignore applies to all her DMG in Sealform, Break DMG and Super Break included. E1\'s 20 Energy is boosted by Energy Regeneration Rate.',
-      'E4: +12% SPD for all characters on her side (summons not included) while she is in Sealform.',
-      'E6: the +5 Charge after hit 3 comes after the Talent hit spent the old Charge.',
-      'Technique: the enemy she enters battle on is the auto-battle target; it takes 30 Toughness (any Weakness) and 200% Break DMG, the enemies next to it take 180% Break DMG and no Toughness. Plus 10 Energy (boosted by ERR).',
-      'Default policy: Ultimate whenever ready outside Sealform; in Sealform Enhanced Basic ATK; outside it Skill when there is a Skill Point, else Basic ATK.',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1086.624, atk: 717.948, def: 460.845, spd: 96 },
@@ -263,11 +259,11 @@ export const rappa: CharacterKit = {
     technique: {
       name: 'Ninja Dash: By Leaps and Bounds',
       text:
-        'Entering battle by attacking: reduces 30 Toughness regardless of Weakness Type and deals Break DMG equal to 200% of her Imaginary Break DMG to the enemy, ' +
-        '180% to adjacent enemies. Regenerates 10 Energy.',
+        'Entering battle by attacking: every enemy takes 30 Toughness reduction regardless of Weakness Type and Break DMG equal to 200% of her Imaginary Break DMG, ' +
+        'and each of them splashes 180% Break DMG on its adjacent enemies. Regenerates 10 Energy.',
       tags: ['break', 'technique'],
-      target: 'blast',
-      toughness: { main: 30 },
+      target: 'allEnemies',
+      toughness: { main: 30, all: 30 },
       params: { dmg: flat(2), adj: flat(1.8), energy: flat(10), toughness: flat(30) },
     },
   },
@@ -314,19 +310,22 @@ export const rappa: CharacterKit = {
     ctx.on('battleStart', () => {
       if (ctx.eidolon >= 6) addCharge(ctx, 5);
       if (!ctx.techniqueUsed) return;
-      const main = autoTargetEnemy(ctx);
-      if (main) {
-        const adjacent = api.adjacent(main);
-        api.dealDamage({
-          source: self, target: main, label: `${NAME} Ninja Dash: By Leaps and Bounds`, tags: ['break', 'technique'], element: 'imaginary',
-          scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: ctx.param('technique', 'toughness'), ignoreWeakness: true, reduceToughness: true,
-        });
-        for (const adj of adjacent) {
-          if (!adj.alive) continue;
+      // Every enemy takes 30 Toughness (any Weakness) + 200% Break DMG and splashes 180% Break DMG (no
+      // Toughness) on each of its neighbours (lee 2026-12-20): in [A, B, C], B takes 200% + 180% + 180%.
+      // Enemy by enemy in line order: its own hit, then its splashes.
+      const foes = api.enemies(self);
+      const neighbours = new Map(foes.map((e) => [e, api.adjacent(e)] as const));
+      const label = `${NAME} Ninja Dash: By Leaps and Bounds`;
+      for (const e of foes) {
+        if (e.alive) {
           api.dealDamage({
-            source: self, target: adj, label: `${NAME} Ninja Dash: By Leaps and Bounds`, tags: ['break', 'technique'], element: 'imaginary',
-            scaling: 'atk', multiplier: ctx.param('technique', 'adj'),
+            source: self, target: e, label, tags: ['break', 'technique'], element: 'imaginary',
+            scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: ctx.param('technique', 'toughness'), ignoreWeakness: true, reduceToughness: true,
           });
+        }
+        for (const adj of neighbours.get(e) ?? []) {
+          if (!adj.alive) continue;
+          api.dealDamage({ source: self, target: adj, label, tags: ['break', 'technique'], element: 'imaginary', scaling: 'atk', multiplier: ctx.param('technique', 'adj') });
         }
       }
       api.gainEnergy(self, ctx.param('technique', 'energy'));
