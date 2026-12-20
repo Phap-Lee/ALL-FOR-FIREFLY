@@ -107,7 +107,7 @@ export const sunday: CharacterKit = {
       'Wiki: the Skill\'s "immediate action" always makes the character act before their summon.',
       'Wiki: the Skill and Ultimate also land on the target\'s memosprite (no memosprites in the sim yet). Summon damage here is dealt with the owner as source, so the owner\'s buffs already cover it.',
       'Knock-downs are not simulated (HP never drops below 1), so "When Sunday is knocked down, The Beatified is dispelled" never happens.',
-      'Confirmed by lee 2026-12-20: The Beatified\'s CRIT DMG is LIVE (follows Sunday\'s CRIT DMG during the fight, like Robin\'s Ultimate), leaving out converted CRIT DMG on Sunday. It counts down at the start of his real turns (ends at the start of his 3rd turn after the cast) and only his latest Ultimate target holds it; a self-Ultimate gives Energy and light cone / relic procs but no Beatified.',
+      'Confirmed by lee 2026-12-20: The Beatified counts down at the start of his real turns (ends at the start of his 3rd turn after the cast) and only his latest Ultimate target holds it; a self-Ultimate gives Energy and light cone / relic procs but no Beatified.',
       'Confirmed by lee 2026-12-20: "their summon" = Lightning-Lord, Numby, Fuyuan (memosprites later), only if it is on the field when he uses the Skill (else no +50%). Robin\'s Concerto and Firefly\'s countdown do not count.',
       'Confirmed by lee 2026-12-20: Harmony targets get no immediate action (nor their summon) but get everything else (DMG Boost, CRIT Rate, A6, E1, the Beatified Skill Point). Skill and Talent buffs sit on the character; summon hits use them through the owner\'s stats.',
       'Confirmed by lee 2026-12-20: E1 = 40% DEF ignore on summon hits (Lightning-Lord, Fuyuan incl. Lingsha\'s A6 attack, and Topaz\'s Skill, which the game codes as a Numby attack), 16% on the character\'s other hits (not 56%), 2 turns.',
@@ -115,7 +115,9 @@ export const sunday: CharacterKit = {
       'Confirmed by lee 2026-12-20: E6: Talent stacks to 3, lasts 4 turns, the Ultimate adds a stack; excess CRIT Rate over 100% -> 2x CRIT DMG, read live from in-combat CRIT Rate without target-conditional CRIT Rate (Acheron E1, Seele E1). A6 dispels 1 debuff.',
       'Confirmed by lee 2026-12-20: Default policy: Skill every turn there is a Skill Point on the highest-ATK non-Harmony teammate (or the UI pick), Ultimate on the same ally whenever ready.',
     ],
-    guesses: [],
+    guesses: [
+      'The Beatified\'s CRIT DMG is a SNAPSHOT of Sunday\'s CRIT DMG at cast (without converted CRIT DMG on him), like Bronya\'s Ultimate and Sparkle\'s Skill. lee 2026-12-20: not verified whether the game recalculates it live; snapshot kept as the safer default. To check in game: give Sunday a temporary flat CRIT DMG buff after he Ults (Yukong\'s Ultimate, another ally\'s Sacerdos).',
+    ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1241.856, atk: 640.332, def: 533.61, spd: 96 },
@@ -189,18 +191,16 @@ export const sunday: CharacterKit = {
         if (target.id !== self.id) {
           const old = beatifiedHolder(a);
           if (old) api.removeBuff(old, BEATIFIED);
-          // Live (lee 2026-12-20): follows Sunday's CRIT DMG as it changes, leaving out converted CRIT DMG on
-          // him (Bronya's Ultimate, Sparkle's Skill), so two converters never read each other.
-          const pct = a.param('ult', 'cdPct');
-          const flatCd = a.param('ult', 'cdFlat');
-          const modifiers: StatModifier[] = [
-            { stat: 'critDmg', value: (q) => pct * q.api.getStat(self, 'critDmg', undefined, { excludeConversion: true }) + flatCd, conversion: true },
-          ];
+          // Snapshot at cast of his CRIT DMG without converted CRIT DMG on him (Bronya's Ultimate, Sparkle's
+          // Skill), like Bronya and Sparkle (lee 2026-12-20: safer default until verified in-game).
+          const own = api.getStat(self, 'critDmg', undefined, { excludeConversion: true });
+          const critDmg = a.param('ult', 'cdPct') * own + a.param('ult', 'cdFlat');
+          const modifiers: StatModifier[] = [{ stat: 'critDmg', value: critDmg, conversion: true }];
           if (a.eidolon >= 2) modifiers.push({ stat: 'dmgBoost', value: 0.3 });
           api.addBuff(
             target,
             { id: BEATIFIED, name: 'The Beatified', kind: 'buff', dispellable: false, duration: a.param('ult', 'turns'), tick: 'sourceTurnStart' },
-            { source: self, modifiers },
+            { source: self, modifiers, data: { critDmg } },
           );
           if (a.eidolon >= 6) giveTalent(a, target);
         }

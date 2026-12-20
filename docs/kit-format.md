@@ -517,7 +517,7 @@ Small engine additions (see ENGINE.md 5q): stat `weaknessIgnoreToughness`, `api.
 - **A second Toughness bar** (Fugue's Cloudflame Luster): `api.setExtraToughness(enemy, { id, name, amount,
   max, sourceId })` at `battleStart`, `waveStart` and in `unitSpawned`. The engine reduces it only while the
   enemy is Broken, by hits of any element at 100%; when it hits 0 the enemy is Weakness Broken again for real
-  (`weaknessBreak` fires, delay, Break debuff at 150% base chance vs Effect RES), then `extraToughnessDepleted`
+  (`weaknessBreak` fires, delay, Break debuff, which like every Break debuff is a 150% base-chance roll with EHR), then `extraToughnessDepleted`
   fires. It refills when the enemy recovers. The hit that empties it counts for Super Break.
 - **Super Break filters**: skip `'dot'`, `'superBreak'`, and `'break'` hits WITHOUT `reduceToughness`. Break
   DMG that reduces Toughness (Rappa's Talent) converts (lee 2026-12-20). Super Break uses the attacker's

@@ -400,11 +400,10 @@ describe('Sunday', () => {
     expect(x.energy).toBeCloseTo(40);
     expect(beatifiedHolder(ctx)).toBe(x);
     expect(b.getStat(x, 'critDmg') - cdBefore).toBeCloseTo(0.3 * sundayCd + 0.12);
-    // Live: a CRIT DMG buff on Sunday raises it; a converted one (another Beatified-style buff) does not.
+    // Snapshot: a CRIT DMG buff Sunday gets after the cast does not change it.
     b.addBuff(s, { id: 'cd', name: 'cd', kind: 'buff', modifiers: [{ stat: 'critDmg', value: 1 }] }, { source: s });
-    b.addBuff(s, { id: 'conv', name: 'conv', kind: 'buff', modifiers: [{ stat: 'critDmg', value: 1, conversion: true }] }, { source: s });
-    expect(b.getStat(x, 'critDmg') - cdBefore).toBeCloseTo(0.3 * (sundayCd + 1) + 0.12);
-    s.buffs = s.buffs.filter((bf) => bf.def.id !== 'cd' && bf.def.id !== 'conv');
+    expect(b.getStat(x, 'critDmg') - cdBefore).toBeCloseTo(0.3 * sundayCd + 0.12);
+    s.buffs = s.buffs.filter((bf) => bf.def.id !== 'cd');
     turn(b, s);
     turn(b, s);
     expect(beatifiedHolder(ctx)).toBe(x);
@@ -462,7 +461,7 @@ describe('Sunday', () => {
     expect(talent.def.duration).toBe(4);
     const cr = b.getStat(x, 'critRate');
     expect(cr).toBeCloseTo(0.05 + 0.7 + 3 * 0.22); // Talent Lv12 at E5+
-    const beat = valueAt(sunday.abilities.ult.params.cdPct!, 12) * b.getStat(s, 'critDmg') + valueAt(sunday.abilities.ult.params.cdFlat!, 12);
+    const beat = x.buffs.find((bf) => bf.def.id === 'sunday.beatified')!.data.critDmg!;
     expect(b.getStat(x, 'critDmg')).toBeCloseTo(0.5 + beat + 2 * (cr - 1));
   });
 

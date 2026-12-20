@@ -14,6 +14,7 @@
 
 import {
   ACTION_GAUGE,
+  BREAK_DEBUFF_BASE_CHANCE,
   BREAK_DELAY,
   BREAK_EFFECT_DURATION,
   BREAK_EFFICIENCY_MULT_CAP,
@@ -97,8 +98,6 @@ export const ENEMY_HIT_ENERGY = 10;
 
 /** Safety limit on actions in one turn (abilities with endsTurn: false, like Qingque's Skill). */
 const MAX_ACTIONS_PER_TURN = 20;
-/** 2.7 (lee 2026-12-20): base chance of the Break debuff when a second Toughness bar (Cloudflame Luster) runs out. */
-const BREAK_LAYER_DEBUFF_CHANCE = 1.5;
 
 export interface BattleOptions {
   /** 'expected' (average crits, deterministic) is best for comparing teams. */
@@ -1471,13 +1470,15 @@ export class Battle implements BattleApi {
     if (element === 'imaginary') delay += IMPRISONMENT_DELAY * (1 + be);
     this.delayAction(target, delay, breaker);
 
-    // 3) The element's Break debuff. It always lands: no enemy can resist it (confirmed by lee).
-    //    A second-bar Break (lee 2026-12-20): 150% base chance against the enemy's Effect RES.
-    //    GUESS: the attacker's Effect Hit Rate does not count, Debuff RES does.
-    if (layer) {
-      const chance = BREAK_LAYER_DEBUFF_CHANCE * (1 - this.getStat(target, 'effectRes')) * (1 - this.getStat(target, 'debuffRes'));
-      if (chance < 1 && this.random() >= chance) return;
-    }
+    // 3) The element's Break debuff (lee 2026-12-20, every Break incl. a second-bar Break): a base-chance
+    //    debuff, 150% x (1 + the breaker's EHR) x (1 - Effect RES) x (1 - Debuff RES), rolled with the seeded
+    //    RNG (100% or more never rolls). This replaces the 2026-12-16 "always lands" rule.
+    const chance =
+      BREAK_DEBUFF_BASE_CHANCE *
+      (1 + this.getStat(breaker, 'effectHitRate')) *
+      (1 - this.getStat(target, 'effectRes')) *
+      (1 - this.getStat(target, 'debuffRes'));
+    if (chance < 1 && this.random() >= chance) return;
     this.applyBreakDebuff(breaker, target, element);
   }
 

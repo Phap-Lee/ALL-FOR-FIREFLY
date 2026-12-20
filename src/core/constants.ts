@@ -114,6 +114,13 @@ export function breakLevelMultiplier(level: number): number {
 }
 
 /** Break effect durations, in the enemy's own turns. */
+/**
+ * Base chance of the Break debuff (Bleed, Burn, Freeze, ...). lee 2026-12-20 (replaces the 2026-12-16 "always
+ * lands" rule): rolled like any base-chance debuff, 150% x (1 + attacker EHR) x (1 - Effect RES) x (1 - Debuff
+ * RES). That is the ~11.2% EHR breakpoint against 40% Effect RES (1.5 x 1.112 x 0.6 = 100.08%).
+ */
+export const BREAK_DEBUFF_BASE_CHANCE = 1.5;
+
 export const BREAK_EFFECT_DURATION: Record<Element, number> = {
   physical: 2, // Bleed
   fire: 2, // Burn

@@ -272,8 +272,8 @@ export interface UnitState {
  *  - takes Toughness Reduction from it only while the enemy is Broken, from hits of ANY element at 100%
  *    (it ignores Weakness Type; Break Efficiency applies), and those hits count for Super Break;
  *  - at 0 runs a REAL Weakness Break with the hit's element and attacker (lee 2026-12-20): Break DMG with
- *    the full Max Toughness, `weaknessBreak`, the action delay and the Break debuff (rolled at 150% base
- *    chance vs Effect RES), and fires `extraToughnessDepleted` right after `weaknessBreak`;
+ *    the full Max Toughness, `weaknessBreak`, the action delay and the Break debuff (150% base chance,
+ *    rolled like every Break debuff), and fires `extraToughnessDepleted` right after `weaknessBreak`;
  *  - refills it to `max` when the enemy recovers from Weakness Break (confirmed by lee 2026-12-20).
  */
 export interface ExtraToughness {
