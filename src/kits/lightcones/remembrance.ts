@@ -16,9 +16,8 @@ export const shadowburn: LightConeDef = {
   name: 'Shadowburn',
   rarity: 3,
   path: 'remembrance',
-  meta: lcMeta(20021, '3.0', [
-    'GUESS: the Energy is boosted by Energy Regeneration Rate (the text does not say "fixed").',
-    'GUESS: "for the first time" = once per battle (not per wave); a memosprite already on the field when it is summoned again does not count.',
+  meta: lcMeta(20021, '3.0', [], [
+    'Confirmed by lee 2026-12-20: the Energy is boosted by Energy Regeneration Rate; "for the first time" = once per battle.',
   ]),
   baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
   passive: {
@@ -43,8 +42,8 @@ export const reminiscence: LightConeDef = {
   name: 'Reminiscence',
   rarity: 3,
   path: 'remembrance',
-  meta: lcMeta(20022, '3.0', [
-    'GUESS: Commemoration has no duration (it stays until the memosprite disappears), and a memosprite extra turn does not add a stack (extra turns are not real turns, lee 2026-12-17).',
+  meta: lcMeta(20022, '3.0', [], [
+    'Confirmed by lee 2026-12-20: Commemoration does not count down by turns; it is removed from the wearer and the memosprite when the memosprite disappears. Only real memosprite turn starts add a stack (not extra turns).',
   ]),
   baseStats: { hp: 635.04, atk: 423.36, def: 264.6 },
   passive: {
@@ -74,9 +73,8 @@ export const victoryInABlink: LightConeDef = {
   name: 'Victory In a Blink',
   rarity: 4,
   path: 'remembrance',
-  meta: lcMeta(21050, '3.0', [
-    '"An ability on an ally target" = a memosprite action whose target type is one ally or all allies (Mem\'s "Lemme! Help You!"). Garmentmaker never triggers it.',
-    'GUESS: the DMG buff goes on every ally on the field incl. memosprites and counts down on each holder\'s own turns (like Past Self in Mirror); a new trigger refreshes it.',
+  meta: lcMeta(21050, '3.0', [], [
+    'Confirmed by lee 2026-12-20: "an ability on an ally target" = a memosprite action on one ally or all allies (Mem\'s "Lemme! Help You!"; Garmentmaker never triggers it). The DMG buff goes on every ally incl. memosprites and counts down on each holder\'s own turns; a new trigger refreshes it.',
   ]),
   baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
   passive: {
@@ -101,8 +99,8 @@ export const geniusesGreetings: LightConeDef = {
   name: "Geniuses' Greetings",
   rarity: 4,
   path: 'remembrance',
-  meta: lcMeta(21051, '3.0', [
-    'GUESS: given after the Ultimate ends (so a memosprite summoned by that Ultimate gets it too); a memosprite summoned later does not. Each copy counts down on its holder\'s own turns.',
+  meta: lcMeta(21051, '3.0', [], [
+    'Confirmed by lee 2026-12-20: given after the Ultimate ends (so a memosprite summoned by that Ultimate gets it too); a memosprite summoned later does not. Each copy counts down on its holder\'s own turns.',
   ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
@@ -156,10 +154,10 @@ export const timeWovenIntoGold: LightConeDef = {
   name: 'Time Woven Into Gold',
   rarity: 5,
   path: 'remembrance',
-  meta: lcMeta(23036, '3.0', [
+  meta: lcMeta(23036, '3.0', [], [
     '"Base SPD +12" adds to the base before SPD% (stat spdBase): SPD = (base + 12) x (1 + SPD%) + flat SPD. The memosprite does not take it (its SPD is its own).',
-    'GUESS: 1 Brocade stack per attack action in which the wearer or their memosprite attacks; a joint attack (Aglaea\'s Enhanced Basic ATK, Mem\'s hits in the Trailblazer\'s Ultimate) gives 1, not 2.',
-    'GUESS: Brocade never expires and is kept when the memosprite leaves; a new memosprite gets the CRIT DMG of the current stacks at once.',
+    'Confirmed by lee 2026-12-20: 1 Brocade for the wearer\'s attack + 1 for the memosprite\'s, so a Joint ATK (Aglaea\'s Enhanced Basic ATK) gives 2. The Trailblazer\'s Ultimate, where only Mem attacks, gives 1.',
+    'Confirmed by lee 2026-12-20: Brocade never expires and is kept when the memosprite leaves; a new memosprite gets the CRIT DMG of the current stacks at once.',
     'The max-stack bonus is +9% Basic ATK DMG per stack (= +54% at 6 stacks, S1) for the wearer AND their memosprite (Garmentmaker\'s half of the joint Basic ATK is Basic ATK DMG).',
   ]),
   baseStats: { hp: 1058.4, atk: 635.04, def: 396.9 },
@@ -183,8 +181,11 @@ export const timeWovenIntoGold: LightConeDef = {
         ]);
       });
       ctx.on('afterAttack', (info) => {
-        if (info.unit.id !== self.id && !memospriteAttacked(self, info)) return;
-        api.addBuff(self, { id: ID, name: 'Brocade', kind: 'buff', dispellable: false, maxStacks: max, modifiers: [{ stat: 'critDmg', value: ctx.lc('cd') }] }, { source: self, stacks: 1 });
+        // The wearer attacked (its own hits, or an attack with no hits at all) and/or the memosprite did: 1 each.
+        const wearer = info.unit.id === self.id && (info.hits.length === 0 || info.hits.some((h) => h.request.source.id === self.id));
+        const n = (wearer ? 1 : 0) + (memospriteAttacked(self, info) ? 1 : 0);
+        if (n === 0) return;
+        api.addBuff(self, { id: ID, name: 'Brocade', kind: 'buff', dispellable: false, maxStacks: max, modifiers: [{ stat: 'critDmg', value: ctx.lc('cd') }] }, { source: self, stacks: n });
         if (stacks() >= max && !api.getBuff(self, `${ID}.max`)) {
           api.addBuff(
             self,

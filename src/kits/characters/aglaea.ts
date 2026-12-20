@@ -62,23 +62,25 @@ function stitch(ctx: KitContext, target: UnitState): void {
   if (!target.alive || target.side === self.side) return;
   for (const e of api.enemies(self)) if (e !== target && hasStitch(e, self)) api.removeBuff(e, SEAM_STITCH);
   const modifiers: StatModifier[] = ctx.eidolon >= 1 ? [{ stat: 'vulnerability', value: 0.15 }] : [];
-  api.addBuff(target, { id: SEAM_STITCH, name: 'Seam Stitch', kind: 'debuff', dispellable: false, modifiers }, { source: self });
+  // An undispellable "Other Effect" mark, not a debuff (lee 2026-12-20).
+  api.addBuff(target, { id: SEAM_STITCH, name: 'Seam Stitch', kind: 'neutral', dispellable: false, modifiers }, { source: self });
 }
 
 /**
- * Everything that happens after ONE attacker (Aglaea or Garmentmaker) attacked: the Talent's Additional DMG on
- * a Seam Stitch target, Garmentmaker's SPD stack, E1 Energy, E4's stack for Aglaea's attacks.
+ * Everything that happens after ONE attacker (Aglaea or Garmentmaker) attacked a Seam Stitch target (lee
+ * 2026-12-20): the Talent's Additional DMG only after Aglaea's attacks, E1 Energy after either,
+ * Garmentmaker's SPD stack after its attacks, E4's stack after Aglaea's (Garmentmaker on the field).
  */
 function afterAttackBy(ctx: KitContext, attacker: UnitState, hit: UnitState[]): void {
   const { api, self } = ctx;
   const gm = garmentmakerOf(ctx);
   const marked = hit.filter((e) => e.alive && hasStitch(e, self));
-  for (const e of marked) {
+  if (attacker.id === self.id) for (const e of marked) {
     api.dealDamage({ source: self, target: e, label: 'Aglaea Seam Stitch', slot: 'talent', tags: ['additional'], element: 'lightning', scaling: 'atk', multiplier: ctx.param('talent', 'dmg') });
   }
   if (marked.length > 0 && ctx.eidolon >= 1) api.gainEnergy(self, 20);
   if (gm && attacker.id === gm.id && marked.length > 0) addSpeedStack(ctx);
-  if (attacker.id === self.id && ctx.eidolon >= 4) addSpeedStack(ctx);
+  if (gm && attacker.id === self.id && marked.length > 0 && ctx.eidolon >= 4) addSpeedStack(ctx);
 }
 
 function memospriteDef(ctx: KitContext): MemospriteDef {
@@ -86,8 +88,9 @@ function memospriteDef(ctx: KitContext): MemospriteDef {
   return {
     id: GARMENTMAKER,
     name: 'Garmentmaker',
-    spd: ctx.param('talent', 'spdPct') * api.total(self, 'spd'),
-    maxHp: ctx.param('talent', 'hpPct') * api.maxHp(self) + ctx.param('talent', 'hpFlat'),
+    // From Aglaea's pre-combat stats (light cone base SPD included), not her in-combat buffs (lee 2026-12-20).
+    spd: ctx.param('talent', 'spdPct') * api.sheetTotal(self, 'spd'),
+    maxHp: ctx.param('talent', 'hpPct') * api.sheetTotal(self, 'hp') + ctx.param('talent', 'hpFlat'),
     taunt: 125,
     action: (gm): MemospriteAction => ({
       label: 'Garmentmaker Thorned Snare',
@@ -165,6 +168,13 @@ export const aglaea: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Memosprite',
     ],
     notes: [
+      'Confirmed by lee 2026-12-20: the Talent\'s Seam Stitch Additional DMG follows only Aglaea\'s attacks (not Garmentmaker\'s Thorned Snare); E1\'s 20 Energy follows both. A Joint ATK on the marked enemy = 1 Additional DMG and 40 Energy (ERR-boosted) at E1.',
+      'Confirmed by lee 2026-12-20: the attack that applies Seam Stitch already triggers it. Seam Stitch is an undispellable "Other Effect" (mark), not a debuff, on the main target only, and stays when Garmentmaker leaves.',
+      'Confirmed by lee 2026-12-20: Garmentmaker\'s SPD (35%) and Max HP (66% + 720) come from Aglaea\'s pre-combat stats (light cone base SPD included) when it is summoned; in-combat buffs on her do not count.',
+      'Confirmed by lee 2026-12-20: E4 gives a SPD stack after Aglaea attacks the Seam Stitch target while Garmentmaker is out, and the cap is 7; a Joint ATK on the mark gives 2 stacks (one per half).',
+      'Confirmed by lee 2026-12-20: E2 adds a stack whenever Aglaea or Garmentmaker acts (Skill and Ultimate too) and resets when any other unit (ally or enemy) actively uses a Basic ATK, Skill, Ultimate or Memosprite Skill; follow-ups, Counters and summons do not reset it.',
+      'Confirmed by lee 2026-12-20: E6 reads the HIGHER of Aglaea\'s and Garmentmaker\'s SPD for both halves of the Joint ATK. A2 ATK is live.',
+      'Confirmed by lee 2026-12-20: the Skill advances Aglaea 100% and Garmentmaker\'s The Speeding Summer advances it 100% (Aglaea first on the tie). Technique: summons Garmentmaker, 100% ATK to all (20 Toughness), 30 Energy (after the A6 50% floor), Seam Stitch on a random enemy. A4 keeps 1 stack.',
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',
       'Toughness (nanoka show_stance_list / 3): Basic ATK 10. Joint ATK 10 + 5 adjacent from Aglaea and again from Garmentmaker (wiki). Thorned Snare 10 + 5 adjacent. Technique 20 to all.',
       'Energy (nanoka): Basic ATK 20, Skill 20, Joint ATK 20 (no Skill Point), Ultimate 5, Thorned Snare 10 for Aglaea. Max Energy 350.',
@@ -174,16 +184,7 @@ export const aglaea: CharacterKit = {
       'Multi-hit splits (Basic 20/20/60, Joint ATK 4 hits, Thorned Snare 5 + 3 hits) are dealt as one hit each: nothing in the kit depends on single hits.',
     ],
     guesses: [
-      'Seam Stitch Additional DMG triggers after Aglaea\'s AND Garmentmaker\'s attacks (text says "after attacking enemies in Seam Stitch"), dealt by Aglaea with her ATK, once per attacker per attack.',
-      'In the Joint ATK each attacker counts separately: Aglaea\'s part marks the main target with Seam Stitch, then both parts trigger the Seam Stitch Additional DMG, E1 Energy and (Garmentmaker\'s part) the SPD stack. So one Joint ATK on a marked enemy gives 2 Additional DMG hits and 40 Energy at E1.',
-      'The attack that applies Seam Stitch already triggers its Additional DMG (mark first, then the after-attack check).',
-      'Seam Stitch goes on the MAIN target of Aglaea\'s attacks (single target of Basic ATK, centre of the Joint ATK), stays on that enemy when Garmentmaker leaves (it just stops being re-applied), and is never dispelled.',
-      'Garmentmaker\'s SPD is a snapshot of 35% of Aglaea\'s SPD when it is summoned; its Max HP too. Its SPD stacks add flat SPD on top.',
-      'E4: "After Aglaea uses an attack" gives Garmentmaker a SPD stack on every Aglaea attack, Seam Stitch or not (the Joint ATK counts as her attack).',
-      'E2: a stack is added whenever Aglaea or Garmentmaker takes ANY action (turn, Ultimate, memosprite turn); it resets when any other unit takes a turn or uses an Ultimate (enemies included), not on follow-ups.',
-      'E6 SPD thresholds read the attacking unit\'s own SPD (Aglaea for her hits, Garmentmaker for its hits).',
-      'A2 ATK bonus is live (reads both SPDs on every hit), not a snapshot.',
-      'Policy: Skill only when Garmentmaker is absent (the heal is wasted otherwise), Basic ATK on the Seam Stitch target, Joint ATK in Stance, Ultimate whenever ready (also inside Stance, which resets the countdown).',
+      'Policy: Skill only when Garmentmaker is absent (the heal is wasted otherwise), Basic ATK on the Seam Stitch target, Joint ATK in Stance, Ultimate whenever ready (also inside Stance, which resets the countdown before it runs out).',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -429,8 +430,10 @@ export const aglaea: CharacterKit = {
         {
           stat: 'dmgBoost',
           when: { custom: (q) => q.hit?.slot === 'enhancedBasic' },
+          // The higher of the two SPDs counts for both halves (lee 2026-12-20).
           value: (q) => {
-            const spd = q.api.total(q.holder, 'spd');
+            const gm = gmOf();
+            const spd = Math.max(q.api.total(self, 'spd'), gm ? q.api.total(gm, 'spd') : 0);
             return spd > 320 ? 0.6 : spd > 240 ? 0.3 : spd > 160 ? 0.1 : 0;
           },
         },

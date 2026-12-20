@@ -81,10 +81,13 @@ function techniqueBuff(ctx: KitContext, target: UnitState): void {
   const { api, self } = ctx;
   if (!ctx.techniqueUsed || self.data[TECH_USED]) return;
   self.data[TECH_USED] = true;
-  api.addBuff(target, {
+  const def: BuffDef = {
     id: TECHNIQUE, name: 'The Glorious Mysteries', kind: 'buff', duration: ctx.param('technique', 'turns'),
     modifiers: [{ stat: 'dmgBoost', value: ctx.param('technique', 'dmg') }],
-  }, { source: self });
+  };
+  api.addBuff(target, def, { source: self });
+  // Also the target's memosprite on the field (lee 2026-12-20).
+  for (const m of summonsOf(ctx, target)) if (m.kind === 'memosprite') api.addBuff(m, def, { source: self });
 }
 
 /** Skill the chosen ally every turn there is a Skill Point; Ultimate on the same ally whenever ready. */
@@ -128,14 +131,10 @@ export const sunday: CharacterKit = {
       'Confirmed by lee 2026-12-20: the Skill can target himself (no Action Advance). Technique +50% goes to the target of his first Skill or Ultimate. E2 +2 SP once per battle (+30% Beatified DMG always). E4 and A4 Energy are ERR-boosted; the Ultimate\'s 20% (A2 at least 40) is fixed.',
       'Confirmed by lee 2026-12-20: E6: Talent stacks to 3, lasts 4 turns, the Ultimate adds a stack; excess CRIT Rate over 100% -> 2x CRIT DMG, read live from in-combat CRIT Rate without target-conditional CRIT Rate (Acheron E1, Seele E1). A6 dispels 1 debuff.',
       'Confirmed by lee 2026-12-20: The Beatified\'s CRIT DMG is a SNAPSHOT of Sunday\'s CRIT DMG at cast (without converted CRIT DMG on him), like Bronya\'s Ultimate and Sparkle\'s Skill; later changes to his CRIT DMG do not move it.',
+      'Confirmed by lee 2026-12-20 (3.0): a memosprite counts as "their summon" (+50%) and is advanced right after its memomaster. Skill, Talent, E1 (40% on all the memosprite\'s hits, Joint ATK halves too), The Beatified, E6 and the Technique +50% are copied onto it; the A6 dispel and the Beatified Skill Point stay with the character. A memosprite summoned later gets none of them; its copies count down on its own turns (The Beatified on Sunday\'s).',
       'Confirmed by lee 2026-12-20: Default policy: Skill every turn there is a Skill Point on the highest-ATK non-Harmony teammate (or the UI pick), Ultimate on the same ally whenever ready.',
     ],
-    guesses: [
-      'GUESS (3.0): a memosprite counts as "their summon" for the extra +50% DMG and is advanced 100% right after its memomaster (none for a Harmony memomaster).',
-      'GUESS (3.0): A6 dispel and the Technique +50% stay on the target character only (the texts say "the target"); the Beatified Skill Point checks the character.',
-      'GUESS (3.0): E1 gives a memosprite 40% DEF ignore on all its hits (it is a summon), 16% for the character, even inside a joint attack where the memosprite deals its own hits.',
-      'GUESS (3.0): a memosprite summoned AFTER the Skill/Ultimate does not get those buffs; a memosprite\'s copies count down on its own turns (The Beatified still on Sunday\'s turns).',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1241.856, atk: 640.332, def: 533.61, spd: 96 },

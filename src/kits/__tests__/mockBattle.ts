@@ -141,6 +141,7 @@ export class MockBattle implements BattleApi {
     const base = this.static.get(u.id)?.base[s] ?? 100;
     return base * (1 + this.getStat(u, `${s}Pct`)) + this.getStat(u, `${s}Flat`);
   }
+  sheetTotal(u: UnitState, s: 'hp' | 'atk' | 'def' | 'spd'): number { return this.total(u, s); }
   maxHp(u: UnitState) { return this.maxHps.get(u.id) ?? this.total(u, 'hp'); }
   maxEnergy(u: UnitState) { return u.side === 'ally' ? 120 : 0; }
   abilityTargets(): TargetType[] { return []; }

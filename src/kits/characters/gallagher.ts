@@ -12,7 +12,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { attackedEnemies } from '../helpers';
+import { attackedEnemies, isTeamUnit } from '../helpers';
 import { autoTargetEnemy, hpPct } from '../runtime';
 
 const BESOTTED = 'gallagher.besotted';
@@ -219,7 +219,7 @@ export const gallagher: CharacterKit = {
       for (let i = 0; i < besotted.length; i++) {
         api.heal(self, unit, amount, 'Gallagher Tipsy Tussle');
         if (ctx.traces.a6 && unit.id === self.id && slot === 'enhancedBasic') {
-          for (const u of api.allies(self)) if (u.kind === 'character' && u.id !== self.id) api.heal(self, u, amount, 'Gallagher Bottoms Up');
+          for (const u of api.allies(self)) if (isTeamUnit(u) && u.id !== self.id) api.heal(self, u, amount, 'Gallagher Bottoms Up');
         }
       }
     });

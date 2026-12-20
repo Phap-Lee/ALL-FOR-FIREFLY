@@ -4,7 +4,7 @@
  * A 4-piece wearer also has the 2-piece bonus (the engine runs both).
  */
 import type { KitContext, RelicSetDef } from '../../core/types';
-import { buffWithMemosprite, countDebuffs, countDots, hasDebuff, hasStatus, hpPct, isMemospriteOf, memospriteAttacked, onDebuffInflicted } from '../helpers';
+import { buffWithMemosprite, countDebuffs, countDots, hasDebuff, hasStatus, hpPct, isMemospriteOf, onDebuffInflicted } from '../helpers';
 import { NANOKA_RELICS, relicMeta } from './common';
 
 const isSkill = (slot?: string) => slot === 'skill' || slot === 'enhancedSkill';
@@ -538,9 +538,9 @@ export const heroOfTriumphantSong: RelicSetDef = {
   id: 'hero-of-triumphant-song',
   name: 'Hero of Triumphant Song',
   kind: 'relic',
-  meta: relicMeta(123, '3.0', [
-    'GUESS: when the memosprite attacks on its own action, the CRIT DMG is given before that attack (it already boosts it). When its hits are part of the memomaster\'s action (Aglaea\'s joint Basic ATK, Mem in the Trailblazer\'s Ultimate) it is given after that action.',
-    'GUESS: each copy counts down on its holder\'s own turns; a memosprite summoned later does not get a copy already running; re-triggering refreshes it (no stacking).',
+  meta: relicMeta(123, '3.0', [], [
+    'Confirmed by lee 2026-12-20: the CRIT DMG is given when the memosprite\'s attack begins, before its first hit, also inside a Joint ATK (Aglaea\'s half resolves without it if it was not already up, Garmentmaker\'s half gets it) and Mem\'s part of the Trailblazer\'s Ultimate.',
+    'Confirmed by lee 2026-12-20: each copy counts down on its holder\'s own turns; a memosprite summoned later does not get a copy already running; re-triggering refreshes it (no stacking).',
   ]),
   bonuses: {
     2: { text: 'Increases ATK by 12%.', modifiers: [{ stat: 'atkPct', value: 0.12 }] },
@@ -552,11 +552,16 @@ export const heroOfTriumphantSong: RelicSetDef = {
         ctx.on('battleStart', () => {
           api.addAura(self, 'relic.heroTriumphant.spd', (u) => u.id === self.id && api.memospriteOf(self) !== undefined, [{ stat: 'spdPct', value: 0.06 }]);
         });
-        ctx.on('beforeAttack', ({ unit }) => {
-          if (isMemospriteOf(unit, self)) cd();
+        // Once per action, right before the memosprite's first attack hit (its own turn or its half of a Joint ATK).
+        let given = false;
+        ctx.on('beforeAction', () => {
+          given = false;
         });
-        ctx.on('afterAttack', (info) => {
-          if (!isMemospriteOf(info.unit, self) && memospriteAttacked(self, info)) cd();
+        ctx.on('beforeHit', ({ req }) => {
+          if (given || !isMemospriteOf(req.source, self) || req.target.side === self.side) return;
+          if (req.tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak' || t === 'additional')) return;
+          given = true;
+          cd();
         });
       },
     },
@@ -567,9 +572,8 @@ export const poetOfMourningCollapse: RelicSetDef = {
   id: 'poet-of-mourning-collapse',
   name: 'Poet of Mourning Collapse',
   kind: 'relic',
-  meta: relicMeta(124, '3.0', [
-    'GUESS: "before entering battle" = the wearer\'s SPD at the start of the battle, with the -8% already counted and before Technique/battle-start effects; the CRIT Rate then stays for the whole battle even if SPD changes.',
-    'Wiki/nanoka: the CRIT Rate also applies to the wearer\'s memosprite (an aura on whichever memosprite is out). Below 95 SPD gives +32% (not +20% +32%).',
+  meta: relicMeta(124, '3.0', [], [
+    'Confirmed by lee 2026-12-20: "before entering battle" = the wearer\'s pre-combat SPD (stat sheet, the -8% included); the CRIT Rate then stays for the whole battle even if SPD changes, and also applies to the memosprite, including one summoned mid-battle. Below 95 SPD gives +32% (not +20% +32%).',
   ]),
   bonuses: {
     2: { text: 'Increases Quantum DMG by 10%.', modifiers: [{ stat: 'quantumDmgBoost', value: 0.1 }] },
@@ -581,7 +585,7 @@ export const poetOfMourningCollapse: RelicSetDef = {
       setup(ctx) {
         const { api, self } = ctx;
         // "Before entering battle": read while the scripts are set up, before any battle-start effect.
-        const spd = api.total(self, 'spd');
+        const spd = api.sheetTotal(self, 'spd');
         const cr = spd < 95 ? 0.32 : spd < 110 ? 0.2 : 0;
         if (cr > 0) api.addAura(self, 'relic.poetMourning', (u) => u.id === self.id || isMemospriteOf(u, self), [{ stat: 'critRate', value: cr }]);
       },

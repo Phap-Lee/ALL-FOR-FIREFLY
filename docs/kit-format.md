@@ -555,15 +555,18 @@ Engine side: ENGINE.md 5r. Kit side, with Aglaea (`aglaea.ts`) and the Remembran
   wearer's buffs, so add a copy with `buffWithMemosprite(api, owner, def)`, or an aura
   `api.addAura(self, id, (u) => isMemospriteOf(u, self), [...])` when it must follow whichever memosprite is
   out (Time Woven Into Gold, Poet of Mourning Collapse).
-- **"All allies"** already includes memosprites (`api.allies()`). Older kits that filter `u.kind ===
-  'character'` leave them out on purpose (heals, Energy, ally picks); team DMG/SPD buffs were updated to
-  `kind === 'character' || kind === 'memosprite'` (Ruan Mei Talent, Rappa E4, Fugue E2/E6, Past Self in Mirror).
+- **"All allies"** already includes memosprites (`api.allies()`). Use `isTeamUnit(u)` (helpers.ts) for "all
+  allies" heals, shields and buffs (lee 2026-12-20: heals, shields, team buffs and team Action Advances reach
+  memosprites). Energy stays character-only (memosprites have no Energy bar), and "ally CHARACTERS" effects
+  (Robin's Ultimate advance) skip them: filter `u.kind === 'character'`.
+- **"From the memomaster's pre-combat stats"** (Garmentmaker's SPD and HP, Poet of Mourning Collapse):
+  `api.sheetTotal(self, 'spd')` reads only the stat sheet (no buffs, no auras).
 - **A memosprite gives its memomaster Energy**: `energy` on the action (before ERR).
 - **True DMG** (Mem's Support): `api.dealDamage({ ..., tags: ['trueDmg'], fixedDamage: amount, multiplier: 0 })`.
   It skips on-hit effects. To follow every instance of damage a unit deals, listen to `damageDealt`.
 - **"Base SPD +X"**: modifier `{ stat: 'spdBase', value: X }` (multiplied by SPD%).
-- **"Before entering battle, if SPD is lower than ..."** (Poet of Mourning Collapse): read `api.total(self,
-  'spd')` in `setup` itself, which runs before any `battleStart` effect.
+- **"Before entering battle, if SPD is lower than ..."** (Poet of Mourning Collapse): read
+  `api.sheetTotal(self, 'spd')` in `setup`.
 
 ## 4. Stats and buffs
 

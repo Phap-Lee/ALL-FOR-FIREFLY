@@ -1172,7 +1172,7 @@ export class Battle implements BattleApi {
 
   getStat(unit: UnitState, stat: StatKey, hit?: HitInfo, opts?: StatReadOptions): number {
     const q: StatQuery = { api: this, holder: unit, hit };
-    let mods = this.allModifiers(unit);
+    let mods = opts?.sheetOnly ? [...this.meta(unit).modifiers] : this.allModifiers(unit);
     if (opts?.excludeConversion) mods = mods.filter((m) => !m.conversion);
     if (hit && this.currentRequest && hit.attacker === unit && this.currentRequest.extraModifiers) {
       mods = mods.concat(this.currentRequest.extraModifiers);
@@ -1184,6 +1184,13 @@ export class Battle implements BattleApi {
     // "Base SPD +X" (3.0, Time Woven Into Gold) is added to the base, so SPD% multiplies it too.
     const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase') : 0);
     const v = base * (1 + this.getStat(unit, `${stat}Pct`)) + this.getStat(unit, `${stat}Flat`);
+    return stat === 'spd' ? Math.max(1, v) : Math.max(0, v);
+  }
+
+  sheetTotal(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
+    const o = { sheetOnly: true };
+    const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase', undefined, o) : 0);
+    const v = base * (1 + this.getStat(unit, `${stat}Pct`, undefined, o)) + this.getStat(unit, `${stat}Flat`, undefined, o);
     return stat === 'spd' ? Math.max(1, v) : Math.max(0, v);
   }
 
@@ -1887,7 +1894,7 @@ export class Battle implements BattleApi {
     const mods: StatModifier[] = [];
     for (const src of owner.sheet ?? []) {
       // Relic set bonuses ("<set> 2pc" / "<set> 4pc"): only the unconditional parts are inherited
-      // (wiki: memosprites do not receive most conditional set bonuses). GUESS which ones count as conditional.
+      // (wiki: memosprites do not receive most conditional set bonuses). Confirmed by lee 2026-12-20.
       const isSet = / [24]pc$/.test(src.label);
       for (const m of src.modifiers) {
         if (own.has(m.stat)) continue;
@@ -1935,7 +1942,7 @@ export class Battle implements BattleApi {
     // Memosprites stand on the RIGHT of their memomaster (wiki), which decides Blast neighbours.
     this.units.splice(this.units.indexOf(owner) + 1, 0, unit);
     unit.hp = this.maxHp(unit);
-    // Full gauge. Ties with the memomaster: the memosprite goes right after it (GUESS, same as summons).
+    // Full gauge. Ties with the memomaster: the memosprite goes right after it (lee 2026-12-20, same as summons).
     this.timeline.add(id, this.total(unit, 'spd'), om.slot + 0.5);
     this.note(owner, `${def.name} is summoned (SPD ${Math.round(this.total(unit, 'spd') * 10) / 10}, HP ${Math.round(unit.hp)})`);
     this.emit('memospriteSummoned', { unit, owner });

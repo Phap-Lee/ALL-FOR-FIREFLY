@@ -34,16 +34,18 @@ export const inspiration = (u: UnitState): number => u.buffs.find((b) => b.def.i
 export const eruditionTeam = (ctx: KitContext): boolean =>
   ctx.api.allies(ctx.self, { includeDeparted: true }).filter((u) => u.kind === 'character' && u.path === 'erudition').length >= 2;
 
-const interpretationDef: BuffDef = { id: INTERPRETATION, name: 'Interpretation', kind: 'debuff', dispellable: false, maxStacks: MAX_STACKS };
+// An "Other Effect" mark, not a debuff (lee 2026-12-20): ignores Effect RES, cannot be dispelled, never counts as a debuff.
+const interpretationDef: BuffDef = { id: INTERPRETATION, name: 'Interpretation', kind: 'neutral', dispellable: false, maxStacks: MAX_STACKS };
 
-/** Inflict `n` Interpretation stacks (capped at 42). A6: every stack that lands gives her 1 "Answer". */
+/**
+ * Inflict `n` Interpretation stacks (capped at 42). A6: every stack inflicted gives her 1 "Answer", even on an
+ * enemy already at 42 (lee 2026-12-20). Transfers and the Ultimate's rearrangement are not inflicting.
+ */
 export function addInterpretation(ctx: KitContext, target: UnitState, n: number): void {
   const { api, self } = ctx;
   if (!target.alive || target.side === self.side || n <= 0) return;
-  const before = interpretation(target);
   api.addBuff(target, interpretationDef, { source: self, stacks: n });
-  const added = interpretation(target) - before;
-  if (ctx.traces.a6 && added > 0) self.data[ANSWER] = Math.min(ctx.param('talent', 'answerMax'), Number(self.data[ANSWER] ?? 0) + added);
+  if (ctx.traces.a6) self.data[ANSWER] = Math.min(ctx.param('talent', 'answerMax'), Number(self.data[ANSWER] ?? 0) + n);
 }
 
 /** Set an enemy's Interpretation to exactly `n` (0 removes it). Not "inflicting": no Answer. */
@@ -113,6 +115,14 @@ export const theHerta: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Told_Ya!_Magic_Happens',
     ],
     notes: [
+      'Confirmed by lee 2026-12-20: Interpretation is an undispellable "Other Effect" (mark), not a debuff: it ignores Effect RES and does not count for Acheron, Dr. Ratio, Pioneer 4pc or Genius of Brilliant Stars.',
+      'Confirmed by lee 2026-12-20: Hear Me Out adds its +1 stack before any damage; A2\'s +50% Ice DMG is checked once at the start (after the +1, E1-boosted count included, so 28 stacks are enough at E1) for all four waves. The Talent multiplier (8%/4% per stack, x2 with 2+ Erudition) is only on the final AoE hit, then the main target resets to 1 (E1: 15, even from fewer).',
+      'Confirmed by lee 2026-12-20: E1 adds 50% of the highest stacks among the main target and its neighbours on top, with no 42 cap (up to 63), fractional.',
+      'Confirmed by lee 2026-12-20: Toughness 5 per spreading wave + 5 on the final AoE hit (20 main / 15 adjacent / 10 outer / 5 others).',
+      'Confirmed by lee 2026-12-20: the Talent checks "2+ Erudition" live, A4 once when entering battle (kept if the other one falls); characters only.',
+      'Confirmed by lee 2026-12-20: A2 gives 3 fixed Energy per enemy hit (max 5 targets, A4: at least 3 = 9) after EVERY ally attack (teammates, follow-ups, summons, memosprites), not only hers.',
+      'Confirmed by lee 2026-12-20: Answer: +1 per stack inflicted even on an enemy already at 42 (max 99, never used up); transfers on defeat and the Ultimate\'s rearrangement add none.',
+      'Confirmed by lee 2026-12-20: on defeat the stacks go to a random highest-rank enemy and add to its stacks (max 42); entering enemies get 1. The Ultimate gives the most stacks to the highest ranks before its damage; line order among equals (the game is random there).',
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',
       'Toughness (wiki): Skill and Enhanced Skill 5 per hit (main target 15 / 20, neighbours 10), Basic ATK 10, Ultimate 20.',
       'Energy (nanoka): Basic ATK 20, Skill 30, Enhanced Skill 30, Ultimate 5. Max Energy 220.',
@@ -121,16 +131,6 @@ export const theHerta: CharacterKit = {
       'Technique True DMG only works in Simulated / Divergent Universe: not simulated.',
     ],
     guesses: [
-      'Interpretation is a debuff (counts for "number of debuffs" effects such as Dr. Ratio and Jiaoqiu) that cannot be dispelled.',
-      'Hear Me Out: the Skill\'s own +1 Interpretation lands before any damage, so it counts for the stacks read by the final hit and for A2\'s "reaches 42" check (checked once when the Skill is used, +50% Ice DMG on every hit of it).',
-      'Hear Me Out reads the main target\'s stacks once, after its first three rounds of hits (stacks from A2/A4 of THIS attack come after the attack, so they do not count), then resets them to 1 (E1: 15).',
-      'E1: the counted stacks are capped at 42 and can be fractional (27 + 13.5 = 40.5).',
-      'The final AoE hit of Hear Me Out also reduces 5 Toughness on every enemy (main target 20 in total, matching the game\'s number).',
-      '"2 or more Erudition characters" for the Talent is checked live on each Enhanced Skill; A4\'s +80% CRIT DMG is checked once when the battle starts (characters only, summons and memosprites never count).',
-      'A2 Energy (3 fixed per enemy hit, max 5, A4: at least 3) comes from HER attacks only; the +1 Interpretation per enemy hit and A4\'s extra stacks come from EVERY ally attack (memosprite and summon attacks too; summon attacks count as their owner\'s).',
-      'A6 "Answer": +1 per Interpretation stack that actually lands (stacks past 42 give none), not consumed by the Ultimate, kept all battle.',
-      'Interpretation passed on when its holder dies goes to a random enemy of the highest rank left (and is added to its stacks, max 42); if no enemy is left it is lost. Respawned enemies get 1 stack when they enter.',
-      'The Ultimate\'s rearrangement gives the highest stacks to the highest-ranked enemies, line order among equals (no random part).',
       'Policy: Enhanced Skill on the enemy with the most Interpretation whenever she has Inspiration and a Skill Point, else Skill there, else Basic ATK; Ultimate whenever ready.',
     ],
   },
@@ -192,13 +192,15 @@ export const theHerta: CharacterKit = {
           if (insp.stacks <= 0) api.removeBuff(self, INSPIRATION);
         }
         addInterpretation(a, main, a.param('enhancedSkill', 'stacks'));
-        // Stacks the final hit reads (E1: + 50% of the most stacks among the main target and its neighbours).
+        // Stacks counted (E1: + 50% of the most stacks among the main target and its neighbours, no 42 cap: up to 63,
+        // fractional; lee 2026-12-20).
         const counted = (): number => {
           let n = interpretation(main);
           if (a.eidolon >= 1) n += 0.5 * Math.max(interpretation(main), ...api.adjacent(main).map(interpretation));
-          return Math.min(MAX_STACKS, n);
+          return n;
         };
-        const extra: StatModifier[] = a.traces.a2 && counted() >= MAX_STACKS ? [{ stat: 'iceDmgBoost', value: 0.5 }] : [];
+        // A2 is checked once at the start (after the +1), E1-boosted count included, for every hit of the Skill.
+        const extra: StatModifier[] = a.traces.a2 && counted() >= MAX_STACKS - 1e-9 ? [{ stat: 'iceDmgBoost', value: 0.5 }] : [];
         const dmg = a.param('enhancedSkill', 'dmg');
         for (const wave of spread(a, main, 2)) for (const t of wave) a.hit(t, dmg, { toughness: 5, extraModifiers: extra });
         const stacks = counted();
@@ -272,7 +274,7 @@ export const theHerta: CharacterKit = {
     a2: {
       name: 'Aloofly Honest',
       text:
-        'When allies attack, each enemy hit gets 1 Interpretation. After she attacks, she regenerates 3 fixed Energy per enemy hit (max 5). Hear Me Out on a main target at 42 stacks: Ice DMG +50% for that attack.',
+        'When allies attack, each enemy hit gets 1 Interpretation and she regenerates 3 fixed Energy per enemy hit (max 5). Hear Me Out on a main target at 42 stacks: Ice DMG +50% for that attack.',
     },
     a4: {
       name: 'Message From Beyond the Veil',
@@ -324,14 +326,14 @@ export const theHerta: CharacterKit = {
       if (to) setInterpretation(ctx, to, interpretation(to) + n);
     });
 
-    // A2 / A4 after every ally attack.
+    // A2 / A4 after every ally attack (teammates, follow-ups, summons and memosprites included, lee 2026-12-20).
     ctx.on('afterAttack', ({ unit, hits }) => {
       if (unit.side !== self.side) return;
       const hit = [...new Set(hits.map((h) => h.request.target))].filter((t) => t.side !== self.side && t.alive);
       const all = [...new Set(hits.map((h) => h.request.target))].filter((t) => t.side !== self.side);
       if (ctx.traces.a2) {
         for (const t of hit) addInterpretation(ctx, t, 1);
-        if (unit.id === self.id && all.length > 0) {
+        if (all.length > 0) {
           const counted = Math.min(5, Math.max(all.length, ctx.traces.a4 ? 3 : 0));
           api.gainEnergy(self, 3 * counted, { fixed: true });
         }

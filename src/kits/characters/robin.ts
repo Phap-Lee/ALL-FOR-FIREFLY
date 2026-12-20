@@ -132,7 +132,8 @@ export const robin: CharacterKit = {
         api.addBuff(self, { id: CONCERTO, name: 'Concerto', kind: 'buff', dispellable: false }, { source: self });
         self.data[E6_LEFT] = 8;
         // E4: Crowd Control dispel (nothing to dispel here) + Effect RES +50% while in Concerto (aura below).
-        for (const u of api.allies(self)) if (u.id !== self.id) api.advanceAction(u, 1, self);
+        // "All other ally characters": memosprites are not advanced (lee 2026-12-20); her buffs still reach them.
+        for (const u of api.allies(self)) if (u.id !== self.id && u.kind === 'character') api.advanceAction(u, 1, self);
         api.leaveTimeline(self);
         const countdown = api.addSummon(self, {
           id: COUNTDOWN,

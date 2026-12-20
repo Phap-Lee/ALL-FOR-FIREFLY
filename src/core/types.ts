@@ -195,6 +195,12 @@ export interface StatModifier {
 export interface StatReadOptions {
   /** Leave out modifiers marked `conversion` (see StatModifier). */
   excludeConversion?: boolean;
+  /**
+   * Read only the unit's pre-combat stat sheet (base stats, traces, light cone, relic stats and set bonuses):
+   * no buffs, no auras (3.0, Garmentmaker's SPD and HP "from Aglaea's pre-combat stats", Poet of Mourning
+   * Collapse "before entering battle").
+   */
+  sheetOnly?: boolean;
 }
 
 // ───────────────────────────── Ability levels / scaling ─────────────────────────────
@@ -772,6 +778,8 @@ export interface BattleApi {
   getStat(unit: UnitState, stat: StatKey, hit?: HitInfo, opts?: StatReadOptions): number;
   /** Final ATK/HP/DEF/SPD (base * (1 + pct) + flat). */
   total(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number;
+  /** Like total(), from the pre-combat stat sheet only (see StatReadOptions.sheetOnly). */
+  sheetTotal(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number;
   maxHp(unit: UnitState): number;
   /** Max Energy of a character (its Ultimate's Energy cost cap). 0 for units with no Energy. */
   maxEnergy(unit: UnitState): number;

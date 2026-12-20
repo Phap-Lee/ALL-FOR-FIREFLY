@@ -60,7 +60,7 @@ export function addCharge(ctx: KitContext, amount: number): void {
 /** True DMG multiplier of Mem's Support for a holder (A6 Max Energy bonus, E4 for 0 Max Energy). */
 export function supportMultiplier(ctx: KitContext, holder: UnitState): number {
   const { api } = ctx;
-  // A memosprite holder (E1) uses its memomaster's Max Energy (GUESS).
+  // A memosprite holder (E1) uses its memomaster's Max Energy (lee 2026-12-20).
   const ref = holder.kind === 'memosprite' ? (api.memomasterOf(holder) ?? holder) : holder;
   const maxEnergy = api.maxEnergy(ref);
   let mult = ctx.param('memoSkill', 'trueDmg');
@@ -177,6 +177,12 @@ export const trailblazerRemembrance: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Almighty_Companion',
     ],
     notes: [
+      'Confirmed by lee 2026-12-20: Charge from team Energy is fractional (Energy gained / 10 %), from every ally incl. the Trailblazer and fixed Energy, only while Mem is out.',
+      'Confirmed by lee 2026-12-20: Mem\'s Support follows every non-True-DMG damage instance of the holder (final damage). Friends! Together! reads Mem\'s live CRIT DMG without converted CRIT DMG.',
+      'Confirmed by lee 2026-12-20: E1 on a memosprite uses its memomaster\'s Max Energy for A6/E4; the E1 +10% CRIT Rate lives on each Mem\'s Support copy for its 3 turns.',
+      'Confirmed by lee 2026-12-20: E2 triggers on another memosprite\'s own action AND its part of a Joint ATK (Aglaea\'s Enhanced Basic ATK), once per Trailblazer turn. E4 "uses an ability" = Basic ATK, Skill or Ultimate (extra turns too), not follow-ups or Counters.',
+      'Confirmed by lee 2026-12-20: Baddies! Trouble!: 4 random bounces of 5 Toughness each, then 10 to all.',
+      'Mem\'s aggro is 100 on nanoka (memosprite.aggro); lee mentioned 200 in passing 2026-12-20, kept at nanoka\'s 100 until confirmed.',
       'Male Trailblazer (nanoka id 8007; the female one, 8008, has the same kit). No rework and no EX Eidolon (nanoka 4.7 live = 4.7.55 beta).',
       'Starts at E6 when picked: the Trailblazer\'s Eidolons come from the story, not from pulls.',
       'The live kit includes the later Bonus Ability "Unfinished Epilogue" (wiki: added in 3.7, unlocked by a mission): it is always on here.',
@@ -188,14 +194,6 @@ export const trailblazerRemembrance: CharacterKit = {
       'Mem\'s Support True DMG is the HOLDER\'s damage (it is dealt by them), so it counts toward that ally in the results, inside the same action.',
     ],
     guesses: [
-      'Charge from team Energy is fractional (10 Energy = 1%, 5 Energy = 0.5%), counts every ally\'s Energy gain including the Trailblazer\'s own, and only while Mem is on the field.',
-      'Mem\'s Support follows EVERY damage instance of the holder: hits, Additional DMG, DoTs, Break DMG and Super Break, but not True DMG. A hit that already killed its target gives no True DMG.',
-      'Friends! Together! reads Mem\'s CRIT DMG without converted CRIT DMG on it (Beatified, Bronya\'s Ultimate, and this bonus itself), live, for every ally including Mem.',
-      'E1: Mem\'s Support on a memosprite uses its memomaster\'s Max Energy for A6 and E4; E4\'s +6% and +3% Charge only count characters with 0 Max Energy (Acheron, Feixiao, Firefly...), not memosprites.',
-      'E1 CRIT Rate +10% sits on the Mem\'s Support buff, so it lasts exactly as long as the Support on each holder.',
-      'E2: "ally memosprites take action" = a memosprite\'s own turn (not its part of a Joint ATK); once per Trailblazer turn, reset at the start of his real turns.',
-      'E4: "actively uses an ability" = a turn, extra turn or Ultimate of that ally (not follow-ups).',
-      'The 4 bounces of Baddies! Trouble! pick random living enemies (seeded RNG) and each reduces 5 Toughness; the AoE part reduces 10 on every enemy.',
       'Policy: Skill only to summon Mem (when it is absent and there is a Skill Point), Enhanced Basic ATK when he has Epic, else Basic ATK; Ultimate whenever ready. Mem\'s Support goes to the highest-ATK teammate (or the UI pick).',
     ],
   },
@@ -399,10 +397,19 @@ export const trailblazerRemembrance: CharacterKit = {
       ctx.on('turnStart', ({ unit }) => {
         if (unit.id === self.id) self.data[E2_USED] = false;
       });
-      ctx.on('beforeAction', ({ unit }) => {
-        if (unit.kind !== 'memosprite' || unit.side !== self.side || unit.defId === MEM || self.data[E2_USED]) return;
+      const give = () => {
+        if (self.data[E2_USED]) return;
         self.data[E2_USED] = true;
         api.gainEnergy(self, 8);
+      };
+      // A memosprite's own action...
+      ctx.on('beforeAction', ({ unit }) => {
+        if (unit.kind === 'memosprite' && unit.side === self.side && unit.defId !== MEM) give();
+      });
+      // ...or its part of a Joint ATK (Aglaea's Enhanced Basic ATK) counts too (lee 2026-12-20).
+      ctx.on('afterAttack', ({ unit, hits }) => {
+        if (unit.side !== self.side || unit.kind === 'memosprite') return;
+        if (hits.some((h) => h.request.source.kind === 'memosprite' && h.request.source.side === self.side && h.request.source.defId !== MEM)) give();
       });
     }
 

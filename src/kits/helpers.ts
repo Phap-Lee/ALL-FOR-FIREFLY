@@ -220,3 +220,11 @@ export function buffWithMemosprite(api: BattleApi, owner: UnitState, def: BuffDe
   const memo = api.memospriteOf(owner);
   if (memo) api.addBuff(memo, def, { source: owner, stacks });
 }
+
+/**
+ * A unit that "all allies" effects reach (3.0): characters and memosprites, not summons or countdowns.
+ * Energy and "ally characters" effects (Robin's Ultimate advance) stay character-only (lee 2026-12-20).
+ */
+export function isTeamUnit(u: UnitState): boolean {
+  return u.kind === 'character' || u.kind === 'memosprite';
+}

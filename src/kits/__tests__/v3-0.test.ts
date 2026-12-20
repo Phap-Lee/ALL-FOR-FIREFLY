@@ -10,12 +10,15 @@ import type { TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { simulate } from '../../engine';
 import { GARMENTMAKER, GM_SPEED, SEAM_STITCH, SUPREME_STANCE, aglaea } from '../characters/aglaea';
+import { argenti } from '../characters/argenti';
+import { robin } from '../characters/robin';
 import { ruanmei as ruanMei } from '../characters/ruanmei';
 import { sunday } from '../characters/sunday';
-import { ANSWER, INSPIRATION, interpretation, theHerta } from '../characters/theherta';
+import { ANSWER, INSPIRATION, INTERPRETATION, interpretation, theHerta } from '../characters/theherta';
 import { TRAILBLAZERS } from '../characters/trailblazer';
 import { CHARGE, EPIC, MEM, MEM_SUPPORT, trailblazerRemembrance } from '../characters/trailblazer-remembrance';
 import { V3_0_CHARACTERS } from '../characters/v3-0';
+import { countDebuffs } from '../helpers';
 import { CHARACTERS, PLANAR_SETS, RELIC_SETS } from '../index';
 import {
   ALL_LIGHT_CONES,
@@ -548,14 +551,15 @@ describe('older kits reach memosprites (3.0)', () => {
     use(b, a, 'skill');
     use(b, a, 'basic', foes[1]);
     const gm = memoOf(b, a)!;
-    expect(b.total(gm, 'spd')).toBeCloseTo(0.35 * b.total(a, 'spd') * 1.1, 0);
+    // Garmentmaker's SPD comes from Aglaea's pre-combat SPD; Ruan Mei adds 10% of its own base.
+    expect(b.total(gm, 'spd')).toBeCloseTo(0.35 * b.sheetTotal(a, 'spd') * 1.1);
     castUlt(b, rm);
     expect(b.getBuff(gm, 'lc.pastSelfInMirror')).toBeDefined();
   });
 });
 
 describe('3.0 light cones', () => {
-  it('Time Woven Into Gold: base SPD +12; 1 Brocade per attack (joint attack = 1) for both, max 6, then Basic ATK DMG +54%', () => {
+  it('Time Woven Into Gold: base SPD +12; 1 Brocade per attacker (Joint ATK = 2) for both, max 6, then Basic ATK DMG +54%', () => {
     const { b, units, foes } = setup([withLc(ag({ traces: NO_TRACES }), timeWovenIntoGold), filler('x')], three());
     const a = units[0]!;
     expect(b.total(a, 'spd')).toBeCloseTo(102 + 12);
@@ -570,8 +574,8 @@ describe('3.0 light cones', () => {
     expect(b.getStat(gm, 'critDmg') - b.getStat(a, 'critDmg')).toBeCloseTo(0, 5);
     castUlt(b, a);
     use(b, a, 'enhancedBasic', foes[1]);
-    expect(b.getBuff(a, id)?.stacks).toBe(3);
-    for (let i = 0; i < 5; i++) use(b, a, 'enhancedBasic', foes[1]);
+    expect(b.getBuff(a, id)?.stacks).toBe(4);
+    for (let i = 0; i < 2; i++) use(b, a, 'enhancedBasic', foes[1]);
     expect(b.getBuff(a, id)?.stacks).toBe(6);
     const hit = { attacker: gm, target: foes[1]!, tags: ['basic' as const], element: 'lightning' as const };
     expect(b.getStat(gm, 'dmgBoost', hit) - b.getStat(gm, 'dmgBoost')).toBeCloseTo(0.54);
@@ -683,5 +687,123 @@ describe('3.0 relic sets', () => {
     expect(mid.b.getStat(mid.units[0]!, 'critRate') - cr0).toBeCloseTo(0.2);
     const fast = poet(30);
     expect(fast.b.getStat(fast.units[0]!, 'critRate') - cr0).toBeCloseTo(0);
+  });
+});
+
+describe('lee\'s 3.0 rulings (2026-12-20)', () => {
+  it('Interpretation and Seam Stitch are marks, not debuffs', () => {
+    const { b, units, foes } = setup([th({ traces: NO_TRACES }), ag({ traces: NO_TRACES })], three());
+    use(b, units[1]!, 'skill');
+    use(b, units[1]!, 'basic', foes[1]);
+    expect(b.getBuff(foes[1]!, INTERPRETATION)).toBeDefined();
+    expect(b.getBuff(foes[1]!, SEAM_STITCH)).toBeDefined();
+    expect(countDebuffs(foes[1]!)).toBe(0);
+  });
+
+  it('The Herta A2: 3 fixed Energy per enemy hit after ANY ally attack (A4: at least 3 targets); Answer counts stacks inflicted at 42 too', () => {
+    const { b, units, foes } = setup([th({ traces: { a2: true, a4: false, a6: true } }), filler('x')], three());
+    const [h, x] = units as [UnitState, UnitState];
+    const e0 = h.energy;
+    use(b, x, 'basic', foes[1]);
+    expect(h.energy - e0).toBeCloseTo(3);
+    b.addBuff(foes[0]!, { id: INTERPRETATION, name: 'Interpretation', kind: 'neutral', dispellable: false, maxStacks: 42 }, { source: h, stacks: 42 });
+    const ans = Number(h.data[ANSWER]);
+    use(b, x, 'basic', foes[0]);
+    expect(Number(h.data[ANSWER])).toBe(ans + 1);
+  });
+
+  it('The Herta E1: counted stacks go past 42 (main 42 + half of 42 = 63)', () => {
+    const { b, units, foes } = setup([th({ traces: NO_TRACES, eidolon: 1 }), filler('x')], three());
+    const h = units[0]!;
+    for (const f of foes) b.removeBuff(f, INTERPRETATION);
+    b.addBuff(foes[1]!, { id: INTERPRETATION, name: 'Interpretation', kind: 'neutral', dispellable: false, maxStacks: 42 }, { source: h, stacks: 41 });
+    b.addBuff(h, { id: INSPIRATION, name: 'Inspiration', kind: 'buff', dispellable: false, maxStacks: 4 }, { source: h, stacks: 1 });
+    const n = b.log.length;
+    use(b, h, 'enhancedSkill', foes[1]);
+    const finalHit = hitsSince(b, n).filter((e) => e.targetId === foes[1]!.id).at(-1)!;
+    const firstHit = hitsSince(b, n).find((e) => e.targetId === foes[1]!.id)!;
+    // Final hit multiplier 40% + 8% x 63 (Lv10) vs first wave 80%: ratio (0.4 + 0.08 x 63) / 0.8.
+    expect(finalHit.damage / firstHit.damage).toBeCloseTo((0.4 + 0.08 * 63) / 0.8, 1);
+  });
+
+  it('Aglaea: Garmentmaker\'s own attack gives no Seam Stitch DMG; a Joint ATK gives 1', () => {
+    const { b, units, foes } = setup([ag({ traces: NO_TRACES }), filler('x')], three());
+    const a = units[0]!;
+    use(b, a, 'skill');
+    use(b, a, 'basic', foes[1]);
+    const gm = memoOf(b, a)!;
+    let n = b.log.length;
+    turn(b, gm);
+    expect(hitsSince(b, n).filter((h) => h.label === 'Aglaea Seam Stitch')).toHaveLength(0);
+    castUlt(b, a);
+    n = b.log.length;
+    use(b, a, 'enhancedBasic', foes[1]);
+    expect(hitsSince(b, n).filter((h) => h.label === 'Aglaea Seam Stitch')).toHaveLength(1);
+  });
+
+  it('Aglaea: Garmentmaker\'s SPD and HP ignore her in-combat buffs', () => {
+    const { b, units } = setup([ag({ traces: NO_TRACES }), filler('x')], three());
+    const a = units[0]!;
+    b.addBuff(a, { id: 'fast', name: 'fast', kind: 'buff', modifiers: [{ stat: 'spdFlat', value: 50 }, { stat: 'hpPct', value: 1 }] }, { source: a });
+    use(b, a, 'skill');
+    const gm = memoOf(b, a)!;
+    expect(b.total(gm, 'spd')).toBeCloseTo(0.35 * b.sheetTotal(a, 'spd'));
+    expect(b.maxHp(gm)).toBeCloseTo(0.66 * b.sheetTotal(a, 'hp') + 720);
+  });
+
+  it('Into the Unreachable Veil: Skill Point only when the Ultimate took 140+ Energy (Argenti 90 no, 180 yes)', () => {
+    const arg = (): TeamMemberInput => withLc({ kit: argenti, build: build('argenti', { traces: NO_TRACES }) }, intoTheUnreachableVeil);
+    const { b, units } = setup([arg(), filler('x')], three());
+    const g = units[0]!;
+    g.data.argentiUseSmallUlt = true;
+    b.gainSP(-5);
+    g.energy = 90;
+    internals(b).castQueuedUlt(g);
+    internals(b).resolveQueue();
+    expect(b.sp).toBe(0);
+    g.data.argentiUseSmallUlt = false;
+    g.energy = 180;
+    internals(b).castQueuedUlt(g);
+    internals(b).resolveQueue();
+    expect(b.sp).toBe(1);
+  });
+
+  it('Hero of Triumphant Song: inside a Joint ATK, Garmentmaker\'s half already gets the CRIT DMG', () => {
+    const { b, units, foes } = setup([withSet(ag({ traces: NO_TRACES }), heroOfTriumphantSong), filler('x')], three());
+    const a = units[0]!;
+    use(b, a, 'skill');
+    use(b, a, 'basic', foes[1]);
+    castUlt(b, a);
+    const gm = memoOf(b, a)!;
+    let cdAtGmHit = 0;
+    b.on('afterHit', ({ result }) => {
+      if (result.request.source === gm) cdAtGmHit = b.getStat(gm, 'critDmg');
+    });
+    expect(b.getBuff(gm, 'relic.heroTriumphant')).toBeUndefined();
+    use(b, a, 'enhancedBasic', foes[1]);
+    expect(b.getBuff(gm, 'relic.heroTriumphant')).toBeDefined();
+    expect(cdAtGmHit).toBeCloseTo(b.getStat(gm, 'critDmg'));
+  });
+
+  it('Robin\'s Ultimate advances ally characters only, not memosprites', () => {
+    const { b, units, foes } = setup([ag({ traces: NO_TRACES }), { kit: robin, build: build('robin', { traces: NO_TRACES }) }], three());
+    const [a, r] = units as [UnitState, UnitState];
+    use(b, a, 'skill');
+    use(b, a, 'basic', foes[1]);
+    const gm = memoOf(b, a)!;
+    const before = avUntil(b, gm);
+    castUlt(b, r);
+    expect(avUntil(b, gm)).toBeCloseTo(before);
+    expect(avUntil(b, a)).toBeCloseTo(0);
+  });
+
+  it('Sunday\'s Technique +50% reaches the target\'s memosprite', () => {
+    const { b, units, foes } = setup([ag({ traces: NO_TRACES }), { kit: sunday, build: build('sunday', { traces: NO_TRACES, technique: true }) }], three());
+    const [a, s] = units as [UnitState, UnitState];
+    use(b, a, 'skill');
+    use(b, a, 'basic', foes[1]);
+    const gm = memoOf(b, a)!;
+    use(b, s, 'skill', a);
+    expect(b.getBuff(gm, 'sunday.gloriousMysteries')).toBeDefined();
   });
 });

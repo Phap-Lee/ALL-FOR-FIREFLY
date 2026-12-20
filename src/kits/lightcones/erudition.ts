@@ -435,9 +435,9 @@ export const intoTheUnreachableVeil: LightConeDef = {
   name: 'Into the Unreachable Veil',
   rarity: 5,
   path: 'erudition',
-  meta: lcMeta(23037, '3.0', [
-    'GUESS: the Skill/Ultimate DMG buff starts as the Ultimate is used, so it already boosts that Ultimate (like Sagacity, lee 2026-12-19), and counts down on the wearer\'s turns.',
-    'GUESS: "consumed 140 or more Energy" = the wearer\'s Max Energy is 140 or more (an Ultimate always empties the full bar).',
+  meta: lcMeta(23037, '3.0', [], [
+    'Confirmed by lee 2026-12-20: the Skill/Ultimate DMG buff starts as the Ultimate is used, so it already boosts that Ultimate, and counts down on the wearer\'s turns.',
+    'Confirmed by lee 2026-12-20: "consumed 140 or more Energy" = the Energy this Ultimate actually took: Argenti\'s 90-Energy Ultimate gives no Skill Point, his 180-Energy one does.',
   ]),
   baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
   passive: {
@@ -459,8 +459,15 @@ export const intoTheUnreachableVeil: LightConeDef = {
           modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg'), when: { tags: ['skill', 'ult'] } }],
         });
       });
+      // Energy taken by this Ultimate: the engine's cost plus anything the kit takes on top (Argenti's big Ultimate).
+      let spent = 0;
+      ctx.on('energyChanged', ({ unit, delta }) => {
+        if (unit.id === self.id && delta < 0) spent -= delta;
+      });
       ctx.on('afterAction', ({ unit, slot }) => {
-        if (unit.id === self.id && slot === 'ult' && api.maxEnergy(self) >= ctx.lc('energy')) api.gainSP(1, self);
+        if (unit.id !== self.id) return;
+        if (slot === 'ult' && spent >= ctx.lc('energy') - 1e-9) api.gainSP(1, self);
+        spent = 0;
       });
     },
   },

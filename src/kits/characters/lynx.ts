@@ -9,7 +9,7 @@
  */
 import { basic, flat, table } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { snapshotMaxHp } from '../helpers';
+import { snapshotMaxHp, isTeamUnit } from '../helpers';
 import { autoTargetEnemy, hpPct } from '../runtime';
 
 const RESPONSE = 'lynx.survivalResponse';
@@ -145,7 +145,7 @@ export const lynx: CharacterKit = {
       },
       run(a) {
         for (const u of a.api.allies(a.self)) {
-          if (u.kind !== 'character') continue;
+          if (!isTeamUnit(u)) continue;
           a.api.dispel(u, 'debuff', a.param('ult', 'dispel'));
           lynxHeal(a, u, a.param('ult', 'healPct'), a.param('ult', 'healFlat'), 'Lynx Snowfield First Aid');
           giveHot(a, u);
@@ -216,7 +216,7 @@ export const lynx: CharacterKit = {
 
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;
-      for (const u of api.allies(self)) if (u.kind === 'character') giveHot(ctx, u, ctx.param('technique', 'turns'));
+      for (const u of api.allies(self)) if (isTeamUnit(u)) giveHot(ctx, u, ctx.param('technique', 'turns'));
     });
   },
 

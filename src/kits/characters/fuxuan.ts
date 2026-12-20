@@ -8,7 +8,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { snapshotMaxHp } from '../helpers';
+import { snapshotMaxHp, isTeamUnit } from '../helpers';
 import { autoTargetEnemy } from '../runtime';
 
 const MATRIX = 'fuxuan.matrix';
@@ -126,7 +126,7 @@ export const fuxuan: CharacterKit = {
         gainRestore(a, 1);
         if (a.traces.a4) {
           for (const u of api.allies(self)) {
-            if (u.id !== self.id && u.kind === 'character') api.heal(self, u, 0.05 * api.maxHp(self) + 133, 'Fu Xuan Dunjia, the Metamystic');
+            if (u.id !== self.id && isTeamUnit(u)) api.heal(self, u, 0.05 * api.maxHp(self) + 133, 'Fu Xuan Dunjia, the Metamystic');
           }
         }
       },

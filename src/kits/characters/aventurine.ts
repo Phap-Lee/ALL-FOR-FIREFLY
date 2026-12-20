@@ -11,6 +11,7 @@
  *  - DEF scaling hits (`scaling: 'def'`), a CRIT Rate that grows with DEF, and a debuff that raises the
  *    CRIT DMG of allies who hit it (Unnerved, read in `beforeHit`).
  */
+import { isTeamUnit } from '../helpers';
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { autoTargetEnemy, randomEnemy } from '../runtime';
@@ -48,7 +49,8 @@ function giveFw(ctx: KitContext, u: UnitState, amount: number): void {
 const teamChars = (ctx: KitContext) => ctx.api.allies(ctx.self).filter((u) => u.kind === 'character');
 
 function fwTeam(ctx: KitContext, amount: number): void {
-  for (const u of teamChars(ctx)) giveFw(ctx, u, amount);
+  // Shields reach memosprites too (lee 2026-12-20).
+  for (const u of ctx.api.allies(ctx.self).filter(isTeamUnit)) giveFw(ctx, u, amount);
 }
 
 /** Blind Bet: kept in self.data, mirrored on a neutral buff for the UI. 7 or more launches the Follow-Up ATK. */
