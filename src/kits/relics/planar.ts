@@ -4,6 +4,7 @@
  * as SPD buffs come and go during the fight.
  */
 import type { RelicSetDef, StatQuery } from '../../core/types';
+import { isMemospriteOf } from '../helpers';
 import { relicMeta } from './common';
 
 const spdAtLeast = (q: StatQuery, n: number) => q.api.total(q.holder, 'spd') >= n - 1e-9;
@@ -389,6 +390,57 @@ export const wondrousBananAmusementPark: RelicSetDef = {
   },
 };
 
+// ───────────── Version 3.1 ─────────────
+
+export const boneCollectionsSereneDemesne: RelicSetDef = {
+  id: 'bone-collections-serene-demesne',
+  name: "Bone Collection's Serene Demesne",
+  kind: 'planar',
+  meta: relicMeta(319, '3.1', [], [
+    'Confirmed by lee 2026-12-20: The 5,000 Max HP check is live: the CRIT DMG switches on and off as the wearer\'s Max HP changes during the fight. The memosprite gets the CRIT DMG while the WEARER has 5,000 Max HP or more.',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's Max HP by 12%. When the wearer's Max HP is 5000 or higher, increases the wearer's and their memosprite's CRIT DMG by 28%.",
+      modifiers: [{ stat: 'hpPct', value: 0.12 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        api.addAura(self, `planar.boneCollection.${self.id}`, (u) => u.id === self.id || isMemospriteOf(u, self), [
+          { stat: 'critDmg', value: () => (api.maxHp(self) >= 5000 - 1e-9 ? 0.28 : 0) },
+        ]);
+      },
+    },
+  },
+};
+
+export const giantTreeOfRaptBrooding: RelicSetDef = {
+  id: 'giant-tree-of-rapt-brooding',
+  name: 'Giant Tree of Rapt Brooding',
+  kind: 'planar',
+  meta: relicMeta(320, '3.1', [], [
+    'Confirmed by lee 2026-12-20: The SPD checks are live, and the two tiers do not add up: 135 SPD gives +12% Outgoing Healing, 180 SPD gives +20% (not +32%). The memosprite gets it from the WEARER\'s SPD.',
+  ]),
+  bonuses: {
+    2: {
+      text:
+        "Increases the wearer's SPD by 6%. When the wearer's SPD is 135/180 or higher, the wearer and their memosprite's Outgoing Healing increases by 12%/20%.",
+      modifiers: [{ stat: 'spdPct', value: 0.06 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        api.addAura(self, `planar.giantTree.${self.id}`, (u) => u.id === self.id || isMemospriteOf(u, self), [
+          {
+            stat: 'healBoost',
+            value: () => {
+              const spd = api.total(self, 'spd');
+              return spd >= 180 - 1e-9 ? 0.2 : spd >= 135 - 1e-9 ? 0.12 : 0;
+            },
+          },
+        ]);
+      },
+    },
+  },
+};
+
 export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   spaceSealingStation,
   fleetOfTheAgeless,
@@ -408,4 +460,6 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   forgeOfTheKalpagniLantern,
   lushakaTheSunkenSeas,
   wondrousBananAmusementPark,
+  boneCollectionsSereneDemesne,
+  giantTreeOfRaptBrooding,
 ];

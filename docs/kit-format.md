@@ -568,6 +568,34 @@ Engine side: ENGINE.md 5r. Kit side, with Aglaea (`aglaea.ts`) and the Remembran
 - **"Before entering battle, if SPD is lower than ..."** (Poet of Mourning Collapse): read
   `api.sheetTotal(self, 'spd')` in `setup`.
 
+## 3r. Zones that follow every ally attack, forced actions, DEF 0 and killing blows (added with the 3.1 batch)
+
+Engine side: ENGINE.md 5s. Kit side, with Tribbie (`tribbie.ts`) and Mydei (`mydei.ts`) as the examples:
+
+- **"After an ally attacks, deal Additional DMG"** (Tribbie's Zone): listen to `afterAttack`, keep only allies'
+  attacks, count the enemies hit with `attackedEnemies(self, hits)`, and deal the damage with `ownRecord: true`
+  so it is logged as the kit owner's damage, not the attacker's. Copy what you need from `hits` FIRST: later
+  handlers may add more damage to that same list.
+- **Damage the attacker deals because of your effect** (Tribbie E1: "ally targets additionally deal True DMG"):
+  deal it with `source:` the attacker (`hits[0].request.source`) and no `ownRecord`, so it counts for them.
+- **"X% of the total DMG of this attack"** (Tribbie E1, lee 2026-12-20: Additional DMG counts, True DMG does not):
+  keep a tally per action (push at `beforeAction`, add every `damageDealt` to the newest open one, pop at
+  `afterAction`) and deal the effect at `afterAction`, when every afterAttack handler has added its damage.
+- **Max HP from the whole team** (Tribbie A4) or **"+50% of the current Max HP"** (Mydei's Vendetta): an `hpFlat`
+  modifier whose value reads `api.maxHp(...)` behind a `reading` guard (the read inside does not count the
+  bonus itself). Mark it `conversion: true`.
+- **A resource fed by HP loss** (Mydei's Charge): listen to `hpReduced` (`cause` is `'hit'`, `'distributed'` or
+  `'cost'`), and to `healed` for heal-to-resource effects.
+- **A state that forces the action** ("automatically uses Kingslayer Be King"): the policy returns that ability
+  while the state lasts; `canUse` keeps it out otherwise. Abilities that cost no Skill Point: `sp: 0`.
+- **One slot, two abilities** (Kingslayer / Godslayer, both Skill-level): one `enhancedSkill` with both sets of
+  params, a flag in `self.data` set at `extraTurnStart` of the special extra turn, `displayName` for the timeline
+  label, and Energy given in `run` (`energy: 0` on the ability) when the two give different amounts.
+- **"DEF remains at 0"**: put `flags: [ZERO_DEF_FLAG]` on the state's buff.
+- **"When receiving a killing blow"**: `ctx.on('attacked', ({ target, wouldKill }) => ...)`. HP never drops below
+  1 in the sim, so this is the only way to see one (it is also set at 1 HP).
+- **Taunt** ("Taunts the target"): a debuff with `flags: ['taunt']`; the enemy then only attacks its source.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:

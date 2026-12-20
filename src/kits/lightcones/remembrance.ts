@@ -198,4 +198,36 @@ export const timeWovenIntoGold: LightConeDef = {
   },
 };
 
-export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold];
+// ───────────── Version 3.1 ─────────────
+
+export const memorysCurtainNeverFalls: LightConeDef = {
+  id: 'memorys-curtain-never-falls',
+  name: "Memory's Curtain Never Falls",
+  rarity: 5,
+  path: 'remembrance',
+  meta: lcMeta(24005, '3.1', [], [
+    'Herta Store light cone (nanoka id 24005, like the other 24xxx 5-star cones).',
+    'Confirmed by lee 2026-12-20: "After the wearer uses Skill": the wearer\'s own Skill (Enhanced Skills too), not the memosprite\'s Memosprite Skill.',
+    'Confirmed by lee 2026-12-20: "All allies" = every ally unit, memosprites included (lee\'s 3.0 rule for team buffs). The buff counts down on each holder\'s own turns (3 turns) and a new Skill refreshes it.',
+    'lee 2026-12-20: two wearers do NOT stack here (one shared buff, refreshed by either wearer); lee: harmless, a Herta Store cone means one copy per account.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 529.2, def: 396.9 },
+  passive: {
+    name: 'Reception',
+    text: "Increases the wearer's SPD by 6%. After the wearer uses Skill, increases the DMG dealt by all allies by 8%, lasting for 3 turn(s).",
+    params: { spd: [0.06, 0.075, 0.09, 0.105, 0.12], dmg: [0.08, 0.1, 0.12, 0.14, 0.16], turns: [3, 3, 3, 3, 3] },
+    stats: (lc) => [{ stat: 'spdPct', value: lc('spd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || (slot !== 'skill' && slot !== 'enhancedSkill')) return;
+        for (const u of api.allies(self)) {
+          if (u.kind !== 'character' && u.kind !== 'memosprite') continue;
+          api.addBuff(u, { id: 'lc.memorysCurtain', name: 'Reception', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] }, { source: self });
+        }
+      });
+    },
+  },
+};
+
+export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold, memorysCurtainNeverFalls];

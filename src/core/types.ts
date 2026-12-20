@@ -331,6 +331,8 @@ export interface BuffDef {
    * 'shield' = a Shield (amount in data.shield). 'stackingShield' (2.1, Aventurine's Fortified Wager):
    * a Shield whose kit adds to the old amount when it is given again, so the "shield given" record
    * only counts the part that was added, not the whole new total.
+   * 'zeroDef' (3.1, Mydei's Vendetta: "DEF remains at 0"): while the holder has this buff its DEF is 0,
+   * whatever DEF bonuses it has (BattleApi.total / maxHp-style reads; the pre-combat sheet is not changed).
    */
   flags?: string[];
   /**
@@ -539,7 +541,11 @@ export interface BattleEvents {
    * `damage` is after DEF/RES/DMG reduction; `hpLost` is what got past shields (HP never drops
    * below 1, rule from lee 2026-12-17).
    */
-  attacked: { attacker: UnitState; target: UnitState; damage: number; hpLost: number };
+  /**
+   * `wouldKill` (3.1): the hit would have downed the target if HP did not stop at 1 (a "killing blow"),
+   * also when the target was already at 1 HP and lost nothing (Mydei's Vendetta).
+   */
+  attacked: { attacker: UnitState; target: UnitState; damage: number; hpLost: number; wouldKill?: boolean };
   /** `source` healed `target`. `amount` is the full heal after Outgoing Healing, overheal included. */
   healed: { source: UnitState; target: UnitState; amount: number; label: string };
   /** A new enemy joined mid-fight, e.g. a respawned fodder mob taking the place of `replaces`. */
@@ -693,6 +699,9 @@ export const DEPARTED_FLAG = 'departed';
 // heals (api.heal), buffs/shields (api.addBuff unless opts.field) and Energy (api.gainEnergy with opts.by),
 // and re-aims single-ally abilities. Buffs it already had, auras and its own effects keep working.
 export const isDeparted = (u: UnitState): boolean => u.buffs.some((b) => b.def.flags?.includes(DEPARTED_FLAG));
+
+/** Buff flag (3.1, Mydei's Vendetta "DEF remains at 0"): the holder's DEF is 0 while it has the buff. */
+export const ZERO_DEF_FLAG = 'zeroDef';
 
 /**
  * What a memosprite does when it acts (3.0). The engine logs it as a "Memosprite" action of its memomaster
@@ -993,6 +1002,12 @@ export interface AbilityDef {
   endsTurn?: boolean;
   /** Extra usability check (e.g. Feixiao's ult needs 6 Flying Aureus). */
   canUse?: (ctx: KitContext) => boolean;
+  /**
+   * A name for this use of the ability, when one slot plays two different abilities (3.1, Mydei's Enhanced
+   * Skill is "Kingslayer Be King" on his turns and "Godslayer Be God" in his extra turn). Shown on the
+   * timeline instead of `name`; return undefined to keep `name`.
+   */
+  displayName?: (ctx: KitContext) => string | undefined;
 }
 
 export interface TraceDef {

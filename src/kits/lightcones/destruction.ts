@@ -565,6 +565,53 @@ export const ninjaRecordSoundHunt: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.1 ─────────────
+
+export const flameOfBloodBlazeMyPath: LightConeDef = {
+  id: 'flame-of-blood-blaze-my-path',
+  name: 'Flame of Blood, Blaze My Path',
+  rarity: 5,
+  path: 'destruction',
+  meta: lcMeta(23039, '3.1', [], [
+    'Confirmed by lee 2026-12-20: "When using Skill or Ultimate": every Skill-type ability (Enhanced Skills too, e.g. Mydei\'s Kingslayer and Godslayer) and the Ultimate. The HP is paid when the ability starts (before its own HP cost), and the DMG bonus lasts for that one ability.',
+    'Confirmed by lee 2026-12-20: "If this effect\'s consumed HP is greater than 500": the HP actually lost (at 1 HP nothing is lost, so only the first +30%).',
+  ]),
+  baseStats: { hp: 1375.92, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Vista',
+    text:
+      "Increases the wearer's Max HP by 18% and Incoming Healing by 20%. When using Skill or Ultimate, consumes HP equal to 6% of the wearer's Max HP and increases the DMG dealt by this attack by 30%. " +
+      "If this effect's consumed HP is greater than 500, the DMG additionally increases by 30%. If the current HP is not sufficient, this effect reduces the wearer's current HP down to 1.",
+    params: {
+      hp: [0.18, 0.21, 0.24, 0.27, 0.3],
+      hpCost: [0.06, 0.065, 0.07, 0.075, 0.08],
+      dmg: [0.3, 0.35, 0.4, 0.45, 0.5],
+      threshold: [500, 500, 500, 500, 500],
+      extra: [0.3, 0.35, 0.4, 0.45, 0.5],
+      heal: [0.2, 0.25, 0.3, 0.35, 0.4],
+    },
+    stats: (lc) => [
+      { stat: 'hpPct', value: lc('hp') },
+      { stat: 'incomingHealBoost', value: lc('heal') },
+    ],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const ID = 'lc.flameOfBlood';
+      const counts = (slot?: string) => !!slot && (SKILL_SLOTS.includes(slot) || slot === 'ult');
+      ctx.on('beforeAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || !counts(slot)) return;
+        const lost = api.consumeHp(self, ctx.lc('hpCost') * api.maxHp(self), 'Flame of Blood, Blaze My Path');
+        const dmg = ctx.lc('dmg') + (lost > ctx.lc('threshold') ? ctx.lc('extra') : 0);
+        api.addBuff(self, { id: ID, name: 'Vista', kind: 'buff', dispellable: false, modifiers: [{ stat: 'dmgBoost', value: dmg }] }, { source: self });
+      });
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || !counts(slot)) return;
+        api.removeBuff(self, ID);
+      });
+    },
+  },
+};
+
 export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   collapsingSky,
   shatteredHome,
@@ -584,4 +631,5 @@ export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   whereaboutsShouldDreamsRest,
   danceAtSunset,
   ninjaRecordSoundHunt,
+  flameOfBloodBlazeMyPath,
 ];
