@@ -572,6 +572,50 @@ export const poisedToBloom: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.7 ─────────────
+
+/** Hymn buff id: one per wearer (two wearers stack separately, lee 2026-12-20). */
+export const hymnId = (wearer: { id: string }) => `lc.hymn.${wearer.id}`;
+
+export const aGroundedAscent: LightConeDef = {
+  id: 'a-grounded-ascent',
+  name: 'A Grounded Ascent',
+  rarity: 5,
+  path: 'harmony',
+  meta: lcMeta(23034, '2.7', [], [
+    'Confirmed by lee 2026-12-20: "uses Skill or Ultimate on one ally character" = a single-ally ability (same check as Sacerdos\' Relived Ordeal); casting it on the wearer counts. The 6 Energy is ERR-boosted.',
+    'Confirmed by lee 2026-12-20: Hymn: +1 stack per trigger (max 3), refreshes all stacks, 3 turns on the holder\'s turns. No non-stacking clause: each wearer has their own Hymn on the target (two wearers = up to 6 stacks), ticking separately.',
+    'Confirmed by lee 2026-12-20: every 2nd qualifying Skill or Ultimate recovers 1 Skill Point; one counter per wearer for the whole battle, shared by Skill and Ultimate.',
+  ]),
+  baseStats: { hp: 1164.24, atk: 476.28, def: 529.2 },
+  passive: {
+    name: 'Departing Anew',
+    text:
+      'After the wearer uses Skill or Ultimate on one ally character, the wearer regenerates 6 Energy and the ability\'s target receives 1 stack of "Hymn" for 3 turn(s), ' +
+      'stacking up to 3 time(s). Each stack of "Hymn" increases its holder\'s DMG dealt by 15%. After every 2 instance(s) of Skill or Ultimate the wearer uses on one ally character, ' +
+      'recovers 1 Skill Point.',
+    params: { energy: [6, 6.5, 7, 7.5, 8], dmg: [0.15, 0.1725, 0.195, 0.2175, 0.24], stacks: [3, 3, 3, 3, 3], turns: [3, 3, 3, 3, 3], every: [2, 2, 2, 2, 2] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      const COUNT = 'lcGroundedAscentUses';
+      ctx.on('afterAction', ({ unit, slot, targets, targetType }) => {
+        if (unit.id !== self.id || (!slot || (!SKILL_SLOTS.includes(slot) && slot !== 'ult')) || targetType !== 'singleAlly') return;
+        const target = targets[0];
+        if (!target || !target.alive || target.side !== self.side || target.kind !== 'character') return;
+        api.gainEnergy(self, ctx.lc('energy'));
+        api.addBuff(
+          target,
+          { id: hymnId(self), name: 'Hymn', kind: 'buff', duration: ctx.lc('turns'), maxStacks: ctx.lc('stacks'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] },
+          { source: self, stacks: 1 },
+        );
+        const used = Number(self.data[COUNT] ?? 0) + 1;
+        self.data[COUNT] = used;
+        if (used % ctx.lc('every') === 0) api.gainSP(1, self);
+      });
+    },
+  },
+};
+
 export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   chorus,
   meshingCogs,
@@ -588,4 +632,5 @@ export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   forTomorrowsJourney,
   flowingNightglow,
   poisedToBloom,
+  aGroundedAscent,
 ];

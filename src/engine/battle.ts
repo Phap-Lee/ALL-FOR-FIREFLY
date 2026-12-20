@@ -14,6 +14,7 @@
 
 import {
   ACTION_GAUGE,
+  BREAK_DEBUFF_BASE_CHANCE,
   BREAK_DELAY,
   BREAK_EFFECT_DURATION,
   BREAK_EFFICIENCY_MULT_CAP,
@@ -65,6 +66,7 @@ import type {
   DamageTag,
   Element,
   EnemyDef,
+  ExtraToughness,
   EventHandler,
   HitInfo,
   KitContext,
@@ -853,6 +855,8 @@ export class Battle implements BattleApi {
       } else {
         unit.broken = false;
         unit.toughness = unit.maxToughness;
+        // 2.7 (Fugue's Cloudflame Luster). GUESS: the second Toughness bar comes back full with the Toughness.
+        if (unit.extraToughness) unit.extraToughness.amount = unit.extraToughness.max;
         this.note(unit, 'Recovered from Weakness Break');
       }
     }
@@ -1275,7 +1279,7 @@ export class Battle implements BattleApi {
     const prevReq = this.currentRequest;
     this.currentRequest = req;
 
-    const hit: HitInfo = { attacker: source, target, tags: req.tags, element: req.element, slot: req.slot };
+    const hit: HitInfo = { attacker: source, target, tags: req.tags, element: req.element, slot: req.slot, ...(req.bySummon ? { bySummon: true } : {}) };
     const zones = this.defenderZones(source, target, req.element, hit);
     // "Not affected by other buffs": drop the attacker's side, keep the target's.
     if (req.noAttackerBuffs) Object.assign(zones, { defIgnore: 0, resPen: 0 });
@@ -1347,9 +1351,19 @@ export class Battle implements BattleApi {
     const toughness = req.toughness ?? 0;
     // Break DMG with reduceToughness (2.6, Rappa's Talent / Technique) reduces Toughness like a normal hit.
     const isBreakDamage = !req.reduceToughness && req.tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak');
-    if (!isBreakDamage && toughness > 0 && target.side === 'enemy' && (req.ignoreWeakness || target.weaknesses.includes(req.element))) {
+    // 2.7 (Fugue's Foxian Prayer): an attacker with weaknessIgnoreToughness also reduces Toughness of
+    // enemies without the Weakness, at that fraction. Hits that already ignore Weakness keep their own
+    // amount ("cannot stack with other Toughness Reduction effects that also ignore Weakness Type").
+    // 2.7 (Fugue's Cloudflame Luster, lee 2026-12-20): while a Broken enemy still has its second Toughness
+    // bar, hits of ANY element reduce it at 100% (it ignores Weakness Type), and they count as Toughness
+    // reduction for Super Break too.
+    const layer = target.side === 'enemy' && target.broken && target.extraToughness && target.extraToughness.amount > 0 ? target.extraToughness : undefined;
+    const weak = !!req.ignoreWeakness || !!layer || target.weaknesses.includes(req.element);
+    const offWeakness = weak || isBreakDamage || toughness <= 0 ? 0 : Math.min(1, this.getStat(source, 'weaknessIgnoreToughness', hit));
+    let layerDepleted: ExtraToughness | undefined;
+    if (!isBreakDamage && toughness > 0 && target.side === 'enemy' && (weak || offWeakness > 0)) {
       const eff = Math.min(1 + this.getStat(source, 'breakEfficiency', hit), BREAK_EFFICIENCY_MULT_CAP);
-      const amount = toughness * eff;
+      const amount = toughness * eff * (weak ? 1 : offWeakness);
       if (!target.broken) {
         result.toughnessDealt = Math.min(amount, target.toughness);
         target.toughness = Math.max(0, target.toughness - amount);
@@ -1357,6 +1371,15 @@ export class Battle implements BattleApi {
       } else {
         // Already broken: report what the hit WOULD have reduced. Super Break scripts use this.
         result.toughnessDealt = amount;
+        // The second bar takes the reduction (the hit that Breaks the enemy carries no leftover into it,
+        // confirmed by lee 2026-12-20; later hits of the same attack do reduce it).
+        if (layer) {
+          layer.amount = Math.max(0, layer.amount - amount);
+          if (layer.amount <= 1e-9) {
+            layer.amount = 0;
+            layerDepleted = layer;
+          }
+        }
       }
     }
 
@@ -1380,6 +1403,7 @@ export class Battle implements BattleApi {
 
     this.emit('afterHit', { result });
     if (result.causedBreak && target.alive) this.triggerBreak(source, target, req.element);
+    if (layerDepleted && target.alive) this.triggerBreak(source, target, req.element, layerDepleted);
     return result;
   }
 
@@ -1405,7 +1429,13 @@ export class Battle implements BattleApi {
   // Weakness Break
   // =====================================================================
 
-  private triggerBreak(breaker: UnitState, target: UnitState, element: Element): void {
+  /**
+   * A Weakness Break. `layer` (2.7): the Break comes from an enemy's second Toughness bar running out
+   * (Fugue's Cloudflame Luster). lee 2026-12-20: that is a REAL Weakness Break: Break DMG (full Max
+   * Toughness), `weaknessBreak` (every "on Weakness Break" effect), the 25% delay (+ Quantum / Imaginary
+   * extra) and the Break debuff, which here is ROLLED at 150% base chance against Effect RES.
+   */
+  private triggerBreak(breaker: UnitState, target: UnitState, element: Element, layer?: ExtraToughness): void {
     target.broken = true;
     target.toughness = 0;
     const hit: HitInfo = { attacker: breaker, target, tags: ['break'], element };
@@ -1413,7 +1443,8 @@ export class Battle implements BattleApi {
 
     // 1) Break DMG, logged as its own event.
     const prev = this.current;
-    this.current = this.newRecord(breaker, 'break', `${element.charAt(0).toUpperCase()}${element.slice(1)} Weakness Break`, [target], undefined, undefined, undefined);
+    const name = `${element.charAt(0).toUpperCase()}${element.slice(1)} Weakness Break${layer ? ` (${layer.name})` : ''}`;
+    this.current = this.newRecord(breaker, 'break', name, [target], undefined, undefined, undefined);
     const dmg = breakDamage({
       ...this.defenderZones(breaker, target, element, hit),
       element,
@@ -1428,6 +1459,7 @@ export class Battle implements BattleApi {
     this.current = prev;
 
     this.emit('weaknessBreak', { target, breaker });
+    if (layer) this.emit('extraToughnessDepleted', { target, breaker, layer });
     if (!target.alive) return;
 
     // 2) Action delay: 25% for every Break, plus the extra delay of Entanglement (Quantum, 20%)
@@ -1438,8 +1470,25 @@ export class Battle implements BattleApi {
     if (element === 'imaginary') delay += IMPRISONMENT_DELAY * (1 + be);
     this.delayAction(target, delay, breaker);
 
-    // 3) The element's Break debuff. It always lands: no enemy can resist it (confirmed by lee).
+    // 3) The element's Break debuff (lee 2026-12-20, every Break incl. a second-bar Break): a base-chance
+    //    debuff, 150% x (1 + the breaker's EHR) x (1 - Effect RES) x (1 - Debuff RES), rolled with the seeded
+    //    RNG (100% or more never rolls). This replaces the 2026-12-16 "always lands" rule.
+    const chance =
+      BREAK_DEBUFF_BASE_CHANCE *
+      (1 + this.getStat(breaker, 'effectHitRate')) *
+      (1 - this.getStat(target, 'effectRes')) *
+      (1 - this.getStat(target, 'debuffRes'));
+    if (chance < 1 && this.random() >= chance) return;
     this.applyBreakDebuff(breaker, target, element);
+  }
+
+  setExtraToughness(target: UnitState, layer: ExtraToughness | undefined): void {
+    if (target.side !== 'enemy') return;
+    if (!layer) {
+      delete target.extraToughness;
+      return;
+    }
+    target.extraToughness = { ...layer };
   }
 
   private applyBreakDebuff(breaker: UnitState, target: UnitState, element: Element): void {

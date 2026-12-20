@@ -86,7 +86,8 @@ comparisons stable. Use `'rolled'` with a `seed` for single runs.
   2. The enemy is **delayed 25%**, and on top of that Quantum adds `20% x (1+BE)` (Entanglement)
      and Imaginary `30% x (1+BE)` (Imprisonment).
   3. The element's debuff is applied as a normal buff on the enemy (`break.bleed`, `break.burn`, ...).
-     It **always lands**: Effect Hit Rate and Effect RES play no part.
+     It is a **150% base-chance** debuff (lee 2026-12-20, replacing the old "always lands" rule):
+     `1.5 x (1 + breaker EHR) x (1 - Effect RES) x (1 - Debuff RES)`, rolled with the seeded RNG.
 - At the start of the enemy's next turn: DoTs tick, Freeze/Entanglement resolve, **then**
   Toughness refills and Broken ends. A Frozen enemy loses that turn and is then advanced 50%.
 
@@ -374,6 +375,23 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
   `AbilityDef.target`, for "uses Skill or Ultimate on one ally" (Sacerdos' Relived Ordeal). Unset for
   follow-ups.
 
+## 5q. Second Toughness bar, off-Weakness Toughness, summon hits (2.7 batch)
+
+- Stat `weaknessIgnoreToughness` (Fugue's Foxian Prayer, 0.5): in `dealDamage`, a Toughness-reducing hit on an
+  enemy WITHOUT the hit's Weakness reduces `toughness x (1 + WBE) x min(1, stat)` instead of nothing. Skipped
+  when the request has `ignoreWeakness` (no stacking with other Weakness-ignoring effects) and for Break DMG
+  without `reduceToughness`. On a Broken enemy the reported `toughnessDealt` (for Super Break) uses the same
+  reduced amount.
+- `UnitState.extraToughness` / `api.setExtraToughness` (Fugue's Cloudflame Luster, rules from lee 2026-12-20):
+  while the enemy is Broken and the bar is above 0, hits of ANY element reduce it at 100% (it ignores Weakness
+  Type; Break Efficiency applies) and report that Toughness for Super Break. The hit that Breaks the enemy
+  carries no leftover into it. At 0 the engine calls `triggerBreak(..., layer)`: a real Weakness Break with the
+  hit's element and attacker (Break DMG with full Max Toughness, `weaknessBreak`, then `extraToughnessDepleted`,
+  25% delay plus the Quantum / Imaginary extra, and the Break debuff, rolled like every Break debuff). The bar
+  refills to `max` when the enemy recovers from Weakness Break.
+- `DamageRequest.bySummon` -> `HitInfo.bySummon`: marks summon damage (summon hits use the owner as source).
+  Set by Jing Yuan's Lightning-Lord, Topaz's Numby (her Skill too) and Lingsha's Fuyuan. Sunday's E1 reads it.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:
@@ -399,7 +417,7 @@ Confirmed by lee on 2026-12-16 (no longer guesses):
 
 - Ties are settled by the full decimals of SPD and AV. The timeline never rounds them; allies
   first is only a fallback for an exact tie.
-- Break debuffs always land.
+- (2026-12-20, replaces "Break debuffs always land") Break debuffs roll a 150% base chance with the breaker's EHR against Effect RES and Debuff RES.
 - Break Efficiency cap is a total multiplier of 3.
 - Quantum/Imaginary delays (20% / 30%) are added on top of the 25%.
 - Break DoTs use the breaker's current Break Effect, not a snapshot.

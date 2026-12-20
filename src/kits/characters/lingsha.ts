@@ -87,7 +87,7 @@ function fuyuanAttack(ctx: KitContext): void {
   const { api, self } = ctx;
   const tags = ['followUp', 'talent'] as const;
   const hit = (target: UnitState, multiplier: number, toughness: number) =>
-    api.dealDamage({ source: self, target, label: 'Lingsha Fuyuan', slot: 'talent', tags: [...tags], element: 'fire', scaling: 'atk', multiplier, toughness });
+    api.dealDamage({ source: self, target, label: 'Lingsha Fuyuan', slot: 'talent', tags: [...tags], element: 'fire', scaling: 'atk', multiplier, toughness, bySummon: true });
   for (const e of api.enemies(self)) hit(e, ctx.param('talent', 'dmg'), 10);
   const t = bounceTarget(ctx);
   if (t) hit(t, ctx.param('talent', 'bounce'), 10);

@@ -114,7 +114,7 @@ function lightningLordAction(ctx: KitContext): void {
     if (!target) break;
     const req = {
       source: self, label: 'Jing Yuan Lightning-Lord', slot: 'talent' as const, tags: ['followUp' as const, 'talent' as const],
-      element: 'lightning' as const, scaling: 'atk' as const, extraModifiers: extra,
+      element: 'lightning' as const, scaling: 'atk' as const, extraModifiers: extra, bySummon: true,
     };
     const adjacent = api.adjacent(target);
     api.dealDamage({ ...req, target, multiplier: mult, toughness: 5 });

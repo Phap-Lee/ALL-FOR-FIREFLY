@@ -563,6 +563,44 @@ export const thoseManySprings: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.7 ─────────────
+
+export const longRoadLeadsHome: LightConeDef = {
+  id: 'long-road-leads-home',
+  name: 'Long Road Leads Home',
+  rarity: 5,
+  path: 'nihility',
+  meta: lcMeta(23035, '2.7', [], [
+    'Confirmed by lee 2026-12-20: triggers on every Weakness Break by anyone, including a Break from Fugue\'s Cloudflame Luster running out (a second stack).',
+    'Confirmed by lee 2026-12-20: Charring rolls the wearer\'s EHR vs the enemy\'s Effect RES; one shared state on the enemy (two wearers share it), +1 stack per Break (max 2), refreshed to 2 enemy turns by the newest Break.',
+    'Confirmed by lee 2026-12-20: Charring lands after the Break, so that Break\'s own DMG does not get it; later Break DMG (a Cloudflame Luster Break included) and Super Break DMG do. Break DoTs do not (DoT DMG).',
+  ]),
+  baseStats: { hp: 952.56, atk: 476.28, def: 661.5 },
+  passive: {
+    name: 'Rebirth',
+    text:
+      "Increases the wearer's Break Effect by 60%. When an enemy target's Weakness gets broken, there is a 100% base chance to inflict the \"Charring\" state on it, which increases its " +
+      'Break DMG taken by 18%, lasting for 2 turn(s). This effect can stack 2 time(s).',
+    params: { be: [0.6, 0.7, 0.8, 0.9, 1], chance: [1, 1, 1, 1, 1], vuln: [0.18, 0.21, 0.24, 0.27, 0.3], turns: [2, 2, 2, 2, 2], stacks: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      ctx.on('weaknessBreak', ({ target }) => {
+        if (target.side === ctx.self.side || !target.alive) return;
+        tryDebuff(
+          ctx,
+          target,
+          {
+            id: 'lc.charring', name: 'Charring', kind: 'debuff', duration: ctx.lc('turns'), maxStacks: ctx.lc('stacks'),
+            modifiers: [{ stat: 'vulnerability', value: ctx.lc('vuln'), when: { tags: ['break', 'superBreak'] } }],
+          },
+          ctx.lc('chance'),
+          { stacks: 1 },
+        );
+      });
+    },
+  },
+};
+
 export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   voidLightCone,
   loop,
@@ -582,4 +620,5 @@ export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   alongThePassingShore,
   boundlessChoreo,
   thoseManySprings,
+  longRoadLeadsHome,
 ];

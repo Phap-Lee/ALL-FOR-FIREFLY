@@ -95,6 +95,12 @@ export type StatKey =
   | 'defIgnore'                      // attacker "ignores X% DEF"
   | 'breakEffect' | 'breakEfficiency' // breakEfficiency = Weakness Break Efficiency
   | 'breakDmgBoost' | 'superBreakDmgBoost'
+  /**
+   * 2.7 (Fugue's Foxian Prayer): this attacker also reduces Toughness of enemies WITHOUT the matching
+   * Weakness, at this fraction of the normal amount (0.5 = 50%). Capped at 1. Not used on hits that
+   * already ignore Weakness (DamageRequest.ignoreWeakness): such effects do not stack.
+   */
+  | 'weaknessIgnoreToughness'
   | 'effectHitRate'
   // support
   | 'energyRegen' | 'healBoost' | 'shieldBoost'
@@ -163,6 +169,8 @@ export interface HitInfo {
   element: Element;
   /** Ability slot that produced the hit, if any. */
   slot?: AbilitySlot;
+  /** DamageRequest.bySummon (2.7): the hit is the attacker's summon's damage. */
+  bySummon?: boolean;
 }
 
 export interface StatModifier {
@@ -246,10 +254,36 @@ export interface UnitState {
   /** Enemies only: fodder ('normal'), 'elite' or 'boss'. For "prioritize Elite-level and above". */
   readonly rank?: 'normal' | 'elite' | 'boss';
   alive: boolean;
+  /**
+   * Enemies only (2.7, Fugue's Cloudflame Luster): a second Toughness bar that can only be reduced
+   * while the enemy is Weakness Broken. Set it with BattleApi.setExtraToughness. See ExtraToughness.
+   */
+  extraToughness?: ExtraToughness;
 
   buffs: BuffInstance[];
   /** Scratch space for kit scripts (counters, once-per-turn flags). Engine never reads it. */
   data: Record<string, unknown>;
+}
+
+/**
+ * A second Toughness bar on an enemy (2.7, Fugue's Talent "Cloudflame Luster": "When the initial
+ * Toughness is reduced to 0, Cloudflame Luster can continue to be reduced. When Cloudflame Luster is
+ * reduced to 0, the enemy will receive Weakness Break DMG again"). The engine:
+ *  - takes Toughness Reduction from it only while the enemy is Broken, from hits of ANY element at 100%
+ *    (it ignores Weakness Type; Break Efficiency applies), and those hits count for Super Break;
+ *  - at 0 runs a REAL Weakness Break with the hit's element and attacker (lee 2026-12-20): Break DMG with
+ *    the full Max Toughness, `weaknessBreak`, the action delay and the Break debuff (150% base chance,
+ *    rolled like every Break debuff), and fires `extraToughnessDepleted` right after `weaknessBreak`;
+ *  - refills it to `max` when the enemy recovers from Weakness Break (confirmed by lee 2026-12-20).
+ */
+export interface ExtraToughness {
+  /** e.g. "fugue.cloudflame". */
+  id: string;
+  name: string;
+  amount: number;
+  max: number;
+  /** The unit that applied it (Fugue). */
+  sourceId: string;
 }
 
 // ───────────────────────────── Buffs / debuffs ─────────────────────────────
@@ -367,6 +401,13 @@ export interface DamageRequest {
   flat?: number;
   /** Toughness reduced by this hit (before Weakness Break Efficiency). */
   toughness?: number;
+  /**
+   * The hit is dealt by the source's SUMMON (2.7): summon hits use the owner as `source`, so this marks them
+   * for "DMG dealt by their summon" effects (Sunday's E1: summons ignore 40% DEF instead of 16%). Set on
+   * Lightning-Lord's, Numby's (Topaz's Skill and Talent: the game codes her Skill as Numby's attack, lee
+   * 2026-12-20) and Fuyuan's hits (its own turns and the A6 emergency attack).
+   */
+  bySummon?: boolean;
   /** Feixiao-style "reduces Toughness regardless of Weakness". */
   ignoreWeakness?: boolean;
   /**
@@ -545,6 +586,11 @@ export interface BattleEvents {
    * turns too (`extra: true`). For "when an enemy takes action" effects such as Jiaoqiu's Zone.
    */
   enemyAction: { unit: UnitState; extra: boolean };
+  /**
+   * An enemy's second Toughness bar (UnitState.extraToughness, 2.7 Fugue's Cloudflame Luster) reached 0
+   * from `breaker`'s hit. It is a real Weakness Break: `weaknessBreak` fires first, then this event.
+   */
+  extraToughnessDepleted: { target: UnitState; breaker: UnitState; layer: ExtraToughness };
 }
 export type BattleEventName = keyof BattleEvents;
 export type EventHandler<E extends BattleEventName> = (ev: BattleEvents[E]) => void;
@@ -759,6 +805,12 @@ export interface BattleApi {
   rejoinTimeline(unit: UnitState, gauge?: number): void;
   /** Is the unit on the timeline right now? False while taken off with leaveTimeline, or when dead. */
   onTimeline(unit: UnitState): boolean;
+
+  /**
+   * Give an enemy a second Toughness bar, or take it away with `undefined` (2.7, Fugue's Cloudflame
+   * Luster; see ExtraToughness). Setting it again replaces the old one.
+   */
+  setExtraToughness(target: UnitState, layer: ExtraToughness | undefined): void;
 
   /** Deterministic RNG (0..1). Use for "50% chance" effects. */
   rng(): number;

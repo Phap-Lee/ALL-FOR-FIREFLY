@@ -218,14 +218,19 @@ describe('kit scripts through BattleApi', () => {
 });
 
 describe('rules confirmed by lee (2026-12-16)', () => {
-  it('the Break debuff always lands, even against 100% Effect RES', () => {
-    const b = new Battle({ maxAv: 130 });
-    b.addCharacter(member(simpleKit({ id: 'breaker', spd: 200, element: 'physical' })));
-    b.addEnemy({
-      def: dummyEnemy({ id: 'e', toughness: 20, weaknesses: ['physical'], effectRes: 1, baseStats: { hp: 1e12, atk: 1, spd: 100 } }),
-    });
-    b.run();
-    expect(b.events.some((e) => e.action === 'dot')).toBe(true);
+  it('the Break debuff is a 150% base-chance roll (lee 2026-12-20): 100% Effect RES resists it, 40% is beaten with 11.2% EHR', () => {
+    const run = (effectRes: number, ehr: number) => {
+      const b = new Battle({ maxAv: 130 });
+      b.addCharacter(member(simpleKit({ id: 'breaker', spd: 200, element: 'physical' }), { effectHitRate: ehr }));
+      b.addEnemy({
+        def: dummyEnemy({ id: 'e', toughness: 20, weaknesses: ['physical'], effectRes, baseStats: { hp: 1e12, atk: 1, spd: 100 } }),
+      });
+      b.run();
+      return b.events.some((e) => e.action === 'dot');
+    };
+    expect(run(1, 0)).toBe(false);
+    expect(run(0, 0)).toBe(true);
+    expect(run(0.4, 0.112)).toBe(true); // 1.5 x 1.112 x 0.6 = 100.08%
   });
 
   it('Imaginary: 25% + 30% delay, then Imprisonment slows the enemy by 10%', () => {
