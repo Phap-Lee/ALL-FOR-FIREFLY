@@ -65,6 +65,7 @@ import type {
   DamageTag,
   Element,
   EnemyDef,
+  ExtraToughness,
   EventHandler,
   HitInfo,
   KitContext,
@@ -853,6 +854,8 @@ export class Battle implements BattleApi {
       } else {
         unit.broken = false;
         unit.toughness = unit.maxToughness;
+        // 2.7 (Fugue's Cloudflame Luster). GUESS: the second Toughness bar comes back full with the Toughness.
+        if (unit.extraToughness) unit.extraToughness.amount = unit.extraToughness.max;
         this.note(unit, 'Recovered from Weakness Break');
       }
     }
@@ -1347,9 +1350,15 @@ export class Battle implements BattleApi {
     const toughness = req.toughness ?? 0;
     // Break DMG with reduceToughness (2.6, Rappa's Talent / Technique) reduces Toughness like a normal hit.
     const isBreakDamage = !req.reduceToughness && req.tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak');
-    if (!isBreakDamage && toughness > 0 && target.side === 'enemy' && (req.ignoreWeakness || target.weaknesses.includes(req.element))) {
+    // 2.7 (Fugue's Foxian Prayer): an attacker with weaknessIgnoreToughness also reduces Toughness of
+    // enemies without the Weakness, at that fraction. Hits that already ignore Weakness keep their own
+    // amount ("cannot stack with other Toughness Reduction effects that also ignore Weakness Type").
+    const weak = !!req.ignoreWeakness || target.weaknesses.includes(req.element);
+    const offWeakness = weak || isBreakDamage || toughness <= 0 ? 0 : Math.min(1, this.getStat(source, 'weaknessIgnoreToughness', hit));
+    let layerDepleted: ExtraToughness | undefined;
+    if (!isBreakDamage && toughness > 0 && target.side === 'enemy' && (weak || offWeakness > 0)) {
       const eff = Math.min(1 + this.getStat(source, 'breakEfficiency', hit), BREAK_EFFICIENCY_MULT_CAP);
-      const amount = toughness * eff;
+      const amount = toughness * eff * (weak ? 1 : offWeakness);
       if (!target.broken) {
         result.toughnessDealt = Math.min(amount, target.toughness);
         target.toughness = Math.max(0, target.toughness - amount);
@@ -1357,6 +1366,16 @@ export class Battle implements BattleApi {
       } else {
         // Already broken: report what the hit WOULD have reduced. Super Break scripts use this.
         result.toughnessDealt = amount;
+        // 2.7: a second Toughness bar (Fugue's Cloudflame Luster) takes the reduction while Broken.
+        // GUESS: the hit that Breaks the enemy does not carry its leftover Toughness into it.
+        const layer = target.extraToughness;
+        if (layer && layer.amount > 0) {
+          layer.amount = Math.max(0, layer.amount - amount);
+          if (layer.amount <= 1e-9) {
+            layer.amount = 0;
+            layerDepleted = layer;
+          }
+        }
       }
     }
 
@@ -1380,6 +1399,7 @@ export class Battle implements BattleApi {
 
     this.emit('afterHit', { result });
     if (result.causedBreak && target.alive) this.triggerBreak(source, target, req.element);
+    if (layerDepleted && target.alive) this.extraToughnessBreak(source, target, req.element, layerDepleted);
     return result;
   }
 
@@ -1440,6 +1460,44 @@ export class Battle implements BattleApi {
 
     // 3) The element's Break debuff. It always lands: no enemy can resist it (confirmed by lee).
     this.applyBreakDebuff(breaker, target, element);
+  }
+
+  /**
+   * A second Toughness bar (2.7, Fugue's Cloudflame Luster) reached 0: "the enemy will receive Weakness
+   * Break DMG again". Only the Break DMG part of a Weakness Break: the action delay, the Break debuff
+   * and the `weaknessBreak` event do not happen (GUESS, ENGINE.md 5q). Element = the hit that emptied it.
+   */
+  private extraToughnessBreak(breaker: UnitState, target: UnitState, element: Element, layer: ExtraToughness): void {
+    const hit: HitInfo = { attacker: breaker, target, tags: ['break'], element };
+    const prev = this.current;
+    const label = `${element.charAt(0).toUpperCase()}${element.slice(1)} Weakness Break (${layer.name})`;
+    this.current = this.newRecord(breaker, 'break', label, [target], undefined, undefined, undefined);
+    const dmg = breakDamage({
+      ...this.defenderZones(breaker, target, element, hit),
+      element,
+      breakEffect: this.getStat(breaker, 'breakEffect', hit),
+      maxToughness: target.maxToughness,
+      breakDmgBonus: this.getStat(breaker, 'breakDmgBoost', hit),
+    });
+    this.applyDamage(breaker, target, dmg, ['break']);
+    this.recordHit({ request: { source: breaker, target, label, tags: ['break'], element, scaling: 'atk', multiplier: 0 }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: false, killed: !target.alive });
+    this.log.push({ type: 'damage', av: this.av, sourceUnitId: breaker.id, targetId: target.id, damage: dmg, tags: ['break'], element, isCrit: false, label });
+    this.finishRecord();
+    this.current = prev;
+    this.emit('extraToughnessDepleted', { target, breaker, layer });
+  }
+
+  setExtraToughness(target: UnitState, layer: ExtraToughness | undefined): void {
+    if (target.side !== 'enemy') return;
+    if (!layer) {
+      delete target.extraToughness;
+      return;
+    }
+    target.extraToughness = { ...layer };
+  }
+
+  currentActor(): UnitState | undefined {
+    return this.actingUnit;
   }
 
   private applyBreakDebuff(breaker: UnitState, target: UnitState, element: Element): void {

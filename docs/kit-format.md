@@ -491,6 +491,40 @@ Small engine additions (see ENGINE.md 5p): `queueExtraTurn(..., { front: true })
 - **"Uses Skill or Ultimate on one ally"** (Sacerdos' Relived Ordeal): `afterAction` now carries
   `targetType`; check `targetType === 'singleAlly'` (self-only and all-ally abilities are different types).
 
+## 3p. Instant actions for summons, a second Toughness bar, off-Weakness Toughness (added with the 2.7 batch)
+
+Small engine additions (see ENGINE.md 5q): stat `weaknessIgnoreToughness`, `api.setExtraToughness` with the
+`extraToughnessDepleted` event, and `api.currentActor()`.
+
+- **"The target and their summon take action immediately"** (Sunday's Skill): summons are not in
+  `api.allies()`, so find them with `api.turnOrder().filter((u) => u.kind === 'summon' && u.ownerId === target.id && !u.countdown)`
+  and `advanceAction` each one after the character (a summon that ties with its owner goes right after it).
+  `countdown` leaves out Robin's Concerto and Firefly's Complete Combustion.
+- **"DMG dealt by their summon"** (Sunday's E1: 40% DEF ignore for the summon, 16% for the character):
+  summon hits use the owner as `source`, so a modifier on the owner checks
+  `q.api.currentActor()?.kind === 'summon' && currentActor().ownerId === q.holder.id`.
+- **A buff that counts down on the caster's turns** (Sunday's The Beatified, "at the start of Sunday's every
+  turn, the duration decreases by 1"): `tick: 'sourceTurnStart'` on the buff given to the ally.
+- **A state on the caster linked to a buff on an ally** (Fugue's Torrid Scorch and Foxian Prayer): put the
+  duration on the caster's state (`tick: 'holderTurnStart'`), give the ally's buff no duration, and remove
+  it in `buffRemoved` when the state ends. "Only the most recent target" = remove it from everyone first.
+- **"Can reduce Toughness of enemies without the corresponding Weakness Type, at 50%"** as a BUFF on an ally
+  (Foxian Prayer): modifier `{ stat: 'weaknessIgnoreToughness', value: 0.5 }`. The engine applies it to every
+  Toughness-reducing hit of the holder on enemies without the Weakness, unless the hit already has
+  `ignoreWeakness` (they do not stack). For an attack of your own kit, keep the 2.6 way (pass the reduced
+  `toughness` with `ignoreWeakness: true`).
+- **A second Toughness bar** (Fugue's Cloudflame Luster): `api.setExtraToughness(enemy, { id, name, amount,
+  max, sourceId })` at `battleStart` and in `unitSpawned`. The engine reduces it only while the enemy is
+  Broken, deals Weakness Break DMG again when it hits 0 (no delay, no Break debuff, not a `weaknessBreak`)
+  and refills it when the enemy recovers. React to it with `extraToughnessDepleted`.
+- **Super Break once per attack per enemy from a teammate's attacks** (Fugue's Talent): same pattern as the
+  Harmony Trailblazer (3i): mark `afterHit` results on already Broken enemies, add up per enemy in
+  `afterAttack`, deal one `['superBreak']` hit each.
+- **A team buff whose size depends on the caster's stat** (Fugue's A6: +18% instead of +6% if her Break Effect
+  is 220%+): read the caster's stat when the stack is added and pass it as the instance's `modifiers`.
+  Reading it live inside a teammate's Break Effect can loop (the Harmony Trailblazer's E4 reads his Break
+  Effect, which would read hers).
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:

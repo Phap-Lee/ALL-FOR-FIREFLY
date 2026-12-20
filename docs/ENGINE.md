@@ -374,10 +374,29 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
   `AbilityDef.target`, for "uses Skill or Ultimate on one ally" (Sacerdos' Relived Ordeal). Unset for
   follow-ups.
 
+## 5q. Second Toughness bar, off-Weakness Toughness, current actor (2.7 batch)
+
+- Stat `weaknessIgnoreToughness` (Fugue's Foxian Prayer, 0.5): in `dealDamage`, a Toughness-reducing hit on an
+  enemy WITHOUT the hit's Weakness reduces `toughness x (1 + WBE) x min(1, stat)` instead of nothing. Skipped
+  when the request has `ignoreWeakness` (no stacking with other Weakness-ignoring effects) and for Break DMG
+  without `reduceToughness`. On a Broken enemy the reported `toughnessDealt` (for Super Break) uses the same
+  reduced amount.
+- `UnitState.extraToughness` / `api.setExtraToughness` (Fugue's Cloudflame Luster): while the enemy is
+  Broken, hits that would reduce Toughness reduce this bar instead. GUESS: the hit that Breaks the enemy does
+  not carry its leftover into it. At 0 the engine runs `extraToughnessBreak`: the Weakness Break DMG of the
+  hit's element from the attacker (logged as its own 'break' record, tag `['break']`), then fires
+  `extraToughnessDepleted`. GUESS: no action delay, no Break debuff, and no `weaknessBreak` event. GUESS: the
+  bar refills to `max` when the enemy recovers from Weakness Break (Toughness refill at its turn start).
+- `api.currentActor()`: the unit whose turn is running (`actingUnit`): a character, an enemy, or a summon
+  during its own turn. Undefined at battle start. Sunday's E1 uses it to tell summon hits apart.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:
 
+- (2.7) Cloudflame Luster (`extraToughness`): the Breaking hit's leftover Toughness does not go into it;
+  emptying it gives only the Break DMG (no delay, no Break debuff, not a Weakness Break); it refills when the
+  enemy recovers from Weakness Break (section 5q).
 - Enemy attacks pick one ally for "when hit" effects by taunt-weighted chance even in 'expected'
   mode (asked lee 2026-12-17).
 - A kit Freeze that lasts more than one turn gives its 50% Action Advance only after its last
