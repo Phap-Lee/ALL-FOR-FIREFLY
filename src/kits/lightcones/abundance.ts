@@ -392,6 +392,42 @@ export const scentAloneStaysTrue: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.6 ─────────────
+
+export const dreamsMontage: LightConeDef = {
+  id: 'dreams-montage',
+  name: "Dream's Montage",
+  rarity: 4,
+  path: 'abundance',
+  meta: lcMeta(21048, '2.6', [
+    'One trigger per attack that hit at least one Weakness Broken enemy (not one per Broken enemy); an enemy Broken by that same attack counts.',
+    '"Up to 2 times per turn" counts per the wearer\'s own turn (resets at the start of their turn), like lee\'s "once per turn" ruling. Follow-ups count as attacks.',
+    'The 3 Energy is boosted by Energy Regeneration Rate (lee\'s light cone Energy ruling).',
+  ]),
+  baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
+  passive: {
+    name: 'Academy-Style Edit',
+    text: "Increases the wearer's SPD by 8%. After attacking enemy targets that are Weakness Broken, regenerates 3 Energy. Can trigger up to 2 times per turn.",
+    params: { spd: [0.08, 0.09, 0.1, 0.11, 0.12], energy: [3, 3.5, 4, 4.5, 5], times: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'spdPct', value: lc('spd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const USED = 'lcDreamsMontageUsed';
+      ctx.on('turnStart', ({ unit }) => {
+        if (unit.id === self.id) self.data[USED] = 0;
+      });
+      ctx.on('afterAttack', ({ unit, hits }) => {
+        if (unit.id !== self.id) return;
+        const used = Number(self.data[USED] ?? 0);
+        if (used >= ctx.lc('times')) return;
+        if (!attackedEnemies(self, hits).some((e) => e.broken)) return;
+        self.data[USED] = used + 1;
+        api.gainEnergy(self, ctx.lc('energy'));
+      });
+    },
+  },
+};
+
 export const ABUNDANCE_LIGHT_CONES: LightConeDef[] = [
   cornucopia,
   fineFruit,
@@ -407,4 +443,5 @@ export const ABUNDANCE_LIGHT_CONES: LightConeDef[] = [
   nightOfFright,
   whatIsReal,
   scentAloneStaysTrue,
+  dreamsMontage,
 ];

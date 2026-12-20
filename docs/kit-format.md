@@ -462,6 +462,35 @@ One small engine addition (see ENGINE.md 5o): the `'departed'` buff flag and `Su
 - **"The first character in the team lineup"** (Lushaka): `api.allies(self).find((u) => u.kind ===
   'character')`; units are kept in lineup order.
 
+## 3o. Sealform, Break DMG that reduces Toughness, per-hit Super Break (added with the 2.6 batch)
+
+Small engine additions (see ENGINE.md 5p): `queueExtraTurn(..., { front: true })`,
+`DamageRequest.reduceToughness` and `ActionInfo.targetType`.
+
+- **An extra turn that plays right after the Ultimate** (Rappa: "immediately gains 1 extra turn", and the
+  wiki says it goes ahead of anything already waiting): `api.queueExtraTurn(self, { front: true })`. The
+  default (no `front`) joins the back of the queue like Seele's Resurgence. Ultimates pressed during it still
+  join the back.
+- **A state that swaps the Basic ATK and locks the Skill / Ultimate** (Sealform): a buff on her; `canUse`
+  on `basic`, `skill` and `ult` checks it is absent and on `enhancedBasic` that it is present. A counter
+  ("Chroma Ink") is the stacks of a neutral buff; the Enhanced Basic ATK takes 1 off and ends the state at 0.
+- **"Break DMG ... can ignore Weakness Type to reduce X Toughness"** (Rappa's Talent and Technique):
+  `dealDamage({ tags: ['break'], toughness: X, ignoreWeakness: true, reduceToughness: true, ... })`. Without
+  `reduceToughness`, Break DMG hits never touch Toughness.
+- **Toughness damage at a reduced rate against enemies without the right Weakness** (Enhanced Basic ATK:
+  "equal to 50% of the original"): check `target.weaknesses.includes(element)` and pass
+  `toughness: amount * 0.5, ignoreWeakness: true` for the others. Implanted Weaknesses count.
+- **Super Break per hit** (A4 Sea Echo, unlike Firefly's one-per-enemy-per-attack): in `afterHit`, for her
+  hits on an enemy that was already Broken (`!result.causedBreak && target.broken`), deal
+  `{ tags: ['superBreak'], multiplier: 0.6, toughness: result.toughnessDealt }` right away. Skip
+  `'superBreak'` hits so it does not loop.
+- **"Each time an enemy is Weakness Broken"** (Rappa's Charge): `weaknessBreak` fires for every Break by
+  anyone, after the Weakness Break hit. "Elite-level or higher" = `target.rank` of `'elite'` or `'boss'`.
+- **ATK without other characters' conversions** (Withered Leaf leaves out Robin's Ultimate): read
+  `getStat(self, 'atkPct' | 'atkFlat', undefined, { excludeConversion: true })` and rebuild ATK from the base.
+- **"Uses Skill or Ultimate on one ally"** (Sacerdos' Relived Ordeal): `afterAction` now carries
+  `targetType`; check `targetType === 'singleAlly'` (self-only and all-ally abilities are different types).
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:

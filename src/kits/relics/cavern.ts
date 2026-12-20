@@ -475,6 +475,62 @@ export const watchmakerMasterOfDreamMachinations: RelicSetDef = {
   },
 };
 
+// ───────────── Version 2.6 ─────────────
+
+export const sacerdosRelivedOrdeal: RelicSetDef = {
+  id: 'sacerdos-relived-ordeal',
+  name: "Sacerdos' Relived Ordeal",
+  kind: 'relic',
+  meta: relicMeta(121, '2.6', [
+    '"On one ally target" = an ability whose target type is a single ally (Skill, Enhanced Skill or Ultimate); self-only, all-ally and enemy abilities do not count. Casting it on the wearer themselves counts.',
+    'Stacks from two wearers share one buff (same id): each trigger adds 1 stack (max 2) and refreshes the 2 turns for both stacks; turns count on the buffed ally\'s turns.',
+  ]),
+  bonuses: {
+    2: { text: 'Increases SPD by 6%.', modifiers: [{ stat: 'spdPct', value: 0.06 }] },
+    4: {
+      text: "When using Skill or Ultimate on one ally target, increases the ability target's CRIT DMG by 18%, lasting for 2 turn(s). This effect can stack up to 2 time(s).",
+      setup(ctx) {
+        ctx.on('afterAction', ({ unit, slot, targets, targetType }) => {
+          if (unit.id !== ctx.self.id || (!isSkill(slot) && slot !== 'ult') || targetType !== 'singleAlly') return;
+          const target = targets[0];
+          if (!target || !target.alive || target.side !== ctx.self.side) return;
+          ctx.api.addBuff(
+            target,
+            { id: 'relic.sacerdos', name: "Sacerdos' Relived Ordeal", kind: 'buff', duration: 2, maxStacks: 2, modifiers: [{ stat: 'critDmg', value: 0.18 }] },
+            { source: ctx.self, stacks: 1 },
+          );
+        });
+      },
+    },
+  },
+};
+
+export const scholarLostInErudition: RelicSetDef = {
+  id: 'scholar-lost-in-erudition',
+  name: 'Scholar Lost in Erudition',
+  kind: 'relic',
+  meta: relicMeta(122, '2.6', [
+    'The extra +25% goes to the next Skill or Enhanced Skill after the Ultimate and is used up when that Skill ends (all its hits get it); a second Ultimate before it does not stack it.',
+  ]),
+  bonuses: {
+    2: { text: 'Increases CRIT Rate by 8%.', modifiers: [{ stat: 'critRate', value: 0.08 }] },
+    4: {
+      text: 'Increases DMG dealt by Skill and Ultimate by 20%. After using Ultimate, additionally increases the DMG dealt by the next Skill by 25%.',
+      modifiers: [{ stat: 'dmgBoost', value: 0.2, when: { tags: ['skill', 'ult'] } }],
+      setup(ctx) {
+        const NEXT = 'relic.scholarNextSkill';
+        ctx.on('ultUsed', ({ unit }) => {
+          if (unit.id !== ctx.self.id) return;
+          buffSelf(ctx, { id: NEXT, name: 'Scholar Lost in Erudition (next Skill)', kind: 'buff', dispellable: false, modifiers: [{ stat: 'dmgBoost', value: 0.25, when: { tags: ['skill'] } }] });
+        });
+        ctx.on('afterAction', ({ unit, slot }) => {
+          if (unit.id === ctx.self.id && isSkill(slot)) ctx.api.removeBuff(ctx.self, NEXT);
+        });
+      },
+    },
+  },
+};
+
 export const CAVERN_RELICS: RelicSetDef[] = [
   passerbyOfWanderingCloud,
   musketeerOfWildWheat,
@@ -496,4 +552,6 @@ export const CAVERN_RELICS: RelicSetDef[] = [
   prisonerInDeepConfinement,
   pioneerDiverOfDeadWaters,
   watchmakerMasterOfDreamMachinations,
+  sacerdosRelivedOrdeal,
+  scholarLostInErudition,
 ];

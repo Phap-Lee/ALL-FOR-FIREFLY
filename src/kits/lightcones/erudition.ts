@@ -386,6 +386,49 @@ export const eternalCalculus: LightConeDef = {
   },
 };
 
+// ───────────── Version 2.6 ─────────────
+
+export const ninjutsuInscriptionDazzlingEvilbreaker: LightConeDef = {
+  id: 'ninjutsu-inscription-dazzling-evilbreaker',
+  name: 'Ninjutsu Inscription: Dazzling Evilbreaker',
+  rarity: 5,
+  path: 'erudition',
+  meta: lcMeta(23033, '2.6', [
+    'Enhanced Basic ATKs count as Basic ATKs for Raiton (Rappa\'s Ningu: Demonbane Petalblade), extra-turn ones included.',
+    'Only Basic ATKs used AFTER the Ultimate count; a new Ultimate starts the count again from 0. Without Raiton, Basic ATKs do nothing.',
+    'The 30 Energy at the start of battle is boosted by Energy Regeneration Rate (lee\'s light cone Energy ruling).',
+  ]),
+  baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
+  passive: {
+    name: 'Exorcism',
+    text:
+      "Increases the wearer's Break Effect by 60%. When entering battle, regenerates 30 Energy. After the wearer uses Ultimate, obtains Raiton. After using 2 Basic ATKs, " +
+      "advances the wearer's action by 50% and removes Raiton. After the wearer uses Ultimate, resets Raiton.",
+    params: { be: [0.6, 0.7, 0.8, 0.9, 1], energy: [30, 32.5, 35, 37.5, 40], advance: [0.5, 0.55, 0.6, 0.65, 0.7], basics: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const RAITON = 'lc.raiton';
+      const COUNT = 'lcRaitonBasics';
+      ctx.on('battleStart', () => api.gainEnergy(self, ctx.lc('energy')));
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        // Raiton (re)set: the Basic ATK count starts again from 0.
+        self.data[COUNT] = 0;
+        buffSelf(ctx, { id: RAITON, name: 'Raiton', kind: 'neutral', dispellable: false });
+      });
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || !slot || !BASIC_SLOTS.includes(slot) || !api.getBuff(self, RAITON)) return;
+        const used = Number(self.data[COUNT] ?? 0) + 1;
+        self.data[COUNT] = used;
+        if (used < ctx.lc('basics')) return;
+        api.removeBuff(self, RAITON);
+        api.advanceAction(self, ctx.lc('advance'), self);
+      });
+    },
+  },
+};
+
 export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   dataBank,
   passkey,
@@ -402,4 +445,5 @@ export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   yetHopeIsPriceless,
   afterTheCharmonyFall,
   eternalCalculus,
+  ninjutsuInscriptionDazzlingEvilbreaker,
 ];

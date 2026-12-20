@@ -369,6 +369,12 @@ export interface DamageRequest {
   toughness?: number;
   /** Feixiao-style "reduces Toughness regardless of Weakness". */
   ignoreWeakness?: boolean;
+  /**
+   * Break DMG hits (tags 'break') normally reduce no Toughness. Set this for one that does (2.6, Rappa's
+   * Talent and Technique: "deals Break DMG ... This DMG can ignore Weakness Type to reduce X Toughness").
+   * `toughness` (and `ignoreWeakness`) then work as on a normal hit, and the hit can Weakness Break.
+   */
+  reduceToughness?: boolean;
   /** One-off modifiers for this hit only, e.g. Bronya A2 "Basic ATK CRIT Rate 100%". */
   extraModifiers?: StatModifier[];
   /** For true DMG / fixed damage: skip the formula and deal exactly this. */
@@ -442,6 +448,11 @@ export interface ActionInfo {
   slot?: AbilitySlot;
   label: string;
   targets: UnitState[];
+  /**
+   * Target type of the ability used (2.6), e.g. 'singleAlly' for "uses Skill or Ultimate on one ally"
+   * (Sacerdos' Relived Ordeal). Unset for follow-ups and counters.
+   */
+  targetType?: TargetType;
 }
 
 export interface AttackInfo extends ActionInfo {
@@ -720,8 +731,12 @@ export interface BattleApi {
    * action queue, so anything queued earlier (an Ult pressed before this trigger) goes first.
    * allowUlt: false = the unit cannot cast its Ultimate from the moment the extra turn is granted
    * until that extra turn is over (default true).
+   * front: true = the extra turn goes to the FRONT of the queue and plays right after the current
+   * action, ahead of anything already waiting (2.6, Rappa's Ultimate: "the Extra Turn takes place right
+   * after this Ultimate, even if there are other actions in the queue"). Ultimates pressed during it
+   * still join the back of the queue.
    */
-  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean }): void;
+  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean }): void;
 
   /**
    * Put a summon on the timeline with a full Action Gauge (see SummonDef). Returns its unit;
