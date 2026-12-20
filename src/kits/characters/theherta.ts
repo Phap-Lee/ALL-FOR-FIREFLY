@@ -115,6 +115,7 @@ export const theHerta: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Told_Ya!_Magic_Happens',
     ],
     notes: [
+      'Confirmed by lee 2026-12-20: Default policy: Enhanced Skill on the enemy with the most Interpretation whenever she has Inspiration and a Skill Point, else Skill there, else Basic ATK; Ultimate whenever ready.',
       'Confirmed by lee 2026-12-20: Interpretation is an undispellable "Other Effect" (mark), not a debuff: it ignores Effect RES and does not count for Acheron, Dr. Ratio, Pioneer 4pc or Genius of Brilliant Stars.',
       'Confirmed by lee 2026-12-20: Hear Me Out adds its +1 stack before any damage; A2\'s +50% Ice DMG is checked once at the start (after the +1, E1-boosted count included, so 28 stacks are enough at E1) for all four waves. The Talent multiplier (8%/4% per stack, x2 with 2+ Erudition) is only on the final AoE hit, then the main target resets to 1 (E1: 15, even from fewer).',
       'Confirmed by lee 2026-12-20: E1 adds 50% of the highest stacks among the main target and its neighbours on top, with no 42 cap (up to 63), fractional.',
@@ -130,9 +131,7 @@ export const theHerta: CharacterKit = {
       'Wiki: A4 stacks skip an enemy already at 42 and go to the next highest. E1: 28 stacks on the main target count as the full 42.',
       'Technique True DMG only works in Simulated / Divergent Universe: not simulated.',
     ],
-    guesses: [
-      'Policy: Enhanced Skill on the enemy with the most Interpretation whenever she has Inspiration and a Skill Point, else Skill there, else Basic ATK; Ultimate whenever ready.',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1164.24, atk: 679.14, def: 485.1, spd: 99 },

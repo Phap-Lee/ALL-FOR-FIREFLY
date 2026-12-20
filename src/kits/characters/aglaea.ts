@@ -168,6 +168,7 @@ export const aglaea: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Memosprite',
     ],
     notes: [
+      'Confirmed by lee 2026-12-20: Default policy: Skill only when Garmentmaker is absent (the heal is wasted otherwise), Basic ATK on the Seam Stitch target, Joint ATK in Stance, Ultimate whenever ready (also inside Stance, which resets the countdown before it runs out).',
       'Confirmed by lee 2026-12-20: the Talent\'s Seam Stitch Additional DMG follows only Aglaea\'s attacks (not Garmentmaker\'s Thorned Snare); E1\'s 20 Energy follows both. A Joint ATK on the marked enemy = 1 Additional DMG and 40 Energy (ERR-boosted) at E1.',
       'Confirmed by lee 2026-12-20: the attack that applies Seam Stitch already triggers it. Seam Stitch is an undispellable "Other Effect" (mark), not a debuff, on the main target only, and stays when Garmentmaker leaves.',
       'Confirmed by lee 2026-12-20: Garmentmaker\'s SPD (35%) and Max HP (66% + 720) come from Aglaea\'s pre-combat stats (light cone base SPD included) when it is summoned; in-combat buffs on her do not count.',
@@ -183,9 +184,7 @@ export const aglaea: CharacterKit = {
       'Knock-downs are not simulated (HP never drops below 1, memosprites too), so Garmentmaker only leaves when the countdown ends; its Skill heal and the Ultimate HP refill only show in the log.',
       'Multi-hit splits (Basic 20/20/60, Joint ATK 4 hits, Thorned Snare 5 + 3 hits) are dealt as one hit each: nothing in the kit depends on single hits.',
     ],
-    guesses: [
-      'Policy: Skill only when Garmentmaker is absent (the heal is wasted otherwise), Basic ATK on the Seam Stitch target, Joint ATK in Stance, Ultimate whenever ready (also inside Stance, which resets the countdown before it runs out).',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1241.856, atk: 698.544, def: 485.1, spd: 102 },

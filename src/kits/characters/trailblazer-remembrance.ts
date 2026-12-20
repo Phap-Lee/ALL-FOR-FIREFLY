@@ -80,7 +80,8 @@ function memospriteDef(ctx: KitContext): MemospriteDef {
     name: 'Mem',
     spd: ctx.param('talent', 'memSpd'),
     maxHp: ctx.param('talent', 'hpPct') * api.maxHp(self) + ctx.param('talent', 'hpFlat'),
-    taunt: 100,
+    // Aggro 200 like a character (lee 2026-12-20; nanoka lists 100).
+    taunt: 200,
     action: (mem): MemospriteAction => {
       if (chargeOf(mem) >= 1 - 1e-9) {
         const target = memSupportTarget(ctx);
@@ -177,25 +178,24 @@ export const trailblazerRemembrance: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Almighty_Companion',
     ],
     notes: [
+      'Confirmed by lee 2026-12-20: Default policy: Skill only to summon Mem (when it is absent and there is a Skill Point), Enhanced Basic ATK when he has Epic, else Basic ATK; Ultimate whenever ready. Mem\'s Support goes to the highest-ATK teammate (or the UI pick).',
       'Confirmed by lee 2026-12-20: Charge from team Energy is fractional (Energy gained / 10 %), from every ally incl. the Trailblazer and fixed Energy, only while Mem is out.',
       'Confirmed by lee 2026-12-20: Mem\'s Support follows every non-True-DMG damage instance of the holder (final damage). Friends! Together! reads Mem\'s live CRIT DMG without converted CRIT DMG.',
       'Confirmed by lee 2026-12-20: E1 on a memosprite uses its memomaster\'s Max Energy for A6/E4; the E1 +10% CRIT Rate lives on each Mem\'s Support copy for its 3 turns.',
       'Confirmed by lee 2026-12-20: E2 triggers on another memosprite\'s own action AND its part of a Joint ATK (Aglaea\'s Enhanced Basic ATK), once per Trailblazer turn. E4 "uses an ability" = Basic ATK, Skill or Ultimate (extra turns too), not follow-ups or Counters.',
       'Confirmed by lee 2026-12-20: Baddies! Trouble!: 4 random bounces of 5 Toughness each, then 10 to all.',
-      'Mem\'s aggro is 100 on nanoka (memosprite.aggro); lee mentioned 200 in passing 2026-12-20, kept at nanoka\'s 100 until confirmed.',
+      'Confirmed by lee 2026-12-20: Mem\'s aggro is 200, like a character (nanoka\'s memosprite.aggro says 100).',
       'Male Trailblazer (nanoka id 8007; the female one, 8008, has the same kit). No rework and no EX Eidolon (nanoka 4.7 live = 4.7.55 beta).',
       'Starts at E6 when picked: the Trailblazer\'s Eidolons come from the story, not from pulls.',
       'The live kit includes the later Bonus Ability "Unfinished Epilogue" (wiki: added in 3.7, unlocked by a mission): it is always on here.',
       'Toughness (nanoka / wiki): Basic ATK 10, Ultimate 20 to all (dealt by Mem), Enhanced Basic ATK 5 + 5 to all (Trailblazer, then Mem), Baddies! Trouble! 5 per bounce and 10 to all. Technique none.',
       'Energy (nanoka): Basic ATK 20, Skill 30, Enhanced Basic ATK 30 (+1 Skill Point), Ultimate 5, Mem\'s Memosprite Skills 10 for the Trailblazer. Max Energy 160.',
-      'Mem: aggro 100, SPD 130, Max HP 80% of the Trailblazer\'s + 640. Memosprite Skill and Talent max Lv6 (E3/E5 +1).',
+      'Mem: aggro 200, SPD 130, Max HP 80% of the Trailblazer\'s + 640. Memosprite Skill and Talent max Lv6 (E3/E5 +1).',
       'Wiki: "Mem is the attacker" of the Ultimate. Energy past an ally\'s maximum gives no Charge. At 100% Charge, gaining more Charge makes Mem act right away again.',
       'Knock-downs are not simulated (HP never drops below 1, memosprites too), so Mem never leaves and "No... Regrets" (25% advance when Mem disappears) never happens.',
       'Mem\'s Support True DMG is the HOLDER\'s damage (it is dealt by them), so it counts toward that ally in the results, inside the same action.',
     ],
-    guesses: [
-      'Policy: Skill only to summon Mem (when it is absent and there is a Skill Point), Enhanced Basic ATK when he has Epic, else Basic ATK; Ultimate whenever ready. Mem\'s Support goes to the highest-ATK teammate (or the UI pick).',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1047.816, atk: 543.312, def: 630.63, spd: 103 },

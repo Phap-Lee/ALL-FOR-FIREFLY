@@ -540,6 +540,7 @@ export const heroOfTriumphantSong: RelicSetDef = {
   kind: 'relic',
   meta: relicMeta(123, '3.0', [], [
     'Confirmed by lee 2026-12-20: the CRIT DMG is given when the memosprite\'s attack begins, before its first hit, also inside a Joint ATK (Aglaea\'s half resolves without it if it was not already up, Garmentmaker\'s half gets it) and Mem\'s part of the Trailblazer\'s Ultimate.',
+    'Confirmed by lee 2026-12-20: only the memosprite\'s attack hits count (its attacking Memosprite Skill or its half of a Joint ATK), once per action; DoTs, Break DMG, Additional DMG and non-attacking Memosprite Skills (Mem\'s Lemme! Help You!) do not.',
     'Confirmed by lee 2026-12-20: each copy counts down on its holder\'s own turns; a memosprite summoned later does not get a copy already running; re-triggering refreshes it (no stacking).',
   ]),
   bonuses: {

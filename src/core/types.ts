@@ -732,7 +732,7 @@ export interface MemospriteDef {
   spd: number;
   /** Max HP when summoned (e.g. 66% of Aglaea's Max HP + 720). */
   maxHp: number;
-  /** Aggro (nanoka memosprite.aggro, e.g. Garmentmaker 125, Mem 100). */
+  /** Aggro (nanoka memosprite.aggro, e.g. Garmentmaker 125; Mem 200 per lee 2026-12-20, nanoka says 100). */
   taunt: number;
   /** What it does on its turn. undefined = the turn passes with no action. */
   action: (memo: UnitState) => MemospriteAction | undefined;

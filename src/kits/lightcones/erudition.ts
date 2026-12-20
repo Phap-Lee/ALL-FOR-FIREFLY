@@ -437,7 +437,7 @@ export const intoTheUnreachableVeil: LightConeDef = {
   path: 'erudition',
   meta: lcMeta(23037, '3.0', [], [
     'Confirmed by lee 2026-12-20: the Skill/Ultimate DMG buff starts as the Ultimate is used, so it already boosts that Ultimate, and counts down on the wearer\'s turns.',
-    'Confirmed by lee 2026-12-20: "consumed 140 or more Energy" = the Energy this Ultimate actually took: Argenti\'s 90-Energy Ultimate gives no Skill Point, his 180-Energy one does.',
+    'Confirmed by lee 2026-12-20: "consumed 140 or more Energy" = the Energy this Ultimate actually took: Argenti\'s 90-Energy Ultimate gives no Skill Point, his 180-Energy one does. Energy drops during that Ultimate are summed; Energy gained during it never offsets them.',
   ]),
   baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
   passive: {
