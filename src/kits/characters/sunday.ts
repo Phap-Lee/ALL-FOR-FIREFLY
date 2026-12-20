@@ -113,11 +113,10 @@ export const sunday: CharacterKit = {
       'Confirmed by lee 2026-12-20: E1 = 40% DEF ignore on summon hits (Lightning-Lord, Fuyuan incl. Lingsha\'s A6 attack, and Topaz\'s Skill, which the game codes as a Numby attack), 16% on the character\'s other hits (not 56%), 2 turns.',
       'Confirmed by lee 2026-12-20: the Skill can target himself (no Action Advance). Technique +50% goes to the target of his first Skill or Ultimate. E2 +2 SP once per battle (+30% Beatified DMG always). E4 and A4 Energy are ERR-boosted; the Ultimate\'s 20% (A2 at least 40) is fixed.',
       'Confirmed by lee 2026-12-20: E6: Talent stacks to 3, lasts 4 turns, the Ultimate adds a stack; excess CRIT Rate over 100% -> 2x CRIT DMG, read live from in-combat CRIT Rate without target-conditional CRIT Rate (Acheron E1, Seele E1). A6 dispels 1 debuff.',
+      'Confirmed by lee 2026-12-20: The Beatified\'s CRIT DMG is a SNAPSHOT of Sunday\'s CRIT DMG at cast (without converted CRIT DMG on him), like Bronya\'s Ultimate and Sparkle\'s Skill; later changes to his CRIT DMG do not move it.',
       'Confirmed by lee 2026-12-20: Default policy: Skill every turn there is a Skill Point on the highest-ATK non-Harmony teammate (or the UI pick), Ultimate on the same ally whenever ready.',
     ],
-    guesses: [
-      'The Beatified\'s CRIT DMG is a SNAPSHOT of Sunday\'s CRIT DMG at cast (without converted CRIT DMG on him), like Bronya\'s Ultimate and Sparkle\'s Skill. lee 2026-12-20: not verified whether the game recalculates it live; snapshot kept as the safer default. To check in game: give Sunday a temporary flat CRIT DMG buff after he Ults (Yukong\'s Ultimate, another ally\'s Sacerdos).',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1241.856, atk: 640.332, def: 533.61, spd: 96 },
