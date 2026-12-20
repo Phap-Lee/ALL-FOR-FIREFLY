@@ -574,23 +574,19 @@ export const poisedToBloom: LightConeDef = {
 
 // ───────────── Version 2.7 ─────────────
 
-const HYMN = 'lc.hymn';
+/** Hymn buff id: one per wearer (two wearers stack separately, lee 2026-12-20). */
+export const hymnId = (wearer: { id: string }) => `lc.hymn.${wearer.id}`;
 
 export const aGroundedAscent: LightConeDef = {
   id: 'a-grounded-ascent',
   name: 'A Grounded Ascent',
   rarity: 5,
   path: 'harmony',
-  meta: lcMeta(
-    23034,
-    '2.7',
-    [
-      '"Uses Skill or Ultimate on one ally character" = an ability whose target type is a single ally (the same check as Sacerdos\' Relived Ordeal); using it on the wearer counts.',
-      'The 6 Energy is boosted by Energy Regeneration Rate (lee\'s light cone Energy ruling).',
-      'Hymn: each trigger adds 1 stack (max 3) and refreshes the 3 turns for all stacks; turns count on the holder\'s turns. Two wearers share the same Hymn buff (same id).',
-      'Every 2nd qualifying Skill or Ultimate of the battle recovers 1 Skill Point (the count does not reset).',
-    ],
-  ),
+  meta: lcMeta(23034, '2.7', [], [
+    'Confirmed by lee 2026-12-20: "uses Skill or Ultimate on one ally character" = a single-ally ability (same check as Sacerdos\' Relived Ordeal); casting it on the wearer counts. The 6 Energy is ERR-boosted.',
+    'Confirmed by lee 2026-12-20: Hymn: +1 stack per trigger (max 3), refreshes all stacks, 3 turns on the holder\'s turns. No non-stacking clause: each wearer has their own Hymn on the target (two wearers = up to 6 stacks), ticking separately.',
+    'Confirmed by lee 2026-12-20: every 2nd qualifying Skill or Ultimate recovers 1 Skill Point; one counter per wearer for the whole battle, shared by Skill and Ultimate.',
+  ]),
   baseStats: { hp: 1164.24, atk: 476.28, def: 529.2 },
   passive: {
     name: 'Departing Anew',
@@ -609,7 +605,7 @@ export const aGroundedAscent: LightConeDef = {
         api.gainEnergy(self, ctx.lc('energy'));
         api.addBuff(
           target,
-          { id: HYMN, name: 'Hymn', kind: 'buff', duration: ctx.lc('turns'), maxStacks: ctx.lc('stacks'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] },
+          { id: hymnId(self), name: 'Hymn', kind: 'buff', duration: ctx.lc('turns'), maxStacks: ctx.lc('stacks'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] },
           { source: self, stacks: 1 },
         );
         const used = Number(self.data[COUNT] ?? 0) + 1;

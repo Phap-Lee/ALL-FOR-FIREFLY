@@ -1,7 +1,7 @@
 /**
  * HSR 2.7 content: Sunday, Fugue, the 2.7 light cones (A Grounded Ascent, Long Road Leads Home; 2.7 has no
  * relic sets) and the engine additions they needed (a second Toughness bar for Cloudflame Luster,
- * Toughness damage against enemies without the Weakness, api.currentActor).
+ * Toughness damage against enemies without the Weakness, DamageRequest.bySummon).
  */
 import { describe, expect, it } from 'vitest';
 import { valueAt } from '../../core/scaling';
@@ -12,10 +12,12 @@ import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { firefly } from '../characters/firefly';
 import { CLOUDFLAME, fugue, hasFoxianPrayer, inTorridScorch } from '../characters/fugue';
 import { jingYuan } from '../characters/jingyuan';
+import { topaz } from '../characters/topaz';
+import { trailblazerHarmony } from '../characters/trailblazer-harmony';
 import { beatifiedHolder, sunday, summonsOf } from '../characters/sunday';
 import { V2_7_CHARACTERS } from '../characters/v2-7';
 import { CHARACTERS, PLANAR_SETS, RELIC_SETS } from '../index';
-import { ALL_LIGHT_CONES, LIGHT_CONES, aGroundedAscent, longRoadLeadsHome } from '../lightcones';
+import { ALL_LIGHT_CONES, LIGHT_CONES, aGroundedAscent, hymnId, longRoadLeadsHome } from '../lightcones';
 
 const NO_TRACES = { a2: false, a4: false, a6: false };
 const build = (id: string, extra: Partial<CharacterBuild> = {}): CharacterBuild => ({ ...simpleBuild(id), technique: false, ...extra });
@@ -145,15 +147,17 @@ describe('engine additions (2.7)', () => {
     expect(lost(x)).toBeCloseTo(22.5);
   });
 
-  it('extra Toughness bar: reduced only while Broken, at 0 deals Break DMG again (no weaknessBreak event), refills on recovery', () => {
-    const { b, units, foes } = setup([filler('a', { element: 'fire' })], [{ def: sleepy({ toughness: 20, weaknesses: ['fire'] }), id: 'x' }]);
-    const a = units[0]!;
+  it('extra Toughness bar: reduced only while Broken, by any element at 100%; at 0 a real Weakness Break; refills on recovery', () => {
+    const { b, units, foes } = setup([filler('a', { element: 'fire' }), filler('q', { element: 'quantum' })], [{ def: sleepy({ toughness: 20, weaknesses: ['fire'] }), id: 'x' }]);
+    const [a, q] = units as [UnitState, UnitState];
     const x = foes[0]!;
     b.setExtraToughness(x, { id: 'test.layer', name: 'Layer', amount: 8, max: 8, sourceId: a.id });
     const breaks: string[] = [];
     const depleted: string[] = [];
+    const delays: number[] = [];
     b.on('weaknessBreak', ({ target }) => breaks.push(target.id));
     b.on('extraToughnessDepleted', ({ target, layer }) => depleted.push(`${target.id}:${layer.id}`));
+    b.on('actionDelayed', ({ pct }) => delays.push(pct));
     // 15 of 20: the layer is untouched before the Break.
     b.dealDamage(hitReq(a, x, { toughness: 15 }));
     expect(x.extraToughness!.amount).toBe(8);
@@ -162,35 +166,59 @@ describe('engine additions (2.7)', () => {
     expect(x.broken).toBe(true);
     expect(x.extraToughness!.amount).toBe(8);
     expect(breaks).toEqual([x.id]);
-    const before = b.log.filter((l) => l.type === 'damage' && l.tags.includes('break')).length;
-    b.dealDamage(hitReq(a, x, { toughness: 5 }));
+    x.buffs = x.buffs.filter((bf) => bf.def.id !== 'break.burn');
+    // A Quantum hit (no Quantum Weakness) reduces it at 100% and reports its Toughness for Super Break.
+    const r = b.dealDamage(hitReq(q, x, { toughness: 5 }));
+    expect(r.toughnessDealt).toBeCloseTo(5);
     expect(x.extraToughness!.amount).toBeCloseTo(3);
-    b.dealDamage(hitReq(a, x, { toughness: 5 }));
+    const hp = x.hp;
+    b.dealDamage(hitReq(q, x, { toughness: 5, multiplier: 0 }));
     expect(x.extraToughness!.amount).toBe(0);
+    // A real Weakness Break: Break DMG, the event, 25% (+ Quantum extra) delay and the Quantum Break debuff.
+    expect(breaks).toEqual([x.id, x.id]);
     expect(depleted).toEqual([`${x.id}:test.layer`]);
-    expect(breaks).toEqual([x.id]);
-    const breakHits = b.log.filter((l): l is DamageLogEntry => l.type === 'damage' && l.tags.includes('break'));
-    expect(breakHits.length).toBe(before + 1);
-    expect(breakHits.at(-1)!.label).toContain('Layer');
+    expect(x.hp).toBeLessThan(hp);
+    expect(delays.at(-1)).toBeGreaterThan(0.25);
+    expect(x.buffs.some((bf) => bf.def.name === 'Entanglement')).toBe(true);
     // No second trigger once it is at 0.
     b.dealDamage(hitReq(a, x, { toughness: 5 }));
     expect(depleted).toHaveLength(1);
     // The enemy recovers: Toughness and the layer come back full.
+    x.buffs = [];
     internals(b).takeTurn(x, false);
     expect(x.broken).toBe(false);
     expect(x.extraToughness!.amount).toBe(8);
   });
 
-  it('currentActor(): the summon during its own turn, the character during its turn', () => {
+  it('the Break debuff of an extra-bar Break is rolled at 150% base chance against Effect RES', () => {
+    let landed = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const { b, units, foes } = setup([filler('a', { element: 'fire' })], [{ def: sleepy({ toughness: 10, weaknesses: ['fire'], effectRes: 0.5 }), id: 'x' }], seed);
+      const [a] = units as [UnitState];
+      const x = foes[0]!;
+      b.setExtraToughness(x, { id: 'l', name: 'L', amount: 4, max: 4, sourceId: a.id });
+      b.dealDamage(hitReq(a, x, { toughness: 10 }));
+      x.buffs = [];
+      b.dealDamage(hitReq(a, x, { toughness: 10 }));
+      if (x.buffs.some((bf) => bf.def.name === 'Burn')) landed++;
+    }
+    // 150% x (1 - 50%) = 75%.
+    expect(landed).toBeGreaterThan(20);
+    expect(landed).toBeLessThan(40);
+  });
+
+  it('bySummon: Lightning-Lord hits are marked as summon damage, Jing Yuan\'s own are not', () => {
     const { b, units } = setup([{ kit: jingYuan, build: build('jingyuan') }], [{ def: sleepy() }]);
     const jy = units[0]!;
     const ll = b.units.find((u) => u.kind === 'summon')!;
-    const seen: (string | undefined)[] = [];
-    b.on('afterHit', () => seen.push(b.currentActor()?.kind));
+    const seen: boolean[] = [];
+    b.on('afterHit', ({ result }) => seen.push(!!result.request.bySummon));
     turn(b, jy);
+    const own = seen.length;
     internals(b).takeTurn(ll, false);
-    expect(seen[0]).toBe('character');
-    expect(seen.at(-1)).toBe('summon');
+    expect(seen.slice(0, own).every((v) => !v)).toBe(true);
+    expect(seen.slice(own).length).toBeGreaterThan(0);
+    expect(seen.slice(own).every((v) => v)).toBe(true);
   });
 });
 
@@ -372,6 +400,11 @@ describe('Sunday', () => {
     expect(x.energy).toBeCloseTo(40);
     expect(beatifiedHolder(ctx)).toBe(x);
     expect(b.getStat(x, 'critDmg') - cdBefore).toBeCloseTo(0.3 * sundayCd + 0.12);
+    // Live: a CRIT DMG buff on Sunday raises it; a converted one (another Beatified-style buff) does not.
+    b.addBuff(s, { id: 'cd', name: 'cd', kind: 'buff', modifiers: [{ stat: 'critDmg', value: 1 }] }, { source: s });
+    b.addBuff(s, { id: 'conv', name: 'conv', kind: 'buff', modifiers: [{ stat: 'critDmg', value: 1, conversion: true }] }, { source: s });
+    expect(b.getStat(x, 'critDmg') - cdBefore).toBeCloseTo(0.3 * (sundayCd + 1) + 0.12);
+    s.buffs = s.buffs.filter((bf) => bf.def.id !== 'cd' && bf.def.id !== 'conv');
     turn(b, s);
     turn(b, s);
     expect(beatifiedHolder(ctx)).toBe(x);
@@ -397,17 +430,25 @@ describe('Sunday', () => {
     expect(b.sp).toBe(2);
   });
 
-  it('E1: the target ignores 16% DEF, 40% for hits during its summon\'s own turn', () => {
-    const { b, units, foes } = setup([sd({ eidolon: 1, traces: NO_TRACES }), { kit: jingYuan, build: build('jingyuan') }], [{ def: sleepy() }]);
-    const [s, jy] = units as [UnitState, UnitState];
+  it('E1: the target ignores 16% DEF on its own hits, 40% on its summon\'s hits (and Topaz\'s Skill)', () => {
+    const { b, units, foes } = setup([sd({ eidolon: 1, traces: NO_TRACES }), { kit: jingYuan, build: build('jingyuan') }, { kit: topaz, build: build('topaz') }], [{ def: sleepy() }]);
+    const [s, jy, tp] = units as [UnitState, UnitState, UnitState];
     use(b, s, 'skill', jy);
+    use(b, s, 'skill', tp);
     const hit = { attacker: jy, target: foes[0]!, tags: ['basic' as const], element: 'lightning' as const };
     expect(b.getStat(jy, 'defIgnore', hit)).toBeCloseTo(0.16);
+    expect(b.getStat(jy, 'defIgnore', { ...hit, bySummon: true })).toBeCloseTo(0.4);
     const seen: number[] = [];
-    b.on('afterHit', ({ result }) => seen.push(b.getStat(jy, 'defIgnore', { ...hit, tags: result.request.tags })));
-    internals(b).takeTurn(summonsOf(ctxOf(b, s), jy)[0]!, false);
+    b.on('afterHit', ({ result }) => {
+      const { source, target, tags, element, slot, bySummon } = result.request;
+      if (source === tp) seen.push(b.getStat(tp, 'defIgnore', { attacker: tp, target, tags, element, slot, bySummon }));
+    });
+    use(b, tp, 'skill', foes[0]);
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((v) => Math.abs(v - 0.4) < 1e-9)).toBe(true);
+    seen.length = 0;
+    use(b, tp, 'basic', foes[0]);
+    expect(seen.every((v) => Math.abs(v - 0.16) < 1e-9)).toBe(true);
   });
 
   it('E6: Talent stacks to 3 and lasts 4 turns, the Ultimate adds a stack, CRIT Rate above 100% becomes CRIT DMG (x2)', () => {
@@ -421,7 +462,7 @@ describe('Sunday', () => {
     expect(talent.def.duration).toBe(4);
     const cr = b.getStat(x, 'critRate');
     expect(cr).toBeCloseTo(0.05 + 0.7 + 3 * 0.22); // Talent Lv12 at E5+
-    const beat = x.buffs.find((bf) => bf.def.id === 'sunday.beatified')!.data.critDmg!;
+    const beat = valueAt(sunday.abilities.ult.params.cdPct!, 12) * b.getStat(s, 'critDmg') + valueAt(sunday.abilities.ult.params.cdFlat!, 12);
     expect(b.getStat(x, 'critDmg')).toBeCloseTo(0.5 + beat + 2 * (cr - 1));
   });
 
@@ -457,7 +498,7 @@ describe('2.7 light cones', () => {
     expect(b.sp).toBe(sp - 2 + 1);
     use(b, s, 'skill', x);
     use(b, s, 'skill', x);
-    expect(x.buffs.find((bf) => bf.def.id === 'lc.hymn')!.stacks).toBe(3);
+    expect(x.buffs.find((bf) => bf.def.id === hymnId(s))!.stacks).toBe(3);
     expect(b.sp).toBe(sp - 4 + 2);
     // Basic ATK does not count.
     use(b, s, 'basic', b.units.find((u) => u.side === 'enemy'));
@@ -478,4 +519,65 @@ describe('2.7 light cones', () => {
     expect(b.getStat(foes[0]!, 'vulnerability', breakHit)).toBeCloseTo(0.18);
     expect(b.getStat(foes[0]!, 'vulnerability', { ...breakHit, tags: ['dot'] })).toBe(0);
   });
+
+  it('A Grounded Ascent: two wearers each keep their own Hymn on the target', () => {
+    const gaa = (id: string): TeamMemberInput => ({ kit: fillerKit(id, { path: 'harmony' }), build: { ...build(id), lightCone: { id: 'a-grounded-ascent', superimposition: 1 } }, lightCone: aGroundedAscent });
+    const sk = (id: string): TeamMemberInput => ({ ...gaa(id), kit: { ...fillerKit(id, { path: 'harmony' }), abilities: { ...fillerKit(id).abilities, skill: { ...fillerKit(id).abilities.skill, target: 'singleAlly', run: () => {} } } } });
+    const { b, units } = setup([sk('h1'), sk('h2'), filler('x')], [{ def: sleepy() }]);
+    const [h1, h2, x] = units as [UnitState, UnitState, UnitState];
+    for (let i = 0; i < 3; i++) {
+      use(b, h1, 'skill', x);
+      use(b, h2, 'skill', x);
+    }
+    expect(x.buffs.find((bf) => bf.def.id === hymnId(h1))!.stacks).toBe(3);
+    expect(x.buffs.find((bf) => bf.def.id === hymnId(h2))!.stacks).toBe(3);
+    expect(b.getStat(x, 'dmgBoost')).toBeCloseTo(0.9);
+  });
+
+  it('Long Road Leads Home: a Cloudflame Luster Break adds the 2nd Charring stack', () => {
+    const { b, units, foes } = setup(
+      [{ ...fg({ traces: NO_TRACES, lightCone: { id: 'long-road-leads-home', superimposition: 1 } }), lightCone: longRoadLeadsHome }, filler('x', { element: 'fire' })],
+      [{ def: sleepy({ weaknesses: ['fire'], toughness: 10 }), id: 'a' }],
+    );
+    const [, x] = units as [UnitState, UnitState];
+    // Read after the light cone's own weaknessBreak handler (registered first).
+    const vulnAtBreak: number[] = [];
+    b.on('weaknessBreak', ({ target }) => vulnAtBreak.push(target.buffs.find((bf) => bf.def.id === 'lc.charring')?.stacks ?? 0));
+    use(b, x, 'basic', foes[0]); // Breaks (10 Toughness)
+    use(b, x, 'basic', foes[0]); // 10 more empties Cloudflame (4)
+    expect(vulnAtBreak).toEqual([1, 2]);
+    expect(foes[0]!.buffs.find((bf) => bf.def.id === 'lc.charring')!.stacks).toBe(2);
+  });
 });
+
+describe('Super Break details (lee 2026-12-20)', () => {
+  it('Fugue\'s Talent converts the hit that empties Cloudflame Luster; Backup Dancer uses the attacker\'s element', () => {
+    const { b, units, foes } = setup(
+      [fg({ traces: NO_TRACES }), { kit: trailblazerHarmony, build: build('trailblazer-harmony', { traces: NO_TRACES }) }, filler('x', { element: 'quantum' })],
+      [{ def: sleepy({ weaknesses: ['quantum'], toughness: 10 }), id: 'a' }],
+    );
+    const [, hmc, x] = units as [UnitState, UnitState, UnitState];
+    castUlt(b, hmc);
+    use(b, x, 'basic', foes[0]); // Breaks
+    const sb = () => b.log.filter((l): l is DamageLogEntry => l.type === 'damage' && l.tags.includes('superBreak'));
+    expect(sb()).toHaveLength(0);
+    use(b, x, 'basic', foes[0]); // empties Cloudflame (4 of 10): converts for both
+    expect(foes[0]!.extraToughness!.amount).toBe(0);
+    expect(sb().map((l) => l.label).sort()).toEqual(['Fugue Talent Super Break', 'Trailblazer (Harmony) Backup Dancer Super Break']);
+    expect(sb().every((l) => l.element === 'quantum' && l.sourceUnitId === x.id)).toBe(true);
+  });
+
+  it('Break DMG that reduces Toughness (Rappa\'s Talent style) converts into Fugue\'s Super Break', () => {
+    const { b, units, foes } = setup([fg({ traces: NO_TRACES }), filler('x', { element: 'imaginary' })], [{ def: sleepy({ weaknesses: ['imaginary'], toughness: 10 }), id: 'a' }]);
+    const [, x] = units as [UnitState, UnitState];
+    use(b, x, 'basic', foes[0]);
+    // An attack whose hit is Break DMG with reduceToughness, on the already Broken enemy.
+    const fired: string[] = [];
+    b.on('afterHit', ({ result }) => result.request.tags.includes('superBreak') && fired.push(result.request.label));
+    const before = fired.length;
+    b.queueFollowUp(x, { label: 'Talent-like', tags: [], run: () => { b.dealDamage(hitReq(x, foes[0]!, { tags: ['break'], reduceToughness: true, ignoreWeakness: true, toughness: 3 })); } });
+    internals(b).resolveQueue();
+    expect(fired.length).toBe(before + 1);
+  });
+});
+

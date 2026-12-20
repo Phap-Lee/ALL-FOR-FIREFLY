@@ -58,6 +58,7 @@ export const trailblazerHarmony: CharacterKit = {
       'The game only allows one Trailblazer per team; the sim does not stop you from picking two.',
       'Confirmed by lee 2026-12-18: the A6 delay is an extra fixed 30% that does not scale with Break Effect.',
       'Confirmed by lee 2026-12-19: Hits that land on an enemy after an earlier hit of the same attack Broke it count toward that attack\'s Super Break; the hit that Breaks it does not.',
+      'Confirmed by lee 2026-12-20: Backup Dancer Super Break uses the attacking ally\'s element (all Super Break does), and Break DMG hits that reduce Toughness (Rappa\'s Talent) convert too. A hit that empties Fugue\'s Cloudflame Luster converts (the enemy was already Broken).',
       'Confirmed by lee 2026-12-19: A2\'s enemy count is the enemies alive when the Super Break is dealt.',
       'Confirmed by lee 2026-12-19: Talent Energy (10 per Weakness Break, by anyone) is boosted by Energy Regeneration Rate.',
       'Confirmed by lee 2026-12-19: E4 copies 15% of her live Break Effect (Backup Dancer and Technique bonuses included) to every teammate.',
@@ -176,9 +177,10 @@ export const trailblazerHarmony: CharacterKit = {
     // Toughness such a hit would have removed), then add them up per enemy when the attack ends.
     const onBroken = new WeakSet<DamageResult>();
     ctx.on('afterHit', ({ result }) => {
-      const { source, target, tags } = result.request;
+      const { source, target, tags, reduceToughness } = result.request;
       if (!dancing() || source.side !== self.side || target.side === self.side) return;
-      if (tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak')) return;
+      // Break DMG that reduces Toughness (Rappa's Talent) converts too (lee 2026-12-20).
+      if (tags.some((t) => t === 'dot' || t === 'superBreak' || (t === 'break' && !reduceToughness))) return;
       if (result.causedBreak || !target.broken || result.toughnessDealt <= 0) return;
       onBroken.add(result);
     });
@@ -195,7 +197,8 @@ export const trailblazerHarmony: CharacterKit = {
       for (const [target, { source, toughness }] of totals) {
         if (!target.alive) continue;
         api.dealDamage({
-          source, target, label: `${NAME} Backup Dancer Super Break`, tags: ['superBreak'], element: 'imaginary',
+          // Super Break uses the ATTACKER's element (lee 2026-12-20).
+          source, target, label: `${NAME} Backup Dancer Super Break`, tags: ['superBreak'], element: source.element ?? 'imaginary',
           scaling: 'atk', multiplier: backupDancerMultiplier(ctx), toughness,
         });
       }

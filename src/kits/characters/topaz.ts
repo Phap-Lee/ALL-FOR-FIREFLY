@@ -72,7 +72,7 @@ function numbyAttack(ctx: KitContext, target: UnitState, mult: number, tags: ('s
     if (!target.alive) break;
     api.dealDamage({
       source: self, target, label, slot, tags, element: 'fire', scaling: 'atk',
-      multiplier: total * part, toughness: 20 * part, extraModifiers: extra,
+      multiplier: total * part, toughness: 20 * part, extraModifiers: extra, bySummon: true,
     });
   }
   // Technique: 60 Energy after Numby's first attack of the battle.

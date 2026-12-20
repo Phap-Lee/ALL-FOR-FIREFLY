@@ -221,7 +221,6 @@ export class MockBattle implements BattleApi {
   usedTechnique(u: UnitState) { return this.techniqueUsedBy.has(u.id); }
   rng() { return this.rngValue; }
   setExtraToughness(target: UnitState, layer: UnitState['extraToughness']) { this.calls.push({ fn: 'setExtraToughness', args: [target, layer] }); if (layer) target.extraToughness = { ...layer }; else delete target.extraToughness; }
-  currentActor(): UnitState | undefined { return undefined; }
   note() {}
 
   called(fn: string) { return this.calls.filter((c) => c.fn === fn).map((c) => c.args); }

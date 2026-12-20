@@ -8,7 +8,7 @@
  *    Lightning-Lord, Topaz's Numby, Lingsha's Fuyuan) by 100%, character first. Countdowns (Robin's
  *    Concerto, Firefly's Complete Combustion) are not summons for this.
  *  - "DMG dealt by the summon" (E1: summons ignore 40% DEF instead of 16%): summon hits use the owner as
- *    source, so a modifier asks `api.currentActor()` whether a summon of the holder is taking its turn.
+ *    source and carry `bySummon` (DamageRequest / HitInfo), so the modifier reads `q.hit.bySummon`.
  *  - A buff that counts down on the CASTER's turns ("At the start of Sunday's every turn, the duration of
  *    The Beatified decreases by 1"): `tick: 'sourceTurnStart'`.
  */
@@ -107,22 +107,15 @@ export const sunday: CharacterKit = {
       'Wiki: the Skill\'s "immediate action" always makes the character act before their summon.',
       'Wiki: the Skill and Ultimate also land on the target\'s memosprite (no memosprites in the sim yet). Summon damage here is dealt with the owner as source, so the owner\'s buffs already cover it.',
       'Knock-downs are not simulated (HP never drops below 1), so "When Sunday is knocked down, The Beatified is dispelled" never happens.',
+      'Confirmed by lee 2026-12-20: The Beatified\'s CRIT DMG is LIVE (follows Sunday\'s CRIT DMG during the fight, like Robin\'s Ultimate), leaving out converted CRIT DMG on Sunday. It counts down at the start of his real turns (ends at the start of his 3rd turn after the cast) and only his latest Ultimate target holds it; a self-Ultimate gives Energy and light cone / relic procs but no Beatified.',
+      'Confirmed by lee 2026-12-20: "their summon" = Lightning-Lord, Numby, Fuyuan (memosprites later), only if it is on the field when he uses the Skill (else no +50%). Robin\'s Concerto and Firefly\'s countdown do not count.',
+      'Confirmed by lee 2026-12-20: Harmony targets get no immediate action (nor their summon) but get everything else (DMG Boost, CRIT Rate, A6, E1, the Beatified Skill Point). Skill and Talent buffs sit on the character; summon hits use them through the owner\'s stats.',
+      'Confirmed by lee 2026-12-20: E1 = 40% DEF ignore on summon hits (Lightning-Lord, Fuyuan incl. Lingsha\'s A6 attack, and Topaz\'s Skill, which the game codes as a Numby attack), 16% on the character\'s other hits (not 56%), 2 turns.',
+      'Confirmed by lee 2026-12-20: the Skill can target himself (no Action Advance). Technique +50% goes to the target of his first Skill or Ultimate. E2 +2 SP once per battle (+30% Beatified DMG always). E4 and A4 Energy are ERR-boosted; the Ultimate\'s 20% (A2 at least 40) is fixed.',
+      'Confirmed by lee 2026-12-20: E6: Talent stacks to 3, lasts 4 turns, the Ultimate adds a stack; excess CRIT Rate over 100% -> 2x CRIT DMG, read live from in-combat CRIT Rate without target-conditional CRIT Rate (Acheron E1, Seele E1). A6 dispels 1 debuff.',
+      'Confirmed by lee 2026-12-20: Default policy: Skill every turn there is a Skill Point on the highest-ATK non-Harmony teammate (or the UI pick), Ultimate on the same ally whenever ready.',
     ],
-    guesses: [
-      'The Beatified\'s CRIT DMG is a snapshot of Sunday\'s CRIT DMG when he casts the Ultimate, leaving out converted CRIT DMG on him (Bronya\'s Ultimate), the same rule as Bronya\'s Ultimate and Sparkle\'s Skill. It is marked as a conversion buff so other snapshots leave it out too.',
-      'The Beatified counts down at the start of Sunday\'s real turns (3, so it ends at the start of his 3rd turn after the cast); extra turns never count down.',
-      '"Their summon" = a summon the target owns that is not a countdown: Jing Yuan\'s Lightning-Lord, Topaz\'s Numby, Lingsha\'s Fuyuan. Robin\'s Concerto and Firefly\'s Complete Combustion countdowns do not count (no summon bonus, not advanced).',
-      'Harmony targets: neither the character nor their summon gets the immediate action ("cannot trigger the immediate action effect"). They still get the DMG Boost (with the summon bonus) and the CRIT Rate.',
-      'The Skill\'s DMG Boost (30%, +50% with a summon) and the Talent\'s CRIT Rate go on the character; its summon\'s hits get them because summon hits use the owner\'s stats.',
-      'E1 "their summon can ignore 40% DEF": a hit dealt while one of the holder\'s summons is taking its own turn (Lightning-Lord\'s action, Numby\'s turn, Fuyuan\'s turn). Other hits of the holder get 16%.',
-      'The Skill can be used on Sunday himself (no immediate action, he is Harmony). The default policy only does so with no teammate left.',
-      'The Technique\'s +50% DMG goes to the target of the first Skill or Ultimate he uses in the battle (Ultimate targets count; the Basic ATK does not).',
-      'E2 "After the first use of Ultimate, recovers 2 Skill Points": once per battle.',
-      'E4 (8 Energy at turn start) and A4 (25 Energy at battle start) are boosted by Energy Regeneration Rate, like other "regenerates X Energy" effects. The Ultimate\'s 20% of Max Energy (A2: at least 40) is fixed.',
-      'E6: the extra CRIT DMG from CRIT Rate above 100% (2% per 1%) is read live from the holder\'s CRIT Rate on each hit, while the holder has his Talent buff. The Ultimate\'s Talent stack is added after The Beatified.',
-      'A6 dispels 1 debuff from the Skill target (allies rarely carry debuffs here).',
-      'Default policy: Skill every turn there is a Skill Point (on the highest-ATK teammate who is not Harmony, or the ally set in the UI), Ultimate whenever ready on the same ally.',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1241.856, atk: 640.332, def: 533.61, spd: 96 },
@@ -158,13 +151,8 @@ export const sunday: CharacterKit = {
         api.addBuff(target, { id: BENISON, name: 'Benison of Paper and Rites', kind: 'buff', duration: a.param('skill', 'turns'), modifiers }, { source: self });
         giveTalent(a, target);
         if (a.eidolon >= 1) {
-          const ignore: StatModifier = {
-            stat: 'defIgnore',
-            value: (q) => {
-              const actor = q.api.currentActor();
-              return actor?.kind === 'summon' && actor.ownerId === q.holder.id ? 0.4 : 0.16;
-            },
-          };
+          // 16% for the character's own hits, 40% for its summon's (not 56%).
+          const ignore: StatModifier = { stat: 'defIgnore', value: (q) => (q.hit?.bySummon ? 0.4 : 0.16) };
           api.addBuff(target, { id: E1, name: "Millennium's Quietus", kind: 'buff', duration: 2, modifiers: [ignore] }, { source: self });
         }
         if (a.traces.a6) api.dispel(target, 'debuff', 1);
@@ -201,14 +189,18 @@ export const sunday: CharacterKit = {
         if (target.id !== self.id) {
           const old = beatifiedHolder(a);
           if (old) api.removeBuff(old, BEATIFIED);
-          const own = api.getStat(self, 'critDmg', undefined, { excludeConversion: true });
-          const critDmg = a.param('ult', 'cdPct') * own + a.param('ult', 'cdFlat');
-          const modifiers: StatModifier[] = [{ stat: 'critDmg', value: critDmg, conversion: true }];
+          // Live (lee 2026-12-20): follows Sunday's CRIT DMG as it changes, leaving out converted CRIT DMG on
+          // him (Bronya's Ultimate, Sparkle's Skill), so two converters never read each other.
+          const pct = a.param('ult', 'cdPct');
+          const flatCd = a.param('ult', 'cdFlat');
+          const modifiers: StatModifier[] = [
+            { stat: 'critDmg', value: (q) => pct * q.api.getStat(self, 'critDmg', undefined, { excludeConversion: true }) + flatCd, conversion: true },
+          ];
           if (a.eidolon >= 2) modifiers.push({ stat: 'dmgBoost', value: 0.3 });
           api.addBuff(
             target,
             { id: BEATIFIED, name: 'The Beatified', kind: 'buff', dispellable: false, duration: a.param('ult', 'turns'), tick: 'sourceTurnStart' },
-            { source: self, modifiers, data: { critDmg } },
+            { source: self, modifiers },
           );
           if (a.eidolon >= 6) giveTalent(a, target);
         }
@@ -275,7 +267,8 @@ export const sunday: CharacterKit = {
     // E6: CRIT Rate above 100% -> CRIT DMG (2% per 1%) while the holder has his Talent buff.
     if (ctx.eidolon >= 6) {
       api.addAura(self, 'sunday.e6', (u) => u.side === self.side && u.buffs.some((b) => b.def.id === TALENT && b.sourceId === self.id), [
-        { stat: 'critDmg', value: (q) => 2 * Math.max(0, q.api.getStat(q.holder, 'critRate', q.hit) - 1) },
+        // CRIT Rate read without the hit: target-conditional CRIT Rate (Acheron E1, Seele E1) does not count.
+        { stat: 'critDmg', value: (q) => 2 * Math.max(0, q.api.getStat(q.holder, 'critRate') - 1) },
       ]);
     }
   },

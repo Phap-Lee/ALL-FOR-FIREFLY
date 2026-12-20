@@ -169,6 +169,8 @@ export interface HitInfo {
   element: Element;
   /** Ability slot that produced the hit, if any. */
   slot?: AbilitySlot;
+  /** DamageRequest.bySummon (2.7): the hit is the attacker's summon's damage. */
+  bySummon?: boolean;
 }
 
 export interface StatModifier {
@@ -267,11 +269,12 @@ export interface UnitState {
  * A second Toughness bar on an enemy (2.7, Fugue's Talent "Cloudflame Luster": "When the initial
  * Toughness is reduced to 0, Cloudflame Luster can continue to be reduced. When Cloudflame Luster is
  * reduced to 0, the enemy will receive Weakness Break DMG again"). The engine:
- *  - takes Toughness Reduction from it only while the enemy is Broken (hits that would reduce
- *    Toughness: right Weakness or ignoreWeakness, Break Efficiency applies);
- *  - at 0 deals the attacker's Weakness Break DMG of the hit's element again (Break DMG, no delay,
- *    no Break debuff, no `weaknessBreak` event) and fires `extraToughnessDepleted`;
- *  - refills it to `max` when the enemy recovers from Weakness Break (GUESS, see ENGINE.md 5q).
+ *  - takes Toughness Reduction from it only while the enemy is Broken, from hits of ANY element at 100%
+ *    (it ignores Weakness Type; Break Efficiency applies), and those hits count for Super Break;
+ *  - at 0 runs a REAL Weakness Break with the hit's element and attacker (lee 2026-12-20): Break DMG with
+ *    the full Max Toughness, `weaknessBreak`, the action delay and the Break debuff (rolled at 150% base
+ *    chance vs Effect RES), and fires `extraToughnessDepleted` right after `weaknessBreak`;
+ *  - refills it to `max` when the enemy recovers from Weakness Break (confirmed by lee 2026-12-20).
  */
 export interface ExtraToughness {
   /** e.g. "fugue.cloudflame". */
@@ -398,6 +401,13 @@ export interface DamageRequest {
   flat?: number;
   /** Toughness reduced by this hit (before Weakness Break Efficiency). */
   toughness?: number;
+  /**
+   * The hit is dealt by the source's SUMMON (2.7): summon hits use the owner as `source`, so this marks them
+   * for "DMG dealt by their summon" effects (Sunday's E1: summons ignore 40% DEF instead of 16%). Set on
+   * Lightning-Lord's, Numby's (Topaz's Skill and Talent: the game codes her Skill as Numby's attack, lee
+   * 2026-12-20) and Fuyuan's hits (its own turns and the A6 emergency attack).
+   */
+  bySummon?: boolean;
   /** Feixiao-style "reduces Toughness regardless of Weakness". */
   ignoreWeakness?: boolean;
   /**
@@ -578,8 +588,7 @@ export interface BattleEvents {
   enemyAction: { unit: UnitState; extra: boolean };
   /**
    * An enemy's second Toughness bar (UnitState.extraToughness, 2.7 Fugue's Cloudflame Luster) reached 0
-   * from `breaker`'s hit, and the extra Weakness Break DMG was dealt. Not a Weakness Break: `weaknessBreak`
-   * does not fire for it.
+   * from `breaker`'s hit. It is a real Weakness Break: `weaknessBreak` fires first, then this event.
    */
   extraToughnessDepleted: { target: UnitState; breaker: UnitState; layer: ExtraToughness };
 }
@@ -802,13 +811,6 @@ export interface BattleApi {
    * Luster; see ExtraToughness). Setting it again replaces the old one.
    */
   setExtraToughness(target: UnitState, layer: ExtraToughness | undefined): void;
-  /**
-   * The unit whose turn is running right now: a character, an enemy, or a SUMMON during its own turn
-   * (Jing Yuan's Lightning-Lord). Summon hits are dealt with the owner as `source`, so this is how a
-   * modifier tells "DMG dealt by the summon" apart (2.7, Sunday's E1: summons ignore 40% DEF instead of
-   * 16%). Undefined outside turns (battle start).
-   */
-  currentActor(): UnitState | undefined;
 
   /** Deterministic RNG (0..1). Use for "50% chance" effects. */
   rng(): number;

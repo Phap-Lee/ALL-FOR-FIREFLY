@@ -8,8 +8,8 @@
  * Shows (2.7 engine additions):
  *  - Toughness damage against enemies without the Weakness, as a stat (`weaknessIgnoreToughness` 0.5 on
  *    Foxian Prayer): the engine applies it to every hit of the holder that is not already ignoring Weakness.
- *  - A second Toughness bar (`api.setExtraToughness`): reduced only while the enemy is Broken; at 0 the
- *    enemy takes Weakness Break DMG again (`extraToughnessDepleted` event).
+ *  - A second Toughness bar (`api.setExtraToughness`): reduced only while the enemy is Broken, by any
+ *    element; at 0 the enemy is Weakness Broken again (`weaknessBreak`, then `extraToughnessDepleted`).
  *  - Super Break once per attack per Broken enemy (like the Harmony Trailblazer's Backup Dancer).
  */
 import { basic, flat, skill, table } from '../../core/scaling';
@@ -114,26 +114,16 @@ export const fugue: CharacterKit = {
       'Wiki: if Fugue is knocked down, Cloudflame Luster disappears from every enemy (knock-downs are not simulated: HP never drops below 1).',
       'The Ultimate ignores Weakness Type at full value, so Foxian Prayer\'s 50% never applies to it (they do not stack).',
       'Weakness Break Efficiency is capped at a total x3 (the 2.7 patch raised the cap; lee confirmed x3 in 2026-12-16).',
+      'Confirmed by lee 2026-12-20: Basic ATK 1 hit; Enhanced Basic ATK 1 hit on the main target + 1 on each adjacent target.',
+      'Confirmed by lee 2026-12-20: Cloudflame Luster (Exo-Toughness) goes on every enemy at battle start, new waves and respawns (40% of Max Toughness). It only takes Toughness damage while the enemy is Broken, from hits of ANY element at 100% (no Weakness or Foxian Prayer needed), and those hits also give Super Break. The Breaking hit carries no leftover into it; later hits of the same attack reduce it. It refills when the enemy recovers.',
+      'Confirmed by lee 2026-12-20: emptying Cloudflame Luster is a REAL Weakness Break: Break DMG of the hit\'s element from that attacker (full Max Toughness), 25% delay, the attacker\'s Break debuff (150% base chance vs Effect RES), and every "on Weakness Break" effect (her A2/A6/E2, Rappa, Long Road Leads Home, the Harmony Trailblazer, Boothill, Firefly E2, Himeko, Thief of Shooting Meteor). The hit that empties it also converts into Super Break.',
+      'Confirmed by lee 2026-12-20: Talent Super Break: once per attack per Broken enemy, attacker\'s element (all Super Break uses the attacker\'s element), every ally attack incl. hers and summons\'. Rappa\'s Talent hit (it reduces Toughness) converts too.',
+      'Confirmed by lee 2026-12-20: Foxian Prayer\'s 50% does not stack with other Weakness-ignoring Toughness (the higher rate is used: 100% for Rappa Talent/Technique, her Ultimate; 50% for Rappa\'s Enhanced Basic ATK). Its DEF Reduction rolls once per enemy hit per attack with her live EHR, 2 turns, refreshed.',
+      'Confirmed by lee 2026-12-20: Torrid Scorch lasts 3 of her turns (Skill, EBA, EBA, Skill), Foxian Prayer moves with the newest target and ends with it, neither dispellable; the Skill can target herself; A4 refunds 1 SP after her first Skill.',
+      'Confirmed by lee 2026-12-20: A6 on any Break (Cloudflame Breaks too), excludes Fugue and summons, 220% check on her live Break Effect when each stack is added, both stacks refresh at the newest tier. A2 fixed 15%, ally Breaks only (Cloudflame Breaks too). E2 3 Energy per Break (ERR-boosted), 24% advance for all ally characters incl. her. E6 Foxian Prayer on every ally character incl. her (her own +50% WBE stacks with E1\'s).',
+      'Confirmed by lee 2026-12-20: Technique 40% advance + the Skill\'s DEF Reduction on all enemies (100% base chance, 2 turns). Default policy: Skill when Torrid Scorch is down (highest Break Effect teammate or the UI pick), Enhanced Basic ATK while it is up, Ultimate when ready.',
     ],
-    guesses: [
-      'Basic ATK and Enhanced Basic ATK are 1 hit each (the wiki lists no split).',
-      'Cloudflame Luster: every enemy gets it at battle start (40% of its Max Toughness), and enemies that join later (respawns) get it when they appear.',
-      'Cloudflame Luster only takes Toughness damage while the enemy is Broken; the hit that Breaks the enemy does not carry its leftover Toughness into it. Hits later in the same attack do reduce it.',
-      'When Cloudflame Luster reaches 0, the enemy takes the Weakness Break DMG of the hit\'s element again, from the attacker who emptied it (their Break Effect and Break DMG bonuses), with the enemy\'s full Max Toughness. It is Break DMG (Break DMG taken effects apply), but there is no action delay, no Break debuff (Burn, Freeze, ...), and it is NOT a Weakness Break: "when an enemy\'s Weakness is broken" effects (her A2, A6, E2, Rappa\'s Charge, Long Road Leads Home) do not trigger.',
-      'Cloudflame Luster comes back full when the enemy recovers from Weakness Break, whether it was emptied or not.',
-      'Talent Super Break: one instance per attack per Broken enemy, from the attack\'s total Toughness on that enemy (the Breaking hit left out), like the Harmony Trailblazer. Its element is the ATTACKER\'s element (the Trailblazer kit uses Imaginary for Backup Dancer; ask if that one should change too).',
-      'Talent Super Break counts every ally attack, Fugue\'s own included, and summons\' attacks (made with the owner as source). Break DMG hits that reduce Toughness (Rappa\'s Talent) do not convert, same as Backup Dancer.',
-      'Foxian Prayer\'s 50% also covers the holder\'s Break DMG that reduces Toughness only if that hit does not already ignore Weakness (Rappa\'s Talent and Technique already do, so they keep their own full value).',
-      'Foxian Prayer DEF Reduction: after each attack of the holder, every enemy that attack hit gets a 100% base chance roll (Fugue\'s Effect Hit Rate vs the enemy\'s Effect RES) for 2 turns; a new one replaces the old.',
-      'Torrid Scorch lasts 3 of Fugue\'s turns, counting down at the start of her real turns (Skill, then 2 Enhanced Basic ATKs, then the Skill is needed again). Foxian Prayer has no own duration: it ends with Torrid Scorch or moves to the newest Skill target. Neither can be dispelled.',
-      'The Skill can be used on Fugue herself.',
-      'A6: "When an enemy target\'s Weakness gets broken" = by anyone. The 220% Break Effect check (for +18% instead of +6%) is read when the stack is added, and the newest value is used for all stacks. Lasts 2 turns of each teammate; summons do not get it.',
-      'A2: the extra 15% delay is fixed (no Break Effect scaling) and only for Breaks by allies.',
-      'E2: 3 Energy per Weakness Break by anyone, boosted by Energy Regeneration Rate. The 24% advance after her Ultimate reaches every ally character (her too), not summons.',
-      'E6: Foxian Prayer goes on every ally character while Torrid Scorch is up (from her next Skill); the Skill target is still chosen as usual.',
-      'Technique: 40% Action Advance for Fugue and the Skill\'s DEF Reduction (current Skill level) on every enemy for 2 turns, 100% base chance (Effect Hit Rate vs Effect RES). Daze (no enemy attacks out of battle) is not simulated.',
-      'Default policy: Skill when Torrid Scorch is down (on the teammate with the highest Break Effect, or the ally set in the UI), Enhanced Basic ATK while it is up, Ultimate whenever ready.',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1125.432, atk: 582.12, def: 557.865, spd: 102 },
@@ -284,6 +274,10 @@ export const fugue: CharacterKit = {
       const def = defDown(ctx);
       for (const e of api.enemies(self)) applyDebuff(ctx, e, { ...def, duration: ctx.param('technique', 'turns') }, ctx.param('technique', 'chance'));
     });
+    // New waves and respawns get it too (lee 2026-12-20).
+    ctx.on('waveStart', () => {
+      for (const e of api.enemies(self)) if (!e.extraToughness) cloudflame(e);
+    });
     ctx.on('unitSpawned', ({ unit }) => {
       if (!ally(unit)) cloudflame(unit);
     });
@@ -301,12 +295,14 @@ export const fugue: CharacterKit = {
     });
 
     // Talent Super Break: hits that landed on an ALREADY Broken enemy (the engine reports the Toughness such
-    // a hit would have removed), added up per enemy when the attack ends, one 100% Super Break each.
+    // a hit would have removed), added up per enemy when the attack ends, one 100% Super Break each, in the
+    // attacker's element. Hits that empty Cloudflame Luster count (the enemy was already Broken), and so do
+    // Break DMG hits that reduce Toughness (Rappa's Talent), lee 2026-12-20.
     const onBroken = new WeakSet<DamageResult>();
     ctx.on('afterHit', ({ result }) => {
-      const { source, target, tags } = result.request;
+      const { source, target, tags, reduceToughness } = result.request;
       if (!self.alive || !ally(source) || ally(target)) return;
-      if (tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak')) return;
+      if (tags.some((t) => t === 'dot' || t === 'superBreak' || (t === 'break' && !reduceToughness))) return;
       if (result.causedBreak || !target.broken || result.toughnessDealt <= 0) return;
       onBroken.add(result);
     });

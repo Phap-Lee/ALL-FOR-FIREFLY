@@ -570,15 +570,11 @@ export const longRoadLeadsHome: LightConeDef = {
   name: 'Long Road Leads Home',
   rarity: 5,
   path: 'nihility',
-  meta: lcMeta(
-    23035,
-    '2.7',
-    [
-      '"When an enemy target\'s Weakness gets broken" = a Weakness Break by anyone, not only the wearer. A second Toughness bar running out (Fugue\'s Cloudflame Luster) is not a Weakness Break.',
-      'Charring is rolled with the wearer\'s Effect Hit Rate against the enemy\'s Effect RES (100% base chance). Each Break adds 1 stack (max 2) and refreshes the 2 turns, counted on the enemy\'s turns; two wearers share it (same id).',
-      'Charring lands right after the Weakness Break, so that Break\'s own Break DMG does not get it; later Break DMG and Super Break DMG do. Break DoTs (Burn, Bleed, ...) are DoT DMG and do not get it (lee\'s damage tag table).',
-    ],
-  ),
+  meta: lcMeta(23035, '2.7', [], [
+    'Confirmed by lee 2026-12-20: triggers on every Weakness Break by anyone, including a Break from Fugue\'s Cloudflame Luster running out (a second stack).',
+    'Confirmed by lee 2026-12-20: Charring rolls the wearer\'s EHR vs the enemy\'s Effect RES; one shared state on the enemy (two wearers share it), +1 stack per Break (max 2), refreshed to 2 enemy turns by the newest Break.',
+    'Confirmed by lee 2026-12-20: Charring lands after the Break, so that Break\'s own DMG does not get it; later Break DMG (a Cloudflame Luster Break included) and Super Break DMG do. Break DoTs do not (DoT DMG).',
+  ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 661.5 },
   passive: {
     name: 'Rebirth',
