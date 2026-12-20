@@ -624,10 +624,10 @@ export const ifTimeWereAFlower: LightConeDef = {
   name: 'If Time Were a Flower',
   rarity: 5,
   path: 'harmony',
-  meta: lcMeta(23038, '3.1', [
-    '"After the wearer launches Follow-Up ATK": every Follow-Up ATK of the wearer that hits an enemy (Counters too), no once-per-turn limit. The 12 and 21 Energy are boosted by Energy Regeneration Rate (lee\'s LC rule).',
-    'Presage sits on the wearer and counts down at the end of the wearer\'s turns (2 turns); a new Follow-Up refreshes it to 2. "All ally targets" = every ally unit, memosprites included.',
-    'Two wearers each have their own Presage (no "does not stack" clause), so both CRIT DMG bonuses add up.',
+  meta: lcMeta(23038, '3.1', [], [
+    'Confirmed by lee 2026-12-20: "After the wearer launches Follow-Up ATK": every Follow-Up ATK of the wearer that hits an enemy (Counters too), no once-per-turn limit. The 12 and 21 Energy are boosted by Energy Regeneration Rate (lee\'s LC rule).',
+    'Confirmed by lee 2026-12-20: Presage sits on the wearer and counts down at the end of the wearer\'s turns (2 turns); a new Follow-Up refreshes it to 2. "All ally targets" = every ally unit, memosprites included.',
+    'Confirmed by lee 2026-12-20: Two wearers each have their own Presage (no "does not stack" clause), so both CRIT DMG bonuses add up.',
   ]),
   baseStats: { hp: 1270.08, atk: 529.2, def: 396.9 },
   passive: {

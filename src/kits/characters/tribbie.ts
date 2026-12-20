@@ -7,13 +7,13 @@
  *  - A team-wide buff that lives on her ("Numinosity": all allies' RES PEN while she has it) and a Zone
  *    (a buff on her, counting down at the start of HER turns) read by auras on the team and the enemies.
  *  - Additional DMG after EVERY ally attack ("for every 1 target hit, 1 instance on the hit target with the
- *    highest HP"), logged as Tribbie's own damage (DamageRequest.ownRecord), like Robin's Concerto.
+ *    highest HP"), logged as Tribbie's own damage (DamageRequest.ownRecord), like Robin\'s Concerto.
  *  - True DMG dealt by the ATTACKER (E1: "ally targets additionally deal True DMG"), so it counts for them.
  *  - A Follow-Up ATK fired by other characters' Ultimates, once per character until her own Ultimate.
  *  - Max HP that grows with the whole team's Max HP (A4), read live with a guard so it never counts itself.
  */
 import { basic, flat, skill } from '../../core/scaling';
-import type { BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, UnitState } from '../../core/types';
+import type { BuffDef, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { attackedEnemies } from '../helpers';
 import { autoTargetEnemy } from '../runtime';
 
@@ -87,19 +87,17 @@ export const tribbie: CharacterKit = {
       'Every number scales on her Max HP. Numinosity and the Zone count down at the start of her turns.',
       'The Zone Additional DMG is Tribbie\'s damage (logged as hers). E1\'s True DMG is dealt by the attacking ally, so it counts for them (wiki: "allows ally targets to additionally deal True DMG").',
       'A6 "regenerates 30 Energy" at battle start and "1.5 Energy per target hit" are boosted by Energy Regeneration Rate, like other kit Energy.',
-    ],
-    guesses: [
-      'Zone Additional DMG follows attacks of every ally unit (characters, summons, memosprites), Tribbie\'s own attacks included (her Ultimate hit too, the Zone is already up), like Robin\'s Concerto (lee 2026-12-19).',
-      '"For every 1 target hit": the number of different enemies the attack hit, defeated ones included. All instances go to the hit enemy that had the highest current HP when the attack ended (ties: first in line); only if it dies does the next instance go to the next highest.',
-      'E2 "further deals 1 instance": +1 instance per attack (not +1 per instance).',
-      'E1 "total DMG of this attack": every damage instance of the attack (hits, Break DMG, Super Break) except Additional DMG and True DMG; one True DMG instance per enemy that took Zone Additional DMG.',
-      'A6 Energy: 1.5 per enemy hit for attacks by every other ally unit (summons and memosprites too), not for her own attacks.',
-      'A4: "the sum of all ally characters\' Max HP" includes Tribbie\'s own Max HP (without the A4 bonus) and leaves out memosprites; read live while the Zone lasts.',
-      'Talent: "other ally characters" = characters only (no memosprites); each one triggers it once until Tribbie\'s next Ultimate. Her own Ultimate does not use a charge; E6\'s Follow-Up after her Ultimate is extra and also gets the A2 stack.',
-      'Talent Follow-Up: 5 Toughness per enemy (nanoka 15 / 3) and 5 Energy (nanoka sp_base).',
-      'E6 "DMG dealt by Talent\'s Follow-Up ATK increases by 729%" is added to the DMG Boost bucket of every Talent Follow-Up, not a separate multiplier.',
-      'Technique Numinosity (3 turns) also counts down at the start of her turns, so it ends at the start of her 3rd turn.',
-      'Default policy: Skill whenever Numinosity is gone, else Basic ATK; Ultimate whenever ready.',
+      'Confirmed by lee 2026-12-20: Zone Additional DMG follows attacks of every ally unit (characters, summons, memosprites), Tribbie\'s own attacks included (her Ultimate hit too, the Zone is already up), like Robin\'s Concerto (lee 2026-12-19).',
+      'Confirmed by lee 2026-12-20: "For every 1 target hit": the number of different enemies the attack hit, defeated ones included. Instances resolve one by one, each on the hit enemy with the highest CURRENT HP at that moment (ties: first in line), so a kill or an HP drop sends the rest to another hit enemy.',
+      'Confirmed by lee 2026-12-20: E2 "further deals 1 instance": +1 instance per attack (not +1 per instance). "Increases to 120% of the original DMG" is its own x1.2 multiplier (finalMultiplier), not +20% DMG Boost.',
+      'Confirmed by lee 2026-12-20: E1 "total DMG of this attack": every damage instance dealt to enemies during the attack\'s action (hits, Break DMG, Super Break and ALL Additional DMG: her Zone incl. E2\'s extra instance, Robin\'s Concerto, ...), but no True DMG. It is dealt when the action ends. If the Zone hit several enemies, the 24% is split between them in proportion to their Zone instances, so it never exceeds 24% in total.',
+      'Confirmed by lee 2026-12-20: A6 Energy: 1.5 per enemy hit for attacks by every other ally unit (summons and memosprites too), not for her own attacks.',
+      'Confirmed by lee 2026-12-20: A4: "the sum of all ally characters\' Max HP" includes Tribbie\'s own Max HP (without the A4 bonus) and leaves out memosprites; read live while the Zone lasts.',
+      'Confirmed by lee 2026-12-20: Talent: "other ally characters" = characters only (no memosprites); each one triggers it once until Tribbie\'s next Ultimate. Her own Ultimate does not use a charge; E6\'s Follow-Up after her Ultimate is extra and also gets the A2 stack.',
+      'Confirmed by lee 2026-12-20: Talent Follow-Up: 5 Toughness per enemy (nanoka 15 / 3) and 5 Energy (nanoka sp_base).',
+      'Confirmed by lee 2026-12-20: E6 "DMG dealt by Talent\'s Follow-Up ATK increases by 729%" is added to the DMG Boost bucket of every Talent Follow-Up, not a separate multiplier.',
+      'Confirmed by lee 2026-12-20: Technique Numinosity (3 turns) also counts down at the start of her turns, so it ends at the start of her 3rd turn.',
+      'Confirmed by lee 2026-12-20: Default policy: Skill whenever Numinosity is gone, else Basic ATK; Ultimate whenever ready.',
     ],
   },
   baseStats: { hp: 1047.816, atk: 523.908, def: 727.65, spd: 96 },
@@ -240,10 +238,22 @@ export const tribbie: CharacterKit = {
       queueTalent(ctx);
     });
 
+    // E1 needs the WHOLE attack's damage, including Additional DMG dealt after the hits (her Zone, Robin's
+    // Concerto, ...) that other afterAttack handlers add later. So every action keeps a tally of the damage
+    // dealt to enemies while it runs (damageDealt), and the True DMG is dealt when the action ends.
+    type Tally = { unit: UnitState; total: number; attacker?: UnitState; struck: Map<UnitState, number> };
+    const open: Tally[] = [];
+    ctx.on('beforeAction', ({ unit }) => {
+      open.push({ unit, total: 0, struck: new Map() });
+    });
+    ctx.on('damageDealt', ({ result }) => {
+      const top = open[open.length - 1];
+      if (!top || !team(top.unit) || !foe(result.request.target) || result.request.tags.includes('trueDmg')) return;
+      top.total += result.damage;
+    });
+
     ctx.on('afterAttack', ({ unit, hits }) => {
       if (!team(unit) || !self.alive) return;
-      // Snapshot: handlers after this one may add more damage to the same list.
-      const attackHits: DamageResult[] = hits.filter((h) => foe(h.request.target) && !h.request.tags.includes('additional') && !h.request.tags.includes('trueDmg'));
       const foes = attackedEnemies(self, hits);
       if (foes.length === 0) return;
 
@@ -251,34 +261,43 @@ export const tribbie: CharacterKit = {
       if (ctx.traces.a6 && unit.id !== self.id) api.gainEnergy(self, 1.5 * foes.length);
 
       if (!tribbieZone(self)) return;
-      const mult = ctx.param('ult', 'addl') * (ctx.eidolon >= 2 ? 1.2 : 1);
       const instances = foes.length + (ctx.eidolon >= 2 ? 1 : 0);
-      const struck = new Set<UnitState>();
       // Living hit enemies in lineup order, so a tie goes to the one first in line.
       const highest = (): UnitState | undefined =>
         api.enemies(self).filter((f) => foes.includes(f)).reduce<UnitState | undefined>((b, u) => (!b || u.hp > b.hp ? u : b), undefined);
-      // The target is picked once per attack; only if it dies does the next instance pick again.
-      let target = highest();
+      const tally = [...open].reverse().find((t) => t.unit === unit);
+      if (tally) tally.attacker = hits.find((h) => foe(h.request.target))?.request.source ?? unit;
       for (let i = 0; i < instances; i++) {
-        if (!target || !target.alive) target = highest();
+        // Instances resolve one by one: each goes to the hit enemy with the highest current HP right now
+        // (lee 2026-12-20), so a kill or a big HP drop sends the rest elsewhere.
+        const target = highest();
         if (!target) break;
         api.dealDamage({
-          source: self, target, label: 'Tribbie Zone', tags: ['additional'], element: 'quantum', scaling: 'hp', multiplier: mult, ownRecord: true,
+          source: self, target, label: 'Tribbie Zone', tags: ['additional'], element: 'quantum', scaling: 'hp', multiplier: ctx.param('ult', 'addl'), ownRecord: true,
+          // E2: "increases to 120% of the original DMG" is its own multiplier (lee 2026-12-20).
+          ...(ctx.eidolon >= 2 ? { finalMultiplier: 1.2 } : {}),
         });
-        struck.add(target);
+        if (tally) tally.struck.set(target, (tally.struck.get(target) ?? 0) + 1);
       }
-      // E1: the attacker deals True DMG = 24% of the attack's total DMG to each enemy the Zone hit.
-      if (ctx.eidolon >= 1 && struck.size > 0) {
-        const total = attackHits.reduce((s, h) => s + h.damage, 0);
-        const attacker = attackHits[0]?.request.source ?? unit;
-        if (total > 0 && attacker.side === self.side) {
-          for (const t of struck) {
-            if (!t.alive) continue;
-            api.dealDamage({
-              source: attacker, target: t, label: 'Rite of Sugar Scoop (True DMG)', tags: ['trueDmg'], element: 'quantum', scaling: 'hp', multiplier: 0, fixedDamage: 0.24 * total,
-            });
-          }
-        }
+    });
+
+    // E1: when the attack is over, the attacker deals True DMG = 24% of its total DMG (hits, Break, Super Break
+    // and every Additional DMG, not True DMG), split between the enemies the Zone hit in proportion to the
+    // Zone instances each took, so the total is never more than 24% (lee 2026-12-20).
+    ctx.on('afterAction', ({ unit }) => {
+      const i = open.map((t) => t.unit).lastIndexOf(unit);
+      if (i < 0) return;
+      const [tally] = open.splice(i, 1);
+      if (ctx.eidolon < 1 || !tally || tally.struck.size === 0 || tally.total <= 0) return;
+      const attacker = tally.attacker ?? unit;
+      if (attacker.side !== self.side) return;
+      const n = [...tally.struck.values()].reduce((a, b) => a + b, 0);
+      for (const [t, k] of tally.struck) {
+        if (!t.alive) continue;
+        api.dealDamage({
+          source: attacker, target: t, label: 'Rite of Sugar Scoop (True DMG)', tags: ['trueDmg'], element: 'quantum', scaling: 'hp', multiplier: 0,
+          fixedDamage: (0.24 * tally.total * k) / n,
+        });
       }
     });
   },

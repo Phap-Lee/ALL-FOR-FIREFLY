@@ -572,9 +572,9 @@ export const flameOfBloodBlazeMyPath: LightConeDef = {
   name: 'Flame of Blood, Blaze My Path',
   rarity: 5,
   path: 'destruction',
-  meta: lcMeta(23039, '3.1', [
-    '"When using Skill or Ultimate": every Skill-type ability (Enhanced Skills too, e.g. Mydei\'s Kingslayer and Godslayer) and the Ultimate. The HP is paid when the ability starts (before its own HP cost), and the DMG bonus lasts for that one ability.',
-    '"If this effect\'s consumed HP is greater than 500": the HP actually lost (at 1 HP nothing is lost, so only the first +30%).',
+  meta: lcMeta(23039, '3.1', [], [
+    'Confirmed by lee 2026-12-20: "When using Skill or Ultimate": every Skill-type ability (Enhanced Skills too, e.g. Mydei\'s Kingslayer and Godslayer) and the Ultimate. The HP is paid when the ability starts (before its own HP cost), and the DMG bonus lasts for that one ability.',
+    'Confirmed by lee 2026-12-20: "If this effect\'s consumed HP is greater than 500": the HP actually lost (at 1 HP nothing is lost, so only the first +30%).',
   ]),
   baseStats: { hp: 1375.92, atk: 476.28, def: 396.9 },
   passive: {

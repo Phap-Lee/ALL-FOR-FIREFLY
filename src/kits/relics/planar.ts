@@ -396,8 +396,8 @@ export const boneCollectionsSereneDemesne: RelicSetDef = {
   id: 'bone-collections-serene-demesne',
   name: "Bone Collection's Serene Demesne",
   kind: 'planar',
-  meta: relicMeta(319, '3.1', [
-    'The 5,000 Max HP check is live: the CRIT DMG switches on and off as the wearer\'s Max HP changes during the fight. The memosprite gets the CRIT DMG while the WEARER has 5,000 Max HP or more.',
+  meta: relicMeta(319, '3.1', [], [
+    'Confirmed by lee 2026-12-20: The 5,000 Max HP check is live: the CRIT DMG switches on and off as the wearer\'s Max HP changes during the fight. The memosprite gets the CRIT DMG while the WEARER has 5,000 Max HP or more.',
   ]),
   bonuses: {
     2: {
@@ -417,8 +417,8 @@ export const giantTreeOfRaptBrooding: RelicSetDef = {
   id: 'giant-tree-of-rapt-brooding',
   name: 'Giant Tree of Rapt Brooding',
   kind: 'planar',
-  meta: relicMeta(320, '3.1', [
-    'The SPD checks are live, and the two tiers do not add up: 135 SPD gives +12% Outgoing Healing, 180 SPD gives +20% (not +32%). The memosprite gets it from the WEARER\'s SPD.',
+  meta: relicMeta(320, '3.1', [], [
+    'Confirmed by lee 2026-12-20: The SPD checks are live, and the two tiers do not add up: 135 SPD gives +12% Outgoing Healing, 180 SPD gives +20% (not +32%). The memosprite gets it from the WEARER\'s SPD.',
   ]),
   bonuses: {
     2: {

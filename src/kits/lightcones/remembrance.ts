@@ -205,11 +205,12 @@ export const memorysCurtainNeverFalls: LightConeDef = {
   name: "Memory's Curtain Never Falls",
   rarity: 5,
   path: 'remembrance',
-  meta: lcMeta(24005, '3.1', [
-    '"After the wearer uses Skill": the wearer\'s own Skill (Enhanced Skills too), not the memosprite\'s Memosprite Skill.',
-    '"All allies" = every ally unit, memosprites included (lee\'s 3.0 rule for team buffs). The buff counts down on each holder\'s own turns (3 turns) and a new Skill refreshes it.',
-    'Two wearers do NOT stack: one shared buff, refreshed by either wearer (the S of whoever cast last).',
-  ], ['Herta Store light cone (nanoka id 24005, like the other 24xxx 5-star cones).']),
+  meta: lcMeta(24005, '3.1', [], [
+    'Herta Store light cone (nanoka id 24005, like the other 24xxx 5-star cones).',
+    'Confirmed by lee 2026-12-20: "After the wearer uses Skill": the wearer\'s own Skill (Enhanced Skills too), not the memosprite\'s Memosprite Skill.',
+    'Confirmed by lee 2026-12-20: "All allies" = every ally unit, memosprites included (lee\'s 3.0 rule for team buffs). The buff counts down on each holder\'s own turns (3 turns) and a new Skill refreshes it.',
+    'lee 2026-12-20: two wearers do NOT stack here (one shared buff, refreshed by either wearer); lee: harmless, a Herta Store cone means one copy per account.',
+  ]),
   baseStats: { hp: 1058.4, atk: 529.2, def: 396.9 },
   passive: {
     name: 'Reception',

@@ -267,24 +267,48 @@ describe('Tribbie', () => {
     expect(b.maxHp(t)).toBeCloseTo(before + 0.09 * (before + 2000 + 3000));
   });
 
-  it('E1: the attacker deals True DMG = 24% of the attack\'s DMG to the Zone\'s target; E2: +1 instance at 120%', () => {
+  it('E1: when the attack ends, the attacker deals True DMG = 24% of ALL its DMG (Zone Additional DMG included); E2: +1 instance, x1.2 final multiplier', () => {
     const { b, units, foes } = setup([tb({ eidolon: 2, traces: { a2: false, a4: false, a6: false } }), filler('f', { blast: true })], line(3));
     const [t, f] = units;
+    foes[0]!.hp = 5e8;
+    foes[2]!.hp = 6e8;
     castUlt(b, t!);
     const n = b.log.length;
     use(b, f!, 'basic', foes[1]);
     const hits = hitsSince(b, n);
     const zone = hits.filter((h) => h.label === 'Tribbie Zone');
     expect(zone).toHaveLength(4);
-    expect(zone[0]!.breakdown!.base).toBeCloseTo(0.144 * b.maxHp(t!));
+    for (const z of zone) expect(z.targetId).toBe(foes[1]!.id);
+    expect(zone[0]!.breakdown!.base).toBeCloseTo(0.12 * b.maxHp(t!));
+    expect(zone[0]!.breakdown!.finalMult).toBeCloseTo(1.2);
     const own = hits.filter((h) => h.sourceUnitId === 'f' && h.tags.includes('basic')).reduce((s, h) => s + h.damage, 0);
+    const zoneDmg = zone.reduce((s, h) => s + h.damage, 0);
     const trueDmg = hits.filter((h) => h.tags.includes('trueDmg'));
     expect(trueDmg).toHaveLength(1);
     expect(trueDmg[0]!.sourceUnitId).toBe('f');
-    expect(trueDmg[0]!.damage).toBeCloseTo(0.24 * own);
+    expect(trueDmg[0]!.damage).toBeCloseTo(0.24 * (own + zoneDmg));
     // The True DMG counts toward the attacker's action in the results.
     const fAction = b.events.filter((e) => e.actorId === 'f').at(-1)!;
     expect(fAction.damage).toBeCloseTo(own + trueDmg[0]!.damage);
+  });
+
+  it('Zone instances resolve one by one on the highest CURRENT HP; E1 splits its 24% between the Zone\'s targets by their instances', () => {
+    const { b, units, foes } = setup([tb({ eidolon: 1, traces: { a2: false, a4: false, a6: false } }), filler('f', { blast: true })], line(2));
+    const [t, f] = units;
+    castUlt(b, t!);
+    foes[0]!.hp = 1e8;
+    foes[1]!.hp = 1e8 + 1;
+    const n = b.log.length;
+    use(b, f!, 'basic', foes[0]);
+    const hits = hitsSince(b, n);
+    const zone = hits.filter((h) => h.label === 'Tribbie Zone');
+    // f's hits leave e1 one HP ahead; the 1st instance goes there, which puts e0 ahead for the 2nd.
+    expect(zone.map((z) => z.targetId)).toEqual([foes[1]!.id, foes[0]!.id]);
+    const all = hits.filter((h) => !h.tags.includes('trueDmg')).reduce((s, h) => s + h.damage, 0);
+    const trueDmg = hits.filter((h) => h.tags.includes('trueDmg'));
+    expect(trueDmg).toHaveLength(2);
+    expect(trueDmg.reduce((s, h) => s + h.damage, 0)).toBeCloseTo(0.24 * all);
+    expect(trueDmg[0]!.damage).toBeCloseTo(0.12 * all);
   });
 
   it('E4: all allies ignore 18% DEF with Numinosity; E6: her Ultimate is followed by the Follow-Up, which deals +729% DMG', () => {

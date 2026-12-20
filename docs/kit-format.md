@@ -578,6 +578,9 @@ Engine side: ENGINE.md 5s. Kit side, with Tribbie (`tribbie.ts`) and Mydei (`myd
   handlers may add more damage to that same list.
 - **Damage the attacker deals because of your effect** (Tribbie E1: "ally targets additionally deal True DMG"):
   deal it with `source:` the attacker (`hits[0].request.source`) and no `ownRecord`, so it counts for them.
+- **"X% of the total DMG of this attack"** (Tribbie E1, lee 2026-12-20: Additional DMG counts, True DMG does not):
+  keep a tally per action (push at `beforeAction`, add every `damageDealt` to the newest open one, pop at
+  `afterAction`) and deal the effect at `afterAction`, when every afterAttack handler has added its damage.
 - **Max HP from the whole team** (Tribbie A4) or **"+50% of the current Max HP"** (Mydei's Vendetta): an `hpFlat`
   modifier whose value reads `api.maxHp(...)` behind a `reading` guard (the read inside does not count the
   bonus itself). Mark it `conversion: true`.
