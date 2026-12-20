@@ -340,7 +340,8 @@ export const pastSelfInMirror: LightConeDef = {
       ctx.on('ultUsed', ({ unit }) => {
         if (unit.id !== self.id) return;
         for (const ally of api.allies(self)) {
-          if (ally.kind !== 'character') continue;
+          // Memosprites (3.0) are allies too: they get the DMG buff.
+          if (ally.kind !== 'character' && ally.kind !== 'memosprite') continue;
           api.addBuff(ally, { id: 'lc.pastSelfInMirror', name: 'The Plum Fragrance In My Bones', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] }, { source: self });
         }
         if (api.getStat(self, 'breakEffect') >= ctx.lc('beNeeded') - 1e-9) api.gainSP(1, self);

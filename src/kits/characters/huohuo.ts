@@ -9,6 +9,7 @@
  * Ultimates (Divine Provision, counted down only on Huohuo's own turns, with a use limit). E2 saves an
  * ally from a killing blow through the hpReduced event's `wouldKill`.
  */
+import { isTeamUnit } from '../helpers';
 import { basic, flat, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { applyDebuff, autoTargetEnemy, hpPct } from '../runtime';
@@ -94,7 +95,7 @@ function talentHeal(ctx: KitContext, ally: UnitState): void {
   const first = new Set([ally, lowestHpAlly(ctx)]);
   for (const u of first) healOne(u);
   for (const u of api.allies(self)) {
-    if (u.kind === 'character' && hpPct(ctx, u) <= ctx.param('talent', 'threshold') + 1e-9) healOne(u);
+    if (isTeamUnit(u) && hpPct(ctx, u) <= ctx.param('talent', 'threshold') + 1e-9) healOne(u);
   }
   // A6: 1 Energy (ERR applies) per heal instance, not per trigger (lee 2026-12-19).
   if (ctx.traces.a6 && heals > 0) api.gainEnergy(self, heals);
@@ -172,7 +173,7 @@ export const huohuo: CharacterKit = {
         const t = a.target.side === a.self.side ? a.target : a.self;
         hhHeal(a, t, a.param('skill', 'heal'), a.param('skill', 'flat'), 'Huohuo Talisman: Protection', () => a.api.dispel(t, 'debuff', 1));
         for (const u of a.api.adjacent(t)) {
-          if (u.kind === 'character') hhHeal(a, u, a.param('skill', 'adjHeal'), a.param('skill', 'adjFlat'), 'Huohuo Talisman: Protection', () => undefined);
+          if (isTeamUnit(u)) hhHeal(a, u, a.param('skill', 'adjHeal'), a.param('skill', 'adjFlat'), 'Huohuo Talisman: Protection', () => undefined);
         }
         gainProvision(a, provisionTurns(a));
       },
@@ -192,7 +193,8 @@ export const huohuo: CharacterKit = {
       run(a) {
         const { api, self } = a;
         for (const u of api.allies(self)) {
-          if (u.id === self.id || u.kind !== 'character') continue;
+          if (u.id === self.id || !isTeamUnit(u)) continue;
+          // Memosprites get the ATK but have no Energy (gainEnergy ignores them).
           api.gainEnergy(u, a.param('ult', 'energy') * api.maxEnergy(u), { fixed: true, by: self });
           const atk = a.param('ult', 'atk') + (a.traces.a4 && api.maxEnergy(u) >= 160 ? 0.24 : 0);
           api.addBuff(u, { id: ULT, name: 'Tail: Spiritual Domination', kind: 'buff', duration: a.param('ult', 'turns') }, { source: self, modifiers: [{ stat: 'atkPct', value: atk }] });

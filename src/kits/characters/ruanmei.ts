@@ -170,7 +170,7 @@ export const ruanmei: CharacterKit = {
       { stat: 'defIgnore', value: () => (zone() && ctx.eidolon >= 1 ? 0.2 : 0) },
     ]);
     // Talent: teammates' SPD.
-    api.addAura(self, 'ruanmei.talent', (u) => team(u) && u.id !== self.id && u.kind === 'character', [{ stat: 'spdPct', value: ctx.param('talent', 'spd') }]);
+    api.addAura(self, 'ruanmei.talent', (u) => team(u) && u.id !== self.id && (u.kind === 'character' || u.kind === 'memosprite'), [{ stat: 'spdPct', value: ctx.param('talent', 'spd') }]);
     if (ctx.traces.a2) api.addAura(self, 'ruanmei.a2', team, [{ stat: 'breakEffect', value: 0.2 }]);
     if (ctx.eidolon >= 2) api.addAura(self, 'ruanmei.e2', team, [{ stat: 'atkPct', value: 0.4, when: { targetBroken: true } }]);
 

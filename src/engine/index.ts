@@ -20,8 +20,9 @@ export function simulate(input: SimInput): SimResult {
   battle.run();
   return {
     maxAv,
-    // Summons (Lightning-Lord) are left out: their actions are logged under their owner.
-    units: battle.units.filter((u) => u.kind !== 'summon').map((u) => {
+    // Summons (Lightning-Lord) and memosprites (Garmentmaker, Mem) are left out: their actions are logged
+    // under their owner.
+    units: battle.units.filter((u) => u.kind !== 'summon' && u.kind !== 'memosprite').map((u) => {
       const info: SimUnitInfo = { id: u.id, name: u.name, kind: u.side };
       const spawn = battle.spawnInfo(u);
       if (spawn) {

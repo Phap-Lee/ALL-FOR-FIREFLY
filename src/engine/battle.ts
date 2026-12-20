@@ -44,7 +44,7 @@ import {
   type CritMode,
   type DefenderZones,
 } from '../core/damage';
-import { scaleModifiers, staticModifiers, sumStat } from '../core/stats';
+import { buildStaticSheet, scaleModifiers, sumStat, type ModifierSource } from '../core/stats';
 import type {
   AbilityContext,
   AbilityDef,
@@ -71,6 +71,8 @@ import type {
   HitInfo,
   KitContext,
   LightConeDef,
+  MemospriteAction,
+  MemospriteDef,
   QueuedAction,
   QueueFollowUpOptions,
   RelicSetDef,
@@ -159,6 +161,10 @@ interface Internal {
   spawn?: EnemySpawnInfo;
   /** For summons (Lightning-Lord): what it does and who owns it. */
   summon?: { def: SummonDef; owner: UnitState };
+  /** For memosprites (3.0): what it does and its memomaster. */
+  memo?: { def: MemospriteDef; owner: UnitState };
+  /** For characters: the always-on stat sources by label (a memosprite inherits most of them, 3.0). */
+  sheet?: ModifierSource[];
   /** Buff instance ids applied during this unit's current turn (they skip one countdown). */
   freshBuffs: Set<BuffInstance>;
 }
@@ -250,8 +256,9 @@ export class Battle implements BattleApi {
   // =====================================================================
 
   addCharacter(m: TeamMemberInput): UnitState {
-    const slot = this.units.filter((u) => u.side === 'ally' && u.kind !== 'summon').length;
-    const { base, modifiers } = staticModifiers(m.kit, m.build, m.lightCone, m.relicSets ?? []);
+    const slot = this.units.filter((u) => u.side === 'ally' && u.kind === 'character').length;
+    const { base, sources } = buildStaticSheet(m.kit, m.build, m.lightCone, m.relicSets ?? []);
+    const modifiers = sources.flatMap((x) => x.modifiers);
     const id = this.uniqueId(m.kit.id);
     const res = m.kit.ultResource;
     const unit: UnitState = {
@@ -282,6 +289,7 @@ export class Battle implements BattleApi {
       taunt: m.kit.taunt ?? PATH_TAUNT[m.kit.path],
       kit: m.kit,
       build: m.build,
+      sheet: sources,
       freshBuffs: new Set(),
     });
     this.units.push(unit);
@@ -502,6 +510,10 @@ export class Battle implements BattleApi {
   private takeTurn(unit: UnitState, extra: boolean): void {
     if (unit.kind === 'summon') {
       this.summonTurn(unit);
+      return;
+    }
+    if (unit.kind === 'memosprite') {
+      this.memospriteTurn(unit, extra);
       return;
     }
     const prevActing = this.actingUnit;
@@ -1160,7 +1172,7 @@ export class Battle implements BattleApi {
 
   getStat(unit: UnitState, stat: StatKey, hit?: HitInfo, opts?: StatReadOptions): number {
     const q: StatQuery = { api: this, holder: unit, hit };
-    let mods = this.allModifiers(unit);
+    let mods = opts?.sheetOnly ? [...this.meta(unit).modifiers] : this.allModifiers(unit);
     if (opts?.excludeConversion) mods = mods.filter((m) => !m.conversion);
     if (hit && this.currentRequest && hit.attacker === unit && this.currentRequest.extraModifiers) {
       mods = mods.concat(this.currentRequest.extraModifiers);
@@ -1169,8 +1181,16 @@ export class Battle implements BattleApi {
   }
 
   total(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
-    const base = this.meta(unit).base[stat];
+    // "Base SPD +X" (3.0, Time Woven Into Gold) is added to the base, so SPD% multiplies it too.
+    const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase') : 0);
     const v = base * (1 + this.getStat(unit, `${stat}Pct`)) + this.getStat(unit, `${stat}Flat`);
+    return stat === 'spd' ? Math.max(1, v) : Math.max(0, v);
+  }
+
+  sheetTotal(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
+    const o = { sheetOnly: true };
+    const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase', undefined, o) : 0);
+    const v = base * (1 + this.getStat(unit, `${stat}Pct`, undefined, o)) + this.getStat(unit, `${stat}Flat`, undefined, o);
     return stat === 'spd' ? Math.max(1, v) : Math.max(0, v);
   }
 
@@ -1275,7 +1295,9 @@ export class Battle implements BattleApi {
     // A fresh copy per hit: kits often pass one shared array to every hit of a multi-hit attack, and
     // beforeHit handlers push into it, so without the copy their bonus would pile up hit after hit.
     req.extraModifiers = [...(req.extraModifiers ?? [])];
-    this.emit('beforeHit', { req });
+    // True DMG (3.0, Mem's Support) "is not affected by any effects": no beforeHit / afterHit for it.
+    const isTrue = req.tags.includes('trueDmg');
+    if (!isTrue) this.emit('beforeHit', { req });
     const prevReq = this.currentRequest;
     this.currentRequest = req;
 
@@ -1401,7 +1423,8 @@ export class Battle implements BattleApi {
       breakdown: result.breakdown,
     });
 
-    this.emit('afterHit', { result });
+    if (!isTrue) this.emit('afterHit', { result });
+    this.emit('damageDealt', { result });
     if (result.causedBreak && target.alive) this.triggerBreak(source, target, req.element);
     if (layerDepleted && target.alive) this.triggerBreak(source, target, req.element, layerDepleted);
     return result;
@@ -1455,6 +1478,7 @@ export class Battle implements BattleApi {
     this.applyDamage(breaker, target, dmg, ['break']);
     this.recordHit({ request: { source: breaker, target, label: 'Break', tags: ['break'], element, scaling: 'atk', multiplier: 0 }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: true, killed: !target.alive });
     this.current.event.brokeIds = [target.id];
+    this.emit('damageDealt', { result: this.current.hits[this.current.hits.length - 1]! });
     this.finishRecord();
     this.current = prev;
 
@@ -1551,6 +1575,7 @@ export class Battle implements BattleApi {
     this.applyDamage(src, target, dmg, tags);
     const result: DamageResult = { request: { source: src, target, label, tags, element, scaling: 'atk', multiplier: 0, dotId: b.def.id }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: false, killed: !target.alive };
     this.recordHit(result);
+    this.emit('damageDealt', { result });
     this.finishRecord();
     this.current = prev;
     if (b.def.flags?.includes('dot')) this.emit('dotDamage', { holder: target, buff: b, result, detonated });
@@ -1859,6 +1884,160 @@ export class Battle implements BattleApi {
     this.actingUnit = prevActing;
   }
 
+  // =====================================================================
+  // Memosprites (3.0, the Path of Remembrance). Rules in MemospriteDef (types.ts).
+  // =====================================================================
+
+  /** Stats a memosprite takes from its memomaster (see MemospriteDef). */
+  private inheritedModifiers(owner: Internal): StatModifier[] {
+    const own = new Set<StatKey>(['hpPct', 'hpFlat', 'spdPct', 'spdFlat', 'spdBase']);
+    const mods: StatModifier[] = [];
+    for (const src of owner.sheet ?? []) {
+      // Relic set bonuses ("<set> 2pc" / "<set> 4pc"): only the unconditional parts are inherited
+      // (wiki: memosprites do not receive most conditional set bonuses). Confirmed by lee 2026-12-20.
+      const isSet = / [24]pc$/.test(src.label);
+      for (const m of src.modifiers) {
+        if (own.has(m.stat)) continue;
+        if (isSet && (m.when || typeof m.value === 'function')) continue;
+        mods.push(m);
+      }
+    }
+    return mods;
+  }
+
+  summonMemosprite(owner: UnitState, def: MemospriteDef): UnitState {
+    const existing = this.memospriteOf(owner);
+    if (existing && existing.defId === def.id) return existing;
+    const om = this.meta(owner);
+    const id = this.uniqueId(`${owner.id}.${def.id.split('.').pop() ?? def.id}`);
+    const unit: UnitState = {
+      id,
+      defId: def.id,
+      name: def.name,
+      side: owner.side,
+      kind: 'memosprite',
+      element: owner.element,
+      ownerId: owner.id,
+      level: owner.level,
+      hp: def.maxHp,
+      energy: 0,
+      resources: {},
+      toughness: 0,
+      maxToughness: 0,
+      broken: false,
+      weaknesses: [],
+      alive: true,
+      buffs: [],
+      data: {},
+    };
+    this.internal.set(id, {
+      slot: om.slot,
+      level: owner.level ?? 80,
+      base: { hp: def.maxHp, atk: om.base.atk, def: om.base.def, spd: def.spd },
+      modifiers: this.inheritedModifiers(om),
+      taunt: def.taunt,
+      memo: { def, owner },
+      freshBuffs: new Set(),
+    });
+    // Memosprites stand on the RIGHT of their memomaster (wiki), which decides Blast neighbours.
+    this.units.splice(this.units.indexOf(owner) + 1, 0, unit);
+    unit.hp = this.maxHp(unit);
+    // Full gauge. Ties with the memomaster: the memosprite goes right after it (lee 2026-12-20, same as summons).
+    this.timeline.add(id, this.total(unit, 'spd'), om.slot + 0.5);
+    this.note(owner, `${def.name} is summoned (SPD ${Math.round(this.total(unit, 'spd') * 10) / 10}, HP ${Math.round(unit.hp)})`);
+    this.emit('memospriteSummoned', { unit, owner });
+    return unit;
+  }
+
+  memospriteOf(owner: UnitState): UnitState | undefined {
+    return this.units.find((u) => u.kind === 'memosprite' && u.ownerId === owner.id && u.alive);
+  }
+
+  memomasterOf(memo: UnitState): UnitState | undefined {
+    return this.internal.get(memo.id)?.memo?.owner;
+  }
+
+  removeMemosprite(memo: UnitState, reason: string): void {
+    const m = this.internal.get(memo.id);
+    if (!m?.memo || !memo.alive) return;
+    memo.alive = false;
+    this.timeline.remove(memo.id);
+    for (const b of [...memo.buffs]) this.dropBuff(memo, b.def.id, 'removed');
+    this.note(m.memo.owner, `${memo.name} leaves the field (${reason})`);
+    this.emit('memospriteRemoved', { unit: memo, owner: m.memo.owner, reason });
+  }
+
+  /**
+   * A memosprite's turn: a REAL turn (turnStart / turnEnd, buff countdowns, turn-start DoTs), unlike a
+   * summon's. Extra turns follow the usual rule (no turn events, no countdowns).
+   */
+  private memospriteTurn(unit: UnitState, extra: boolean): void {
+    const m = this.meta(unit);
+    if (!m.memo) return;
+    const prevActing = this.actingUnit;
+    this.actingUnit = unit;
+    if (extra) {
+      this.emit('extraTurnStart', { unit });
+    } else {
+      this.timeline.resetGauge(unit.id);
+      m.freshBuffs.clear();
+      this.emit('turnStart', { unit });
+      this.tickBuffs('sourceTurnStart', unit);
+      this.triggerKitDots(unit);
+      this.tickBuffs('holderTurnStart', unit);
+    }
+    if (unit.alive && m.memo.owner.alive && this.enemiesOf(unit.side).length > 0) {
+      const action = m.memo.def.action(unit);
+      if (action) this.memospriteAct(unit, action, extra ? 'extraTurn' : 'turn');
+    }
+    if (unit.alive) {
+      if (extra) {
+        this.emit('extraTurnEnd', { unit });
+      } else {
+        this.emit('turnEnd', { unit });
+        this.tickBuffs('holderTurnEnd', unit);
+        this.tickBuffs('sourceTurnEnd', unit);
+      }
+    }
+    this.actingUnit = prevActing;
+  }
+
+  memospriteAct(memo: UnitState, action: MemospriteAction, kind: ActionKind = 'turn'): void {
+    const owner = this.memomasterOf(memo);
+    if (!owner || !memo.alive) return;
+    const foes = this.enemies(memo);
+    let target: UnitState;
+    if (action.wanted && action.wanted.alive) target = action.wanted;
+    else if (action.target === 'singleAlly' || action.target === 'allAllies') target = owner;
+    else if (action.target === 'self' || action.target === 'none') target = memo;
+    else if (foes.length === 0) return;
+    else if (action.target === 'blast') target = this.blastTarget(foes);
+    else if (action.target === 'allEnemies') target = foes[0]!;
+    else target = this.autoTarget(memo) ?? foes[0]!;
+    const targets = this.targetsFor(memo, { target: action.target } as AbilityDef, target);
+    const info: ActionInfo = { unit: memo, kind, slot: 'memoSkill', label: action.label, targets, targetType: action.target };
+    const prev = this.current;
+    this.current = this.newRecord(owner, 'memosprite', action.label, targets, this.meta(owner).kit, 'memoSkill', target, {
+      tags: action.tags,
+      extraTurn: kind === 'extraTurn',
+    });
+    this.logAction(owner, kind, 'memoSkill', action.label);
+    const isAttack = action.tags.length > 0 && targets.some((t) => t.side !== memo.side);
+    this.emit('beforeAction', info);
+    if (isAttack) this.emit('beforeAttack', info);
+    action.run(memo, target);
+    if (action.energy) this.gainEnergy(owner, action.energy);
+    this.bumpEntanglement();
+    const hits = this.current.hits;
+    if (isAttack || this.current.hitTargets.size > 0) {
+      const tags = [...new Set([...action.tags, ...hits.flatMap((h) => h.request.tags)])];
+      this.emit('afterAttack', { ...info, targets: [...this.current.hitTargets], tags, hits });
+    }
+    this.emit('afterAction', info);
+    this.finishRecord();
+    this.current = prev;
+  }
+
   rng(): number {
     return this.random();
   }
@@ -1906,11 +2085,18 @@ export class Battle implements BattleApi {
 
   /** Adds an HpEvent for an ally (see sim-types.ts). Summons are credited to their owner. */
   private recordHp(kind: HpEvent['kind'], source: UnitState, target: UnitState, amount: number, effective: number, label: string, distributed = false): void {
-    if (target.side !== 'ally' || target.kind === 'summon' || amount === 0) return;
-    const owner = this.internal.get(source.id)?.summon?.owner ?? source;
+    // Memosprites (3.0) are left out of the survival results like summons; what they do counts for their memomaster.
+    if (target.side !== 'ally' || target.kind === 'summon' || target.kind === 'memosprite' || amount === 0) return;
+    const owner = this.creditOf(source);
     const e: HpEvent = { av: this.av, kind, sourceId: owner.id, targetId: target.id, amount, effective, hpAfter: target.hp, maxHp: this.maxHp(target), label };
     if (distributed) e.distributed = true;
     this.hpEvents.push(e);
+  }
+
+  /** Who gets the credit in the results: the owner of a summon or memosprite, else the unit itself. */
+  private creditOf(u: UnitState): UnitState {
+    const m = this.internal.get(u.id);
+    return m?.summon?.owner ?? m?.memo?.owner ?? u;
   }
 
   private newRecord(
@@ -1925,7 +2111,8 @@ export class Battle implements BattleApi {
   ): ActionRecord {
     const event: SimEvent = {
         av: this.av,
-        actorId: actor.id,
+        // A memosprite's damage counts for its memomaster (3.0), like a summon's.
+        actorId: this.creditOf(actor).id,
         action,
         targetIds: targets.map((t) => t.id),
         damage: 0,

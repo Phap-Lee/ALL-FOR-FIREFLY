@@ -22,6 +22,7 @@ const KIND_LABEL: Partial<Record<ActionKind, string>> = {
   break: "Break",
   superbreak: "Super Break",
   additional: "Additional",
+  memosprite: "Memosprite",
   other: "Other",
 };
 const KIND_ORDER = Object.keys(KIND_LABEL) as ActionKind[];

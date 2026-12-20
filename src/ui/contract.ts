@@ -22,6 +22,8 @@ export type ActionKind =
   | "break"
   | "superbreak"
   | "additional"
+  /** A memosprite's own action (3.0), credited to its memomaster. */
+  | "memosprite"
   | "enemy"
   | "other";
 

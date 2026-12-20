@@ -392,6 +392,46 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
 - `DamageRequest.bySummon` -> `HitInfo.bySummon`: marks summon damage (summon hits use the owner as source).
   Set by Jing Yuan's Lightning-Lord, Topaz's Numby (her Skill too) and Lingsha's Fuyuan. Sunday's E1 reads it.
 
+## 5r. Memosprites, base SPD, True DMG (3.0 batch)
+
+The Path of Remembrance brings memosprites (Aglaea's Garmentmaker, the Trailblazer's Mem). Unlike summons
+(Lightning-Lord, Numby) they are real units on the ally side:
+
+- `api.summonMemosprite(owner, def: MemospriteDef)` adds a unit with `kind: 'memosprite'` and `ownerId`,
+  spliced into `units` right after its memomaster (wiki: "summoned on the right", so it is a Blast neighbour),
+  with a full Action Gauge on the timeline at `def.spd` and `def.maxHp`, `def.taunt` aggro. If the owner's
+  memosprite with that id is already out, it is returned unchanged. Fires `memospriteSummoned`.
+- Stats: it copies the memomaster's STATIC sheet (light cone stats, relic main/sub stats, traces) except HP and
+  SPD (`hpPct`, `hpFlat`, `spdPct`, `spdFlat`, `spdBase` are its own). Relic set bonuses: only unconditional
+  ones are copied (no `when`, no function values), so Musketeer 2pc ATK yes, Basic ATK DMG no (lee 2026-12-20:
+  in-combat conditional passives are not inherited unless the set names memosprites, like Hero / Poet 4pc). Buffs on the
+  memomaster are NOT copied: effects that say "the wearer and their memosprite" put their own copy on it.
+- It is in `api.allies()` and `api.adjacent()`, so "all allies" buffs and auras reach it, and enemies can
+  attack it by aggro. Its HP never drops below 1 (no downs in the sim) and hits on it stay out of the
+  survival results (`hpEvents`).
+- Its turns are REAL turns (`memospriteTurn`): `turnStart` / `turnEnd`, buff countdowns, turn-start DoTs. On its
+  turn it calls `def.action(memo)` and acts through `api.memospriteAct(memo, action)`: target choice
+  (`action.wanted` first), `beforeAction` / `beforeAttack`, `run`, Energy (`action.energy`, 10 for Memosprite
+  Skills) to the MEMOMASTER, `afterAttack`, `afterAction`. The action is logged as kind `'memosprite'` under the
+  memomaster (`actorId`), and all its damage counts for the memomaster in the results (`creditOf`).
+- Joint attacks (Aglaea's Enhanced Basic ATK, Mem's hits in the Trailblazer's Ultimate) are dealt by the
+  memomaster's kit inside its own action with `source: memo`, so the memosprite's stats and buffs apply. Use
+  `memospriteAttacked(owner, info)` (kits/helpers.ts) for "after the memosprite attacks".
+- `api.removeMemosprite(memo, reason)`: off the field and timeline, its buffs dropped, `memospriteRemoved`
+  fires (Garmentmaker's countdown, "When Mem disappears"). `memospriteOf(owner)` / `memomasterOf(memo)`.
+- `simulate()` leaves memosprites out of the unit list (like summons); the UI shows their actions as
+  "Memosprite". Tie on the timeline: a memosprite goes right after its memomaster (lee confirmed 2026-12-20, like summons).
+- `api.sheetTotal(unit, stat)` / `getStat(..., { sheetOnly: true })`: the pre-combat stat sheet only (no buffs,
+  no auras), for "from Aglaea's pre-combat SPD" and "before entering battle".
+- lee 2026-12-20: heals, shields, team buffs and team Action Advances reach memosprites; Energy and "ally
+  characters" effects (Robin's Ultimate advance) do not. Memosprite HP never drops below 1 (no downs), but kit
+  self-destructs (Garmentmaker's countdown) still remove them.
+- Stat `spdBase` (Time Woven Into Gold "base SPD +12"): SPD = (base + spdBase) x (1 + SPD%) + flat SPD.
+- `damageDealt { result }`: fires for EVERY damage instance (hits, Additional DMG, Break and Super Break, DoTs,
+  True DMG), after `afterHit`. Mem's Support follows it.
+- True DMG: a request with tag `'trueDmg'` and `fixedDamage` deals exactly that and skips `beforeHit` /
+  `afterHit` (no on-hit effects, no loops), but still fires `damageDealt`.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

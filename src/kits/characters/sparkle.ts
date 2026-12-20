@@ -8,6 +8,7 @@
  * snapshot of her own CRIT DMG (like Bronya's Ultimate), and a team-wide "enemies take more DMG"
  * aura whose size depends on WHO attacks (allies with Cipher get more).
  */
+import { isTeamUnit } from '../helpers';
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { BuffDef, BuffInstance, CharacterKit, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { autoTargetEnemy } from '../runtime';
@@ -151,7 +152,7 @@ export const sparkle: CharacterKit = {
           duration: a.param('ult', 'turns'),
           modifiers: a.eidolon >= 1 ? [{ stat: 'atkPct', value: 0.4 }] : [],
         };
-        for (const u of api.allies(self)) if (u.kind === 'character') api.addBuff(u, cipher, { source: self });
+        for (const u of api.allies(self)) if (isTeamUnit(u)) api.addBuff(u, cipher, { source: self });
         // E6: one holder of her Skill buff spreads it to teammates with Cipher.
         if (a.eidolon >= 6) {
           const holder = api.allies(self).find((u) => u.buffs.some((b) => b.def.id === DREAMDIVER && b.sourceId === self.id));

@@ -428,6 +428,51 @@ export const ninjutsuInscriptionDazzlingEvilbreaker: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.0 ─────────────
+
+export const intoTheUnreachableVeil: LightConeDef = {
+  id: 'into-the-unreachable-veil',
+  name: 'Into the Unreachable Veil',
+  rarity: 5,
+  path: 'erudition',
+  meta: lcMeta(23037, '3.0', [], [
+    'Confirmed by lee 2026-12-20: the Skill/Ultimate DMG buff starts as the Ultimate is used, so it already boosts that Ultimate, and counts down on the wearer\'s turns.',
+    'Confirmed by lee 2026-12-20: "consumed 140 or more Energy" = the Energy this Ultimate actually took: Argenti\'s 90-Energy Ultimate gives no Skill Point, his 180-Energy one does. Energy drops during that Ultimate are summed; Energy gained during it never offsets them.',
+  ]),
+  baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
+  passive: {
+    name: 'Mind Game',
+    text:
+      "Increases the wearer's CRIT Rate by 12%. When the wearer uses their Ultimate, increases the wearer's Skill DMG and Ultimate DMG dealt by 60%, lasting for 3 turn(s). " +
+      'After the wearer uses their Ultimate, if this Ultimate consumed 140 or more Energy, recovers 1 Skill Point.',
+    params: { cr: [0.12, 0.14, 0.16, 0.18, 0.2], energy: [140, 140, 140, 140, 140], dmg: [0.6, 0.7, 0.8, 0.9, 1], turns: [3, 3, 3, 3, 3] },
+    stats: (lc) => [{ stat: 'critRate', value: lc('cr') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('beforeAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || slot !== 'ult') return;
+        buffSelf(ctx, {
+          id: 'lc.unreachableVeil',
+          name: 'Mind Game',
+          kind: 'buff',
+          duration: ctx.lc('turns'),
+          modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg'), when: { tags: ['skill', 'ult'] } }],
+        });
+      });
+      // Energy taken by this Ultimate: the engine's cost plus anything the kit takes on top (Argenti's big Ultimate).
+      let spent = 0;
+      ctx.on('energyChanged', ({ unit, delta }) => {
+        if (unit.id === self.id && delta < 0) spent -= delta;
+      });
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== self.id) return;
+        if (slot === 'ult' && spent >= ctx.lc('energy') - 1e-9) api.gainSP(1, self);
+        spent = 0;
+      });
+    },
+  },
+};
+
 export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   dataBank,
   passkey,
@@ -445,4 +490,5 @@ export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   afterTheCharmonyFall,
   eternalCalculus,
   ninjutsuInscriptionDazzlingEvilbreaker,
+  intoTheUnreachableVeil,
 ];

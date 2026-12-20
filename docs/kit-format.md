@@ -530,6 +530,44 @@ Small engine additions (see ENGINE.md 5q): stat `weaknessIgnoreToughness`, `api.
   Reading it live inside a teammate's Break Effect can loop (the Harmony Trailblazer's E4 reads his Break
   Effect, which would read hers).
 
+## 3q. Memosprites, Joint ATKs, True DMG and base SPD (added with the 3.0 batch)
+
+Engine side: ENGINE.md 5r. Kit side, with Aglaea (`aglaea.ts`) and the Remembrance Trailblazer
+(`trailblazer-remembrance.ts`) as the examples:
+
+- **A memosprite** is described by a `MemospriteDef` built inside the kit (it can read `ctx.param`):
+  `{ id, name, spd, maxHp, taunt, action(memo) }`. `action` returns what it does on its turn: a
+  `MemospriteAction { label, tags, target, wanted?, energy, run(memo, target) }`. Deal its hits in `run` with
+  `source: memo` and `slot: 'memoSkill'`. Summon it with `api.summonMemosprite(self, def)` from the Skill /
+  Ultimate / Technique, and find it later with `api.memospriteOf(self)` (check `defId`).
+- **Memosprite Skill / Talent levels**: abilities `memoSkill` and `memoTalent` with their own params; default
+  level 6 (`DEFAULT_LEVELS`), Eidolon `levelBoosts: { memoSkill: 1 }` / `{ memoTalent: 1 }` add 1.
+  Put `maxLevels: { memoSkill: 6, memoTalent: 6 }` on the kit.
+- **"When summoned, its action advances 100%"**: `api.advanceAction(memo, 1, self)` right after summoning.
+- **"When X disappears"**: `ctx.on('memospriteRemoved', ({ unit, owner }) => ...)`. Its buffs are gone by then,
+  so remember anything you need (Aglaea's A4 stack count) in `buffApplied` or `unit.data`.
+- **A countdown that ends the memosprite** (Garmentmaker): an `api.addSummon` with `countdown: true`,
+  `fixedSpd: true`, `canAct: () => false`, and `removeMemosprite` in `summonTurnStart` for it.
+- **Joint ATK**: in the memomaster's ability, deal the memomaster's hits with `a.hit`, then the memosprite's
+  with `api.dealDamage({ source: memo, ... })` in the same action. One `afterAttack` fires for the whole
+  action, with both sets of hits in `hits`.
+- **"The wearer and their memosprite"** (light cones, relics, Sunday): the memosprite does not get the
+  wearer's buffs, so add a copy with `buffWithMemosprite(api, owner, def)`, or an aura
+  `api.addAura(self, id, (u) => isMemospriteOf(u, self), [...])` when it must follow whichever memosprite is
+  out (Time Woven Into Gold, Poet of Mourning Collapse).
+- **"All allies"** already includes memosprites (`api.allies()`). Use `isTeamUnit(u)` (helpers.ts) for "all
+  allies" heals, shields and buffs (lee 2026-12-20: heals, shields, team buffs and team Action Advances reach
+  memosprites). Energy stays character-only (memosprites have no Energy bar), and "ally CHARACTERS" effects
+  (Robin's Ultimate advance) skip them: filter `u.kind === 'character'`.
+- **"From the memomaster's pre-combat stats"** (Garmentmaker's SPD and HP, Poet of Mourning Collapse):
+  `api.sheetTotal(self, 'spd')` reads only the stat sheet (no buffs, no auras).
+- **A memosprite gives its memomaster Energy**: `energy` on the action (before ERR).
+- **True DMG** (Mem's Support): `api.dealDamage({ ..., tags: ['trueDmg'], fixedDamage: amount, multiplier: 0 })`.
+  It skips on-hit effects. To follow every instance of damage a unit deals, listen to `damageDealt`.
+- **"Base SPD +X"**: modifier `{ stat: 'spdBase', value: X }` (multiplied by SPD%).
+- **"Before entering battle, if SPD is lower than ..."** (Poet of Mourning Collapse): read
+  `api.sheetTotal(self, 'spd')` in `setup`.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:

@@ -44,11 +44,12 @@ function setup(team: TeamMemberInput[], enemies: { def: EnemyDef; id?: string }[
 const three = (o: Partial<EnemyDef> = {}) => [{ def: bigDummy(o), id: 'l' }, { def: bigDummy(o), id: 'm' }, { def: bigDummy(o), id: 'r' }];
 
 describe('Trailblazer catalogue', () => {
-  it('registers the three Paths as separate 5★ characters that start at E6 and have no signature light cone', () => {
+  it('registers each Path as separate 5★ characters that start at E6 and have no signature light cone', () => {
     expect(TRAILBLAZERS.map((k) => [k.id, k.path, k.element])).toEqual([
       ['trailblazer-destruction', 'destruction', 'physical'],
       ['trailblazer-preservation', 'preservation', 'fire'],
       ['trailblazer-harmony', 'harmony', 'imaginary'],
+      ['trailblazer-remembrance', 'remembrance', 'ice'],
     ]);
     for (const k of TRAILBLAZERS) {
       expect(CHARACTERS[k.id]).toBe(k);

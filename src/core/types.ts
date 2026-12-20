@@ -88,6 +88,11 @@ export type StatKey =
   | 'atkPct' | 'atkFlat'
   | 'defPct' | 'defFlat'
   | 'spdPct' | 'spdFlat'
+  /**
+   * 3.0 (Time Woven Into Gold: "increases the wearer's base SPD by 12"): added to BASE SPD, so SPD% bonuses
+   * multiply it too. SPD = (base + spdBase) x (1 + spdPct) + spdFlat.
+   */
+  | 'spdBase'
   // offence
   | 'critRate' | 'critDmg'
   | 'dmgBoost' | ElementDmgKey      // the "DMG Boost" multiplier bucket (all additive)
@@ -190,6 +195,12 @@ export interface StatModifier {
 export interface StatReadOptions {
   /** Leave out modifiers marked `conversion` (see StatModifier). */
   excludeConversion?: boolean;
+  /**
+   * Read only the unit's pre-combat stat sheet (base stats, traces, light cone, relic stats and set bonuses):
+   * no buffs, no auras (3.0, Garmentmaker's SPD and HP "from Aglaea's pre-combat stats", Poet of Mourning
+   * Collapse "before entering battle").
+   */
+  sheetOnly?: boolean;
 }
 
 // ───────────────────────────── Ability levels / scaling ─────────────────────────────
@@ -591,6 +602,20 @@ export interface BattleEvents {
    * from `breaker`'s hit. It is a real Weakness Break: `weaknessBreak` fires first, then this event.
    */
   extraToughnessDepleted: { target: UnitState; breaker: UnitState; layer: ExtraToughness };
+  /**
+   * Any damage at all was dealt (3.0): normal hits, Weakness Break DMG, Super Break, Break DoTs and kit DoTs,
+   * Additional DMG and True DMG. Fires once per damage instance, after `afterHit` for normal hits, while the
+   * action that caused it is still being recorded. For "for every 1 instance of DMG dealt" effects
+   * (Trailblazer (Remembrance)'s Mem's Support). `afterHit` stays the event for attack hits only.
+   */
+  damageDealt: { result: DamageResult };
+  /** A memosprite came onto the field (3.0, see MemospriteDef). Not fired when it was already there. */
+  memospriteSummoned: { unit: UnitState; owner: UnitState };
+  /**
+   * A memosprite left the field ("When Garmentmaker disappears", 3.0): its HP ran out, it self-destructed
+   * or its kit dismissed it. Its buffs are gone by the time this fires.
+   */
+  memospriteRemoved: { unit: UnitState; owner: UnitState; reason: string };
 }
 export type BattleEventName = keyof BattleEvents;
 export type EventHandler<E extends BattleEventName> = (ev: BattleEvents[E]) => void;
@@ -669,6 +694,51 @@ export const DEPARTED_FLAG = 'departed';
 // and re-aims single-ally abilities. Buffs it already had, auras and its own effects keep working.
 export const isDeparted = (u: UnitState): boolean => u.buffs.some((b) => b.def.flags?.includes(DEPARTED_FLAG));
 
+/**
+ * What a memosprite does when it acts (3.0). The engine logs it as a "Memosprite" action of its memomaster
+ * (slot 'memoSkill'), fires beforeAction / afterAction (and beforeAttack / afterAttack when it hits an enemy)
+ * with the MEMOSPRITE as the acting unit, and gives `energy` to the memomaster.
+ */
+export interface MemospriteAction {
+  /** Timeline label, e.g. "Garmentmaker Thorned Snare". */
+  label: string;
+  /** Damage tags of the action (['memosprite'] for a Memosprite Skill attack, [] for a support skill). */
+  tags: DamageTag[];
+  target: TargetType;
+  /** Preferred target (an enemy, or an ally for a support skill). Auto-picked when left out. */
+  wanted?: UnitState;
+  /** Energy the memomaster regenerates (before ERR). Memosprite Skills give 10 (nanoka sp_base). */
+  energy?: number;
+  run: (memo: UnitState, target: UnitState) => void;
+}
+
+/**
+ * A memosprite (3.0, the Path of Remembrance): a unit of its own that belongs to a memomaster (Aglaea's
+ * Garmentmaker, Trailblazer's Mem). Wiki rules the engine follows:
+ *  - it is a real ally unit: enemies can target it (it has aggro), allies' "all allies" effects reach it and
+ *    single-target abilities may pick it; it stands on the RIGHT of its memomaster in the lineup;
+ *  - it has its own place on the Action Order with its own SPD and takes real turns (turnStart / turnEnd);
+ *  - it inherits the memomaster's stats "unless otherwise specified": character + light cone base stats,
+ *    minor traces, relic stats, the light cone's always-on stats and the unconditional parts of relic set
+ *    bonuses. HP and SPD come from the kit instead (`maxHp`, `spd`). Buffs and debuffs are separate: a buff on
+ *    the memomaster does not reach the memosprite unless the effect says so or targets all allies;
+ *  - it has no Energy and no Ultimate; its damage is credited to the memomaster in the results.
+ */
+export interface MemospriteDef {
+  /** Unique per memomaster, e.g. "aglaea.garmentmaker". */
+  id: string;
+  name: string;
+  /** SPD when summoned. SPD buffs on the memosprite change it like any unit. */
+  spd: number;
+  /** Max HP when summoned (e.g. 66% of Aglaea's Max HP + 720). */
+  maxHp: number;
+  /** Aggro (nanoka memosprite.aggro, e.g. Garmentmaker 125; Mem 200 per lee 2026-12-20, nanoka says 100). */
+  taunt: number;
+  /** What it does on its turn. undefined = the turn passes with no action. */
+  action: (memo: UnitState) => MemospriteAction | undefined;
+}
+export const isMemosprite = (u: UnitState): boolean => u.kind === 'memosprite';
+
 export interface BattleApi {
   /** Current position on the Action Value timeline. */
   readonly av: number;
@@ -708,6 +778,8 @@ export interface BattleApi {
   getStat(unit: UnitState, stat: StatKey, hit?: HitInfo, opts?: StatReadOptions): number;
   /** Final ATK/HP/DEF/SPD (base * (1 + pct) + flat). */
   total(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number;
+  /** Like total(), from the pre-combat stat sheet only (see StatReadOptions.sheetOnly). */
+  sheetTotal(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number;
   maxHp(unit: UnitState): number;
   /** Max Energy of a character (its Ultimate's Energy cost cap). 0 for units with no Energy. */
   maxEnergy(unit: UnitState): number;
@@ -812,6 +884,24 @@ export interface BattleApi {
    */
   setExtraToughness(target: UnitState, layer: ExtraToughness | undefined): void;
 
+  /**
+   * Summon a memosprite (3.0, see MemospriteDef) on the right of `owner` with a full Action Gauge. If the
+   * owner's memosprite with this id is already on the field it is returned unchanged (the kit heals it or
+   * refills it itself). Fires `memospriteSummoned` for a new one.
+   */
+  summonMemosprite(owner: UnitState, def: MemospriteDef): UnitState;
+  /** The owner's memosprite on the field, if any. */
+  memospriteOf(owner: UnitState): UnitState | undefined;
+  /** The memomaster of a memosprite (undefined for other units). */
+  memomasterOf(memo: UnitState): UnitState | undefined;
+  /** Take a memosprite off the field (self-destruct, countdown over). Fires `memospriteRemoved`. */
+  removeMemosprite(memo: UnitState, reason: string): void;
+  /**
+   * Make a memosprite act right now, outside its own turn (3.0): logged and evented like its normal action.
+   * For joint actions the memomaster's kit deals the memosprite's hits itself instead (source = memosprite).
+   */
+  memospriteAct(memo: UnitState, action: MemospriteAction): void;
+
   /** Deterministic RNG (0..1). Use for "50% chance" effects. */
   rng(): number;
   /** Free-form note in the battle log. */
@@ -829,6 +919,8 @@ export type AbilitySlot =
   | 'talent'
   | 'technique'
   | 'memoSkill'
+  /** Memosprite Talent (3.0). Its level is separate from the Talent (max Lv6 like Memosprite Skill). */
+  | 'memoTalent'
   | 'eidolon';
 
 export type TargetType =

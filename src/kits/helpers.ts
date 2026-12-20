@@ -7,7 +7,7 @@
  * and crowd control with these names so every "vs Burned / Shocked / Slowed enemies" effect
  * picks them up.
  */
-import type { BattleApi, BuffDef, BuffInstance, DamageResult, KitContext, UnitState } from '../core/types';
+import type { AttackInfo, BattleApi, BuffDef, BuffInstance, DamageResult, KitContext, UnitState } from '../core/types';
 
 export type StatusName =
   | 'burn'
@@ -195,4 +195,36 @@ export function onDebuffInflicted(ctx: KitContext, fn: (enemy: UnitState, buff: 
     const holder = ctx.api.unit(buff.holderId);
     if (holder && holder.side !== ctx.self.side) fn(holder, buff);
   });
+}
+
+// ───────────── Memosprites (3.0) ─────────────
+
+/** `u` is `owner`'s memosprite (on the field or not). */
+export function isMemospriteOf(u: UnitState, owner: UnitState): boolean {
+  return u.kind === 'memosprite' && u.ownerId === owner.id;
+}
+
+/**
+ * `owner`'s memosprite took part in this attack: the memosprite's own action, or its hits inside the
+ * memomaster's action (a joint attack like Aglaea's Enhanced Basic ATK, or Mem's hits in the Remembrance
+ * Trailblazer's Ultimate). Used by "after the wearer's memosprite attacks" light cones and relics.
+ */
+export function memospriteAttacked(owner: UnitState, info: AttackInfo): boolean {
+  if (isMemospriteOf(info.unit, owner)) return true;
+  return info.hits.some((h) => isMemospriteOf(h.request.source, owner));
+}
+
+/** Add a buff to `owner` and to their memosprite if it is on the field ("the wearer and their memosprite"). */
+export function buffWithMemosprite(api: BattleApi, owner: UnitState, def: BuffDef, stacks?: number): void {
+  api.addBuff(owner, def, { source: owner, stacks });
+  const memo = api.memospriteOf(owner);
+  if (memo) api.addBuff(memo, def, { source: owner, stacks });
+}
+
+/**
+ * A unit that "all allies" effects reach (3.0): characters and memosprites, not summons or countdowns.
+ * Energy and "ally characters" effects (Robin's Ultimate advance) stay character-only (lee 2026-12-20).
+ */
+export function isTeamUnit(u: UnitState): boolean {
+  return u.kind === 'character' || u.kind === 'memosprite';
 }

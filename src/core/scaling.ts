@@ -53,5 +53,5 @@ export const flat = (v: number): Scaling => ({ at: v, curve: 'flat' });
 /** Explicit table, index 0 = Lv1. */
 export const table = (values: number[]): Scaling => ({ at: values[9] ?? values[values.length - 1] ?? 0, curve: 'flat', table: values });
 
-/** Default max ability level without eidolons. */
-export const DEFAULT_LEVELS = { basic: 6, skill: 10, ult: 10, talent: 10, enhancedBasic: 6, enhancedSkill: 10, memoSkill: 10, technique: 1, eidolon: 1 } as const;
+/** Default max ability level without eidolons. Memosprite Skill and Memosprite Talent max out at Lv6 (nanoka 3.0). */
+export const DEFAULT_LEVELS = { basic: 6, skill: 10, ult: 10, talent: 10, enhancedBasic: 6, enhancedSkill: 10, memoSkill: 6, memoTalent: 6, technique: 1, eidolon: 1 } as const;

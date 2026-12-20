@@ -13,7 +13,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { pickRandom } from '../helpers';
+import { pickRandom, isTeamUnit } from '../helpers';
 import { autoTargetEnemy } from '../runtime';
 
 const BEFOG = 'lingsha.befog';
@@ -55,7 +55,7 @@ function setActions(ctx: KitContext, n: number): void {
 function healAll(ctx: KitContext, slot: 'skill' | 'ult' | 'talent', label: string): void {
   const { api, self } = ctx;
   const amount = ctx.param(slot, 'heal') * api.total(self, 'atk') + ctx.param(slot, 'healFlat');
-  for (const u of api.allies(self)) if (u.kind === 'character') api.heal(self, u, amount, label);
+  for (const u of api.allies(self)) if (isTeamUnit(u)) api.heal(self, u, amount, label);
 }
 
 /** Befog on every enemy: Break DMG taken +X% (Super Break and Break DoTs included). Cannot be dispelled. */
@@ -231,7 +231,7 @@ export const lingsha: CharacterKit = {
         // E2: all allies' Break Effect +40% for 3 turns.
         if (a.eidolon >= 2) {
           for (const u of api.allies(self)) {
-            if (u.kind !== 'character') continue;
+            if (!isTeamUnit(u)) continue;
             api.addBuff(u, { id: 'lingsha.e2', name: 'Leisure in Carmine Smokeveil', kind: 'buff', duration: 3, modifiers: [{ stat: 'breakEffect', value: 0.4 }] }, { source: self });
           }
         }

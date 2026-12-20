@@ -1,0 +1,201 @@
+/**
+ * Remembrance light cones (3.0, the Path of memosprites). Layout explained at the top of hunt.ts.
+ *
+ * "The wearer and their memosprite" effects: a memosprite takes the wearer's STATS (static sheet: light cone
+ * stats, relic main/sub stats) but not the wearer's buffs, so each buff below is put on the memosprite too
+ * (helpers buffWithMemosprite / an aura that follows whichever memosprite is on the field).
+ */
+import type { LightConeDef } from '../../core/types';
+import { buffWithMemosprite, isMemospriteOf, memospriteAttacked } from '../helpers';
+import { lcMeta } from './common';
+
+// ───────────── 3 stars ─────────────
+
+export const shadowburn: LightConeDef = {
+  id: 'shadowburn',
+  name: 'Shadowburn',
+  rarity: 3,
+  path: 'remembrance',
+  meta: lcMeta(20021, '3.0', [], [
+    'Confirmed by lee 2026-12-20: the Energy is boosted by Energy Regeneration Rate; "for the first time" = once per battle.',
+  ]),
+  baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
+  passive: {
+    name: 'Beautify',
+    text: 'When the wearer summons memosprite for the first time, recovers 1 Skill Point(s) and regenerates 12 Energy for this unit.',
+    params: { sp: [1, 1, 1, 1, 1], energy: [12, 14, 16, 18, 20] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      let done = false;
+      ctx.on('memospriteSummoned', ({ owner }) => {
+        if (done || owner.id !== self.id) return;
+        done = true;
+        api.gainSP(ctx.lc('sp'), self);
+        api.gainEnergy(self, ctx.lc('energy'));
+      });
+    },
+  },
+};
+
+export const reminiscence: LightConeDef = {
+  id: 'reminiscence',
+  name: 'Reminiscence',
+  rarity: 3,
+  path: 'remembrance',
+  meta: lcMeta(20022, '3.0', [], [
+    'Confirmed by lee 2026-12-20: Commemoration does not count down by turns; it is removed from the wearer and the memosprite when the memosprite disappears. Only real memosprite turn starts add a stack (not extra turns).',
+  ]),
+  baseStats: { hp: 635.04, atk: 423.36, def: 264.6 },
+  passive: {
+    name: 'Going to Sleep',
+    text:
+      'When memosprite\'s turn starts, the wearer and memosprite each gain 1 stack of "Commemoration." Each stack increases DMG dealt by 8%, stacking up to 4 time(s). ' +
+      'When memosprite disappears, removes "Commemoration" from the wearer and memosprite.',
+    params: { dmg: [0.08, 0.09, 0.1, 0.11, 0.12], stacks: [4, 4, 4, 4, 4] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      const ID = `lc.reminiscence.${self.id}`;
+      ctx.on('turnStart', ({ unit }) => {
+        if (!isMemospriteOf(unit, self)) return;
+        buffWithMemosprite(api, self, { id: ID, name: 'Commemoration', kind: 'buff', maxStacks: ctx.lc('stacks'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] }, 1);
+      });
+      ctx.on('memospriteRemoved', ({ owner }) => {
+        if (owner.id === self.id) api.removeBuff(self, ID);
+      });
+    },
+  },
+};
+
+// ───────────── 4 stars ─────────────
+
+export const victoryInABlink: LightConeDef = {
+  id: 'victory-in-a-blink',
+  name: 'Victory In a Blink',
+  rarity: 4,
+  path: 'remembrance',
+  meta: lcMeta(21050, '3.0', [], [
+    'Confirmed by lee 2026-12-20: "an ability on an ally target" = a memosprite action on one ally or all allies (Mem\'s "Lemme! Help You!"; Garmentmaker never triggers it). The DMG buff goes on every ally incl. memosprites and counts down on each holder\'s own turns; a new trigger refreshes it.',
+  ]),
+  baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Final Hit',
+    text: "Increases the wearer's CRIT DMG by 12%. When the wearer's memosprite uses an ability on an ally target, increases the DMG dealt by all ally targets by 8%, lasting for 3 turn(s).",
+    params: { cd: [0.12, 0.15, 0.18, 0.21, 0.24], dmg: [0.08, 0.1, 0.12, 0.14, 0.16], turns: [3, 3, 3, 3, 3] },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAction', ({ unit, targetType }) => {
+        if (!isMemospriteOf(unit, self) || (targetType !== 'singleAlly' && targetType !== 'allAllies')) return;
+        for (const ally of api.allies(self)) {
+          api.addBuff(ally, { id: 'lc.victoryInABlink', name: 'Final Hit', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] }, { source: self });
+        }
+      });
+    },
+  },
+};
+
+export const geniusesGreetings: LightConeDef = {
+  id: 'geniuses-greetings',
+  name: "Geniuses' Greetings",
+  rarity: 4,
+  path: 'remembrance',
+  meta: lcMeta(21051, '3.0', [], [
+    'Confirmed by lee 2026-12-20: given after the Ultimate ends (so a memosprite summoned by that Ultimate gets it too); a memosprite summoned later does not. Each copy counts down on its holder\'s own turns.',
+  ]),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Congratulations',
+    text: "Increases the wearer's ATK by 16%. After the wearer uses Ultimate, increases the Basic ATK DMG dealt by the wearer and their memosprite by 20%, lasting for 3 turn(s).",
+    params: { atk: [0.16, 0.2, 0.24, 0.28, 0.32], dmg: [0.2, 0.25, 0.3, 0.35, 0.4], turns: [3, 3, 3, 3, 3] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || slot !== 'ult') return;
+        buffWithMemosprite(api, self, {
+          id: 'lc.geniusesGreetings',
+          name: 'Congratulations',
+          kind: 'buff',
+          duration: ctx.lc('turns'),
+          modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg'), when: { tags: ['basic'] } }],
+        });
+      });
+    },
+  },
+};
+
+export const sweatNowCryLess: LightConeDef = {
+  id: 'sweat-now-cry-less',
+  name: 'Sweat Now, Cry Less',
+  rarity: 4,
+  path: 'remembrance',
+  meta: lcMeta(21052, '3.0'),
+  baseStats: { hp: 1058.4, atk: 529.2, def: 198.45 },
+  passive: {
+    name: 'Come Train!',
+    text: "Increases the wearer's CRIT Rate by 12%. When the wearer's memosprite is on the field, increases the DMG dealt by the wearer and their memosprite by 24%.",
+    params: { cr: [0.12, 0.14, 0.16, 0.18, 0.2], dmg: [0.24, 0.27, 0.3, 0.33, 0.36] },
+    stats: (lc) => [{ stat: 'critRate', value: lc('cr') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('battleStart', () => {
+        api.addAura(self, 'lc.sweatNowCryLess', (u) => (u.id === self.id || isMemospriteOf(u, self)) && api.memospriteOf(self) !== undefined, [
+          { stat: 'dmgBoost', value: ctx.lc('dmg') },
+        ]);
+      });
+    },
+  },
+};
+
+// ───────────── 5 stars ─────────────
+
+export const timeWovenIntoGold: LightConeDef = {
+  id: 'time-woven-into-gold',
+  name: 'Time Woven Into Gold',
+  rarity: 5,
+  path: 'remembrance',
+  meta: lcMeta(23036, '3.0', [], [
+    '"Base SPD +12" adds to the base before SPD% (stat spdBase): SPD = (base + 12) x (1 + SPD%) + flat SPD. The memosprite does not take it (its SPD is its own).',
+    'Confirmed by lee 2026-12-20: 1 Brocade for the wearer\'s attack + 1 for the memosprite\'s, so a Joint ATK (Aglaea\'s Enhanced Basic ATK) gives 2. The Trailblazer\'s Ultimate, where only Mem attacks, gives 1.',
+    'Confirmed by lee 2026-12-20: Brocade never expires and is kept when the memosprite leaves; a new memosprite gets the CRIT DMG of the current stacks at once.',
+    'The max-stack bonus is +9% Basic ATK DMG per stack (= +54% at 6 stacks, S1) for the wearer AND their memosprite (Garmentmaker\'s half of the joint Basic ATK is Basic ATK DMG).',
+  ]),
+  baseStats: { hp: 1058.4, atk: 635.04, def: 396.9 },
+  passive: {
+    name: 'Establishment',
+    text:
+      'Increases the wearer\'s base SPD by 12. After the wearer and the wearer\'s memosprite attacks, the wearer gains 1 stack of "Brocade." Each stack of "Brocade" increases the ' +
+      "wearer's and their memosprite's CRIT DMG by 9%, stacking up to 6 time(s). When reaching maximum stacks, each \"Brocade\" stack additionally increases Basic ATK DMG dealt by 9%.",
+    params: { spd: [12, 14, 16, 18, 20], stacks: [6, 6, 6, 6, 6], basic: [0.09, 0.105, 0.12, 0.135, 0.15], cd: [0.09, 0.105, 0.12, 0.135, 0.15] },
+    stats: (lc) => [{ stat: 'spdBase', value: lc('spd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const ID = `lc.brocade.${self.id}`;
+      const max = ctx.lc('stacks');
+      const stacks = () => api.getBuff(self, ID)?.stacks ?? 0;
+      ctx.on('battleStart', () => {
+        // The memosprite's share follows the wearer's stack count (aura on whichever memosprite is out).
+        api.addAura(self, `${ID}.memo`, (u) => isMemospriteOf(u, self), [
+          { stat: 'critDmg', value: () => ctx.lc('cd') * stacks() },
+          { stat: 'dmgBoost', value: () => (stacks() >= max ? ctx.lc('basic') * max : 0), when: { tags: ['basic'] } },
+        ]);
+      });
+      ctx.on('afterAttack', (info) => {
+        // The wearer attacked (its own hits, or an attack with no hits at all) and/or the memosprite did: 1 each.
+        const wearer = info.unit.id === self.id && (info.hits.length === 0 || info.hits.some((h) => h.request.source.id === self.id));
+        const n = (wearer ? 1 : 0) + (memospriteAttacked(self, info) ? 1 : 0);
+        if (n === 0) return;
+        api.addBuff(self, { id: ID, name: 'Brocade', kind: 'buff', dispellable: false, maxStacks: max, modifiers: [{ stat: 'critDmg', value: ctx.lc('cd') }] }, { source: self, stacks: n });
+        if (stacks() >= max && !api.getBuff(self, `${ID}.max`)) {
+          api.addBuff(
+            self,
+            { id: `${ID}.max`, name: 'Brocade (max stacks)', kind: 'buff', dispellable: false, modifiers: [{ stat: 'dmgBoost', value: ctx.lc('basic') * max, when: { tags: ['basic'] } }] },
+            { source: self },
+          );
+        }
+      });
+    },
+  },
+};
+
+export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold];

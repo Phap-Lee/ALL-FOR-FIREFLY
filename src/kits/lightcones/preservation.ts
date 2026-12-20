@@ -6,7 +6,7 @@
  * the engine drains them before HP.
  */
 import type { LightConeDef, UnitState } from '../../core/types';
-import { hpPct, tryDebuff } from '../helpers';
+import { hpPct, tryDebuff, isTeamUnit } from '../helpers';
 import { buffSelf, lcMeta, onAttacked } from './common';
 
 const hasShield = (u: { buffs: { def: { flags?: string[] } }[] }) => u.buffs.some((b) => b.def.flags?.includes('shield'));
@@ -301,7 +301,7 @@ export const sheAlreadyShutHerEyes: LightConeDef = {
       ctx.on('hpReduced', ({ unit }) => {
         if (unit.id !== self.id) return;
         for (const u of api.allies(self)) {
-          if (u.kind !== 'character') continue;
+          if (!isTeamUnit(u)) continue;
           api.addBuff(u, { id: 'lc.sheAlreadyShutHerEyes', name: 'Visioscape', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] }, { source: self });
         }
       });

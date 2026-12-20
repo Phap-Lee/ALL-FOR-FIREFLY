@@ -18,7 +18,8 @@ export interface SimInput {
   targeting?: TargetPriority;
 }
 
-export type SimAction = 'basic' | 'skill' | 'ult' | 'followup' | 'dot' | 'break' | 'superbreak' | 'enemy' | 'other';
+/** 'memosprite' (3.0): a memosprite's own action, logged under its memomaster (actorId = the memomaster). */
+export type SimAction = 'basic' | 'skill' | 'ult' | 'followup' | 'dot' | 'break' | 'superbreak' | 'memosprite' | 'enemy' | 'other';
 
 export interface SimEvent {
   av: number;
