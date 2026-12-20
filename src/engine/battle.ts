@@ -86,7 +86,7 @@ import type {
   UnitState,
   SummonDef,
 } from '../core/types';
-import { isDeparted, PATH_TAUNT } from '../core/types';
+import { isDeparted, PATH_TAUNT, ZERO_DEF_FLAG } from '../core/types';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
 import type { HpEvent, SimAction, SimEvent } from './sim-types';
@@ -684,7 +684,9 @@ export class Battle implements BattleApi {
     }
     const target = this.pickTarget(unit, ability, wanted);
     const targets = this.targetsFor(unit, ability, target);
-    const info: ActionInfo = { unit, kind, slot, label: `${kit.name} ${ability.name}`, targets, targetType: ability.target };
+    // displayName (3.1): one slot that plays two abilities (Mydei's Kingslayer / Godslayer) names the one used.
+    const shownName = ability.displayName?.(m.ctx!) ?? ability.name;
+    const info: ActionInfo = { unit, kind, slot, label: `${kit.name} ${shownName}`, targets, targetType: ability.target };
 
     const prev = this.current;
     this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target, {
@@ -944,7 +946,7 @@ export class Battle implements BattleApi {
       taken[u.id] = (taken[u.id] ?? 0) + r.hpLost;
       if (r.distributed) taken[r.distributed.to.id] = (taken[r.distributed.to.id] ?? 0) + r.distributed.hpLost;
       this.gainEnergy(u, energy);
-      this.emit('attacked', { attacker: enemy, target: u, damage: r.damage, hpLost: r.hpLost });
+      this.emit('attacked', { attacker: enemy, target: u, damage: r.damage, hpLost: r.hpLost, wouldKill: r.wouldKill });
     }
     this.current!.event.damageTaken = taken;
   }
@@ -967,7 +969,7 @@ export class Battle implements BattleApi {
     target: UnitState,
     multiplier: number,
     element: Element,
-  ): { damage: number; hpLost: number; distributed?: { to: UnitState; damage: number; hpLost: number } } {
+  ): { damage: number; hpLost: number; wouldKill: boolean; distributed?: { to: UnitState; damage: number; hpLost: number; wouldKill: boolean } } {
     const dmgBoost = this.getStat(enemy, 'dmgBoost', { attacker: enemy, target, tags: [], element }) + this.getStat(enemy, `${element}DmgBoost`, { attacker: enemy, target, tags: [], element });
     // Weaken is its own multiplier (1 - Weaken%), not a minus in the DMG Boost bucket (lee 2026-12-19).
     const weaken = weakenMultiplier(this.getStat(enemy, 'weaken', { attacker: enemy, target, tags: [], element }));
@@ -984,7 +986,7 @@ export class Battle implements BattleApi {
   }
 
   /** Mitigation, shields and HP loss for `raw` enemy damage on one ally (see enemyHitAlly). */
-  private takeEnemyDamage(enemy: UnitState, target: UnitState, raw: number, element: Element, cause: 'hit' | 'distributed'): { damage: number; hpLost: number } {
+  private takeEnemyDamage(enemy: UnitState, target: UnitState, raw: number, element: Element, cause: 'hit' | 'distributed'): { damage: number; hpLost: number; wouldKill: boolean } {
     const hit: HitInfo = { attacker: enemy, target, tags: [], element };
     const baseDef = this.meta(target).base.def;
     const def = Math.max(0, this.total(target, 'def') - baseDef * this.getStat(target, 'defReduction', hit));
@@ -1010,8 +1012,10 @@ export class Battle implements BattleApi {
     this.recordHp('hit', enemy, target, damage, hpLost, enemy.name, cause === 'distributed');
     const what = cause === 'hit' ? `Hit by ${enemy.name}` : `Took distributed DMG from ${enemy.name}`;
     this.log.push({ type: 'note', av: this.av, unitId: target.id, text: `${what}: ${Math.round(damage)} DMG, ${Math.round(hpLost)} HP lost (HP ${Math.round(target.hp)})` });
-    if (hpLost > 0) this.emit('hpReduced', { unit: target, amount: hpLost, cause, by: enemy, wouldKill: left >= target.hp + hpLost });
-    return { damage, hpLost };
+    // A killing blow: what got past the Shields is at least the HP the target had (3.1: also at 1 HP).
+    const wouldKill = left > 0 && left >= target.hp + hpLost;
+    if (hpLost > 0) this.emit('hpReduced', { unit: target, amount: hpLost, cause, by: enemy, wouldKill });
+    return { damage, hpLost, wouldKill };
   }
 
   private rollAttackKind(p: EnemyDef['attackPattern']): 'single' | 'blast' | 'aoe' {
@@ -1184,6 +1188,8 @@ export class Battle implements BattleApi {
     // "Base SPD +X" (3.0, Time Woven Into Gold) is added to the base, so SPD% multiplies it too.
     const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase') : 0);
     const v = base * (1 + this.getStat(unit, `${stat}Pct`)) + this.getStat(unit, `${stat}Flat`);
+    // "DEF remains at 0" (3.1, Mydei's Vendetta): buff flag 'zeroDef'.
+    if (stat === 'def' && unit.buffs.some((b) => b.def.flags?.includes(ZERO_DEF_FLAG))) return 0;
     return stat === 'spd' ? Math.max(1, v) : Math.max(0, v);
   }
 
@@ -1201,6 +1207,7 @@ export class Battle implements BattleApi {
    */
   private totalForHit(unit: UnitState, stat: 'hp' | 'atk' | 'def', hit: HitInfo): number {
     const base = this.meta(unit).base[stat];
+    if (stat === 'def' && unit.buffs.some((b) => b.def.flags?.includes(ZERO_DEF_FLAG))) return 0;
     return Math.max(0, base * (1 + this.getStat(unit, `${stat}Pct`, hit)) + this.getStat(unit, `${stat}Flat`, hit));
   }
 

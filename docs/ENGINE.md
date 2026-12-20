@@ -432,6 +432,19 @@ The Path of Remembrance brings memosprites (Aglaea's Garmentmaker, the Trailblaz
 - True DMG: a request with tag `'trueDmg'` and `fixedDamage` deals exactly that and skips `beforeHit` /
   `afterHit` (no on-hit effects, no loops), but still fires `damageDealt`.
 
+## 5s. DEF locked at 0, killing blows, two abilities in one slot (3.1 batch)
+
+Mydei (3.1) needed three small additions:
+
+- Buff flag `'zeroDef'` (`ZERO_DEF_FLAG` in core/types.ts): while a unit has a buff with it, `total(unit, 'def')`
+  (and the DEF used for DEF-scaling hits) is 0 whatever DEF bonuses it has ("DEF remains at 0" in Vendetta).
+  `sheetTotal` is not changed. Enemy hits on the unit then use DEF 0 in the mitigation formula.
+- `attacked` now carries `wouldKill`: the part of the hit that got past Shields was at least the HP the target had
+  before it, so it would have downed the target if HP did not stop at 1. Unlike `hpReduced.wouldKill`, it is also
+  true when the target was already at 1 HP and lost nothing (Mydei's "when receiving a killing blow").
+- `AbilityDef.displayName(ctx)`: the timeline label for one use of an ability, when one slot plays two abilities
+  (Mydei's Enhanced Skill is "Kingslayer Be King" on his turns and "Godslayer Be God" in his extra turn).
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

@@ -617,6 +617,52 @@ export const aGroundedAscent: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.1 ─────────────
+
+export const ifTimeWereAFlower: LightConeDef = {
+  id: 'if-time-were-a-flower',
+  name: 'If Time Were a Flower',
+  rarity: 5,
+  path: 'harmony',
+  meta: lcMeta(23038, '3.1', [
+    '"After the wearer launches Follow-Up ATK": every Follow-Up ATK of the wearer that hits an enemy (Counters too), no once-per-turn limit. The 12 and 21 Energy are boosted by Energy Regeneration Rate (lee\'s LC rule).',
+    'Presage sits on the wearer and counts down at the end of the wearer\'s turns (2 turns); a new Follow-Up refreshes it to 2. "All ally targets" = every ally unit, memosprites included.',
+    'Two wearers each have their own Presage (no "does not stack" clause), so both CRIT DMG bonuses add up.',
+  ]),
+  baseStats: { hp: 1270.08, atk: 529.2, def: 396.9 },
+  passive: {
+    name: 'Aspiration',
+    text:
+      'Increases the wearer\'s CRIT DMG by 36%. After the wearer launches Follow-Up ATK, additionally regenerates 12 Energy and gains "Presage," lasting for 2 turn(s). ' +
+      'While the wearer has "Presage," all ally targets\' CRIT DMG increases by 48%. When entering battle, the wearer regenerates 21 Energy and gains "Presage," lasting for 2 turn(s).',
+    params: {
+      critDmg: [0.36, 0.42, 0.48, 0.54, 0.6],
+      energy: [12, 12, 12, 12, 12],
+      turns: [2, 2, 2, 2, 2],
+      teamCd: [0.48, 0.6, 0.72, 0.84, 0.96],
+      startEnergy: [21, 21, 21, 21, 21],
+    },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('critDmg') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const ID = `lc.presage.${self.id}`;
+      const presage = () => api.addBuff(self, { id: ID, name: 'Presage', kind: 'buff', duration: ctx.lc('turns') }, { source: self });
+      api.addAura(self, ID, (u) => u.side === self.side && (u.kind === 'character' || u.kind === 'memosprite'), [
+        { stat: 'critDmg', value: () => (api.getBuff(self, ID) ? ctx.lc('teamCd') : 0) },
+      ]);
+      ctx.on('battleStart', () => {
+        api.gainEnergy(self, ctx.lc('startEnergy'));
+        presage();
+      });
+      ctx.on('afterAttack', ({ unit, tags }) => {
+        if (unit.id !== self.id || !tags.includes('followUp')) return;
+        api.gainEnergy(self, ctx.lc('energy'));
+        presage();
+      });
+    },
+  },
+};
+
 export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   chorus,
   meshingCogs,
@@ -634,4 +680,5 @@ export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   flowingNightglow,
   poisedToBloom,
   aGroundedAscent,
+  ifTimeWereAFlower,
 ];
