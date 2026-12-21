@@ -1007,7 +1007,9 @@ export class Battle implements BattleApi {
       this.recordHp('absorb', shielder, target, absorbed, absorbed, sh.def.name);
       if (sh.data.shield! <= 1e-9) this.dropBuff(target, sh.def.id, 'removed');
     }
-    const hpLost = Math.min(left, Math.max(0, target.hp - 1));
+    // A memosprite that dies at 0 HP (3.2, Netherwing) really loses it all; everyone else stops at 1.
+    const floor = this.canDeplete(target) ? 0 : 1;
+    const hpLost = Math.min(left, Math.max(0, target.hp - floor));
     target.hp -= hpLost;
     this.recordHp('hit', enemy, target, damage, hpLost, enemy.name, cause === 'distributed');
     const what = cause === 'hit' ? `Hit by ${enemy.name}` : `Took distributed DMG from ${enemy.name}`;
@@ -1015,6 +1017,9 @@ export class Battle implements BattleApi {
     // A killing blow: what got past the Shields is at least the HP the target had (3.1: also at 1 HP).
     const wouldKill = left > 0 && left >= target.hp + hpLost;
     if (hpLost > 0) this.emit('hpReduced', { unit: target, amount: hpLost, cause, by: enemy, wouldKill });
+    // 3.2: what the 1 HP floor stopped (Castorice's Netherwing takes it on).
+    if (floor === 1 && left - hpLost > 1e-9) this.emit('hpOverflow', { unit: target, amount: left - hpLost, cause, by: enemy });
+    this.removeIfDepleted(target);
     return { damage, hpLost, wouldKill };
   }
 
@@ -1293,7 +1298,8 @@ export class Battle implements BattleApi {
       const outer = this.current;
       this.current = this.newRecord(source, 'other', req.label, [], this.meta(source).kit, req.slot, undefined, { tags: req.tags });
       try {
-        return this.dealDamage(req);
+        // ownRecord off for the inner call: a memosprite's record is filed under its memomaster (3.2 fix).
+        return this.dealDamage({ ...req, ownRecord: false });
       } finally {
         this.finishRecord();
         this.current = outer;
@@ -1350,7 +1356,7 @@ export class Battle implements BattleApi {
         ...zones,
         multiplier: req.multiplier,
         // ATK/HP/DEF read with the hit, so "ATK +X% vs Weakness Broken enemies" counts (Ruan Mei E2, 1.6).
-        scalingStat: this.totalForHit(source, req.scaling, hit),
+        scalingStat: this.totalForHit(req.scalingFrom ?? source, req.scaling, hit),
         flatExtra: req.flat ?? 0,
         critRate,
         critDmg,
@@ -2053,15 +2059,30 @@ export class Battle implements BattleApi {
     this.log.push({ type: 'note', av: this.av, unitId: unit.id, text });
   }
 
-  consumeHp(unit: UnitState, amount: number, label: string, by: UnitState = unit): number {
+  consumeHp(unit: UnitState, amount: number, label: string, by: UnitState = unit, opts: { canDeplete?: boolean } = {}): number {
+    if (!unit.alive) return 0;
     const before = unit.hp;
-    unit.hp = Math.max(Math.min(1, before), before - amount);
+    const floor = opts.canDeplete && this.canDeplete(unit) ? 0 : Math.min(1, before);
+    unit.hp = Math.max(floor, before - amount);
     const lost = before - unit.hp;
     if (lost > 0) this.note(unit, `${label}: consumed ${Math.round(lost)} HP`);
     if (lost > 0) this.recordHp('cost', by, unit, lost, lost, label);
     this.emit('hpConsumed', { unit, amount: lost, by, label });
     if (lost > 0) this.emit('hpReduced', { unit, amount: lost, cause: 'cost', by, wouldKill: false });
+    // 3.2: the part of the cost the 1 HP floor stopped (Castorice's Netherwing takes it on).
+    if (floor > 0 && amount - lost > 1e-9) this.emit('hpOverflow', { unit, amount: amount - lost, cause: 'cost', by });
+    this.removeIfDepleted(unit);
     return lost;
+  }
+
+  /** A memosprite whose HP can reach 0 (MemospriteDef.diesAtZeroHp, 3.2). */
+  private canDeplete(u: UnitState): boolean {
+    return u.kind === 'memosprite' && !!this.internal.get(u.id)?.memo?.def.diesAtZeroHp;
+  }
+
+  /** Removes a diesAtZeroHp memosprite at 0 HP, after the hpReduced handlers had their chance to do it. */
+  private removeIfDepleted(u: UnitState): void {
+    if (u.alive && u.hp <= 0 && this.canDeplete(u)) this.removeMemosprite(u, 'HP 0');
   }
 
   setHp(unit: UnitState, hp: number, label: string): void {
@@ -2083,7 +2104,7 @@ export class Battle implements BattleApi {
     target.hp = Math.min(this.maxHp(target), target.hp + full);
     this.recordHp('heal', source, target, full, Math.max(0, target.hp - before), label);
     this.note(target, `${label}: healed ${Math.round(full)}`);
-    this.emit('healed', { source, target, amount: full, label });
+    this.emit('healed', { source, target, amount: full, label, effective: Math.max(0, target.hp - before) });
   }
 
   // =====================================================================

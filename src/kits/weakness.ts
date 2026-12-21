@@ -38,6 +38,25 @@ export function implantElement(buff: BuffInstance): Element | undefined {
   return i === undefined ? undefined : ELEMENTS[i];
 }
 
+/** Every element an implant debuff gives: one, or several for Anaxa's Sublimation (3.2). */
+export function implantElements(buff: BuffInstance): Element[] {
+  // Several elements are stored as a bit mask (buff data holds numbers only): bit i = ELEMENTS[i].
+  const mask = buff.data.implantMask;
+  if (mask !== undefined) return ELEMENTS.filter((_, i) => (mask & (1 << i)) !== 0);
+  const one = implantElement(buff);
+  return one ? [one] : [];
+}
+
+/** `u` carries a Weakness implanted by `sourceId` ("a Weakness implanted by the wearer", 3.2). */
+export function hasImplantFrom(u: UnitState, sourceId: string): boolean {
+  return u.buffs.some((b) => b.sourceId === sourceId && implantElements(b).length > 0);
+}
+
+/** Number of different Weakness Types the enemy has right now (native and implanted). */
+export function weaknessCount(u: UnitState): number {
+  return new Set(u.weaknesses).size;
+}
+
 function addWeakness(u: UnitState, element: Element): void {
   const c = counts(u);
   c[element] = (c[element] ?? 0) + 1;
@@ -60,9 +79,8 @@ function dropWeakness(u: UnitState, element: Element): void {
 export function trackImplants(ctx: KitContext, buffId: string): void {
   ctx.on('buffRemoved', ({ buff }) => {
     if (buff.def.id !== buffId) return;
-    const el = implantElement(buff);
     const holder = ctx.api.unit(buff.holderId);
-    if (el && holder) dropWeakness(holder, el);
+    if (holder) for (const el of implantElements(buff)) dropWeakness(holder, el);
   });
 }
 
@@ -84,5 +102,25 @@ export function implantWeakness(
     source: ctx.self,
     ...opts,
     data: { ...(opts.data ?? {}), implantElement: ELEMENTS.indexOf(element) },
+  });
+}
+
+/**
+ * Several Weaknesses from ONE debuff (3.2, Anaxa's Sublimation: all seven Types at once). Same rules as
+ * implantWeakness: an older copy of the debuff is removed first; `trackImplants(ctx, def.id)` takes them away.
+ */
+export function implantWeaknesses(
+  ctx: KitContext,
+  target: UnitState,
+  elements: readonly Element[],
+  def: BuffDef,
+  opts: Partial<AddBuffOptions> = {},
+): BuffInstance {
+  ctx.api.removeBuff(target, def.id);
+  for (const el of elements) addWeakness(target, el);
+  return ctx.api.addBuff(target, { ...def, kind: 'debuff' }, {
+    source: ctx.self,
+    ...opts,
+    data: { ...(opts.data ?? {}), implantMask: elements.reduce((m, el) => m | (1 << ELEMENTS.indexOf(el)), 0) },
   });
 }

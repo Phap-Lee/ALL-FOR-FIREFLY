@@ -410,6 +410,12 @@ export interface DamageRequest {
   element: Element;
   scaling: ScalingStat;
   multiplier: number;
+  /**
+   * Read the scaling stat (ATK / HP / DEF) from this unit instead of `source` (3.2): a memosprite hit "equal to
+   * X% of Castorice's Max HP" keeps the memosprite as `source` (its own buffs, DMG Boost, CRIT, RES PEN) but
+   * scales on its memomaster's Max HP. Read with the hit, like the source's own stat.
+   */
+  scalingFrom?: UnitState;
   /** Flat add to base damage. */
   flat?: number;
   /** Toughness reduced by this hit (before Weakness Break Efficiency). */
@@ -546,8 +552,12 @@ export interface BattleEvents {
    * also when the target was already at 1 HP and lost nothing (Mydei's Vendetta).
    */
   attacked: { attacker: UnitState; target: UnitState; damage: number; hpLost: number; wouldKill?: boolean };
-  /** `source` healed `target`. `amount` is the full heal after Outgoing Healing, overheal included. */
-  healed: { source: UnitState; target: UnitState; amount: number; label: string };
+  /**
+   * `source` healed `target`. `amount` is the full heal after Outgoing Healing, overheal included.
+   * `effective` (3.2): the HP the target really got back (no overheal), for "converts the healed amount"
+   * effects (Castorice's Contained Dark Tide).
+   */
+  healed: { source: UnitState; target: UnitState; amount: number; label: string; effective: number };
   /** A new enemy joined mid-fight, e.g. a respawned fodder mob taking the place of `replaces`. */
   unitSpawned: { unit: UnitState; replaces?: UnitState };
   /**
@@ -581,6 +591,13 @@ export interface BattleEvents {
    * at 1 (a "killing blow"). For "when the wearer's HP is reduced" and "tally of HP lost".
    */
   hpReduced: { unit: UnitState; amount: number; cause: 'hit' | 'distributed' | 'cost'; by?: UnitState; wouldKill: boolean };
+  /**
+   * HP loss that the 1 HP floor stopped (3.2): the part of an enemy hit (after Shields) or an HP cost that
+   * would have taken `unit` below 1 HP. Fires after hpReduced, also when the unit was already at 1 HP and
+   * lost nothing. For "allies' HP can be reduced to 1, then X takes the rest" (Castorice's Netherwing).
+   * Never fires for a memosprite with `diesAtZeroHp` (it really loses that HP).
+   */
+  hpOverflow: { unit: UnitState; amount: number; cause: 'hit' | 'distributed' | 'cost'; by?: UnitState };
   /**
    * A DoT on `holder` just dealt damage (1.4): a normal turn-start tick or a detonation, for
    * Break DoTs (Break Burn, Bleed, Shock, Wind Shear) and kit DoTs (BuffDef.dot) alike. `buff` is the
@@ -745,6 +762,13 @@ export interface MemospriteDef {
   taunt: number;
   /** What it does on its turn. undefined = the turn passes with no action. */
   action: (memo: UnitState) => MemospriteAction | undefined;
+  /**
+   * 3.2 (Castorice's Netherwing: "when its HP is 0, it disappears"): its HP can reach 0. Enemy hits and
+   * `consumeHp(..., { canDeplete: true })` then take it to 0, `hpReduced` fires with `unit.hp === 0`, and the
+   * engine removes it (reason "HP 0") once the handlers ran, unless a handler already removed it. Without the
+   * flag a memosprite's HP stops at 1 like everyone's (knock-downs are not simulated).
+   */
+  diesAtZeroHp?: boolean;
 }
 export const isMemosprite = (u: UnitState): boolean => u.kind === 'memosprite';
 
@@ -804,9 +828,10 @@ export interface BattleApi {
   heal(source: UnitState, target: UnitState, amount: number, label: string): void;
   /**
    * Pay HP as a cost (Arlan's Skill). Not damage: nothing can block it and it cannot kill; HP stops
-   * at 1. Returns the HP actually lost.
+   * at 1. Returns the HP actually lost. What the floor stopped fires `hpOverflow` (3.2).
+   * `canDeplete` (3.2): a memosprite with `diesAtZeroHp` may go to 0 HP and is then removed (Netherwing).
    */
-  consumeHp(unit: UnitState, amount: number, label: string, by?: UnitState): number;
+  consumeHp(unit: UnitState, amount: number, label: string, by?: UnitState, opts?: { canDeplete?: boolean }): number;
   /**
    * Set current HP directly (Blade's Ultimate "sets HP to 50%" when he is lower). Not a heal and not
    * damage: no events. To LOWER HP as a cost, use consumeHp instead so `hpConsumed` fires.

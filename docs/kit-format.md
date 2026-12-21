@@ -596,6 +596,36 @@ Engine side: ENGINE.md 5s. Kit side, with Tribbie (`tribbie.ts`) and Mydei (`myd
   1 in the sim, so this is the only way to see one (it is also set at 1 HP).
 - **Taunt** ("Taunts the target"): a debuff with `flags: ['taunt']`; the enemy then only attacks its source.
 
+## 3s. Memosprites with their own HP bar, HP-loss resources and Weakness counting (added with the 3.2 batch)
+
+Engine side: ENGINE.md 5t. Kit side, with Castorice (`castorice.ts`) and Anaxa (`anaxa.ts`) as the examples:
+
+- **An Ultimate bar filled by HP loss** (Newbud): `ultResource: { key: 'newbud', cost: MAX, max: MAX, start: 0 }`
+  and `api.gainResource(self, 'newbud', amount)` from `hpReduced` (any ally, any cause).
+- **A memosprite that can die** ("when its HP is 0, it disappears"): `diesAtZeroHp: true` on the MemospriteDef.
+  Do its farewell effect yourself in `hpReduced` when `unit.hp <= 0` (still alive, so its own stats and buffs
+  count), then `api.removeMemosprite`. Use one "end" function for every way it can leave so the effect plays once.
+- **"Allies' HP can drop to 1, then X takes the rest"**: listen to `hpOverflow`.
+- **HP gained that is not healing** ("converted to HP for Netherwing"): `api.setHp(unit, unit.hp + x, label)`, so
+  healing effects do not fire.
+- **A memosprite hit on its memomaster's stat** ("X% of Castorice's Max HP"): `source: memo, scalingFrom: owner,
+  scaling: 'hp'`.
+- **A memosprite turn that repeats an ability** (Breath Scorches the Shadow, held down): loop inside one
+  `MemospriteAction.run`; each press pays and hits in turn. Name the plan in the action label.
+- **A SPD bonus that depends on HP** (Inverted Torch): re-check in `hpReduced` / `healed` and add or remove a buff,
+  since the engine only re-reads SPD when buffs change.
+- **Several Weaknesses from one debuff** (Anaxa's Sublimation): `implantWeaknesses(ctx, target, elements, def)` in
+  weakness.ts. Each Talent Weakness is its own debuff (`implantWeakness` with an id per element) so each keeps its
+  own countdown. `weaknessCount(u)` counts different Types, `hasImplantFrom(u, sourceId)` answers "has a Weakness
+  implanted by the wearer".
+- **A state that follows the Weakness count** (Qualitative Disclosure): re-check it in `buffApplied` /
+  `buffRemoved` for buffs on enemies (every implant is a debuff, so both fire when the count changes).
+- **"Unable to act unless it has Control RES"**: `flags: ['skipTurn']` for enemies without it (Normal rank here);
+  for the others use `tick: 'holderTurnStart'` so the state ends as their turn starts.
+- **A free extra Skill earned as he casts**: `queueExtraTurn(self, { front: true })` from `beforeAttack`, remember
+  the target in `self.data`, and let the policy pick the Skill (with `sp: 0` and the Skill Point paid in `run`
+  unless it is the free one).
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -667,6 +697,8 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    From the 2.1 batch: `acheron.ts` (Ultimate resource fed by everyone's debuffs, field-wide mark, final DMG
    multiplier, EX Eidolon Follow-Up), `aventurine.ts` (stacking Shield, charge counter from being attacked,
    DEF scaling), `gallagher.ts` (Break DMG taken debuff, heals on hits, Enhanced Basic from the Ultimate).
+   From the 3.2 batch: `castorice.ts` (Ultimate bar from HP loss, memosprite with its own HP that can die, repeated
+   memosprite skill), `anaxa.ts` (Weakness implants per hit, state tied to the Weakness count, free extra Skill).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

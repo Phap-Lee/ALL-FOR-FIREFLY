@@ -445,6 +445,23 @@ Mydei (3.1) needed three small additions:
 - `AbilityDef.displayName(ctx)`: the timeline label for one use of an ability, when one slot plays two abilities
   (Mydei's Enhanced Skill is "Kingslayer Be King" on his turns and "Godslayer Be God" in his extra turn).
 
+## 5t. Memosprites that die, HP past the 1 HP floor, borrowed scaling stats (3.2 batch)
+
+Castorice (3.2) and her memosprite Netherwing needed four small additions:
+
+- `MemospriteDef.diesAtZeroHp`: this memosprite really loses HP down to 0 (everyone else stops at 1). Enemy hits
+  and `consumeHp(unit, amount, label, by, { canDeplete: true })` can take it to 0; `hpReduced` fires with
+  `unit.hp === 0`, and once the handlers ran the engine removes it (reason "HP 0") unless a handler already did
+  (Castorice's kit plays "Wings Sweep the Ruins" there first).
+- Event `hpOverflow { unit, amount, cause, by }`: the part of an enemy hit (after Shields) or an HP cost that the
+  1 HP floor stopped. It fires after `hpReduced`, and also when the unit was already at 1 HP. Netherwing takes
+  this at 500% ("Mooncocoon Shrouds the Form").
+- `DamageRequest.scalingFrom`: read the scaling stat from another unit. Netherwing's hits keep Netherwing as the
+  attacker (its own buffs, DMG Boost, RES PEN) but deal "X% of Castorice's Max HP".
+- `healed.effective`: the HP really restored, overheal left out (Contained Dark Tide turns it into Newbud).
+- Fix: `ownRecord` damage from a memosprite during someone else's action no longer loops forever (the record is
+  filed under the memomaster, whose id never matched the memosprite's).
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:
