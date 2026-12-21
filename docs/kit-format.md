@@ -602,10 +602,22 @@ Engine side: ENGINE.md 5t. Kit side, with Castorice (`castorice.ts`) and Anaxa (
 
 - **An Ultimate bar filled by HP loss** (Newbud): `ultResource: { key: 'newbud', cost: MAX, max: MAX, start: 0 }`
   and `api.gainResource(self, 'newbud', amount)` from `hpReduced` (any ally, any cause).
+- **"When allies lose HP" once per HP-loss EVENT** (Castorice's Talent stacks, lee 2026-12-21: her Skill drains 4
+  allies = 1 stack): count actions with `beforeAction` / `afterAction` and `enemyAction` / `enemyActionEnd`; inside
+  one, only the first `hpReduced` counts. Castorice's `beginLossEvent` / `endLossEvent` / `teamLostHp` show it.
+- **An HP cost of X% of CURRENT HP**: `consumeHp(unit, pct * unit.hp, label, by, { ofCurrentHp: true })`, so the
+  1 HP floor never turns it into an `hpOverflow` (at 1 HP it costs nothing).
 - **A memosprite that can die** ("when its HP is 0, it disappears"): `diesAtZeroHp: true` on the MemospriteDef.
   Do its farewell effect yourself in `hpReduced` when `unit.hp <= 0` (still alive, so its own stats and buffs
   count), then `api.removeMemosprite`. Use one "end" function for every way it can leave so the effect plays once.
+  If the farewell is an attack and it can happen outside the memosprite's own turn, run it with
+  `api.memospriteAct(memo, action)` so it is a memosprite attack for every ally-attack effect (Wings Sweep the Ruins).
+- **A buff the memosprite copies at the summon** (Castorice's Talent stacks): in `memospriteSummoned`, add the same
+  buff to the memosprite with `stacks` and set `remaining` on the returned instance; after that give each new stack
+  to both. Each copy counts down on its holder's own turns.
 - **"Allies' HP can drop to 1, then X takes the rest"**: listen to `hpOverflow`.
+- **"Converts the healed amount"** (Contained Dark Tide): `healed.amount` already includes overheal (lee: it counts).
+  "After any unit takes action" resets: `afterAction` plus `enemyActionEnd`.
 - **HP gained that is not healing** ("converted to HP for Netherwing"): `api.setHp(unit, unit.hp + x, label)`, so
   healing effects do not fire.
 - **A memosprite hit on its memomaster's stat** ("X% of Castorice's Max HP"): `source: memo, scalingFrom: owner,
@@ -622,9 +634,13 @@ Engine side: ENGINE.md 5t. Kit side, with Castorice (`castorice.ts`) and Anaxa (
   `buffRemoved` for buffs on enemies (every implant is a debuff, so both fire when the count changes).
 - **"Unable to act unless it has Control RES"**: `flags: ['skipTurn']` for enemies without it (Normal rank here);
   for the others use `tick: 'holderTurnStart'` so the state ends as their turn starts.
-- **A free extra Skill earned as he casts**: `queueExtraTurn(self, { front: true })` from `beforeAttack`, remember
-  the target in `self.data`, and let the policy pick the Skill (with `sp: 0` and the Skill Point paid in `run`
-  unless it is the free one).
+- **A free extra Skill earned by how an attack ENDS** (lee 2026-12-21: Qualitative Disclosure is checked when the
+  Basic ATK or Skill finishes): note the main target in `beforeAttack`, watch it in `afterHit`, then
+  `queueExtraTurn(self, { front: true })` from `afterAttack` (front = ahead of any Ultimate). Remember the target in
+  `self.data` and let the policy pick the Skill (with `sp: 0` and the Skill Point paid in `run` unless it is the
+  free one).
+- **"Deals X% of the original DMG" on everything** (Anaxa E6, Break DMG included): a `finalDmgBoost` aura (stat,
+  +0.3 = x1.3). For some hits only, set `req.finalMultiplier` in `beforeHit` instead (normal hits only).
 
 ## 4. Stats and buffs
 

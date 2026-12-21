@@ -163,7 +163,7 @@ export class MockBattle implements BattleApi {
   heal(source: UnitState, target: UnitState, amount: number, label: string) {
     const full = amount * (1 + this.getStat(source, 'healBoost'));
     this.calls.push({ fn: 'heal', args: [source.id, target.id, full] });
-    this.emit('healed', { source, target, amount: full, label, effective: full });
+    this.emit('healed', { source, target, amount: full, label });
   }
   /** Pretend an enemy attack landed on `target`. */
   fakeAttacked(attacker: UnitState, target: UnitState, hpLost = 0): void {

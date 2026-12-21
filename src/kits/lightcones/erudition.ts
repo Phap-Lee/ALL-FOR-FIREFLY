@@ -479,7 +479,7 @@ export const theGreatCosmicEnterprise: LightConeDef = {
   name: 'The Great Cosmic Enterprise',
   rarity: 4,
   path: 'erudition',
-  meta: lcMeta(22004, '3.2', ['The Weakness count is read when each hit lands (native and implanted Weaknesses, max 7).'], [
+  meta: lcMeta(22004, '3.2', ['Confirmed by lee 2026-12-21: The Weakness count is read when each hit lands (native and implanted Weaknesses, max 7).'], [
     'Herta Store light cone (nanoka id 22004, like the other 22xxx 4-star cones).',
   ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
@@ -500,9 +500,9 @@ export const lifeShouldBeCastToFlames: LightConeDef = {
   rarity: 5,
   path: 'erudition',
   meta: lcMeta(23041, '3.2', [
-    'The 10 Energy at the start of the wearer\'s turn is boosted by Energy Regeneration Rate (lee\'s rule for light cone "regenerates X Energy"); real turns only.',
-    '"A Weakness implanted by the wearer" = any implant debuff the wearer put on the enemy (Anaxa\'s Talent Weaknesses and Sublimation, Silver Wolf\'s Skill).',
-    'The DEF -12% is applied to every enemy the wearer\'s attack hits, with no chance roll, after the attack. "The same types of effects cannot stack" = one copy per enemy, shared by every wearer.',
+    'Confirmed by lee 2026-12-21: The 10 Energy at the start of the wearer\'s turn is boosted by Energy Regeneration Rate (lee\'s rule for light cone "regenerates X Energy"); real turns only.',
+    'Confirmed by lee 2026-12-21: "A Weakness implanted by the wearer" = any implant debuff the wearer put on the enemy (Anaxa\'s Talent Weaknesses and Sublimation, Silver Wolf\'s Skill).',
+    'Confirmed by lee 2026-12-21: The DEF -12% is applied to every enemy the wearer\'s attack hits, with no chance roll, after the attack. "The same types of effects cannot stack" = one copy per enemy, shared by every wearer.',
   ], ['nanoka lists a #1 of 0 (unused) in the passive.']),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
   passive: {

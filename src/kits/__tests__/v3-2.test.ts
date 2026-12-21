@@ -1,7 +1,8 @@
 /**
  * HSR 3.2 content: Castorice (and her memosprite Netherwing), Anaxa, the three 3.2 light cones, and the engine
- * additions they needed (MemospriteDef.diesAtZeroHp, the hpOverflow event, DamageRequest.scalingFrom,
- * healed.effective, multi-Weakness implants).
+ * additions they needed (MemospriteDef.diesAtZeroHp, the hpOverflow event, consumeHp ofCurrentHp,
+ * DamageRequest.scalingFrom, the enemyActionEnd event, the finalDmgBoost stat, multi-Weakness implants).
+ * lee's answers to the 3.2 guesses (2026-12-21) are checked here too.
  */
 import { describe, expect, it } from 'vitest';
 import { valueAt } from '../../core/scaling';
@@ -156,6 +157,26 @@ describe('engine additions (3.2)', () => {
     internals(b).takeTurn(foes[0]!, false);
     expect(seen[1]!.cause).toBe('hit');
     expect(seen[1]!.amount).toBeGreaterThan(0);
+    // lee 2026-12-21: a cost of X% of CURRENT HP has no unpayable part (0 at 1 HP): no overflow.
+    b.consumeHp(a, 0.3 * a.hp, 'test', a, { ofCurrentHp: true });
+    expect(seen).toHaveLength(2);
+  });
+
+  it('enemyActionEnd fires after every enemy action; finalDmgBoost multiplies normal hits, Break DMG and Super Break', () => {
+    const { b, units, foes } = setup([filler('a')], line(1));
+    const [a] = units;
+    const e = foes[0]!;
+    const order: string[] = [];
+    b.on('enemyAction', () => order.push('start'));
+    b.on('attacked', () => order.push('hit'));
+    b.on('enemyActionEnd', () => order.push('end'));
+    internals(b).takeTurn(e, false);
+    expect(order).toEqual(['start', 'hit', 'end']);
+    const req = (tags: ('superBreak' | 'break')[]) => ({ source: a!, target: e, label: 'x', tags, element: 'quantum' as const, scaling: 'atk' as const, multiplier: 1, toughness: 10 });
+    const before = [b.dealDamage(req([])).damage, b.dealDamage(req(['break'])).damage, b.dealDamage(req(['superBreak'])).damage];
+    b.addBuff(a!, { id: 'test.final', name: 'test', kind: 'buff', modifiers: [{ stat: 'finalDmgBoost', value: 0.5 }] }, { source: a! });
+    const after = [b.dealDamage(req([])).damage, b.dealDamage(req(['break'])).damage, b.dealDamage(req(['superBreak'])).damage];
+    after.forEach((d, i) => expect(d / before[i]!).toBeCloseTo(1.5));
   });
 
   it('diesAtZeroHp: a memosprite that can reach 0 HP leaves the field; others stop at 1', () => {
@@ -173,23 +194,17 @@ describe('engine additions (3.2)', () => {
     expect(removed).toEqual(['HP 0']);
   });
 
-  it('scalingFrom: a hit reads the scaling stat from another unit; healed.effective leaves out overheal', () => {
+  it('scalingFrom: a hit reads the scaling stat from another unit', () => {
     const { b, units, foes } = setup([filler('a', { hp: 1000 }), filler('b', { hp: 5000 })], line(1));
     const [a, c] = units;
     const r1 = b.dealDamage({ source: a!, target: foes[0]!, label: 'x', tags: [], element: 'quantum', scaling: 'hp', multiplier: 1 });
     const r2 = b.dealDamage({ source: a!, scalingFrom: c!, target: foes[0]!, label: 'x', tags: [], element: 'quantum', scaling: 'hp', multiplier: 1 });
     expect(r2.breakdown!.base / r1.breakdown!.base).toBeCloseTo(5);
-    const heals: BattleEvents['healed'][] = [];
-    b.on('healed', (ev) => heals.push(ev));
-    a!.hp = 900;
-    b.heal(c!, a!, 500, 'test');
-    expect(heals[0]!.amount).toBeCloseTo(500);
-    expect(heals[0]!.effective).toBeCloseTo(100);
   });
 });
 
 describe('Castorice', () => {
-  it('Skill: drains 30% of every ally\'s current HP (herself too), costs no Skill Point; the HP lost fills Newbud and gives Talent stacks', () => {
+  it('Skill: drains 30% of every ally\'s current HP (herself too), costs no Skill Point; the HP lost fills Newbud; one drain = 1 Talent stack', () => {
     const { b, units, foes } = setup([cas({ traces: { a2: false, a4: false, a6: false } }), filler('f', { hp: 2000 }), filler('g', { hp: 3000 })], line(3));
     const [c, f, g] = units;
     const before = units.map((u) => u.hp);
@@ -200,7 +215,8 @@ describe('Castorice', () => {
     units.forEach((u, i) => expect(u.hp).toBeCloseTo(before[i]! * 0.7));
     const lost = before.reduce((s, h) => s + h * 0.3, 0);
     expect(newbud(c!)).toBeCloseTo(lost);
-    expect(b.getBuff(c!, TALENT_BUFF)?.stacks).toBe(3);
+    // lee 2026-12-21: the drain is ONE HP-loss event.
+    expect(b.getBuff(c!, TALENT_BUFF)?.stacks).toBe(1);
     const hits = hitsSince(b, n).filter((h) => h.sourceUnitId === c!.id);
     const main = hits.find((h) => h.targetId === foes[1]!.id)!;
     const side = hits.find((h) => h.targetId === foes[0]!.id)!;
@@ -287,6 +303,27 @@ describe('Castorice', () => {
     expect(units[1]!.hp).toBeGreaterThanOrEqual(Math.min(b.maxHp(units[1]!), fHp));
   });
 
+  it('Talent stacks: Netherwing copies hers at the summon, then both gain one per HP-loss event (each Breath; one enemy AoE = one)', () => {
+    const { b, units, foes } = setup([cas({ traces: { a2: false, a4: false, a6: false } }), filler('f', { hp: 5000 }), filler('g', { hp: 5000 })], line(1));
+    const [c] = units;
+    use(b, c!, 'skill', foes[0]);
+    const mine = b.getBuff(c!, TALENT_BUFF)!;
+    mine.remaining = 2;
+    castoriceUlt(b, c!);
+    const nw = netherwingOf(ctxOf(b, c!, castorice))!;
+    const copy = b.getBuff(nw, TALENT_BUFF)!;
+    expect(copy.stacks).toBe(1);
+    expect(copy.remaining).toBe(2);
+    // Netherwing's first turn: 3 Breaths = 3 events (capped at 3 stacks), on both.
+    turn(b, nw);
+    expect(b.getBuff(c!, TALENT_BUFF)?.stacks).toBe(3);
+    expect(b.getBuff(nw, TALENT_BUFF)?.stacks).toBe(3);
+    // One enemy action hitting several allies is one event.
+    const fresh = setup([cas({ traces: { a2: false, a4: false, a6: false } }), filler('f', { hp: 5000 }), filler('g', { hp: 5000 })], line(1, { attackPattern: { aoe: 1 } }));
+    internals(fresh.b).takeTurn(fresh.foes[0]!, false);
+    expect(fresh.b.getBuff(fresh.units[0]!, TALENT_BUFF)?.stacks).toBe(1);
+  });
+
   it('Mooncocoon Shrouds the Form: HP loss past 1 HP is taken by Netherwing at 500%; at 0 HP it leaves with Wings Sweep the Ruins', () => {
     const { b, units } = setup([cas(), filler('f', { hp: 1000 })], line(1));
     const [c, f] = units;
@@ -298,22 +335,38 @@ describe('Castorice', () => {
     // 100 lost (-> Netherwing +100), 200 stopped by the floor (-> Netherwing -1000).
     expect(f!.hp).toBe(1);
     expect(nw.hp).toBeCloseTo(20000 + 100 - 1000);
+    // Her Skills cost X% of CURRENT HP: at 1 HP nothing overflows (lee 2026-12-21).
+    const nwHp = nw.hp;
+    use(b, c!, 'enhancedSkill');
+    expect(f!.hp).toBe(1);
+    expect(nw.hp).toBeGreaterThanOrEqual(nwHp);
+    // Emptied outside its own turn: Wings Sweep the Ruins is a memosprite attack of its own (lee 2026-12-21).
+    const attacks: string[] = [];
+    b.on('afterAttack', ({ unit, label }) => attacks.push(`${unit.id}:${label}`));
     const n = b.log.length;
     b.consumeHp(f!, 10000, 'test');
     expect(nw.alive).toBe(false);
     expect(hitsSince(b, n).filter((h) => h.label === 'Netherwing Wings Sweep the Ruins')).toHaveLength(6);
+    expect(attacks).toEqual([`${nw.id}:Netherwing Wings Sweep the Ruins`]);
+    expect(b.events.some((e) => e.label === 'Netherwing Wings Sweep the Ruins' && e.actorId === c!.id)).toBe(true);
   });
 
-  it('A2 Contained Dark Tide: heals become Newbud, capped at 12% of max Newbud per ally until someone acts', () => {
-    const { b, units } = setup([cas({ traces: { a2: true, a4: false, a6: false } }), filler('f', { hp: 100_000 })], line(1));
+  it('A2 Contained Dark Tide: heals (overheal too) become Newbud, capped at 12% of max Newbud per ally until any unit acts', () => {
+    const { b, units, foes } = setup([cas({ traces: { a2: true, a4: false, a6: false } }), filler('f', { hp: 100_000 })], line(1));
     const [c, f] = units;
-    f!.hp = 1;
+    // lee 2026-12-21: overheal counts (f is only 500 HP short).
+    f!.hp = b.maxHp(f!) - 500;
     b.heal(c!, f!, 3000, 'test');
     expect(newbud(c!)).toBeCloseTo(3000);
     b.heal(c!, f!, 5000, 'test');
     expect(newbud(c!)).toBeCloseTo(0.12 * MAX_NEWBUD);
     b.heal(c!, f!, 5000, 'test');
     expect(newbud(c!)).toBeCloseTo(0.12 * MAX_NEWBUD);
+    // Reset after any unit's action, an enemy's included.
+    internals(b).takeTurn(foes[0]!, false);
+    const nb = newbud(c!);
+    b.heal(c!, f!, 1000, 'test');
+    expect(newbud(c!) - nb).toBeCloseTo(1000);
   });
 
   it('A4: SPD +40% at 50% HP or more, gone below', () => {
@@ -362,7 +415,7 @@ describe('Castorice', () => {
     expect(hitsSince(b, m).filter((h) => h.label === 'Netherwing Wings Sweep the Ruins')).toHaveLength(9);
   });
 
-  it('Technique: Netherwing starts out at 50% of max Newbud, then 40% of the others\' HP feeds it', () => {
+  it('Technique: Netherwing starts out at 50% of max Newbud; the 40% drain feeds it before its first turn', () => {
     const b = new Battle({ maxAv: 1000 });
     const team = [cas({ technique: true }), filler('f', { hp: 2000 })];
     const [c, f] = team.map((m) => b.addCharacter(m));
@@ -396,6 +449,19 @@ describe('Anaxa', () => {
     for (let i = 0; i < 3; i++) internals(b).takeTurn(e, false);
     expect(weaknessCount(e)).toBe(1);
     expect(hasDisclosure(e, a)).toBe(false);
+  });
+
+  it('Talent: the main target in Disclosure when his Skill ENDS earns one extra Skill, also when that Skill implanted the 5th Weakness', () => {
+    const { b, units, foes } = setup([ax({ traces: { a2: false, a4: false, a6: false } })], line(1, { weaknesses: ['wind', 'fire'] }));
+    const a = units[0]!;
+    const e = foes[0]!;
+    expect(hasDisclosure(e, a)).toBe(false);
+    use(b, a, 'skill', e);
+    expect(b.events.filter((x) => x.label?.includes('Fractal, Exiles Fallacy'))).toHaveLength(2);
+    // A Basic ATK on an enemy that does not reach 5 Types earns nothing.
+    const other = setup([ax({ traces: { a2: false, a4: false, a6: false } })], line(1));
+    use(other.b, other.units[0]!, 'basic', other.foes[0]);
+    expect(other.b.events.filter((x) => x.label?.includes('Fractal, Exiles Fallacy'))).toHaveLength(0);
   });
 
   it('Talent: Basic ATK / Skill on a Disclosure target earns one free extra Skill (no Skill Point, no chain)', () => {
@@ -458,7 +524,7 @@ describe('Anaxa', () => {
     expect(duo.b.getStat(duo.units[1]!, 'dmgBoost')).toBeCloseTo(0.5);
   });
 
-  it('E1: +1 Skill Point after his first Skill, Skill hits -16% DEF; E2: entering enemies get a Weakness and -20% RES; E6: x1.3', () => {
+  it('E1: +1 Skill Point after his first Skill, Skill hits -16% DEF; E2: entering enemies get a Weakness and -20% RES; E6: x1.3 on all his damage', () => {
     const { b, units, foes } = setup([ax({ eidolon: 6, traces: { a2: false, a4: false, a6: false } })], line(1));
     const [a] = units;
     const e = foes[0]!;
@@ -471,6 +537,8 @@ describe('Anaxa', () => {
     expect(b.sp).toBe(sp);
     expect(b.getBuff(e, E1_DEF)).toBeDefined();
     expect(hitsSince(b, n)[0]!.breakdown!.finalMult).toBeCloseTo(1.3);
+    // lee 2026-12-21: Break DMG and Super Break too (the finalDmgBoost stat).
+    expect(b.getStat(a!, 'finalDmgBoost')).toBeCloseTo(0.3);
     use(b, a!, 'skill', e);
     expect(b.sp).toBe(sp - 1 - (hitsSince(b, n).length > 10 ? 0 : 0));
   });

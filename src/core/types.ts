@@ -101,6 +101,12 @@ export type StatKey =
   | 'breakEffect' | 'breakEfficiency' // breakEfficiency = Weakness Break Efficiency
   | 'breakDmgBoost' | 'superBreakDmgBoost'
   /**
+   * 3.2 (Anaxa E6: "the DMG dealt by Anaxa is 130% of the original DMG"): every kind of damage this attacker
+   * deals (normal hits, Break DMG, Super Break, Break DoTs) x (1 + value), on top of everything else. Several
+   * sources add up. For an effect on some hits only, set DamageRequest.finalMultiplier in beforeHit instead.
+   */
+  | 'finalDmgBoost'
+  /**
    * 2.7 (Fugue's Foxian Prayer): this attacker also reduces Toughness of enemies WITHOUT the matching
    * Weakness, at this fraction of the normal amount (0.5 = 50%). Capped at 1. Not used on hits that
    * already ignore Weakness (DamageRequest.ignoreWeakness): such effects do not stack.
@@ -552,12 +558,8 @@ export interface BattleEvents {
    * also when the target was already at 1 HP and lost nothing (Mydei's Vendetta).
    */
   attacked: { attacker: UnitState; target: UnitState; damage: number; hpLost: number; wouldKill?: boolean };
-  /**
-   * `source` healed `target`. `amount` is the full heal after Outgoing Healing, overheal included.
-   * `effective` (3.2): the HP the target really got back (no overheal), for "converts the healed amount"
-   * effects (Castorice's Contained Dark Tide).
-   */
-  healed: { source: UnitState; target: UnitState; amount: number; label: string; effective: number };
+  /** `source` healed `target`. `amount` is the full heal after Outgoing Healing, overheal included. */
+  healed: { source: UnitState; target: UnitState; amount: number; label: string };
   /** A new enemy joined mid-fight, e.g. a respawned fodder mob taking the place of `replaces`. */
   unitSpawned: { unit: UnitState; replaces?: UnitState };
   /**
@@ -595,7 +597,8 @@ export interface BattleEvents {
    * HP loss that the 1 HP floor stopped (3.2): the part of an enemy hit (after Shields) or an HP cost that
    * would have taken `unit` below 1 HP. Fires after hpReduced, also when the unit was already at 1 HP and
    * lost nothing. For "allies' HP can be reduced to 1, then X takes the rest" (Castorice's Netherwing).
-   * Never fires for a memosprite with `diesAtZeroHp` (it really loses that HP).
+   * Never fires for a memosprite with `diesAtZeroHp` (it really loses that HP), nor for costs of X% of CURRENT HP
+   * (`consumeHp(..., { ofCurrentHp: true })`: at 1 HP such a cost is 0, lee 2026-12-21).
    */
   hpOverflow: { unit: UnitState; amount: number; cause: 'hit' | 'distributed' | 'cost'; by?: UnitState };
   /**
@@ -620,6 +623,11 @@ export interface BattleEvents {
    * turns too (`extra: true`). For "when an enemy takes action" effects such as Jiaoqiu's Zone.
    */
   enemyAction: { unit: UnitState; extra: boolean };
+  /**
+   * 3.2: an enemy's action is over (after its attack; also fires when it died before acting). With
+   * `afterAction` (allies) this covers "after any unit takes action" (Castorice's Contained Dark Tide reset).
+   */
+  enemyActionEnd: { unit: UnitState; extra: boolean };
   /**
    * An enemy's second Toughness bar (UnitState.extraToughness, 2.7 Fugue's Cloudflame Luster) reached 0
    * from `breaker`'s hit. It is a real Weakness Break: `weaknessBreak` fires first, then this event.
@@ -830,8 +838,10 @@ export interface BattleApi {
    * Pay HP as a cost (Arlan's Skill). Not damage: nothing can block it and it cannot kill; HP stops
    * at 1. Returns the HP actually lost. What the floor stopped fires `hpOverflow` (3.2).
    * `canDeplete` (3.2): a memosprite with `diesAtZeroHp` may go to 0 HP and is then removed (Netherwing).
+   * `ofCurrentHp` (3.2): the cost is X% of the unit's CURRENT HP (Castorice's Skills, Mydei's Skills), so the
+   * part the floor stops is not an unpayable overflow: no `hpOverflow`.
    */
-  consumeHp(unit: UnitState, amount: number, label: string, by?: UnitState, opts?: { canDeplete?: boolean }): number;
+  consumeHp(unit: UnitState, amount: number, label: string, by?: UnitState, opts?: { canDeplete?: boolean; ofCurrentHp?: boolean }): number;
   /**
    * Set current HP directly (Blade's Ultimate "sets HP to 50%" when he is lower). Not a heal and not
    * damage: no events. To LOWER HP as a cost, use consumeHp instead so `hpConsumed` fires.

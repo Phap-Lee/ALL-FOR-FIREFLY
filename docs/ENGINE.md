@@ -447,18 +447,25 @@ Mydei (3.1) needed three small additions:
 
 ## 5t. Memosprites that die, HP past the 1 HP floor, borrowed scaling stats (3.2 batch)
 
-Castorice (3.2) and her memosprite Netherwing needed four small additions:
+Castorice (3.2), her memosprite Netherwing, and Anaxa needed these additions (with lee's answers of 2026-12-21):
 
 - `MemospriteDef.diesAtZeroHp`: this memosprite really loses HP down to 0 (everyone else stops at 1). Enemy hits
   and `consumeHp(unit, amount, label, by, { canDeplete: true })` can take it to 0; `hpReduced` fires with
   `unit.hp === 0`, and once the handlers ran the engine removes it (reason "HP 0") unless a handler already did
   (Castorice's kit plays "Wings Sweep the Ruins" there first).
-- Event `hpOverflow { unit, amount, cause, by }`: the part of an enemy hit (after Shields) or an HP cost that the
-  1 HP floor stopped. It fires after `hpReduced`, and also when the unit was already at 1 HP. Netherwing takes
-  this at 500% ("Mooncocoon Shrouds the Form").
+- Event `hpOverflow { unit, amount, cause, by }`: the part of an enemy hit (after Shields), of shared-out damage or
+  of an HP cost that the 1 HP floor stopped. It fires after `hpReduced`, and also when the unit was already at 1 HP.
+  Netherwing takes this at 500% ("Mooncocoon Shrouds the Form").
+- `consumeHp(..., { ofCurrentHp: true })`: the cost is X% of CURRENT HP (Castorice's and Mydei's Skills). Such a
+  cost has no unpayable part (at 1 HP it is 0, lee), so it never fires `hpOverflow`.
+- Event `enemyActionEnd { unit, extra }`: an enemy's action is over (also when it died before acting). With
+  `afterAction` it covers "after any unit takes action" (Contained Dark Tide's reset, one HP-loss event per action).
 - `DamageRequest.scalingFrom`: read the scaling stat from another unit. Netherwing's hits keep Netherwing as the
-  attacker (its own buffs, DMG Boost, RES PEN) but deal "X% of Castorice's Max HP".
-- `healed.effective`: the HP really restored, overheal left out (Contained Dark Tide turns it into Newbud).
+  attacker (its own buffs, DMG Boost, CRIT, RES PEN) but deal "X% of Castorice's Max HP".
+- Stat `finalDmgBoost` ("deals X% of the original DMG" on everything, Anaxa E6): every kind of damage the holder
+  deals is multiplied by (1 + value): normal hits (on top of `finalMultiplier`), Break DMG, Super Break, the
+  Weakness Break hit and Break DoT / Freeze / Entanglement ticks. Not fixed / True DMG or "not affected by other
+  buffs" hits. Several sources add up (GUESS; only Anaxa uses it so far).
 - Fix: `ownRecord` damage from a memosprite during someone else's action no longer loops forever (the record is
   filed under the memomaster, whose id never matched the memosprite's).
 

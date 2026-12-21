@@ -236,9 +236,9 @@ export const makeFarewellsMoreBeautiful: LightConeDef = {
   rarity: 5,
   path: 'remembrance',
   meta: lcMeta(23040, '3.2', [
-    '"During their own turn" = while the wearer or their memosprite is taking a turn (real or extra), and the HP loss is the wearer\'s or the memosprite\'s: Castorice\'s Skills and Netherwing\'s Breath both count.',
-    'Death Flower is one buff on the wearer (2 turns, counting down on the wearer\'s turns, refreshed by each new HP loss); the memosprite on the field uses it too.',
-    'The 12% advance comes when the memosprite leaves for any reason; it can happen once, and using the Ultimate makes it available again.',
+    'Confirmed by lee 2026-12-21: "During their own turn" = while the wearer or their memosprite is taking a turn (real or extra), and the HP loss is the wearer\'s or the memosprite\'s: Castorice\'s Skills and Netherwing\'s Breath both count.',
+    'Confirmed by lee 2026-12-21: Death Flower is one buff on the wearer (2 turns, counting down on the wearer\'s turns, refreshed by each new HP loss); the memosprite on the field uses it too.',
+    'Confirmed by lee 2026-12-21: The 12% advance comes when the memosprite leaves for any reason; it can happen once, and using the Ultimate makes it available again.',
   ]),
   baseStats: { hp: 1270.08, atk: 529.2, def: 396.9 },
   passive: {

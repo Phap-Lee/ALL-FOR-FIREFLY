@@ -898,7 +898,16 @@ export class Battle implements BattleApi {
     // 3) Act. Without an enemy script, it attacks once and the team gains energy as if hit.
     //    "When an enemy takes action" effects (Jiaoqiu's Zone) go first, after the DoTs above.
     this.emit('enemyAction', { unit, extra });
-    if (!unit.alive) return;
+    try {
+      if (unit.alive) this.enemyAct(unit, extra);
+    } finally {
+      // 3.2: "after any unit takes action" effects (Castorice's Contained Dark Tide reset).
+      this.emit('enemyActionEnd', { unit, extra });
+    }
+  }
+
+  /** The enemy's action itself (scripted abilities or the default attack), logged as its own record. */
+  private enemyAct(unit: UnitState, extra: boolean): void {
     const m = this.meta(unit);
     this.current = this.newRecord(unit, 'enemy', `${unit.name} attack`, [], undefined, undefined, undefined);
     this.logAction(unit, extra ? 'extraTurn' : 'turn', undefined, `${unit.name} attack`);
@@ -1324,14 +1333,15 @@ export class Battle implements BattleApi {
       result.damage = req.fixedDamage;
     } else if (req.tags.includes('superBreak')) {
       // multiplier = the Super Break multiplier; toughness = the Toughness the triggering hit carried.
-      result.damage = superBreakDamage({
-        ...zones,
-        breakEffect: be,
-        toughnessReduced: req.toughness ?? 0,
-        superBreakMultiplier: req.multiplier,
-        // General "Break DMG +X%" bonuses also apply to Super Break (confirmed by lee).
-        breakDmgBonus: this.getStat(source, 'superBreakDmgBoost', hit) + this.getStat(source, 'breakDmgBoost', hit),
-      });
+      result.damage =
+        superBreakDamage({
+          ...zones,
+          breakEffect: be,
+          toughnessReduced: req.toughness ?? 0,
+          superBreakMultiplier: req.multiplier,
+          // General "Break DMG +X%" bonuses also apply to Super Break (confirmed by lee).
+          breakDmgBonus: this.getStat(source, 'superBreakDmgBoost', hit) + this.getStat(source, 'breakDmgBoost', hit),
+        }) * this.finalDmgFactor(source, hit, req);
     } else if (req.tags.includes('break')) {
       // "X% of Break DMG" style hits (e.g. some talents). multiplier scales one full Break DMG.
       result.damage =
@@ -1343,7 +1353,8 @@ export class Battle implements BattleApi {
           // "The max Toughness taken into account cannot exceed ..." (Boothill's Talent, 2.2).
           maxToughness: req.maxToughnessCap !== undefined ? Math.min(target.maxToughness, req.maxToughnessCap) : target.maxToughness,
           breakDmgBonus: this.getStat(source, 'breakDmgBoost', hit),
-        });
+        }) *
+        this.finalDmgFactor(source, hit, req);
     } else {
       const isDot = req.tags.includes('dot');
       // Fixed CRIT Rate / CRIT DMG (Robin's Concerto, 2.2) replace the attacker's own.
@@ -1364,8 +1375,9 @@ export class Battle implements BattleApi {
         dmgBonus: req.noAttackerBuffs ? 0 : this.getStat(source, 'dmgBoost', hit) + this.getStat(source, `${req.element}DmgBoost`, hit),
         weaken: req.noAttackerBuffs ? 0 : this.getStat(source, 'weaken', hit),
       });
-      // A separate final multiplier (Acheron's The Abyss, 2.1): multiplies on top of every zone.
-      const finalMult = req.finalMultiplier ?? 1;
+      // A separate final multiplier (Acheron's The Abyss, 2.1): multiplies on top of every zone. The
+      // attacker's finalDmgBoost stat (3.2, Anaxa E6) multiplies on top of it.
+      const finalMult = (req.finalMultiplier ?? 1) * this.finalDmgFactor(source, hit, req);
       result.damage = h.damage * finalMult;
       result.isCrit = isDot || req.noAttackerBuffs ? false : critMode === 'expected' ? 'expected' : critMode === 'crit';
       result.breakdown = {
@@ -1487,7 +1499,7 @@ export class Battle implements BattleApi {
       breakEffect: be,
       maxToughness: target.maxToughness,
       breakDmgBonus: this.getStat(breaker, 'breakDmgBoost', hit),
-    });
+    }) * this.finalDmgFactor(breaker, hit);
     this.applyDamage(breaker, target, dmg, ['break']);
     this.recordHit({ request: { source: breaker, target, label: 'Break', tags: ['break'], element, scaling: 'atk', multiplier: 0 }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: true, killed: !target.alive });
     this.current.event.brokeIds = [target.id];
@@ -1582,7 +1594,9 @@ export class Battle implements BattleApi {
       enemyRank: this.meta(target).enemy?.rank ?? 'normal',
       stacks: b.stacks,
       breakDmgBonus: 0,
-    }) * fraction;
+    }) *
+      fraction *
+      this.finalDmgFactor(src, hit);
     const prev = this.current;
     this.current = this.newRecord(src, action, label, [target], undefined, undefined, undefined);
     this.applyDamage(src, target, dmg, tags);
@@ -2059,7 +2073,7 @@ export class Battle implements BattleApi {
     this.log.push({ type: 'note', av: this.av, unitId: unit.id, text });
   }
 
-  consumeHp(unit: UnitState, amount: number, label: string, by: UnitState = unit, opts: { canDeplete?: boolean } = {}): number {
+  consumeHp(unit: UnitState, amount: number, label: string, by: UnitState = unit, opts: { canDeplete?: boolean; ofCurrentHp?: boolean } = {}): number {
     if (!unit.alive) return 0;
     const before = unit.hp;
     const floor = opts.canDeplete && this.canDeplete(unit) ? 0 : Math.min(1, before);
@@ -2069,10 +2083,21 @@ export class Battle implements BattleApi {
     if (lost > 0) this.recordHp('cost', by, unit, lost, lost, label);
     this.emit('hpConsumed', { unit, amount: lost, by, label });
     if (lost > 0) this.emit('hpReduced', { unit, amount: lost, cause: 'cost', by, wouldKill: false });
-    // 3.2: the part of the cost the 1 HP floor stopped (Castorice's Netherwing takes it on).
-    if (floor > 0 && amount - lost > 1e-9) this.emit('hpOverflow', { unit, amount: amount - lost, cause: 'cost', by });
+    // 3.2: the part of the cost the 1 HP floor stopped (Castorice's Netherwing takes it on). A cost of X% of
+    // CURRENT HP never has an unpayable part (lee 2026-12-21: at 1 HP it costs nothing), so no overflow.
+    if (floor > 0 && !opts.ofCurrentHp && amount - lost > 1e-9) this.emit('hpOverflow', { unit, amount: amount - lost, cause: 'cost', by });
     this.removeIfDepleted(unit);
     return lost;
+  }
+
+  /**
+   * "Deals X% of the original DMG" as a stat (3.2, Anaxa E6): 1 + the attacker's finalDmgBoost, for every kind of
+   * damage it deals (normal hits, Break DMG, Super Break, Break DoTs, Freeze / Entanglement). Not for fixed / True
+   * DMG (they skip the formula) or "not affected by other buffs" hits.
+   */
+  private finalDmgFactor(source: UnitState, hit: HitInfo, req?: DamageRequest): number {
+    if (req?.noAttackerBuffs) return 1;
+    return 1 + this.getStat(source, 'finalDmgBoost', hit);
   }
 
   /** A memosprite whose HP can reach 0 (MemospriteDef.diesAtZeroHp, 3.2). */
@@ -2104,7 +2129,7 @@ export class Battle implements BattleApi {
     target.hp = Math.min(this.maxHp(target), target.hp + full);
     this.recordHp('heal', source, target, full, Math.max(0, target.hp - before), label);
     this.note(target, `${label}: healed ${Math.round(full)}`);
-    this.emit('healed', { source, target, amount: full, label, effective: Math.max(0, target.hp - before) });
+    this.emit('healed', { source, target, amount: full, label });
   }
 
   // =====================================================================

@@ -9,7 +9,9 @@
  *    duration) and one debuff that gives all seven at once (`implantWeaknesses`, added for Sublimation).
  *  - A state kept in sync with the enemy's Weakness count (Qualitative Disclosure, re-checked whenever a buff
  *    on an enemy changes).
- *  - A free extra Skill queued "the moment he casts" (extra turn at the front of the queue).
+ *  - A free extra Skill earned when his Basic ATK or Skill ENDS with the main target in Qualitative Disclosure
+ *    (lee 2026-12-21), queued as an extra turn at the front of the queue.
+ *  - `finalDmgBoost` (E6 "130% of the original DMG", on every kind of damage he deals, Break DMG included).
  *  - "For each attackable enemy on the field, DMG +20%" passed as a per-hit modifier.
  */
 import { flat, table } from '../../core/scaling';
@@ -28,6 +30,9 @@ export const implantId = (el: Element) => `anaxa.weakness.${el}`;
 /** self.data keys. */
 const EXTRA_QUEUE = 'anaxaExtraQueue';
 const EXTRA_NOW = 'anaxaExtraNow';
+/** The main target of the Basic ATK / Skill running now, and whether it has been in Qualitative Disclosure. */
+const MAIN_TARGET = 'anaxaMainTarget';
+const MAIN_DISCLOSED = 'anaxaMainDisclosed';
 const E1_DONE = 'anaxaE1Done';
 
 const ELEMENT_NAMES: Record<Element, string> = {
@@ -101,27 +106,27 @@ export const anaxa: CharacterKit = {
     ],
     notes: [
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers. Wiki Change History: no kit changes since 3.2.',
-      'Wiki: the additional Skill is an automatic extra turn, created the moment he casts his Basic ATK or Skill; an Ultimate cannot go between them, and Ultimates cast during it wait behind it.',
+      'The additional Skill is an automatic extra turn right after the Basic ATK or Skill (lee 2026-12-21: checked when that attack ends); an Ultimate cannot go between them, and Ultimates cast during it wait behind it.',
       'Toughness (nanoka, wiki): Basic 10; Skill 10 on the first hit, 5 on each bounce; Ultimate 20 to all.',
       'Energy (nanoka, wiki): Basic 20 (+10 with Roaming Signifier), Skill 30, Ultimate 5. Max Energy 140. Skill costs 1 Skill Point.',
       'Qualitative Disclosure is an unremovable debuff (wiki). Every hit = one Weakness: the Skill gives up to 5, the Ultimate 1 per enemy.',
     ],
     guesses: [
-      'Policy: Skill whenever there is a Skill Point (else Basic ATK), aimed at an enemy in Qualitative Disclosure if there is one (to earn the extra Skill), else auto-battle\'s target. Ultimate as soon as it is ready.',
-      'The extra Skill is earned when the MAIN target already has Qualitative Disclosure as he casts (not by Weaknesses his own hits add during that attack), and it goes to the front of the action queue.',
-      'The extra Skill gives the normal 30 Energy, costs no Skill Point, and counts as a Skill for everything (E1 DEF down, E4 ATK, light cones).',
-      'Each Talent Weakness is its own debuff with its own 3-turn countdown (on the enemy\'s turns); a Type he implants again just refreshes. With all 7 Types present it refreshes a random one. Implanted Weaknesses keep the enemy\'s normal RES (engine rule for every implant).',
-      'Only his Basic ATK, Skill and Ultimate hits implant Weaknesses (not Break DMG, Super Break or other teammates\' hits).',
-      'Sublimation is one debuff that gives all 7 Weaknesses until the enemy\'s next turn. "Control RES" is not modelled: Normal enemies lose that turn, Elite and Boss enemies (assumed to have Control RES) do not.',
-      'Sublimation and the Talent Weaknesses count as "Weaknesses implanted by the wearer" for Life Should Be Cast to Flames.',
-      'Roaming Signifier (A2) Energy is boosted by Energy Regeneration Rate (lee\'s rule for light cone "regenerates X Energy"). Its 30 Energy checks Qualitative Disclosure at the start of his real turns only.',
-      'Imperative Hiatus (A4) counts Erudition characters in the team at battle start (Anaxa included): exactly 1 = his CRIT DMG +140%; 2 or more = all allies (memosprites too) +50% DMG.',
-      'Qualitative Shift (A6) reads the target\'s Weakness Types when each hit lands.',
-      'E1: the 1 Skill Point comes after his first Skill of the battle (the extra Skill counts). The DEF -16% is applied to every enemy his Skill hits, with no chance roll.',
-      'E2: every enemy at the start and every enemy that arrives later gets 1 Talent Weakness and -20% All-Type RES for the rest of the fight (not a debuff).',
-      'E4: +30% ATK stack gained as the Skill starts (it already boosts that Skill).',
-      'E6: x1.3 final multiplier on all his damage except Break DMG / Super Break / DoTs.',
-      'Technique (on): every enemy starts with a Wind Weakness from Anaxa for 3 turns (the "attacker" is taken to be Anaxa himself).',
+      'Confirmed by lee 2026-12-21: Policy: Skill whenever there is a Skill Point (else Basic ATK), aimed at an enemy in Qualitative Disclosure if there is one, else auto-battle\'s target. Ultimate as soon as it is ready.',
+      'Confirmed by lee 2026-12-21: The extra Skill is checked when his Basic ATK or Skill FINISHES: if the main target is in Qualitative Disclosure by then (also from Weaknesses that attack implanted), he gets it, at the front of the queue (a random enemy if the target died).',
+      'Confirmed by lee 2026-12-21: The extra Skill gives the normal 30 Energy, costs no Skill Point and counts as a Skill for everything (E1, E4, light cones), but cannot earn another extra Skill.',
+      'Confirmed by lee 2026-12-21: Each Talent Weakness is its own debuff with its own 3-turn countdown (enemy\'s turns); re-implanting a Type refreshes it; with all 7 present a random one is refreshed. Implanted Weaknesses keep the enemy\'s normal RES.',
+      'Confirmed by lee 2026-12-21: Only his Basic ATK, Skill and Ultimate hits implant Weaknesses (plus E2 when an enemy enters).',
+      'Confirmed by lee 2026-12-21: Sublimation is one debuff giving all 7 Weaknesses until the enemy\'s turn starts. Enemies with any Control RES keep their turn (here: Elite and Boss); others lose it.',
+      'Confirmed by lee 2026-12-21: Sublimation and the Talent / Technique Weaknesses count as "implanted by the wearer" for Life Should Be Cast to Flames (his Ultimate applies Sublimation before its damage).',
+      'Confirmed by lee 2026-12-21: Roaming Signifier (A2) Energy is boosted by Energy Regeneration Rate; the 30 Energy checks Qualitative Disclosure at the start of his real turns only.',
+      'Confirmed by lee 2026-12-21: Imperative Hiatus (A4) counts Erudition characters at battle start (Anaxa included): exactly 1 = his CRIT DMG +140%; 2 or more = all allies (memosprites too) +50% DMG. E6: both.',
+      'Confirmed by lee 2026-12-21: Qualitative Shift (A6) reads the target\'s Weakness count as each hit lands (the Talent implants after the hit, so the next hit sees the new one).',
+      'Confirmed by lee 2026-12-21: E1: +1 Skill Point once per battle after his first Skill (the extra Skill counts); DEF -16% for 2 turns on every enemy any of his Skills hits, no chance roll.',
+      'Confirmed by lee 2026-12-21: E2: every enemy at the start and every later arrival gets 1 Talent Weakness and -20% All-Type RES for the whole fight (not a debuff).',
+      'Confirmed by lee 2026-12-21: E4: the +30% ATK stack lands as the Skill starts (Skill 1 has 1 stack, the chained extra Skill 2).',
+      'Confirmed by lee 2026-12-21: E6: x1.3 on ALL his damage (finalDmgBoost stat), Break DMG, Super Break and Break DoTs included.',
+      'Confirmed by lee 2026-12-21: Technique on: every enemy starts with a Wind Weakness from Anaxa for 3 turns (the "attacker" is taken to be Anaxa).',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -255,6 +260,8 @@ export const anaxa: CharacterKit = {
       if (!req.tags.some((t) => t === 'basic' || t === 'skill' || t === 'ult')) return;
       if (req.tags.some((t) => t === 'break' || t === 'superBreak' || t === 'dot' || t === 'additional')) return;
       implantRandom(ctx, req.target);
+      // The extra Skill is checked when the attack ends: remember that the main target reached Disclosure.
+      if (req.target.id === self.data[MAIN_TARGET] && hasDisclosure(req.target, self)) self.data[MAIN_DISCLOSED] = true;
       // E1: Skill hits lower DEF by 16% for 2 turns.
       if (ctx.eidolon >= 1 && req.tags.includes('skill') && req.target.alive) {
         api.addBuff(req.target, { id: E1_DEF, name: 'Magician, Isolated by Stars', kind: 'debuff', duration: 2, modifiers: [{ stat: 'defReduction', value: 0.16 }] }, { source: self });
@@ -283,13 +290,24 @@ export const anaxa: CharacterKit = {
       { stat: 'dmgBoost', value: ctx.param('talent', 'dmg'), when: { custom: (q) => !!q.hit && hasDisclosure(q.hit.target, self) } },
     ]);
 
-    // Talent: the free extra Skill, earned as he casts a Basic ATK or Skill on a Disclosure target.
+    // Talent: the free extra Skill. lee 2026-12-21: checked when his Basic ATK or Skill FINISHES, so Weaknesses
+    // that attack implanted count (the main target in Disclosure at the start, or after any of its hits).
     ctx.on('beforeAttack', ({ unit, slot, targets }) => {
       if (unit.id !== self.id || extraNow(self) || (slot !== 'basic' && slot !== 'skill')) return;
       const main = targets[0];
-      if (!main || !isEnemy(main) || !hasDisclosure(main, self)) return;
+      self.data[MAIN_TARGET] = main && isEnemy(main) ? main.id : undefined;
+      self.data[MAIN_DISCLOSED] = !!main && isEnemy(main) && hasDisclosure(main, self);
+    });
+    ctx.on('afterAttack', ({ unit }) => {
+      if (unit.id !== self.id || self.data[MAIN_TARGET] === undefined) return;
+      const main = self.data[MAIN_TARGET] as string;
+      const earned = !!self.data[MAIN_DISCLOSED];
+      self.data[MAIN_TARGET] = undefined;
+      self.data[MAIN_DISCLOSED] = false;
+      if (!earned) return;
+      // Front of the queue, ahead of any Ultimate (a random enemy if the target is gone, see the policy).
       const queue = (self.data[EXTRA_QUEUE] as string[] | undefined) ?? [];
-      queue.push(main.id);
+      queue.push(main);
       self.data[EXTRA_QUEUE] = queue;
       api.queueExtraTurn(self, { label: 'Anaxa Fractal, Exiles Fallacy (Talent)', front: true });
     });
@@ -330,12 +348,8 @@ export const anaxa: CharacterKit = {
     // E2: All-Type RES -20% on every enemy while he is on the field.
     if (ctx.eidolon >= 2) api.addAura(self, 'anaxa.e2', (u) => u.side !== self.side, [{ stat: 'resReduction', value: 0.2 }]);
 
-    // E6: 130% of the original DMG.
-    if (ctx.eidolon >= 6) {
-      ctx.on('beforeHit', ({ req }) => {
-        if (req.source.id === self.id) req.finalMultiplier = (req.finalMultiplier ?? 1) * 1.3;
-      });
-    }
+    // E6: 130% of the original DMG, for every kind of damage he deals (Break DMG, Super Break, DoTs too, lee 2026-12-21).
+    if (ctx.eidolon >= 6) api.addAura(self, 'anaxa.e6', (u) => u.id === self.id, [{ stat: 'finalDmgBoost', value: 0.3 }]);
 
     ctx.on('battleStart', () => {
       // A4 (E6: both effects, whatever the team).

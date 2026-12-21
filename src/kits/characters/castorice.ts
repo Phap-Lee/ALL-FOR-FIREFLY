@@ -10,8 +10,10 @@
  *  - `hpOverflow`: HP loss the 1 HP floor stopped. Netherwing takes it at 500% ("Mooncocoon Shrouds the Form").
  *  - `DamageRequest.scalingFrom`: Netherwing's hits keep Netherwing as the attacker but scale on Castorice's
  *    Max HP ("Quantum DMG equal to X% of Castorice's Max HP").
- *  - `healed.effective`: the HP really restored (Contained Dark Tide turns it into Newbud).
+ *  - `consumeHp(..., { ofCurrentHp: true })`: her Skills cost X% of CURRENT HP, so they never overflow.
+ *  - `enemyActionEnd`: with `afterAction`, "after any unit takes action" (Contained Dark Tide reset).
  *  - An Ultimate paid with a resource that only fills from HP loss (`ultResource` key 'newbud').
+ *  - One "HP-loss event" per action (lee 2026-12-21): her Skill drains 4 allies but gives 1 Talent stack.
  */
 import { flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
@@ -29,12 +31,16 @@ export const A6_BUFF = 'castorice.westWind';
 export const ARDENT_WILL = 'castorice.ardentWill';
 /** self.data keys. */
 const E2_NEWBUD = 'castoriceE2Newbud';
-const IN_OWN_ACTION = 'castoriceInOwnAction';
 const A2_TALLY = 'castoriceA2Tally';
+/** How many actions (or team drains) are running, and whether this HP-loss event already gave its Talent stack. */
+const LOSS_DEPTH = 'castoriceLossDepth';
+const LOSS_GRANTED = 'castoriceLossGranted';
 /** Netherwing unit.data keys. */
 const NW_TURNS = 'turns';
 const NW_BREATHS = 'breaths';
 const NW_ENDING = 'ending';
+/** True while Netherwing's own turn is running. */
+const NW_ACTING = 'acting';
 
 /**
  * Max "Newbud" (wiki, Desolation Across Palms gameplay notes): 5.3125 x (highest ally level)^2, at least 2000,
@@ -71,9 +77,31 @@ function netherwingHit(ctx: KitContext, nw: UnitState, target: UnitState, abilit
     toughness,
     // E6: "During Netherwing's attacks, can reduce enemy Toughness regardless of Weakness Types."
     ...(ctx.eidolon >= 6 ? { ignoreWeakness: true } : {}),
-    // Wings Sweep the Ruins can go off in an enemy's turn or a teammate's action: log it as Castorice's own.
-    ...(self.data[IN_OWN_ACTION] ? {} : { ownRecord: true }),
   });
+}
+
+/**
+ * Talent DMG stacks (lee 2026-12-21): one stack per HP-loss EVENT, on Castorice and on Netherwing (each has its
+ * own copy and countdown). All the team's HP losses inside one action of any unit (or one team drain) are one
+ * event; Netherwing's own turn is the exception: each Breath is its own event.
+ */
+function teamLostHp(ctx: KitContext): void {
+  const { api, self } = ctx;
+  if (Number(self.data[LOSS_DEPTH] ?? 0) > 0) {
+    if (self.data[LOSS_GRANTED]) return;
+    self.data[LOSS_GRANTED] = true;
+  }
+  api.addBuff(self, talentBuff(ctx), { source: self });
+  const nw = netherwingOf(ctx);
+  if (nw) api.addBuff(nw, talentBuff(ctx), { source: self });
+}
+function beginLossEvent(self: UnitState): void {
+  self.data[LOSS_DEPTH] = Number(self.data[LOSS_DEPTH] ?? 0) + 1;
+}
+function endLossEvent(self: UnitState): void {
+  const depth = Math.max(0, Number(self.data[LOSS_DEPTH] ?? 0) - 1);
+  self.data[LOSS_DEPTH] = depth;
+  if (depth === 0) self.data[LOSS_GRANTED] = false;
 }
 
 /** Netherwing's HP goes up by `amount` (Talent and A2 conversions). Not a heal: no healing effects. */
@@ -81,19 +109,27 @@ function feedNetherwing(ctx: KitContext, nw: UnitState, amount: number, label: s
   if (amount > 0) ctx.api.setHp(nw, nw.hp + amount, label);
 }
 
-/** "Wings Sweep the Ruins": the bounces, Netherwing leaves, then the team heal. Only once per Netherwing. */
+/**
+ * "Wings Sweep the Ruins": the bounces (Netherwing and Lost Netherland still there), Netherwing leaves, then the
+ * team heal (confirmed by lee 2026-12-21). Only once per Netherwing. Outside Netherwing's own turn (Mooncocoon
+ * emptied it in an enemy's turn) the bounces are a memosprite action of their own, so ally-attack effects see them.
+ */
 function endNetherwing(ctx: KitContext, nw: UnitState, reason: string): void {
   const { api, self } = ctx;
   if (!nw.alive || nw.data[NW_ENDING]) return;
   nw.data[NW_ENDING] = true;
   const bounces = ctx.param('memoTalent', 'bounces') + (ctx.eidolon >= 6 ? 3 : 0);
-  for (let i = 0; i < bounces; i++) {
-    const t = pickRandom(api, api.enemies(self));
-    if (!t) break;
-    netherwingHit(ctx, nw, t, 'Wings Sweep the Ruins', 'memoTalent', ctx.param('memoTalent', 'wingsDmg'), 5);
-  }
+  const wings = (): void => {
+    for (let i = 0; i < bounces; i++) {
+      const t = pickRandom(api, api.enemies(self));
+      if (!t) break;
+      netherwingHit(ctx, nw, t, 'Wings Sweep the Ruins', 'memoTalent', ctx.param('memoTalent', 'wingsDmg'), 5);
+    }
+  };
+  if (nw.data[NW_ACTING]) wings();
+  else api.memospriteAct(nw, { label: 'Netherwing Wings Sweep the Ruins', tags: ['memosprite'], target: 'allEnemies', energy: 0, run: wings });
   api.removeMemosprite(nw, reason);
-  // GUESS: the heal lands after Netherwing has left, so Contained Dark Tide turns it into Newbud.
+  // The heal lands after Netherwing has left, so Contained Dark Tide turns it into Newbud.
   const heal = ctx.param('memoTalent', 'healPct') * api.maxHp(self) + ctx.param('memoTalent', 'healFlat');
   for (const u of api.allies(self)) if (isTeamUnit(u)) api.heal(self, u, heal, 'Netherwing Wings Sweep the Ruins');
 }
@@ -127,6 +163,14 @@ const lowHp = (ctx: KitContext, nw: UnitState) => nw.hp <= ctx.param('memoSkill'
  * Breath killed every enemy). On its 3rd turn it must breathe until Wings Sweep the Ruins (wiki).
  */
 function netherwingTurn(ctx: KitContext, nw: UnitState, forced: boolean): void {
+  nw.data[NW_ACTING] = true;
+  try {
+    netherwingMoves(ctx, nw, forced);
+  } finally {
+    nw.data[NW_ACTING] = false;
+  }
+}
+function netherwingMoves(ctx: KitContext, nw: UnitState, forced: boolean): void {
   const { api, self } = ctx;
   for (let guard = 0; guard < 100 && nw.alive; guard++) {
     if (!forced && api.enemies(self).length === 0) break;
@@ -199,12 +243,20 @@ function talentBuff(ctx: KitContext): BuffDef {
   };
 }
 
-/** "Consumes X% of the current HP of all allies (except Netherwing)." If HP is short, down to 1. */
+/**
+ * "Consumes X% of the current HP of all allies (except Netherwing)." If HP is short, down to 1. One HP-loss event
+ * (1 Talent stack), and never an overflow for Mooncocoon: X% of current HP is 0 at 1 HP (lee 2026-12-21).
+ */
 function drainTeam(ctx: KitContext, pct: number, label: string): void {
   const { api, self } = ctx;
-  for (const u of api.allies(self)) {
-    if (!isTeamUnit(u) || isNetherwing(u, self)) continue;
-    api.consumeHp(u, pct * u.hp, label, self);
+  beginLossEvent(self);
+  try {
+    for (const u of api.allies(self)) {
+      if (!isTeamUnit(u) || isNetherwing(u, self)) continue;
+      api.consumeHp(u, pct * u.hp, label, self, { ofCurrentHp: true });
+    }
+  } finally {
+    endLossEvent(self);
   }
 }
 
@@ -238,22 +290,25 @@ export const castorice: CharacterKit = {
       'Wiki: Breath "does not count as an attack" for Titankin War Armor only; it is a normal attack for everything in the sim.',
     ],
     guesses: [
-      'Policy: Castorice always uses her Skill (or Enhanced Skill while Netherwing is out), never Basic ATK; Ultimate as soon as Newbud is full.',
-      'Netherwing policy: on its 1st and 2nd turns it uses Breath Scorches the Shadow while its HP is above 25% (so it never sets off Wings Sweep the Ruins early), then ends the turn with Claw Splits the Veil; on its 3rd turn it breathes until Wings Sweep the Ruins (forced, wiki).',
-      'The Ultimate cannot be used while Netherwing is on the field.',
-      'Talent DMG stack: +1 stack each time any ally (Netherwing included) loses HP, so her Skill (4 allies drained) gives 3 stacks at once. Netherwing\'s copy follows her stacks live.',
-      'Netherwing\'s own HP losses (Breath cost, enemy hits, Mooncocoon) never become Newbud or Netherwing HP; other memosprites\' losses do.',
-      'Mooncocoon Shrouds the Form: the part of an enemy hit or HP cost that the 1 HP floor stopped is taken by Netherwing at 500% (it can drop Netherwing to 0, which sets off Wings Sweep the Ruins).',
-      'Wings Sweep the Ruins: the bounces first, then Netherwing leaves, then the team heal (6% of Castorice\'s Max HP + 800), healed by Castorice (her Outgoing Healing); Contained Dark Tide can then turn the heal into Newbud. The Back to the Black Breath plays only Wings Sweep the Ruins (no Breath DMG of its own) and it is not repeated when Netherwing leaves.',
-      'Where the West Wind Dwells (A6): each Breath adds its +30% before it hits, and it boosts every Netherwing hit until its turn ends (Claw and Wings Sweep the Ruins too).',
-      'Inverted Torch (A4): Castorice\'s +40% SPD is re-checked whenever her HP changes; Netherwing\'s +100% SPD comes when a Breath leaves no enemy alive (it lasts through its next turn).',
-      'Contained Dark Tide (A2): converts the HP really restored (no overheal); the 12% cap per ally resets after any ally action or memosprite action, and when an enemy starts acting.',
-      'Roar Rumbles the Realm: the +10% DMG goes on every character and memosprite (Netherwing too) when Netherwing is summoned, counting down on each holder\'s own turns.',
-      'Lost Netherland is a Territory, not a debuff: it lowers every enemy\'s All-Type RES by 20% while Netherwing is on the field (also enemies that arrive later).',
-      'E2: Ardent Will stacks are used automatically by the first Breaths; each one pays that Breath\'s HP cost and advances Castorice 100%. The 30% Newbud comes from the first Enhanced Skill after the summon, even though Netherwing is out.',
-      'E1 checks the target\'s HP when each hit lands (Enhanced Skill: both Castorice\'s and Netherwing\'s part).',
-      'E6: the 20% Quantum RES PEN is on Castorice and Netherwing for all their damage; Netherwing\'s Enhanced Skill part also ignores Weakness Type for Toughness.',
-      'Technique (on): Netherwing starts the fight summoned with 50% of max Newbud as HP and acts first, then 40% of every other ally\'s current HP is consumed (which feeds Netherwing). Off: no Netherwing and no 30% Newbud.',
+      'Confirmed by lee 2026-12-21: Policy: always her Skill (Enhanced Skill while Netherwing is out), never Basic ATK (neither Skill costs SP); Ultimate as soon as Newbud is full.',
+      'Confirmed by lee 2026-12-21: Netherwing policy: on its 1st and 2nd turns Breath Scorches the Shadow while its HP is above 25%, then Claw Splits the Veil ends the turn; on its 3rd turn it breathes until Wings Sweep the Ruins.',
+      'Confirmed by lee 2026-12-21: The Ultimate cannot be used while Netherwing is on the field.',
+      'Confirmed by lee 2026-12-21: Talent DMG stack: one stack per HP-loss EVENT (her Skill drains the team in one event = 1 stack); Netherwing\'s own HP losses (Breath) count. The summon copies her current stacks onto Netherwing; after that both get each new stack and count down on their own turns.',
+      'One HP-loss event = everything the team loses during one action of any unit (ally, memosprite, enemy) or one team drain; during Netherwing\'s own turn each Breath (and Back to the Black) is its own event; outside actions each HP loss is one event.',
+      'Netherwing\'s copy of her Talent stacks keeps the turns she has left on hers (not a fresh 3 turns).',
+      'Confirmed by lee 2026-12-21: Netherwing\'s own HP losses never become Newbud or Netherwing HP; other memosprites\' losses do.',
+      'Confirmed by lee 2026-12-21: Mooncocoon Shrouds the Form: the part of an enemy hit or HP cost that the 1 HP floor stopped is taken by Netherwing at 500%; it can empty Netherwing and set off Wings Sweep the Ruins. Costs of X% of current HP (her Skills) never overflow.',
+      'Confirmed by lee 2026-12-21: Wings Sweep the Ruins: the bounces (Netherwing and Lost Netherland still there), then Netherwing leaves, then the team heal healed by Castorice, which Contained Dark Tide can turn into Newbud. It plays only once per Netherwing (Back to the Black plays only Wings).',
+      'Wings Sweep the Ruins outside Netherwing\'s own turn (Mooncocoon emptied it in an enemy\'s turn) is its own memosprite action (logged under Castorice, with beforeAction / afterAction and attack events), so ally-attack effects see it.',
+      'Confirmed by lee 2026-12-21: Where the West Wind Dwells (A6): each Breath adds +30% before it hits (max 6), boosting every Netherwing hit until its turn ends (Breath, Claw, Wings).',
+      'Confirmed by lee 2026-12-21: Inverted Torch (A4): Castorice\'s +40% SPD is re-checked whenever her HP changes; Netherwing\'s +100% SPD for 1 turn when a Breath leaves no enemy alive.',
+      'Confirmed by lee 2026-12-21: Contained Dark Tide (A2) converts 100% of the heal, overheal included, capped at 12% of max Newbud per ally; every ally\'s tally resets after any unit\'s action (allies, memosprites and enemies).',
+      'Confirmed by lee 2026-12-21: Roar Rumbles the Realm: +10% DMG on every character and memosprite (Netherwing too) at the summon, counting down on each holder\'s own turns.',
+      'Confirmed by lee 2026-12-21: Lost Netherland is a Territory (field aura), not a debuff: -20% All-Type RES on every enemy while Netherwing is out, late arrivals too.',
+      'Confirmed by lee 2026-12-21: E2: Ardent Will stacks are spent automatically by the first Breaths (each pays that Breath\'s HP cost and advances Castorice 100%). The 30% Newbud comes from the first Enhanced Skill after the summon, even though Netherwing is out.',
+      'Confirmed by lee 2026-12-21: E1 checks the target\'s HP as each hit lands (Enhanced Skill: both halves; Claw, Breath and Wings too).',
+      'Confirmed by lee 2026-12-21: E6: +20% Quantum RES PEN on all of Castorice\'s and Netherwing\'s damage; Netherwing\'s half of the Enhanced Skill ignores Weakness Type for Toughness (hers does not); Wings bounces 9 times.',
+      'Confirmed by lee 2026-12-21: Technique on: Netherwing starts summoned with 50% of max Newbud as HP; the 40% drain of the other allies happens right away, before Netherwing\'s first (100% advanced) turn, so it feeds Netherwing first. Off: nothing.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -440,7 +495,7 @@ export const castorice: CharacterKit = {
     // Newbud / Netherwing HP from HP loss, Talent DMG stacks, Netherwing at 0 HP.
     ctx.on('hpReduced', ({ unit, amount }) => {
       if (unit.side !== self.side || amount <= 0 || !self.alive) return;
-      api.addBuff(self, talentBuff(ctx), { source: self });
+      teamLostHp(ctx);
       if (unit.id === self.id) checkA4();
       if (isNw(unit)) {
         if (unit.hp <= 0) endNetherwing(ctx, unit, 'HP 0');
@@ -467,17 +522,24 @@ export const castorice: CharacterKit = {
       if (isNw(unit) && unit.alive && Number(unit.data[NW_TURNS] ?? 0) >= ctx.param('ult', 'turns')) endNetherwing(ctx, unit, 'turns used up');
     });
 
-    // Whose action is running (Wings Sweep the Ruins outside it is logged as Castorice's own damage).
+    // One HP-loss event per action of any unit, except Netherwing's own turn (each Breath counts).
     ctx.on('beforeAction', ({ unit }) => {
-      self.data[IN_OWN_ACTION] = unit.id === self.id || isNw(unit);
+      if (!isNw(unit)) beginLossEvent(self);
     });
-    ctx.on('afterAction', () => {
-      self.data[IN_OWN_ACTION] = false;
+    ctx.on('afterAction', ({ unit }) => {
+      if (!isNw(unit)) endLossEvent(self);
     });
+    ctx.on('enemyAction', () => beginLossEvent(self));
+    ctx.on('enemyActionEnd', () => endLossEvent(self));
 
-    // Summoned (Ultimate or Technique): Roar Rumbles the Realm, E2 Ardent Will.
+    // Summoned (Ultimate or Technique): Netherwing copies her Talent stacks, Roar Rumbles the Realm, E2 Ardent Will.
     ctx.on('memospriteSummoned', ({ unit, owner }) => {
       if (owner.id !== self.id || unit.defId !== NETHERWING) return;
+      const mine = api.getBuff(self, TALENT_BUFF);
+      if (mine) {
+        const copy = api.addBuff(unit, talentBuff(ctx), { source: self, stacks: mine.stacks });
+        copy.remaining = mine.remaining;
+      }
       const roar: BuffDef = { id: ROAR, name: 'Roar Rumbles the Realm', kind: 'buff', duration: ctx.param('memoTalent', 'roarTurns'), modifiers: [{ stat: 'dmgBoost', value: ctx.param('memoTalent', 'roarDmg') }] };
       for (const u of api.allies(self)) if (isTeamUnit(u)) api.addBuff(u, roar, { source: self });
       if (ctx.eidolon >= 2) {
@@ -487,22 +549,20 @@ export const castorice: CharacterKit = {
       }
     });
 
-    // Netherwing shares her Talent DMG stacks; Lost Netherland lowers every enemy's All-Type RES.
-    api.addAura(self, 'castorice.talent.netherwing', (u) => isNw(u), [
-      { stat: 'dmgBoost', value: () => ctx.param('talent', 'dmg') * (api.getBuff(self, TALENT_BUFF)?.stacks ?? 0) },
-    ]);
+    // Lost Netherland lowers every enemy's All-Type RES while Netherwing is out.
     const territoryRes = ctx.param('ult', 'res');
     api.addAura(self, 'castorice.lostNetherland', (u) => u.side !== self.side && !!nwOf(), [{ stat: 'resReduction', value: territoryRes }]);
 
-    // A2: heals become Newbud (or Netherwing HP), capped per ally between two actions.
+    // A2: heals (overheal included, lee 2026-12-21) become Newbud (or Netherwing HP), capped per ally; every
+    // ally resets "after any unit takes action" (allies, memosprites and enemies).
     if (ctx.traces.a2) {
       const cap = 0.12 * MAX_NEWBUD;
       const reset = () => (self.data[A2_TALLY] = {});
       reset();
-      ctx.on('healed', ({ target, effective }) => {
-        if (target.side !== self.side || !isTeamUnit(target) || isNw(target) || effective <= 0 || !self.alive) return;
+      ctx.on('healed', ({ target, amount: healed }) => {
+        if (target.side !== self.side || !isTeamUnit(target) || isNw(target) || healed <= 0 || !self.alive) return;
         const tally = self.data[A2_TALLY] as Record<string, number>;
-        const amount = Math.min(effective, Math.max(0, cap - (tally[target.id] ?? 0)));
+        const amount = Math.min(healed, Math.max(0, cap - (tally[target.id] ?? 0)));
         if (amount <= 0) return;
         tally[target.id] = (tally[target.id] ?? 0) + amount;
         const nw = nwOf();
@@ -510,7 +570,7 @@ export const castorice: CharacterKit = {
         else api.gainResource(self, NEWBUD, amount);
       });
       ctx.on('afterAction', reset);
-      ctx.on('enemyAction', reset);
+      ctx.on('enemyActionEnd', reset);
     }
 
     // A4: +40% SPD at 50% HP or more (re-checked when her HP changes).
