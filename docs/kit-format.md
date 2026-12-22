@@ -690,8 +690,6 @@ Engine side: ENGINE.md 5u. Kit side, with Hyacine (`hyacine.ts`) and Cipher (`ci
   and let an aura's `healBoost` value read it.
 - **Stats that follow SPD** (Tempestuous Halt, Empyrean Strides): aura values are functions, so
   `value: () => ... api.total(self, 'spd')` is always up to date. Never do this for `spdPct` / `spdFlat` itself.
-- **A memosprite's Max HP read from its memomaster when both get the same bonus** (Tempestuous Halt): leave the
-  shared bonus out while reading it (the `SNAPSHOT` flag in hyacine.ts), or it counts twice.
 - **One mark that moves** (Patron): one `setPatron` function that removes it from the living enemies and adds it to
   the new one; call it from abilities, and an `ensurePatron` from `battleStart`, `unitDefeated` and `unitSpawned`.
   The dead enemy keeps its mark, so the killing blow still counts as damage to the Patron.
@@ -787,10 +785,9 @@ Engine side: ENGINE.md 5x. Kit side, with Evernight (`evernight.ts`) and Dan Hen
   later get it too, and one buff counts down for everyone. (For a snapshot, put the number in the buff's `data` instead.)
 - **"When an ally memosprite uses an ability", with no limit per turn**: listen to `memospriteSkill`. If your own memosprite uses
   several Memosprite Skills in one action, call `api.anotherMemospriteSkill(memo)` before each one after the first (`castorice.ts`).
-- **A memosprite whose Max HP follows the memomaster**: give the def `liveMaxHp: () => ...` next to `maxHp` (`eveyDef`).
 - **"The ally with the lowest Shield"**: compare `biggestShield(unit)` from `helpers.ts`. Shields do not add up.
-- **Memosprite Max HP as a share of the memomaster's**: use `maxHpForMemosprite(api, self)`, not `api.maxHp(self)`. It leaves
-  out bonuses that wearer AND memosprite get (World-Remaking Deliverer), which would count twice.
+- **Memosprite Max HP as a share of the memomaster's**: `maxHp: share * api.sheetTotal(self, 'hp')`, never `api.maxHp(self)`. It is the
+  Max HP before the battle. In-battle buffs reach the memosprite itself, so they count once.
 - **"If the target has summons"**: `hasSummon(api, unit)` in `helpers.ts`.
 
 ## 4. Stats and buffs

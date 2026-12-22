@@ -866,14 +866,13 @@ export interface MemospriteDef {
   /** SPD when summoned. SPD buffs on the memosprite change it like any unit. */
   spd: number;
   /** Max HP when summoned (e.g. 66% of Aglaea's Max HP + 720). */
+  /**
+   * Base Max HP. "X% of the memomaster's Max HP" = X% of `api.sheetTotal(owner, 'hp')`, the Max HP before the battle, never
+   * `api.maxHp`: buffs reach the memosprite itself and must not count twice (lee 2026-12-22).
+   */
   maxHp: number;
   /** "A set Max HP" (Netherwing's 34,000): no Max HP buff changes it (lee 2026-12-22). Their other stats still count. */
   fixedMaxHp?: boolean;
-  /**
-   * 3.6 (Evey, lee 2026-12-22): `maxHp` follows the memomaster for as long as the memosprite is on the field. The engine asks this
-   * instead of using the number from the summon; buffs on the memosprite itself come on top.
-   */
-  liveMaxHp?: () => number;
   /** Aggro (nanoka memosprite.aggro, e.g. Garmentmaker 125; Mem 200 per lee 2026-12-20, nanoka says 100). */
   taunt: number;
   /** What it does on its turn. undefined = the turn passes with no action. */

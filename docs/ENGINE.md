@@ -427,6 +427,11 @@ The Path of Remembrance brings memosprites (Aglaea's Garmentmaker, the Trailblaz
   attack it by aggro. Its HP stops at 1, unless its MemospriteDef has `diesAtZeroHp` (Netherwing, Little Ica), and hits on it stay out of the
   survival results (`hpEvents`). With `fixedMaxHp` (Netherwing's 34,000) Max HP buffs do nothing to it; the other stats of
   the same buff still count. Only Netherwing has it; other memosprites get every Max HP buff (lee 2026-12-22).
+- Max HP, one rule for Evey, Mem, Little Ica and Garmentmaker (lee 2026-12-22): the base is a share of the memomaster's Max HP
+  BEFORE the battle (`api.sheetTotal(owner, 'hp')`), whenever it is summoned. In-battle Max HP buffs count when they reach the
+  memosprite itself, so nothing counts twice.
+- When any buff leaves a character or memosprite, the engine cuts its current HP to its Max HP (`dropBuff`). Not an HP loss. An aura
+  that ends must do this for its own targets (After Rain).
 - Its turns are REAL turns (`memospriteTurn`): `turnStart` / `turnEnd`, buff countdowns, turn-start DoTs. On its
   turn it calls `def.action(memo)` and acts through `api.memospriteAct(memo, action)`: target choice
   (`action.wanted` first), `beforeAction` / `beforeAttack`, `run`, Energy (`action.energy`, 10 for Memosprite
@@ -598,11 +603,8 @@ Dan Heng • Permansor Terrae's Souldragon is summoned FOR an ally (the Bondmate
 - `SummonDef.isAttack(summon)`: false = no `beforeAttack` for this turn (the normal Souldragon only Shields).
   `afterAttack` already came only when something was hit.
 
-Evernight needed two small additions after lee's review:
+Evernight needed one small addition after lee's review:
 
-- `MemospriteDef.liveMaxHp`: a memosprite whose Max HP follows its memomaster (Evey). `baseStat` asks the function every time
-  instead of using the number from the summon, so After Rain or a lost bonus on Evernight reaches Evey at once. The kit cuts
-  Evey's current HP when a bonus ends (`buffRemoved`). Mem and Little Ica do not use it: they keep the number from the summon.
 - Event `memospriteSkill { unit }`: a memosprite uses a Memosprite Skill. `memospriteAct` sends it once per action. A kit that uses
   several in one action calls `api.anotherMemospriteSkill(memo)` for each further one (Netherwing's Breaths and Claw).
 

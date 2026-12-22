@@ -10,13 +10,12 @@
  *  - Two versions of a Memosprite Skill, chosen at the start of its turn.
  *  - A buff on the caster that switches on a team aura ("ally memosprites' CRIT DMG + X% of hers"), which follows her stats live
  *    and reaches memosprites summoned later.
- *  - Evey's Max HP follows hers while it is on the field (`MemospriteDef.liveMaxHp`).
  *  - Aggro of a memosprite: `taunt` plus an aura with `tauntPct`.
  */
 import { flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
-import { buffWithMemosprite, isMemospriteOf, isTeamUnit, maxHpForMemosprite } from '../helpers';
+import { buffWithMemosprite, isMemospriteOf, isTeamUnit } from '../helpers';
 import { autoTargetEnemy } from '../runtime';
 
 const NAME = 'Evernight';
@@ -122,13 +121,12 @@ function eveyAction(ctx: KitContext, evey: UnitState): MemospriteAction {
 }
 
 function eveyDef(ctx: KitContext): MemospriteDef {
-  const maxHp = () => ctx.param('talent', 'hpPct') * maxHpForMemosprite(ctx.api, ctx.self);
   return {
     id: EVEY,
     name: 'Evey',
     spd: ctx.param('talent', 'spd'),
-    maxHp: maxHp(),
-    liveMaxHp: maxHp,
+    // Her Max HP before the battle: in-battle buffs reach Evey itself (lee 2026-12-22).
+    maxHp: ctx.param('talent', 'hpPct') * ctx.api.sheetTotal(ctx.self, 'hp'),
     taunt: 125,
     diesAtZeroHp: true,
     action: (evey) => eveyAction(ctx, evey),
@@ -208,7 +206,7 @@ export const evernight: CharacterKit = {
       'Confirmed by lee 2026-12-22: Skill: CRIT DMG for ally memosprites follows her current CRIT DMG while it lasts (her Talent and A2 bonuses going up or down count at once), without CRIT DMG that is itself converted from someone (Sunday, Bronya). It also reaches memosprites summoned later, and is not converted again.',
       'Confirmed by lee 2026-12-22: Skill: in Darkest Riddle the 2 + 12 Memoria are ONE gain (matters for E2: +2, not +4).',
       'Confirmed by lee 2026-12-22: Skill: Evey\'s 50% heal is a normal heal from Evernight (healing bonuses count).',
-      'Confirmed by lee 2026-12-22: Evey\'s Max HP = 50% of Evernight\'s Max HP at all times, in-battle bonuses included: when hers goes up or down, Evey\'s follows. Effects for all allies (After Rain) reach Evey itself on top. Current HP stays the same number when Max HP goes up and is cut when it goes down.',
+      'Confirmed by lee 2026-12-22: Evey\'s base Max HP = 50% of Evernight\'s Max HP before the battle, fixed for the fight. In-battle Max HP buffs (After Rain, World-Remaking Deliverer, Knowledge) count once, when they reach Evey itself. Current HP stays the same number when Max HP goes up and is cut when it goes down.',
       'Confirmed by lee 2026-12-22: Ultimate: Evey is the attacker, with its own stats, and it is Ultimate DMG. It is also memosprite DMG for E1, A6, the Skill\'s CRIT DMG and To Evernight\'s Stars. The hit comes before Darkest Riddle starts, so the first Ultimate does not profit from it; one used during Darkest Riddle does.',
       'Confirmed by lee 2026-12-22: Darkest Riddle ends only at the start of her own turn (extra turns do not count) with 0 Charge. Until then her Skill still gives the extra 12 Memoria.',
       'Confirmed by lee 2026-12-22: Darkest Riddle\'s DMG taken on enemies is a field effect, not a debuff on them, so it also reaches enemies that arrive later.',
@@ -429,12 +427,6 @@ export const evernight: CharacterKit = {
         source: self,
         modifiers: [{ stat: 'spdPct', value: ctx.param('memoTalent', 'spd') + points * ctx.param('memoTalent', 'spdPerMemoria') }],
       });
-    });
-
-    // Evey's HP cannot stay above its Max HP once a Max HP bonus of either of them is gone.
-    ctx.on('buffRemoved', ({ buff }) => {
-      const evey = eveyOf(ctx);
-      if (evey && (buff.holderId === self.id || buff.holderId === evey.id)) evey.hp = Math.min(evey.hp, api.maxHp(evey));
     });
 
     // Darkest Riddle.

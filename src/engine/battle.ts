@@ -1459,17 +1459,11 @@ export class Battle implements BattleApi {
   total(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
     if (stat === 'hp' && this.hasFixedMaxHp(unit)) return this.meta(unit).base.hp;
     // "Base SPD +X" (3.0, Time Woven Into Gold) is added to the base, so SPD% multiplies it too.
-    const base = this.baseStat(unit, stat) + (stat === 'spd' ? this.getStat(unit, 'spdBase') : 0);
+    const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase') : 0);
     const v = base * (1 + this.getStat(unit, `${stat}Pct`)) + this.getStat(unit, `${stat}Flat`);
     // "DEF remains at 0" (3.1, Mydei's Vendetta): buff flag 'zeroDef'.
     if (stat === 'def' && unit.buffs.some((b) => b.def.flags?.includes(ZERO_DEF_FLAG))) return 0;
     return stat === 'spd' ? Math.max(1, v) : Math.max(0, v);
-  }
-
-  /** Base stat of a unit. A memosprite's HP can follow its memomaster (MemospriteDef.liveMaxHp, 3.6). */
-  private baseStat(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
-    const m = this.meta(unit);
-    return stat === 'hp' && m.memo?.def.liveMaxHp ? m.memo.def.liveMaxHp() : m.base[stat];
   }
 
   /** "A set Max HP" (MemospriteDef.fixedMaxHp, Netherwing): every way of reading its Max HP skips the buffs. */
@@ -1480,7 +1474,7 @@ export class Battle implements BattleApi {
   sheetTotal(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
     if (stat === 'hp' && this.hasFixedMaxHp(unit)) return this.meta(unit).base.hp;
     const o = { sheetOnly: true };
-    const base = this.baseStat(unit, stat) + (stat === 'spd' ? this.getStat(unit, 'spdBase', undefined, o) : 0);
+    const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase', undefined, o) : 0);
     const v = base * (1 + this.getStat(unit, `${stat}Pct`, undefined, o)) + this.getStat(unit, `${stat}Flat`, undefined, o);
     return stat === 'spd' ? Math.max(1, v) : Math.max(0, v);
   }
@@ -1491,7 +1485,7 @@ export class Battle implements BattleApi {
    * scaling stat of a hit.
    */
   private totalForHit(unit: UnitState, stat: 'hp' | 'atk' | 'def', hit: HitInfo): number {
-    const base = this.baseStat(unit, stat);
+    const base = this.meta(unit).base[stat];
     if (stat === 'hp' && this.hasFixedMaxHp(unit)) return base;
     if (stat === 'def' && unit.buffs.some((b) => b.def.flags?.includes(ZERO_DEF_FLAG))) return 0;
     return Math.max(0, base * (1 + this.getStat(unit, `${stat}Pct`, hit)) + this.getStat(unit, `${stat}Flat`, hit));
@@ -1968,6 +1962,8 @@ export class Battle implements BattleApi {
     const i = target.buffs.findIndex((b) => b.def.id === buffId);
     if (i === -1) return;
     const [buff] = target.buffs.splice(i, 1);
+    // Current HP cannot stay above Max HP once a Max HP bonus is gone. Not an HP loss (lee 2026-12-22).
+    if (target.kind === 'character' || target.kind === 'memosprite') target.hp = Math.min(target.hp, this.maxHp(target));
     this.emit('buffRemoved', { buff: buff!, reason });
     this.refreshSpeeds();
   }

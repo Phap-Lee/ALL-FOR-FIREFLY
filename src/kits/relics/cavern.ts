@@ -4,7 +4,7 @@
  * A 4-piece wearer also has the 2-piece bonus (the engine runs both).
  */
 import type { KitContext, RelicSetDef, UnitState } from '../../core/types';
-import { buffWithMemosprite, countDebuffs, countDots, hasDebuff, hasStatus, hpPct, isMemospriteOf, isTeamUnit, onDebuffInflicted, readingMemoMaxHp } from '../helpers';
+import { buffWithMemosprite, countDebuffs, countDots, hasDebuff, hasStatus, hpPct, isMemospriteOf, isTeamUnit, onDebuffInflicted } from '../helpers';
 import { oncePerTurn } from '../runtime';
 import { NANOKA_RELICS, relicMeta } from './common';
 
@@ -672,7 +672,7 @@ export const worldRemakingDeliverer: RelicSetDef = {
     'Confirmed by lee 2026-12-22: Checked after every Basic ATK or Skill of the wearer (enhanced ones and extra turns included): memosprite on the field = the effect starts or stays, not on the field = it ends. If the memosprite leaves in between, the effect goes on until that next check, and a newly summoned memosprite gets it at once.',
     'Confirmed by lee 2026-12-22: The +15% DMG reaches every character and memosprite. The text has no "cannot stack", so two wearers give +30%.',
     'Confirmed by lee 2026-12-22: When Max HP goes up current HP stays the same number (a memosprite summoned while the effect is on starts at full HP); when it ends, current HP is cut to the new maximum (your After Rain rule).',
-    'Confirmed by lee 2026-12-22: A memosprite whose Max HP is a share of the wearer\'s Max HP (Evey, Mem, Little Ica) is summoned from the wearer\'s Max HP without this +24%, because it gets the +24% itself. Netherwing\'s fixed 34,000 does not change.',
+    'Confirmed by lee 2026-12-22: The memosprite gets the +24% on its own base Max HP. That base comes from the wearer\'s Max HP before the battle, so the +24% never counts twice. Netherwing\'s fixed 34,000 does not change.',
   ]),
   bonuses: {
     2: { text: 'Increases CRIT Rate by 8%.', modifiers: [{ stat: 'critRate', value: 0.08 }] },
@@ -687,11 +687,9 @@ export const worldRemakingDeliverer: RelicSetDef = {
           if (unit.id !== self.id || !(isSkill(slot) || slot === 'basic' || slot === 'enhancedBasic')) return;
           const memo = api.memospriteOf(self);
           if (memo) return void buffSelf(ctx, { id: DELIVERER, name: 'World-Remaking Deliverer', kind: 'buff', dispellable: false });
-          if (!active()) return;
           api.removeBuff(self, DELIVERER);
-          self.hp = Math.min(self.hp, api.maxHp(self));
         });
-        api.addAura(self, `${DELIVERER}.hp`, (u) => (u.id === self.id || isMemospriteOf(u, self)) && active(), [{ stat: 'hpPct', value: (q) => (readingMemoMaxHp(q.holder) ? 0 : 0.24) }]);
+        api.addAura(self, `${DELIVERER}.hp`, (u) => (u.id === self.id || isMemospriteOf(u, self)) && active(), [{ stat: 'hpPct', value: 0.24 }]);
         api.addAura(self, `${DELIVERER}.dmg`, (u) => u.side === self.side && isTeamUnit(u) && active(), [{ stat: 'dmgBoost', value: 0.15 }]);
       },
     },

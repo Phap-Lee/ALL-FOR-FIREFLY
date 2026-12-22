@@ -10,7 +10,7 @@ import { aglaea } from '../characters/aglaea';
 import { aventurine } from '../characters/aventurine';
 import { castorice, netherwingOf } from '../characters/castorice';
 import { A2_CD, MEMORIA, PARTING, RIDDLE, SKILL_CD, TALENT_CD, evernight, eveyOf, memoria, riddleCharge } from '../characters/evernight';
-import { hyacine } from '../characters/hyacine';
+import { AFTER_RAIN, TECHNIQUE_HP, hyacine } from '../characters/hyacine';
 import { BONDMATE, SOULDRAGON, bondmateOf, enhancedActions, permansorTerrae, shieldOf, skillShield, souldragonOf } from '../characters/permansorterrae';
 import { isKhaslana, phainon, COREFLAME } from '../characters/phainon';
 import { trailblazerRemembrance } from '../characters/trailblazer-remembrance';
@@ -280,21 +280,25 @@ describe('Evernight', () => {
     expect(b.getStat(mem, 'critDmg')).toBeCloseTo(mems);
   });
 
-  it('Evey\'s Max HP follows hers while Evey is on the field, and its HP is cut when a bonus ends', () => {
+  it('Evey\'s base Max HP is 50% of hers before the battle; a buff counts only on Evey itself, and its HP is cut when that ends', () => {
     const { b, self, evey } = evernightTeam({ traces: NO_TRACES });
-    const [memo, hp] = [evey(), b.maxHp(self)];
-    memo.hp = b.maxHp(memo);
-    const plus = (u: UnitState, id: string, stat: 'hpFlat') => b.addBuff(u, { id, name: id, kind: 'buff', modifiers: [{ stat, value: 1000 }] }, { source: self });
-    plus(self, 'more', 'hpFlat');
-    expect(b.maxHp(memo)).toBeCloseTo(0.5 * (hp + 1000));
-    expect(memo.hp).toBeCloseTo(0.5 * hp);
-    // A bonus for all allies reaches Evey itself on top.
-    plus(memo, 'all', 'hpFlat');
-    expect(b.maxHp(memo)).toBeCloseTo(0.5 * (hp + 1000) + 1000);
-    memo.hp = b.maxHp(memo);
-    b.removeBuff(self, 'more');
+    const [memo, hp] = [evey(), b.sheetTotal(self, 'hp')];
+    const plus = (u: UnitState, id: string) => b.addBuff(u, { id, name: id, kind: 'buff', modifiers: [{ stat: 'hpFlat', value: 1000 }] }, { source: self });
+    plus(self, 'hers');
+    expect(b.maxHp(memo)).toBeCloseTo(0.5 * hp);
+    plus(memo, 'its');
     expect(b.maxHp(memo)).toBeCloseTo(0.5 * hp + 1000);
-    expect(memo.hp).toBeCloseTo(b.maxHp(memo));
+    expect(memo.hp).toBeCloseTo(0.5 * hp);
+    memo.hp = b.maxHp(memo);
+    const losses: string[] = [];
+    b.on('hpReduced', ({ unit }) => losses.push(unit.id));
+    b.removeBuff(memo, 'its');
+    expect(memo.hp).toBeCloseTo(0.5 * hp);
+    expect(losses).toEqual([]);
+    // A new Evey while hers is up: the same number.
+    b.removeMemosprite(memo, 'test');
+    use(b, self, 'skill', self);
+    expect(b.maxHp(evey())).toBeCloseTo(0.5 * hp);
   });
 
   it('Evey pays 5% of its HP for its own Memosprite Skill, and that gives 2 Memoria and CRIT DMG', () => {
@@ -813,6 +817,68 @@ describe('World-Remaking Deliverer', () => {
     expect(b.maxHp(tb)).toBeCloseTo(hp);
     expect(tb.hp).toBeCloseTo(hp);
     expect(b.getStat(a, 'dmgBoost')).toBeCloseTo(dmg);
+  });
+});
+
+describe('memosprite Max HP: one rule for Evey, Mem, Little Ica and Garmentmaker (lee 2026-12-22)', () => {
+  const RULE: [CharacterKit, number, number][] = [[evernight, 0.5, 0], [trailblazerRemembrance, 0.8, 640], [hyacine, 0.5, 0], [aglaea, 0.66, 720]];
+
+  it('the same base before and after After Rain, which then counts once', () => {
+    for (const [kit, share, flat] of RULE) {
+      for (const early of [true, false]) {
+        const own = kit === hyacine;
+        const { b, units } = setup([member(hyacine, { traces: NO_TRACES }), ...(own ? [] : [member(kit, { traces: NO_TRACES })])]);
+        const hya = units[0]!;
+        const master = own ? hya : units[1]!;
+        const summon = () => use(b, master, 'skill', master);
+        const memo = () => b.memospriteOf(master);
+        if (memo()) b.removeMemosprite(memo()!, 'test');
+        const want = share * b.sheetTotal(master, 'hp') + flat;
+        if (early) {
+          summon();
+          expect(b.maxHp(memo()!), kit.name).toBeCloseTo(want);
+        }
+        use(b, hya, 'ult');
+        if (!early && !own) summon();
+        expect(b.maxHp(memo()!), `${kit.name}, summoned ${early ? 'before' : 'after'}`).toBeCloseTo(1.3 * want + 600);
+        const m = memo()!;
+        m.hp = b.maxHp(m);
+        b.removeBuff(hya, AFTER_RAIN);
+        expect(b.maxHp(m), kit.name).toBeCloseTo(want);
+        expect(m.hp, kit.name).toBeCloseTo(want);
+      }
+    }
+  });
+
+  it('Hyacine\'s Technique reaches a memosprite summoned at the start, whoever comes first in the lineup', () => {
+    for (const first of [true, false]) {
+      const both = [member(evernight), member(hyacine, { technique: true })];
+      const { b, units } = setup(first ? both : both.reverse());
+      const ev = units[first ? 0 : 1]!;
+      const evey = b.memospriteOf(ev)!;
+      expect(b.getBuff(evey, TECHNIQUE_HP)).toBeDefined();
+      expect(b.maxHp(evey)).toBeCloseTo(1.2 * 0.5 * b.sheetTotal(ev, 'hp'));
+    }
+  });
+
+  it('World-Remaking Deliverer adds 24% of the base to each of them, and nothing to Netherwing', () => {
+    for (const [kit, share, flat] of RULE) {
+      const { b, units } = setup([withSet(member(kit, { traces: NO_TRACES }), worldRemakingDeliverer)]);
+      const u = units[0]!;
+      const want = share * b.sheetTotal(u, 'hp') + flat;
+      use(b, u, 'skill', u);
+      expect(b.maxHp(b.memospriteOf(u)!), kit.name).toBeCloseTo(1.24 * want);
+      b.removeMemosprite(b.memospriteOf(u)!, 'test');
+      use(b, u, 'skill', u);
+      expect(b.maxHp(b.memospriteOf(u)!), kit.name).toBeCloseTo(1.24 * want);
+    }
+    const { b, units } = setup([withSet(member(castorice), worldRemakingDeliverer)]);
+    const cas = units[0]!;
+    cas.resources.newbud = 34000;
+    use(b, cas, 'ult');
+    use(b, cas, 'enhancedSkill');
+    expect(b.getBuff(cas, DELIVERER)).toBeDefined();
+    expect(b.maxHp(b.memospriteOf(cas)!)).toBe(34000);
   });
 });
 
