@@ -15,7 +15,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageTag, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
-import { randomEnemy } from '../runtime';
+import { randomEnemy, splitHits } from '../runtime';
 
 const PARRY = 'yunli.parry';
 const TAUNT = 'yunli.taunt';
@@ -111,8 +111,12 @@ function intuit(ctx: KitContext, kind: 'slash' | 'cull', target: UnitState | und
   const label = kind === 'cull' ? 'Yunli Intuit: Cull' : 'Yunli Intuit: Slash';
   const req = { source: self, label, slot: 'ult' as const, tags: INTUIT_TAGS, element: 'physical' as const, scaling: 'atk' as const, extraModifiers };
   const adj = api.adjacent(main);
-  api.dealDamage({ ...req, target: main, multiplier: ctx.param('ult', 'dmg'), toughness: 20 });
-  for (const e of adj) if (e.alive) api.dealDamage({ ...req, target: e, multiplier: ctx.param('ult', 'adj'), toughness: 10 });
+  // Cull's Blast is 8 hits (wiki), Slash 1. GUESS: adjacent enemies are hit once, by the last one.
+  const split = kind === 'cull' ? [0.12, 0.12, 0.12, 0.12, 0.12, 0.12, 0.12, 0.16] : [1];
+  splitHits([
+    { target: main, multiplier: ctx.param('ult', 'dmg'), toughness: 20, split },
+    ...adj.map((e) => ({ target: e, multiplier: ctx.param('ult', 'adj'), toughness: 10, split: split.map((_, i) => (i === split.length - 1 ? 1 : 0)) })),
+  ], (t, multiplier, opts) => api.dealDamage({ ...req, target: t, multiplier, ...opts }));
   if (kind === 'cull') {
     const bounces = ctx.param('ult', 'bounces') + (ctx.eidolon >= 1 ? 3 : 0);
     for (let i = 0; i < bounces; i++) {
@@ -176,9 +180,7 @@ export const yunli: CharacterKit = {
       'Confirmed by lee 2026-12-19: the Technique casts Cull on a random enemy at battle start with +80% DMG, gives NO Energy, and does not use up the A2 "next Slash is Cull".',
       'Confirmed by lee 2026-12-19: the Technique Cull does NOT get the Ultimate\'s +100% CRIT DMG (and does not use it up). It still counts as a Counter and Ultimate DMG, deals full Cull Toughness, and triggers A6, E1, E2, E4 and E6.',
       'Confirmed by lee 2026-12-19: default policy is Skill when there is a Skill Point, else Basic ATK; Ultimate when the next turn on the timeline is an enemy\'s, or when the bar is full (240).',
-    ],
-    guesses: [
-      'E6 on an enemy ability that is not an attack (buff, heal, shield, summon): Cull goes off when that enemy\'s action ends, not when it starts. An attack on another ally still triggers it at the hit.',
+      'Confirmed by lee 2026-12-22: E6 on an enemy ability that is not an attack (buff, heal, shield, summon): Cull goes off when that enemy\'s action ends, not when it starts. An attack on another ally still triggers it at the hit.',
     ],
   },
   baseStats: { hp: 1358.28, atk: 679.14, def: 460.845, spd: 94 },

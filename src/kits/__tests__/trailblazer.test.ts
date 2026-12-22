@@ -159,7 +159,7 @@ describe('Trailblazer (Preservation)', () => {
     b.performAbility(tb, 'enhancedBasic', foes[1], 'turn');
     expect(magmaWill(tb)).toBe(0);
     expect(b.sp).toBe(sp + 1);
-    expect(damageLabelled(b, 'Trailblazer (Preservation) Ice-Breaking Light (Enhanced)')).toHaveLength(3);
+    expect(damageLabelled(b, 'Trailblazer (Preservation) Ice-Breaking Light (Enhanced)')).toHaveLength(2 + 1 + 1); // 2 hits on the main target, 1 on each adjacent
   });
 
   it('Ultimate deals ATK + DEF damage to all and makes the next Basic ATK enhanced for free', () => {

@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, BuffInstance, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { randomEnemy, applyDebuff } from '../runtime';
+import { applyDebuff, multiHit, randomEnemy, splitHits } from '../runtime';
 
 const WIND_SHEAR = 'sampo.windShear';
 
@@ -65,7 +65,7 @@ export const sampo: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.3, 0.3, 0.4], { toughness: 10 });
         rollWindShear(a, a.target);
       },
     },
@@ -107,8 +107,9 @@ export const sampo: CharacterKit = {
         chance: flat(1),
       },
       run(a) {
-        for (const e of a.api.enemies(a.self)) {
-          a.hit(e, a.param('ult', 'dmg'), { toughness: 20 });
+        const foes = a.api.enemies(a.self);
+        splitHits(foes.map((target) => ({ target, multiplier: a.param('ult', 'dmg'), toughness: 20, split: [0.25, 0.25, 0.25, 0.25] })), a.hit);
+        for (const e of foes) {
           applyDebuff(
             a, e,
             {

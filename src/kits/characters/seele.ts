@@ -8,7 +8,7 @@
  */
 import { basic, skill, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { autoTargetEnemy, createAbilityContext, oncePerTurn } from '../runtime';
+import { autoTargetEnemy, createAbilityContext, multiHit, oncePerTurn } from '../runtime';
 
 /**
  * Seele's own attacks also trigger her automatic Skill (confirmed by lee, 2026-12-16).
@@ -76,7 +76,7 @@ export const seele: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.3, 0.7], { toughness: 10 });
         if (a.traces.a6) a.api.advanceAction(a.self, 0.2, a.self);
       },
     },
@@ -105,7 +105,7 @@ export const seele: CharacterKit = {
           },
           { source: a.self },
         );
-        a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
+        multiHit(a, a.target, a.param('skill', 'dmg'), [0.2, 0.1, 0.1, 0.6], { toughness: 20 });
       },
     },
     ult: {

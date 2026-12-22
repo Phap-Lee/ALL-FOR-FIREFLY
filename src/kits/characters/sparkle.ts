@@ -232,7 +232,7 @@ export const sparkle: CharacterKit = {
     ctx.on('battleStart', () => {
       if (ctx.techniqueUsed) {
         api.gainSP(ctx.param('technique', 'sp'), self);
-        api.gainEnergy(self, ctx.param('technique', 'energy'), { fixed: true });
+        api.gainEnergy(self, ctx.param('technique', 'energy'));
       }
       if (ctx.eidolon >= 1) api.addBuff(self, { id: E1_SPD, name: 'Suspension of Disbelief', kind: 'buff', duration: 2, modifiers: [{ stat: 'spdPct', value: 0.15 }] }, { source: self });
     });

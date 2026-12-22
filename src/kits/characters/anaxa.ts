@@ -110,8 +110,6 @@ export const anaxa: CharacterKit = {
       'Toughness (nanoka, wiki): Basic 10; Skill 10 on the first hit, 5 on each bounce; Ultimate 20 to all.',
       'Energy (nanoka, wiki): Basic 20 (+10 with Roaming Signifier), Skill 30, Ultimate 5. Max Energy 140. Skill costs 1 Skill Point.',
       'Qualitative Disclosure is an unremovable debuff (wiki). Every hit = one Weakness: the Skill gives up to 5, the Ultimate 1 per enemy.',
-    ],
-    guesses: [
       'Confirmed by lee 2026-12-21: Policy: Skill whenever there is a Skill Point (else Basic ATK), aimed at an enemy in Qualitative Disclosure if there is one, else auto-battle\'s target. Ultimate as soon as it is ready.',
       'Confirmed by lee 2026-12-21: The extra Skill is checked when his Basic ATK or Skill FINISHES: if the main target is in Qualitative Disclosure by then (also from Weaknesses that attack implanted), he gets it, at the front of the queue (a random enemy if the target died).',
       'Confirmed by lee 2026-12-21: The extra Skill gives the normal 30 Energy, costs no Skill Point and counts as a Skill for everything (E1, E4, light cones), but cannot earn another extra Skill.',

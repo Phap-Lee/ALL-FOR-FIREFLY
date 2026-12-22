@@ -10,7 +10,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { AbilityContext, BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { additionalDamage, applyDebuff, randomEnemy } from '../runtime';
+import { additionalDamage, applyDebuff, multiHit, randomEnemy } from '../runtime';
 import { attackedEnemies, hasStatus } from '../helpers';
 
 const WEIGHTLESS = 'welt.weightless';
@@ -47,11 +47,11 @@ function weightlessDef(ctx: KitContext): BuffDef {
  */
 function weltHit(
   a: AbilityContext,
-  t: UnitState, mult: number, toughness: number, slot: 'basic' | 'skill' | 'ult', e1Done: Set<string>,
+  t: UnitState, mult: number, toughness: number, slot: 'basic' | 'skill' | 'ult', e1Done: Set<string>, split: readonly number[] = [1],
 ): void {
   const slowed = hasStatus(t, 'slow');
   const e6 = a.eidolon >= 6 && slowed && slot !== 'basic' ? [{ stat: 'critRate' as const, value: 0.3 }, { stat: 'critDmg' as const, value: 0.6 }] : [];
-  a.hit(t, mult, { toughness, extraModifiers: e6 });
+  multiHit(a, t, mult, split, { toughness, extraModifiers: e6 });
   if (!t.alive) return;
   if (slowed) {
     additionalDamage(a, t, a.param('talent', 'dmg'), 'Welt Time Distortion', { element: 'imaginary' });
@@ -86,8 +86,6 @@ export const welt: CharacterKit = {
       'Confirmed by lee 2026-12-19: Skill Slow: each hit rolls its own 75% base chance; a new Slow refreshes the old one (no stacking).',
       'Confirmed by lee 2026-12-19: Ult and Technique Imprison: Action Delay applied once when it lands, SPD -10% while it lasts (1 turn). It does not skip the turn.',
       'Confirmed by lee 2026-12-19: E2 (3 Energy) triggers on every Talent trigger.',
-    ],
-    guesses: [
       'Confirmed by lee 2026-12-17: Talent Additional DMG (100% ATK) triggers on EVERY hit on a Slowed enemy (5 times on a Skill if all land on Slowed enemies), like the pre-rework kit.',
     ],
   },
@@ -152,7 +150,8 @@ export const welt: CharacterKit = {
       run(a) {
         const e1Done = new Set<string>();
         for (const e of a.api.enemies(a.self)) {
-          weltHit(a, e, a.param('ult', 'dmg'), 20, 'ult', e1Done);
+          // 2 hits (wiki); the Talent and E1 react once per enemy, not to each of the two.
+          weltHit(a, e, a.param('ult', 'dmg'), 20, 'ult', e1Done, [0.1, 0.9]);
           if (e.alive) imprison(a, e, a.param('ult', 'chance'), a.param('ult', 'delay'), a.param('ult', 'spd'));
         }
         // Weightless lands on every enemy (no chance in the text).

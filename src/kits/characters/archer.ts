@@ -13,7 +13,7 @@ import { basic, flat, skill, ult } from '../../core/scaling';
 import type { AttackInfo, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { cannotAct } from '../../core/types';
 import { attackedEnemies, isTeamUnit, pickRandom } from '../helpers';
-import { autoTargetEnemy } from '../runtime';
+import { autoTargetEnemy, openingToughness } from '../runtime';
 import { implantWeakness, trackImplants } from '../weakness';
 
 const NAME = 'Archer';
@@ -86,8 +86,6 @@ export const archer: CharacterKit = {
       'Toughness (nanoka show_stance_list / 3, wiki): Basic 10, each Skill 20, Ultimate 30, Follow-Up ATK 10, Technique 20 to all.',
       'Hit splits (wiki): Basic 30% + 35% + 35%; Ultimate 14 x 4% + 44%. Skill and Follow-Up ATK are one hit.',
       'His extra Skill "End" (leave Circuit Connection by hand) is not simulated: the policy never stops a chain early.',
-    ],
-    guesses: [
       'Confirmed by lee 2026-12-22: Policy: he starts a Skill chain at 4 or more Skill Points and then keeps going until it ends (5 Skills or fewer than 2 Skill Points), so he takes every Skill Point the team has. Below 4 he uses Basic ATK. Ultimate as soon as it is ready.',
       'Confirmed by lee 2026-12-22: Circuit Connection: all the Skills are ONE turn ("the current turn does not end"): turn-end effects and buff countdowns come once, after the last Skill. The wiki instead calls each further Skill an Extra Turn, which is how Boothill\'s Skill works here; then 1-turn buffs such as Guardian would already run out after the first Skill.',
       'Confirmed by lee 2026-12-22: Between two Skills of a chain, Ultimates (his own and teammates\') and waiting follow-ups play first, then the chain goes on. If they leave fewer than 2 Skill Points or no enemy, the chain ends.',
@@ -188,6 +186,8 @@ export const archer: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { quantumDmgBoost: 0.224, atkPct: 0.18, critRate: 0.067 },
     a2: { name: 'Projection Magecraft', text: 'While Archer is on the field, the maximum number of Skill Points is increased by 2.' },
@@ -221,7 +221,7 @@ export const archer: CharacterKit = {
       if (ctx.traces.a4) gainCharge(ctx, 1);
       if (!ctx.techniqueUsed) return;
       for (const t of api.enemies(self)) {
-        api.dealDamage({ source: self, target: t, label: `${NAME} Clairvoyance`, tags: ['technique'], element: 'quantum', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: 20 });
+        api.dealDamage({ source: self, target: t, label: `${NAME} Clairvoyance`, tags: ['technique'], element: 'quantum', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx) });
       }
       gainCharge(ctx, ctx.param('technique', 'charge'));
     });

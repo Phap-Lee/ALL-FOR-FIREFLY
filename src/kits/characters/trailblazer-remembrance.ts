@@ -195,7 +195,6 @@ export const trailblazerRemembrance: CharacterKit = {
       'Knock-downs are not simulated (HP never drops below 1, memosprites too), so Mem never leaves and "No... Regrets" (25% advance when Mem disappears) never happens.',
       'Mem\'s Support True DMG is the HOLDER\'s damage (it is dealt by them), so it counts toward that ally in the results, inside the same action.',
     ],
-    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1047.816, atk: 543.312, def: 630.63, spd: 103 },

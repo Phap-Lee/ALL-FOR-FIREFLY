@@ -16,7 +16,7 @@
 import { basic, flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { pickRandom } from '../helpers';
-import { autoTargetEnemy } from '../runtime';
+import { autoTargetEnemy, multiHit, openingToughness, splitHits } from '../runtime';
 
 const NAME = 'Aglaea';
 export const GARMENTMAKER = 'aglaea.garmentmaker';
@@ -101,13 +101,13 @@ function memospriteDef(ctx: KitContext): MemospriteDef {
       energy: 10,
       run(memo, target) {
         const hit = [target, ...api.adjacent(target)];
-        for (const t of hit) {
-          const main = t === target;
-          api.dealDamage({
-            source: memo, target: t, label: 'Garmentmaker Thorned Snare', slot: 'memoSkill', tags: ['memosprite'], element: 'lightning', scaling: 'atk',
-            multiplier: ctx.param('memoSkill', main ? 'dmg' : 'adj'), toughness: main ? 10 : 5,
-          });
-        }
+        // 5 hits on the main target, 3 on adjacent ones (wiki). GUESS: the adjacent hits land with hits 1, 2 and 5.
+        splitHits(hit.map((t) => (t === target
+          ? { target: t, multiplier: ctx.param('memoSkill', 'dmg'), toughness: 10, split: [0.3, 0.3, 0.1, 0.1, 0.2] }
+          : { target: t, multiplier: ctx.param('memoSkill', 'adj'), toughness: 5, split: [0.25, 0.25, 0, 0, 0.5] })),
+        (t, multiplier, opts) => api.dealDamage({
+          source: memo, target: t, label: 'Garmentmaker Thorned Snare', slot: 'memoSkill', tags: ['memosprite'], element: 'lightning', scaling: 'atk', multiplier, ...opts,
+        }));
         afterAttackBy(ctx, gm, hit);
       },
     }),
@@ -182,9 +182,8 @@ export const aglaea: CharacterKit = {
       'Garmentmaker: aggro 125, SPD 35% of Aglaea\'s when summoned, Max HP 66% of hers + 720. Memosprite Skill and Talent max Lv6 (E3/E5 +1).',
       'Wiki: summoned by the Skill, Aglaea acts first, then Garmentmaker (its Talent advances it 100%).',
       'Knock-downs are not simulated (HP never drops below 1, memosprites too), so Garmentmaker only leaves when the countdown ends; its Skill heal and the Ultimate HP refill only show in the log.',
-      'Multi-hit splits (Basic 20/20/60, Joint ATK 4 hits, Thorned Snare 5 + 3 hits) are dealt as one hit each: nothing in the kit depends on single hits.',
+      'Multi-hit splits (Basic 20/20/60, Joint ATK 4 hits, Thorned Snare 5 + 3 hits) are dealt hit by hit (lee 2026-12-22). Guess: the 3 adjacent hits of Thorned Snare land with its hits 1, 2 and 5.',
     ],
-    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1241.856, atk: 698.544, def: 485.1, spd: 102 },
@@ -201,7 +200,7 @@ export const aglaea: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.2, 0.2, 0.6], { toughness: 10 });
       },
     },
     enhancedBasic: {
@@ -219,7 +218,8 @@ export const aglaea: CharacterKit = {
         const { api, self } = a;
         const hit = [a.target, ...api.adjacent(a.target)];
         // Aglaea first, then Garmentmaker (wiki).
-        for (const t of hit) a.hit(t, a.param('enhancedBasic', t === a.target ? 'dmg' : 'adj'), { toughness: t === a.target ? 10 : 5 });
+        // Aglaea's half is 4 equal hits on everyone, Garmentmaker's is 1 (lee 2026-12-22).
+        splitHits(hit.map((t) => ({ target: t, multiplier: a.param('enhancedBasic', t === a.target ? 'dmg' : 'adj'), toughness: t === a.target ? 10 : 5, split: [0.25, 0.25, 0.25, 0.25] })), a.hit);
         if (garmentmakerOf(a)) stitch(a, a.target);
         afterAttackBy(a, self, hit);
         const gm = garmentmakerOf(a);
@@ -337,6 +337,8 @@ export const aglaea: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { lightningDmgBoost: 0.224, critRate: 0.12, defPct: 0.125 },
     a2: { name: "The Myopic's Doom", text: "While in Supreme Stance, Aglaea's and Garmentmaker's ATK increases by 720% of Aglaea's SPD plus 360% of Garmentmaker's SPD." },
@@ -370,7 +372,7 @@ export const aglaea: CharacterKit = {
       summon(ctx);
       api.gainEnergy(self, ctx.param('technique', 'energy'));
       for (const e of api.enemies(self)) {
-        api.dealDamage({ source: self, target: e, label: 'Aglaea Meteoric Sunder', slot: 'technique', tags: ['technique'], element: 'lightning', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: 20 });
+        api.dealDamage({ source: self, target: e, label: 'Aglaea Meteoric Sunder', slot: 'technique', tags: ['technique'], element: 'lightning', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx) });
       }
       const target = pickRandom(api, api.enemies(self));
       if (target) stitch(ctx, target);

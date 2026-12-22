@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { randomEnemy, applyDebuff } from '../runtime';
+import { applyDebuff, openingToughness, randomEnemy } from '../runtime';
 
 const CHARGING = 'asta.charging';
 
@@ -138,6 +138,8 @@ export const asta: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { fireDmgBoost: 0.224, defPct: 0.225, critRate: 0.067 },
     a2: { name: 'Sparks', text: 'Basic ATK has an 80% base chance to Burn for 3 turns: Fire DoT equal to 50% of the Basic ATK DMG.' },
@@ -176,7 +178,7 @@ export const asta: CharacterKit = {
       for (const e of foes) {
         api.dealDamage({
           source: self, target: e, label: 'Asta Miracle Flash', tags: ['technique'],
-          element: 'fire', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'),
+          element: 'fire', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx),
         });
       }
       gainCharging(ctx, foes);

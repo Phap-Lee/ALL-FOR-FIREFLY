@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { CharacterKit, DamageResult, KitContext, UnitState } from '../../core/types';
-import { applyDebuff, autoTargetEnemy, hpPct, isSlowed, lowHpAggroCut, rolls } from '../runtime';
+import { applyDebuff, autoTargetEnemy, hpPct, isSlowed, lowHpAggroCut, multiHit, rolls } from '../runtime';
 
 const TALENT = 'danheng.superiorityOfReach';
 
@@ -52,7 +52,7 @@ export const danHeng: CharacterKit = {
       params: { dmg: basic(1.0) },
       run(a) {
         const slowBonus = a.traces.a6 && isSlowed(a.target) ? [{ stat: 'dmgBoost' as const, value: 0.4 }] : [];
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10, extraModifiers: slowBonus });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.45, 0.55], { toughness: 10, extraModifiers: slowBonus });
       },
     },
     skill: {
@@ -64,9 +64,11 @@ export const danHeng: CharacterKit = {
       toughness: { main: 20 },
       params: { dmg: skill(2.6), slow: flat(0.12), turns: flat(2), chance: flat(1) },
       run(a) {
-        const r = a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
-        // "When DMG dealt by Skill triggers CRIT Hit": with averaged crits, roll the CRIT here.
-        if (!a.target.alive || !rolls(a, critChance(a, r))) return;
+        const hits = multiHit(a, a.target, a.param('skill', 'dmg'), [0.3, 0.15, 0.15, 0.4], { toughness: 20 });
+        // "When DMG dealt by Skill triggers CRIT Hit": each hit has its own CRIT chance, one CRIT is enough, and
+        // the Slow is tried once. With averaged crits, roll it here.
+        const noCrit = hits.reduce((p, r) => p * (1 - critChance(a, r)), 1);
+        if (!a.target.alive || !rolls(a, 1 - noCrit)) return;
         const slow = a.param('skill', 'slow') + (a.eidolon >= 6 ? 0.08 : 0);
         applyDebuff(
           a,

@@ -20,7 +20,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
-import { autoTargetEnemy, hpPct, oncePerTurn } from '../runtime';
+import { autoTargetEnemy, hpPct, oncePerTurn, openingToughness } from '../runtime';
 import { implantWeakness, trackImplants } from '../weakness';
 
 const NAME = 'Firefly';
@@ -254,6 +254,8 @@ export const firefly: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { breakEffect: 0.373, effectRes: 0.18, spdFlat: 5 },
     a2: {
@@ -352,7 +354,7 @@ export const firefly: CharacterKit = {
       for (const e of foes) implantFire(ctx, e, TECH_IMPLANT, ctx.param('technique', 'turns'));
       for (const e of foes) {
         if (!e.alive) continue;
-        api.dealDamage({ source: self, target: e, label: 'Firefly Meteoric Incineration', tags: ['technique'], element: 'fire', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: 20 });
+        api.dealDamage({ source: self, target: e, label: 'Firefly Meteoric Incineration', tags: ['technique'], element: 'fire', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx) });
       }
     });
 

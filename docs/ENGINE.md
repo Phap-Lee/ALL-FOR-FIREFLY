@@ -98,7 +98,7 @@ comparisons stable. Use `'rolled'` with a `seed` for single runs.
 | Shock (Lightning, 2 turns) | `2 x LvMult` |
 | Wind Shear (2 turns) | `1 x LvMult x stacks` (1 stack, 3 for elite/boss, max 5) |
 | Freeze (Ice, 1 turn) | `1 x LvMult`, turn skipped, then advanced 50% |
-| Entanglement (Quantum, 1 turn) | `0.6 x stacks x LvMult x ToughMult`, +1 stack per action that hits it, max 5 |
+| Entanglement (Quantum, 1 turn) | `0.6 x stacks x LvMult x ToughMult`, starts at 1, +1 stack per later attack HIT, max 5 (lee 2026-12-22) |
 | Imprisonment (Imaginary, 1 turn) | no damage, SPD -10% |
 
 **Super Break** is not automatic: kits that grant it (Harmony Trailblazer, Firefly, ...)
@@ -126,9 +126,11 @@ complete working example in `battle.test.ts` ("a kit can add Super Break").
   3. Every ally hit takes damage, gains the enemy's `hitEnergy` (default 10) and fires the
      `attacked` event (with `damage` and `hpLost`), which "when hit" gear listens to.
   Damage (`Battle.enemyHitAlly`): enemy ATK x `attackMultiplier` (defaults 250% single, 150% / 75%
-  Blast, 100% AoE, a GUESS) x (1 + enemy DMG Boost) x DEF x RES x Vulnerability x (1 - DMG reduction).
+  Blast, 100% AoE, a baseline lee keeps) x (1 + enemy DMG Boost) x DEF x RES x Vulnerability x (1 - DMG reduction).
   DEF multiplier = 1 - DEF / (DEF + 200 + 10 x enemy level). Enemies never crit. Shields (buffs
-  flagged `'shield'`, amount in `data.shield`) absorb first. **HP never drops below 1** (lee,
+  flagged `'shield'`, amount in `data.shield`) absorb first and do NOT add up: every Shield on the ally loses the full hit at the same time, and the hit is
+  reduced only by the biggest one (lee 2026-12-22: two 500 Shields against 1,106 = 606 HP lost). Only a Shield whose
+  own text stacks (Aventurine's Fortified Wager) grows, by adding to its one buff. **HP never drops below 1** (lee,
   2026-12-17), so nobody is downed and damage per AV stays comparable. Each enemy action records
   `damageTaken` per ally on its SimEvent, separate from `damage`, so it never counts as team damage.
 - `heal()` multiplies the amount by the healer's Outgoing Healing (`healBoost`) and fires `healed`.
@@ -407,7 +409,7 @@ The Path of Remembrance brings memosprites (Aglaea's Garmentmaker, the Trailblaz
   in-combat conditional passives are not inherited unless the set names memosprites, like Hero / Poet 4pc). Buffs on the
   memomaster are NOT copied: effects that say "the wearer and their memosprite" put their own copy on it.
 - It is in `api.allies()` and `api.adjacent()`, so "all allies" buffs and auras reach it, and enemies can
-  attack it by aggro. Its HP never drops below 1 (no downs in the sim) and hits on it stay out of the
+  attack it by aggro. Its HP stops at 1, unless its MemospriteDef has `diesAtZeroHp` (Netherwing, Little Ica), and hits on it stay out of the
   survival results (`hpEvents`).
 - Its turns are REAL turns (`memospriteTurn`): `turnStart` / `turnEnd`, buff countdowns, turn-start DoTs. On its
   turn it calls `def.action(memo)` and acts through `api.memospriteAct(memo, action)`: target choice
@@ -424,7 +426,7 @@ The Path of Remembrance brings memosprites (Aglaea's Garmentmaker, the Trailblaz
 - `api.sheetTotal(unit, stat)` / `getStat(..., { sheetOnly: true })`: the pre-combat stat sheet only (no buffs,
   no auras), for "from Aglaea's pre-combat SPD" and "before entering battle".
 - lee 2026-12-20: heals, shields, team buffs and team Action Advances reach memosprites; Energy and "ally
-  characters" effects (Robin's Ultimate advance) do not. Memosprite HP never drops below 1 (no downs), but kit
+  characters" effects (Robin's Ultimate advance) do not. Garmentmaker and Mem stop at 1 HP (no downs), but kit
   self-destructs (Garmentmaker's countdown) still remove them.
 - Stat `spdBase` (Time Woven Into Gold "base SPD +12"): SPD = (base + spdBase) x (1 + SPD%) + flat SPD.
 - `damageDealt { result }`: fires for EVERY damage instance (hits, Additional DMG, Break and Super Break, DoTs,
@@ -528,12 +530,26 @@ Phainon, Saber and Archer (3.4) needed these additions:
 
 Still open:
 
-- Enemy attacks pick one ally for "when hit" effects by taunt-weighted chance even in 'expected'
-  mode (asked lee 2026-12-17).
-- A kit Freeze that lasts more than one turn gives its 50% Action Advance only after its last
-  lost turn.
+- Who starts the fight when several attack Techniques are on: the first in lineup order.
+- Entanglement counts only the hits of attacks, not DoTs, Break / Super Break, Additional or True DMG.
+- Where adjacent hits fall inside a multi-hit Blast when the wiki gives no order (Himeko's Skill, Garmentmaker's
+  Thorned Snare, Yunli's Cull, the Preservation Trailblazer's Enhanced Basic ATK).
 
-- Relic main stat values in `src/ui/gear.ts` (not on nanoka.cc; the wiki page would not load here).
+Confirmed by lee on 2026-12-22 (the open-guesses list):
+
+- Shields do not add up (section 5). The biggest one gets the credit in the survival results.
+- A memosprite that is hit gives its memomaster the hit Energy (twice if both are hit), and its kills give the
+  memomaster the 10 kill Energy. Energy Regeneration Rate applies to both.
+- Attack Techniques (`CharacterKit.attackTechnique`) reduce 20 Toughness (Rappa 30), only for the one character who
+  starts the fight (`api.startsFight`).
+- A hit that empties the Toughness bar and also kills is still a Weakness Break: `weaknessBreak` fires, but there is no
+  Break DMG, delay or debuff on the dead enemy.
+- A kit Freeze gives its 50% Action Advance after EVERY lost turn.
+- Multi-hit attacks follow the wiki's hit splits for DMG and Toughness (`multiHit` / `splitHits`). Per-attack effects
+  (Energy, Additional DMG, "after attacking") still happen once.
+- Enemies that join together emit one `enemiesEntered { units }` after their `unitSpawned` events.
+- The Training Dummy and Fodder Mob numbers stay as the baseline; Boss Dummy is the same dummy with 40% Effect RES and
+  200 Toughness.
 
 Confirmed by lee on 2026-12-19 (from the guesses review doc):
 
@@ -555,7 +571,8 @@ Confirmed by lee on 2026-12-16 (no longer guesses):
 - Break DoTs use the breaker's current Break Effect, not a snapshot.
 - DoTs tick before Toughness comes back, so they still get the Broken multiplier.
 - General Break DMG bonuses also boost Super Break.
-- Entanglement stacks per action, not per hit.
+- (2026-12-22, replaces "per action") Entanglement starts at 1 stack, the breaking hit adds none, and every later hit
+  adds 1, later hits of the same attack included.
 - A buff applied during its holder's own turn skips that turn's countdown.
 - Enemy hit energy is set per enemy (5-25); the training dummy gives 10.
 - (2026-12-17) Respawned enemies enter with a full Action Gauge and are not affected by

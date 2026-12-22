@@ -172,7 +172,6 @@ export const lingsha: CharacterKit = {
       'Confirmed by lee 2026-12-19: Technique: Fuyuan starts with 3 actions (the normal Skill amount) and no 20% Advance.',
       'Confirmed by lee 2026-12-19: Default policy: Skill when there is a Skill Point and Fuyuan is gone or has 2 actions or fewer (so +3 is not lost to the cap of 5), else Basic ATK. Ultimate when ready, unless Fuyuan is the next unit to act (the 100% Advance would be wasted).',
     ],
-    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1358.28, atk: 679.14, def: 436.59, spd: 98 },

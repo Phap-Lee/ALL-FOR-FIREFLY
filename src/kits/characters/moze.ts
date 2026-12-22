@@ -151,7 +151,6 @@ export const moze: CharacterKit = {
       'Confirmed by lee 2026-12-19: Energy that a teammate\'s effect gives (Huohuo\'s and Tingyun\'s Ultimates, Shared Feeling, Quid Pro Quo, whose random pick only sees on-field allies) skips him. Effects of buffs he already had still work: Tingyun\'s E2 (+5 Energy on a kill while holding Benediction) triggers on his Follow-up / Ultimate kills; Bailu\'s E1 Invigoration is paused (no turns) and gives its +8 Energy when it expires after he returns.',
       'Confirmed by lee 2026-12-19: Robin\'s Skill (Aria) and Fu Xuan\'s Matrix are caster-anchored field states: casting or refreshing them while he is Departed updates them on him too (like Ruan Mei and Robin\'s Concerto auras). Direct ally-targeted AoEs (Bronya / Sparkle / Huohuo Ultimates, Messenger and Watchmaker 4pc) skip him.',
     ],
-    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 811.44, atk: 599.76, def: 352.8, spd: 111 },

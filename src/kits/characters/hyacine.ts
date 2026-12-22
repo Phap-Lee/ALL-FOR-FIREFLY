@@ -123,6 +123,8 @@ function icaDef(ctx: KitContext): MemospriteDef {
     // "Maintains 0 SPD ... and will not appear in the Action Order."
     spd: 0,
     offTimeline: true,
+    // Enemy hits and Take Sky in Hand's own cost can take it to 0 HP: it then leaves the field (lee 2026-12-22).
+    diesAtZeroHp: true,
     maxHp: ctx.param('talent', 'icaHp') * ownerMaxHp,
     taunt: 100,
     action: (): MemospriteAction => ({
@@ -169,15 +171,13 @@ export const hyacine: CharacterKit = {
       'Little Ica (nanoka memosprite): 0 SPD, never in the Action Order, aggro 100. Memosprite Skill and Talent max Lv6 (E3 Memosprite Skill +1, E5 Memosprite Talent +1).',
       'Rainclouds is a normal hit whose base damage is the tally share: DMG Boost, CRIT, DEF, RES and Vulnerability apply.',
       'Little Ica only attacks during After Rain, right after Hyacine\'s Basic ATK, Skill or Ultimate. The Ultimate that starts After Rain counts, so one Ultimate gives 3 attacks: the Ultimate itself and her next 2 turns (After Rain ends at the start of the 3rd).',
-    ],
-    guesses: [
       'Confirmed by lee 2026-12-22: Policy: Skill to summon Little Ica, then Skill whenever the team has 2 or more Skill Points (so 1 is left for the others), else Basic ATK. Ultimate as soon as it is ready, also while After Rain is still active.',
       'Confirmed by lee 2026-12-22: The healing tally counts the full heal, overheal included, from every heal Hyacine or Little Ica does with her own kit (on Little Ica too, the Technique, E1), after Outgoing and incoming healing bonuses. Heals from teammates, light cones and relics do not feed it.',
       'Confirmed by lee 2026-12-22: Talent DMG stack on Little Ica: 1 stack per healing EFFECT, not per ally healed (Skill = 1, Ultimate = 1, one Take Sky in Hand trigger = 1, plus 1 for its team heal in After Rain, one E1 heal = 1). It needs Little Ica on the field; the Skill and Ultimate summon it first, so they count.',
-      'Confirmed by lee 2026-12-22: Take Sky in Hand: one trigger costs 4% of Little Ica\'s Max HP once, however many allies lost HP, and heals each of them once, however often they were hit. It resolves at the next real turn start of any unit or after the next action of any unit (allies, memosprites, enemies). At 1 HP Little Ica still heals (in the game the 4% cost can take it to 0 HP and make it disappear; here HP stops at 1).',
+      'Confirmed by lee 2026-12-22: Take Sky in Hand: one trigger costs 4% of Little Ica\'s Max HP once, however many allies lost HP, and heals each of them once, however often they were hit. It resolves at the next real turn start of any unit or after the next action of any unit (allies, memosprites, enemies). When the cost would take Little Ica\'s last HP, the heal lands first, then it disappears (2026-12-22, second round).',
       'Confirmed by lee 2026-12-22: Take Sky in Hand during After Rain: the extra heal goes to every ally, Little Ica included, on top of the first one.',
       'Confirmed by lee 2026-12-22: HP lost while Little Ica is not on the field is not remembered for later. Other memosprites\' HP losses count, Little Ica\'s own never do.',
-      'Confirmed by lee 2026-12-22: Little Ica cannot be downed (HP stops at 1, the sim\'s rule for everyone but Netherwing), so "Fall, Then Take Wing" (Hyacine advances 30% when it disappears) is in the kit but never happens for now.',
+      'Confirmed by lee 2026-12-22: Little Ica can reach 0 HP (enemy hits, the 4% Max HP cost of Take Sky in Hand) and then disappears: "Fall, Then Take Wing" advances Hyacine by 30%. After Rain and the healing tally stay with Hyacine.',
       'Confirmed by lee 2026-12-22: Little Ica\'s Max HP is 50% of Hyacine\'s Max HP at the moment of the summon (in-battle bonuses included, like Mem), but without Tempestuous Halt\'s +20%, because Little Ica gets that +20% itself. Later changes only reach it through effects that name it or all allies (After Rain, Tempestuous Halt).',
       'Confirmed by lee 2026-12-22: Little Ica\'s extra turn goes to the front of the queue: it attacks right after Hyacine\'s ability, before waiting Ultimates and follow-ups. The Take Sky in Hand heal of that ability lands first, so it is in the tally.',
       'Confirmed by lee 2026-12-22: "After Little Ica uses an ability, the duration of all their Continuous Effects decreases by 1 turn": every buff on it that counts on its own turns loses 1 turn after each Rainclouds, also one gained during that attack; a light cone buff given "after the memosprite attacks" comes after that countdown. Effects that count on their caster\'s turns do not.',
@@ -361,7 +361,12 @@ export const hyacine: CharacterKit = {
       hurt.clear();
       if (targets.length === 0) return;
       const amount = ctx.param('memoTalent', 'heal') * api.maxHp(self) + ctx.param('memoTalent', 'healFlat');
-      api.consumeHp(ica, ctx.param('memoTalent', 'cost') * api.maxHp(ica), 'Little Ica Take Sky in Hand', ica);
+      const cost = ctx.param('memoTalent', 'cost') * api.maxHp(ica);
+      const pay = () => api.consumeHp(ica, cost, 'Little Ica Take Sky in Hand', ica, { canDeplete: true });
+      // The heal always lands before Little Ica can disappear (lee 2026-12-22): when the cost would take its last HP,
+      // the heal goes first. After Rain's team heal also reaches Little Ica and can save it.
+      const lastHp = ica.hp <= cost;
+      if (!lastHp) pay();
       asOneHealing(ctx, () => {
         for (const u of targets) heal(ctx, ica, u, amount, 'Little Ica Take Sky in Hand');
       });
@@ -371,6 +376,7 @@ export const hyacine: CharacterKit = {
           for (const u of api.allies(self)) if (isTeamUnit(u)) heal(ctx, ica, u, amount, 'Little Ica Take Sky in Hand (After Rain)');
         });
       }
+      if (lastHp) pay();
     };
     ctx.on('turnStart', takeSkyInHand);
     ctx.on('enemyActionEnd', takeSkyInHand);

@@ -68,6 +68,7 @@ export const bailu: CharacterKit = {
       'Confirmed by lee 2026-12-19: Invigoration keeps its A6 DMG reduction after its heals are used up; it ends only when its turns run out.',
       'Confirmed by lee 2026-12-19: Ultimate on an ally who already has Invigoration adds 1 turn and does not refill its heal uses.',
       'Confirmed by lee 2026-12-19: E1 checks the ally\'s HP when Invigoration runs out (expires), not when it is removed in another way.',
+      'Confirmed by lee 2026-12-22: the 8 Energy from E1 is fixed, Energy Regeneration Rate does not raise it.',
     ],
   },
   baseStats: { hp: 1319.472, atk: 562.716, def: 485.1, spd: 98 },
@@ -189,12 +190,12 @@ export const bailu: CharacterKit = {
       bailuHeal(ctx, target, ctx.param('talent', 'hp'), ctx.param('talent', 'flat'), 'Bailu Invigoration');
     });
 
-    // E1: Invigoration runs out on an ally at full HP -> 8 Energy.
+    // E1: Invigoration runs out on an ally at full HP -> 8 Energy (fixed: Energy Regeneration Rate does not raise it, lee 2026-12-22).
     if (ctx.eidolon >= 1) {
       ctx.on('buffRemoved', ({ buff, reason }) => {
         if (buff.def.id !== INVIGORATION || reason !== 'expired') return;
         const u = api.unit(buff.holderId);
-        if (u?.alive && hpPct(ctx, u) >= 1 - 1e-9) api.gainEnergy(u, 8, { by: self, evenDeparted: true });
+        if (u?.alive && hpPct(ctx, u) >= 1 - 1e-9) api.gainEnergy(u, 8, { by: self, evenDeparted: true, fixed: true });
       });
     }
   },

@@ -7,7 +7,7 @@
  */
 import { basic, flat, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { autoTargetEnemy, hpPct } from '../runtime';
+import { autoTargetEnemy, hpPct, multiHit } from '../runtime';
 
 const FLOWER = 'luocha.abyssFlower';
 const ZONE = 'luocha.zone';
@@ -89,11 +89,9 @@ export const luocha: CharacterKit = {
       'Confirmed by lee 2026-12-19: Zone heal: once per attack that hits an enemy, for the attacker (A4 heals everyone else). Follow-ups and summon attacks count, healing the summon\'s owner.',
       'Confirmed by lee 2026-12-19: E4 Weakened is a debuff on every enemy while the Zone is up (enemies that join later get it too).',
       'Confirmed by lee 2026-12-19: E2 Shield = 18% ATK + 240 for 2 turns, boosted by Shield Bonus.',
-    ],
-    guesses: [
-      'The automatic Skill cannot trigger while Luocha himself is crowd-controlled (Frozen, or any buff flagged \'skipTurn\' / \'cc\'), and never on a downed ally.',
-      'If the Technique opens the Zone at the start of battle, the start of his first turn already counts (2 -> 1), so it is gone when his 2nd turn begins. Same for a Zone opened off-turn by the automatic Skill.',
-      'Default policy: Skill the lowest-HP ally when the Zone is down (to build Abyss Flower), or when an ally is at 50% HP or lower and the automatic heal is on cooldown; otherwise Basic ATK.',
+      'Confirmed by lee 2026-12-22: The automatic Skill cannot trigger while Luocha himself is crowd-controlled (Frozen, or any buff flagged \'skipTurn\' / \'cc\'), and never on a downed ally.',
+      'Confirmed by lee 2026-12-22: If the Technique opens the Zone at the start of battle, the start of his first turn already counts (2 -> 1), so it is gone when his 2nd turn begins. Same for a Zone opened off-turn by the automatic Skill.',
+      'Confirmed by lee 2026-12-22: Default policy: Skill the lowest-HP ally when the Zone is down (to build Abyss Flower), or when an ally is at 50% HP or lower and the automatic heal is on cooldown; otherwise Basic ATK.',
     ],
   },
   baseStats: { hp: 1280.664, atk: 756.756, def: 363.825, spd: 101 },
@@ -109,7 +107,7 @@ export const luocha: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.3, 0.3, 0.4], { toughness: 10 });
       },
     },
     skill: {

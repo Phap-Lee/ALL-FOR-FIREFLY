@@ -1,0 +1,335 @@
+/**
+ * lee's answers to the open-guesses list (2026-12-22): Shields that do not add up, memosprite Energy, Entanglement per
+ * hit, lethal Breaks, Technique Toughness, hit splits with once-per-attack effects, and the kit rulings.
+ */
+import { describe, expect, it } from 'vitest';
+import type { CharacterBuild, CharacterKit, DamageLogEntry, EnemyDef, UnitState } from '../../core/types';
+import { Battle } from '../../engine/battle';
+import type { TeamMemberInput } from '../../engine/battle';
+import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
+import { acheron, knots } from '../characters/acheron';
+import { aglaea } from '../characters/aglaea';
+import { bailu } from '../characters/bailu';
+import { blade } from '../characters/blade';
+import { castorice } from '../characters/castorice';
+import { hook } from '../characters/hook';
+import { AFTER_RAIN, healTally, hyacine, icaOf } from '../characters/hyacine';
+import { kafka } from '../characters/kafka';
+import { moze } from '../characters/moze';
+import { rappa } from '../characters/rappa';
+import { robin } from '../characters/robin';
+import { silverWolf } from '../characters/silverwolf';
+import { sparkle } from '../characters/sparkle';
+import { tingyun } from '../characters/tingyun';
+import { yukong } from '../characters/yukong';
+import { bossDummy, trainingDummy } from '../enemies';
+import { CHARACTERS } from '../index';
+import { createKitContext, splitHits, totalWithoutConversions } from '../runtime';
+
+const build = (id: string, extra: Partial<CharacterBuild> = {}): CharacterBuild => ({ ...simpleBuild(id), technique: false, ...extra });
+const sleepy = (o: Partial<EnemyDef> = {}) => dummyEnemy({ id: 'dummy', rank: 'elite', baseStats: { hp: 1e9, atk: 500, spd: 1 }, ...o });
+type Internals = {
+  resolveQueue(): void;
+  takeTurn(u: UnitState, extra: boolean): void;
+  performAbility(u: UnitState, slot: string, t: UnitState | undefined, kind: string): void;
+  takeEnemyDamage(e: UnitState, t: UnitState, raw: number, el: string, cause: string): { damage: number; hpLost: number };
+  emit(event: string, payload: unknown): void;
+};
+const internals = (b: Battle) => b as unknown as Internals;
+const use = (b: Battle, u: UnitState, slot: string, target?: UnitState, kind = slot === 'ult' ? 'ult' : 'turn') => {
+  internals(b).performAbility(u, slot, target, kind);
+  internals(b).resolveQueue();
+};
+const member = (kit: CharacterKit, extra: Partial<CharacterBuild> = {}): TeamMemberInput => ({ kit, build: build(kit.id, extra) });
+const filler = (id: string, extra: Partial<CharacterBuild> = {}): TeamMemberInput => ({
+  kit: { ...simpleKit({ id, spd: 1, maxEnergy: 1e6, basic: { dmg: 1, toughness: 10 } }), policy: { chooseAction: () => ({ slot: 'basic' as const }), wantsUlt: () => false } },
+  build: build(id, extra),
+});
+function setup(team: TeamMemberInput[], enemies: { def: EnemyDef; id?: string; respawn?: boolean }[]) {
+  const b = new Battle({ maxAv: 1000 });
+  const units = team.map((m) => b.addCharacter(m));
+  const foes = enemies.map((e) => b.addEnemy(e));
+  b.start(team);
+  return { b, units, foes };
+}
+const line = (n: number, o: Partial<EnemyDef> = {}) => Array.from({ length: n }, (_, i) => ({ def: sleepy(o), id: `e${i}` }));
+const damage = (b: Battle, label: string) => b.log.filter((e): e is DamageLogEntry => e.type === 'damage' && e.label.includes(label));
+const ERR = { energyRegen: 0.2 };
+
+describe('Engine rulings (2026-12-22)', () => {
+  const shield = (b: Battle, u: UnitState, source: UnitState, id: string, value: number) =>
+    b.addBuff(u, { id, name: id, kind: 'buff', duration: 3, flags: ['shield'] }, { source, data: { shield: value } });
+
+  it('Shields do not add up: two 500 Shields against 1,106 DMG lose 606 HP, and both Shields are gone', () => {
+    const { b, units, foes } = setup([filler('a'), filler('x'), filler('y')], line(1));
+    const [a, x, y] = units as [UnitState, UnitState, UnitState];
+    a.hp = b.maxHp(a);
+    // Find the raw damage that lands as exactly 1,106.
+    const perRaw = internals(b).takeEnemyDamage(foes[0]!, a, 1, 'physical', 'hit').damage;
+    a.hp = 2000;
+    shield(b, a, x, 's1', 500);
+    shield(b, a, y, 's2', 500);
+    expect(internals(b).takeEnemyDamage(foes[0]!, a, 1106 / perRaw, 'physical', 'hit').hpLost).toBeCloseTo(606);
+    expect(a.buffs.some((s) => s.def.flags?.includes('shield'))).toBe(false);
+  });
+
+  it('Shields run down side by side: 300 DMG takes 300 from each, no HP lost', () => {
+    const { b, units, foes } = setup([filler('a'), filler('x')], line(1));
+    const [a, x] = units as [UnitState, UnitState];
+    const perRaw = internals(b).takeEnemyDamage(foes[0]!, a, 1, 'physical', 'hit').damage;
+    shield(b, a, a, 's1', 500);
+    shield(b, a, x, 's2', 800);
+    expect(internals(b).takeEnemyDamage(foes[0]!, a, 300 / perRaw, 'physical', 'hit').hpLost).toBe(0);
+    expect(a.buffs.filter((s) => s.def.flags?.includes('shield')).map((s) => s.data.shield)).toEqual([expect.closeTo(200), expect.closeTo(500)]);
+  });
+
+  it('a hit memosprite gives its memomaster the hit Energy (ERR counts), twice when an AoE hits both', () => {
+    const { b, units, foes } = setup([member(aglaea, { relicStats: ERR })], line(1, { hitEnergy: 10, attackPattern: { aoe: 1 } }));
+    const u = units[0]!;
+    use(b, u, 'skill');
+    expect(b.memospriteOf(u)).toBeDefined();
+    u.energy = 0;
+    internals(b).takeTurn(foes[0]!, false);
+    expect(u.energy).toBeCloseTo(2 * 10 * 1.2);
+  });
+
+  it('a memosprite kill gives its memomaster the 10 kill Energy', () => {
+    const { b, units } = setup([member(aglaea, { relicStats: ERR })], line(1));
+    const u = units[0]!;
+    use(b, u, 'skill');
+    const memo = b.memospriteOf(u)!;
+    const weak = b.addEnemy({ def: sleepy({ baseStats: { hp: 1, atk: 1, spd: 1 } }), id: 'weak' });
+    u.energy = 0;
+    b.dealDamage({ source: memo, target: weak, label: 'x', tags: ['memosprite'], element: 'lightning', scaling: 'atk', multiplier: 5 });
+    expect(weak.alive).toBe(false);
+    expect(u.energy).toBeCloseTo(12);
+  });
+
+  it('Entanglement: 1 stack from the Break, +1 for every later hit, also inside the same attack, at most 5', () => {
+    const { b, units, foes } = setup([filler('q')], line(1, { toughness: 10, weaknesses: ['quantum'], effectRes: 0 }));
+    const [q, e] = [units[0]!, foes[0]!];
+    const hit = (toughness = 0, tags: ('basic' | 'additional')[] = ['basic']) =>
+      b.dealDamage({ source: q, target: e, label: 'x', tags, element: 'quantum', scaling: 'atk', multiplier: 1, toughness });
+    const stacks = () => b.getBuff(e, 'break.entanglement')?.stacks;
+    hit(10);
+    expect(stacks()).toBe(1);
+    hit();
+    expect(stacks()).toBe(2);
+    hit(0, ['additional']); // not a hit of an attack
+    expect(stacks()).toBe(2);
+    for (let i = 0; i < 9; i++) hit();
+    expect(stacks()).toBe(5);
+  });
+
+  it('a hit that empties the Toughness bar and kills is still a Weakness Break, without Break DMG', () => {
+    const { b, units, foes } = setup([filler('q')], line(1, { toughness: 10, weaknesses: ['quantum'], baseStats: { hp: 1, atk: 1, spd: 1 } }));
+    let breaks = 0;
+    b.on('weaknessBreak', () => breaks++);
+    b.dealDamage({ source: units[0]!, target: foes[0]!, label: 'x', tags: ['basic'], element: 'quantum', scaling: 'atk', multiplier: 1, toughness: 10 });
+    expect(foes[0]!.alive).toBe(false);
+    expect(breaks).toBe(1);
+    expect(b.log.filter((l) => l.type === 'damage')).toHaveLength(1);
+  });
+
+  it('a Freeze from a kit advances the enemy by 50% after every lost turn', () => {
+    const { b, units, foes } = setup([filler('a')], line(1));
+    const e = foes[0]!;
+    b.addBuff(e, { id: 'test.freeze', name: 'Freeze', kind: 'debuff', flags: ['skipTurn', 'frozen'], duration: 2 }, { source: units[0]! });
+    const av = () => b.timeline.snapshot().find((x) => x.id === e.id)!.inAv;
+    for (let lost = 1; lost <= 2; lost++) {
+      b.timeline.elapse(av());
+      internals(b).takeTurn(e, false);
+      expect(av(), `after lost turn ${lost}`).toBeCloseTo(5000); // 10000 / SPD 1, halved
+    }
+    expect(b.getBuff(e, 'test.freeze')).toBeUndefined();
+  });
+
+  it('enemies that respawn together emit one enemiesEntered event', () => {
+    const weak = sleepy({ baseStats: { hp: 1, atk: 1, spd: 1 } });
+    const { b, units, foes } = setup([filler('a')], [{ def: weak, id: 'w1', respawn: true }, { def: weak, id: 'w2', respawn: true }]);
+    const groups: number[] = [];
+    b.on('enemiesEntered', ({ units: u }) => groups.push(u.length));
+    for (const e of foes) b.dealDamage({ source: units[0]!, target: e, label: 'x', tags: ['basic'], element: 'physical', scaling: 'atk', multiplier: 9 });
+    internals(b).resolveQueue();
+    expect(groups).toEqual([2]);
+  });
+});
+
+describe('Technique Toughness (2026-12-22)', () => {
+  const bar = { toughness: 100, weaknesses: ['wind', 'lightning'] as EnemyDef['weaknesses'] };
+
+  it('20 Toughness for the first character in the lineup with an attack Technique, 0 for the others', () => {
+    expect(setup([member(blade, { technique: true })], line(1, bar)).foes[0]!.toughness).toBe(80);
+    expect(setup([member(blade, { technique: true }), member(kafka, { technique: true })], line(1, bar)).foes[0]!.toughness).toBe(80);
+  });
+
+  it('needs the Technique toggle and a matching Weakness', () => {
+    expect(setup([member(blade), member(kafka, { technique: true })], line(1, bar)).foes[0]!.toughness).toBe(80);
+    expect(setup([member(blade), member(kafka)], line(1, bar)).foes[0]!.toughness).toBe(100);
+    expect(setup([member(blade, { technique: true })], line(1, { ...bar, weaknesses: ['ice'] })).foes[0]!.toughness).toBe(100);
+  });
+
+  it('Acheron and Rappa ignore Weakness; Rappa reduces 30', () => {
+    expect(setup([member(acheron, { technique: true })], line(1, { ...bar, weaknesses: ['ice'] })).foes[0]!.toughness).toBe(80);
+    expect(setup([member(rappa, { technique: true })], line(1, { ...bar, weaknesses: ['ice'] })).foes[0]!.toughness).toBe(70);
+  });
+});
+
+describe('Hit splits (2026-12-22)', () => {
+  it('splitHits shares multiplier, flat DMG and Toughness, and leaves out hits with share 0', () => {
+    const { foes } = setup([filler('a')], line(2));
+    const got: [string, number, number, number | undefined][] = [];
+    splitHits(
+      [
+        { target: foes[0]!, multiplier: 2, toughness: 20, split: [0.5, 0.5], opts: { flat: 100 } },
+        { target: foes[1]!, multiplier: 1, toughness: 10, split: [0, 1] },
+      ],
+      (t, m, o) => {
+        got.push([t.id, m, o.toughness!, o.flat]);
+        return {} as never;
+      },
+    );
+    expect(got).toEqual([['e0', 1, 10, 50], ['e0', 1, 10, 50], ['e1', 1, 10, undefined]]);
+  });
+
+  it('per-attack effects still happen once on a multi-hit attack: Moze\'s Prey Charge and Robin\'s Concerto', () => {
+    const { b, units, foes } = setup([member(moze), member(robin), member(kafka)], line(1));
+    const [mz, rb, kf] = units as [UnitState, UnitState, UnitState];
+    use(b, mz, 'skill', foes[0]);
+    use(b, rb, 'ult', undefined);
+    const n = b.log.length;
+    internals(b).performAbility(kf, 'basic', foes[0], 'turn'); // 2 hits
+    const since = b.log.slice(n).filter((e): e is DamageLogEntry => e.type === 'damage');
+    expect(since.filter((h) => h.sourceUnitId === kf.id && h.tags.includes('basic'))).toHaveLength(2);
+    expect(since.filter((h) => h.sourceUnitId === rb.id)).toHaveLength(1);
+    expect(since.filter((h) => h.sourceUnitId === mz.id && h.tags.includes('additional'))).toHaveLength(1);
+  });
+
+  it('Castorice\'s Basic ATK hits 20% + 80% with its 10 Toughness split the same way', () => {
+    const { b, units, foes } = setup([member(castorice), filler('x')], line(1, { toughness: 100, weaknesses: ['quantum'] }));
+    use(b, units[0]!, 'basic', foes[0]);
+    const base = damage(b, 'Castorice').map((h) => h.breakdown!.base);
+    expect(base).toHaveLength(2);
+    expect(base[1]! / base[0]!).toBeCloseTo(4);
+    expect(foes[0]!.toughness).toBeCloseTo(90);
+  });
+});
+
+describe('Kit rulings (2026-12-22)', () => {
+  it('Robin\'s wave Energy and Sparkle\'s 20 Technique Energy are raised by ERR; Bailu\'s E1 8 Energy is not', () => {
+    const gained = (kit: CharacterKit) => {
+      const at = (technique: boolean) => setup([member(kit, { technique, relicStats: ERR })], line(1)).units[0]!.energy;
+      return at(true) - at(false);
+    };
+    expect(gained(robin)).toBeCloseTo(6);
+    expect(gained(sparkle)).toBeCloseTo(24);
+    const { b, units } = setup([member(bailu, { eidolon: 1 }), filler('a', { relicStats: ERR })], line(1));
+    const a = units[1]!;
+    use(b, units[0]!, 'ult');
+    a.hp = b.maxHp(a);
+    a.energy = 0;
+    const inv = a.buffs.find((x) => x.def.name === 'Invigoration')!;
+    (b as unknown as { dropBuff(u: UnitState, id: string, why: string): void }).dropBuff(a, inv.def.id, 'expired');
+    expect(a.energy).toBeCloseTo(8);
+  });
+
+  it('Hook: the Technique Burn and the Skill Burn are two debuffs on the same enemy', () => {
+    const { b, units, foes } = setup([member(hook, { technique: true, relicStats: { effectHitRate: 5 } })], line(1));
+    use(b, units[0]!, 'skill', foes[0]);
+    const burns = foes[0]!.buffs.filter((x) => x.def.flags?.includes('burn'));
+    expect(burns.map((x) => [x.def.dot!.multiplier, x.remaining])).toEqual([[expect.closeTo(0.5), 3], [expect.closeTo(0.65), 2]]);
+  });
+
+  it('Tingyun: the Benediction cap follows her own ATK buffs but not Robin\'s Concerto', () => {
+    const { b, units } = setup([member(tingyun), member(robin), filler('a')], line(1));
+    const [ty, rb, a] = units as [UnitState, UnitState, UnitState];
+    // A very high base ATK, so the 25% cap decides.
+    use(b, ty, 'skill', a);
+    const own = () => b.getStat(a, 'atkFlat', undefined, { excludeConversion: true });
+    b.addBuff(a, { id: 'test.bigBase', name: 'x', kind: 'buff' }, { source: a });
+    const ben = a.buffs.find((x) => x.def.name === 'Benediction')!;
+    ben.data.baseAtk = 1;
+    const before = own();
+    const cap = 0.25 * totalWithoutConversions(b, ty, 'atk');
+    use(b, rb, 'ult');
+    expect(b.total(ty, 'atk')).toBeGreaterThan(4 * cap + 100); // Concerto is on her
+    expect(own()).toBeCloseTo(before);
+    expect(totalWithoutConversions(b, ty, 'atk')).toBeCloseTo(4 * cap);
+  });
+
+  it('Hyacine: Little Ica can fall to 0 HP: from an enemy hit or its own 4% cost, after the heal; Hyacine advances 30%', () => {
+    const start = () => {
+      const s = setup([member(hyacine), filler('a')], line(1));
+      const [h, a] = s.units as [UnitState, UnitState];
+      use(s.b, h, 'ult');
+      const ica = icaOf(createKitContext(s.b, h, hyacine, build('hyacine'), () => undefined))!;
+      const left = () => s.b.timeline.snapshot().find((x) => x.id === h.id)!.inAv;
+      return { ...s, h, a, ica, left };
+    };
+    // Enemy hit.
+    const one = start();
+    const before = one.left();
+    internals(one.b).takeEnemyDamage(one.foes[0]!, one.ica, 1e9, 'physical', 'hit');
+    expect(one.ica.alive).toBe(false);
+    expect(before - one.left()).toBeCloseTo(0.3 * (10000 / one.b.total(one.h, 'spd')));
+    expect(one.b.getBuff(one.h, AFTER_RAIN)).toBeDefined();
+
+    // Its own cost, without After Rain: the ally is healed first, then Little Ica leaves.
+    const two = start();
+    two.b.removeBuff(two.h, AFTER_RAIN);
+    two.ica.hp = 1;
+    two.a.hp = 100;
+    const tally = healTally(two.h);
+    internals(two.b).takeEnemyDamage(two.foes[0]!, two.a, 10, 'physical', 'hit');
+    internals(two.b).takeTurn(two.a, false);
+    expect(two.a.hp).toBeGreaterThan(100);
+    expect(healTally(two.h)).toBeGreaterThan(tally);
+    expect(two.ica.alive).toBe(false);
+  });
+
+  it('Acheron: Silver Wolf\'s E2 on enemies that join later gives 1 Slashed Dream per group', () => {
+    const weak = sleepy({ baseStats: { hp: 1, atk: 1, spd: 1 } });
+    const gain = (eidolon: 0 | 2) => {
+      const { b, units, foes } = setup([member(acheron), member(silverWolf, { eidolon }), filler('a')], [...line(1), { def: weak, id: 'w1', respawn: true }, { def: weak, id: 'w2', respawn: true }]);
+      const ac = units[0]!;
+      ac.resources[acheron.ultResource.key] = 0;
+      for (const e of foes.slice(1)) b.dealDamage({ source: units[2]!, target: e, label: 'x', tags: ['basic'], element: 'physical', scaling: 'atk', multiplier: 9 });
+      internals(b).resolveQueue();
+      expect(b.enemies(ac)).toHaveLength(3);
+      return ac.resources[acheron.ultResource.key];
+    };
+    expect(gain(0)).toBe(0);
+    expect(gain(2)).toBe(1);
+  });
+
+  it('Acheron: E2 breaks Crimson Knot ties at random', () => {
+    const picked = new Set<string>();
+    const { b, units, foes } = setup([member(acheron, { eidolon: 2, traces: { a2: false, a4: false, a6: false } })], line(3));
+    for (let i = 0; i < 30; i++) {
+      for (const e of foes) e.buffs = [];
+      units[0]!.resources[acheron.ultResource.key] = 0;
+      internals(b).emit('turnStart', { unit: units[0]! });
+      picked.add(foes.find((e) => knots(e) > 0)!.id);
+    }
+    expect([...picked].sort()).toEqual(['e0', 'e1', 'e2']);
+  });
+
+  it('Yukong A6: a memosprite\'s action gives 2 Energy too', () => {
+    const { b, units } = setup([member(yukong), member(aglaea)], line(1));
+    const [yk, ag] = units as [UnitState, UnitState];
+    use(b, ag, 'skill');
+    use(b, yk, 'skill');
+    yk.energy = 0;
+    internals(b).takeTurn(b.memospriteOf(ag)!, false);
+    expect(yk.energy).toBeCloseTo(2);
+  });
+
+  it('the Boss Dummy is the Training Dummy with 40% Effect RES and 200 Toughness', () => {
+    expect(bossDummy).toMatchObject({ rank: 'boss', level: 95, effectRes: 0.4, toughness: 200 });
+    expect(bossDummy.baseStats).toEqual(trainingDummy.baseStats);
+  });
+
+  it('every "Confirmed by lee" line sits in meta.notes, not in meta.guesses', () => {
+    for (const k of Object.values(CHARACTERS)) expect((k.meta.guesses ?? []).filter((g) => /confirmed by lee/i.test(g)), k.id).toEqual([]);
+  });
+});

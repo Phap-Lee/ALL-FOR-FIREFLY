@@ -123,7 +123,6 @@ export const fugue: CharacterKit = {
       'Confirmed by lee 2026-12-20: A6 on any Break (Cloudflame Breaks too), excludes Fugue and summons, 220% check on her live Break Effect when each stack is added, both stacks refresh at the newest tier. A2 fixed 15%, ally Breaks only (Cloudflame Breaks too). E2 3 Energy per Break (ERR-boosted), 24% advance for all ally characters incl. her. E6 Foxian Prayer on every ally character incl. her (her own +50% WBE stacks with E1\'s).',
       'Confirmed by lee 2026-12-20: Technique 40% advance + the Skill\'s DEF Reduction on all enemies (100% base chance, 2 turns). Default policy: Skill when Torrid Scorch is down (highest Break Effect teammate or the UI pick), Enhanced Basic ATK while it is up, Ultimate when ready.',
     ],
-    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1125.432, atk: 582.12, def: 557.865, spd: 102 },

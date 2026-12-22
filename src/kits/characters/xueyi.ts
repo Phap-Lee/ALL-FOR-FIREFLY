@@ -9,7 +9,7 @@
 import { BREAK_EFFICIENCY_MULT_CAP } from '../../core/constants';
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { AbilityContext, CharacterKit, DamageResult, HitInfo, KitContext, UnitState } from '../../core/types';
-import { autoTargetEnemy, randomEnemy } from '../runtime';
+import { autoTargetEnemy, openingToughness, randomEnemy } from '../runtime';
 
 const KARMA = 'xueyi.karma';
 const E4 = 'xueyi.e4';
@@ -118,7 +118,7 @@ export const xueyi: CharacterKit = {
       'Wiki: 1 Karma per 10 Toughness Xueyi removes. Wiki: the Ultimate gains 25% of its max DMG bonus per 10 Toughness it removes, capped at 40 (so 15% per 10, max 60% at Lv10).',
       'Wiki hit split: Basic ATK 40% + 60%. Toughness: Basic 10, Skill 20 main / 10 adjacent, Ultimate 40 (ignores Weakness), Follow-Up 5 per hit x3.',
       'Wiki: A2 does not count Break Effect converted from another character\'s stats (read with excludeConversion).',
-      'The Technique hit (80% ATK to all enemies) is simulated without its Toughness, like the other Technique hits in the sim.',
+      'The Technique hit (80% ATK to all enemies) reduces 20 Toughness if Xueyi is the one who starts the fight (lee 2026-12-22).',
       'Confirmed by lee 2026-12-19: Karma is NOT used up when the Follow-Up is queued. It stays capped at 8 (6 at E6) until the Follow-Up actually plays; Karma gained from the rest of the triggering attack or while it waits in the queue goes to the A6 tally (max 6). After the Follow-Up, Karma resets and the tally is added back right away (at E6 a tally of 6 chains straight into a second Follow-Up). Without A6 that extra Karma is lost.',
       'Confirmed by lee 2026-12-17: Karma from her own attacks = all the Toughness the attack really removed (Broken targets give 0), added up, then 1 Karma per full 10; the rest is dropped.',
       'Confirmed by lee 2026-12-19: Teammates: +1 Karma per attack that really removed Toughness (not per hit).',
@@ -198,6 +198,8 @@ export const xueyi: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { breakEffect: 0.373, hpPct: 0.18, quantumDmgBoost: 0.08 },
     a2: { name: 'Clairvoyant Loom', text: 'Xueyi\'s DMG + 100% of her Break Effect, up to 240%.' },
@@ -249,7 +251,7 @@ export const xueyi: CharacterKit = {
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;
       for (const e of api.enemies(self)) {
-        api.dealDamage({ source: self, target: e, label: 'Xueyi Summary Execution', tags: ['technique'], element: 'quantum', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });
+        api.dealDamage({ source: self, target: e, label: 'Xueyi Summary Execution', tags: ['technique'], element: 'quantum', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx) });
       }
     });
   },

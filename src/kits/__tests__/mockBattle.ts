@@ -232,6 +232,8 @@ export class MockBattle implements BattleApi {
   turnOrder() { return this.units.filter((u) => u.alive && !this.offTimeline.has(u.id)); }
   techniqueUsedBy = new Set<string>();
   usedTechnique(u: UnitState) { return this.techniqueUsedBy.has(u.id); }
+  startsFight() { return true; }
+  reduceToughness(source: UnitState, target: UnitState, amount: number) { this.calls.push({ fn: 'reduceToughness', args: [source.id, target.id, amount] }); }
   rng() { return this.rngValue; }
   setExtraToughness(target: UnitState, layer: UnitState['extraToughness']) { this.calls.push({ fn: 'setExtraToughness', args: [target, layer] }); if (layer) target.extraToughness = { ...layer }; else delete target.extraToughness; }
   summonMemosprite(owner: UnitState, def: MemospriteDef): UnitState {

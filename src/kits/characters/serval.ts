@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { additionalDamage, applyDebuff, randomEnemy } from '../runtime';
+import { additionalDamage, applyDebuff, openingHit, randomEnemy } from '../runtime';
 
 const SHOCK = 'serval.shock';
 
@@ -131,6 +131,8 @@ export const serval: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { critRate: 0.187, effectHitRate: 0.18, effectRes: 0.1 },
     a2: { name: 'Rock \'n\' Roll', text: 'Skill: base chance to Shock +20%.' },
@@ -159,6 +161,7 @@ export const serval: CharacterKit = {
     ctx.on('battleStart', () => {
       if (ctx.traces.a4) api.gainEnergy(self, 15);
       if (!ctx.techniqueUsed) return;
+      openingHit(ctx);
       const t = randomEnemy(ctx);
       if (t) {
         api.dealDamage({ source: self, target: t, label: 'Serval Good Night, Belobog', tags: ['technique'], element: 'lightning', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });

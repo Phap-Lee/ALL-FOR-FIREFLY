@@ -88,9 +88,7 @@ export const lynx: CharacterKit = {
       'A4 (resist Crowd Control) and E2 (resist 1 debuff) do nothing here: enemies do not inflict debuffs yet.',
       'Confirmed by lee 2026-12-19: E4: the ATK bonus lasts 1 of the holder\'s turns and is a snapshot of 3% of Lynx\'s Max HP.',
       'Confirmed by lee 2026-12-19: A2: +2 Energy for every enemy attack that lands on an ally who has Survival Response (AoE = 1 per ally hit).',
-    ],
-    guesses: [
-      'Default policy: Skill (when there is a Skill Point) on an ally at 50% HP or lower, or to put Survival Response on a Destruction/Preservation ally (else the lowest HP % ally) when nobody has it. Otherwise Basic ATK.',
+      'Confirmed by lee 2026-12-22: Default policy: Skill (when there is a Skill Point) on an ally at 50% HP or lower, or to put Survival Response on a Destruction/Preservation ally (else the lowest HP % ally) when nobody has it. Otherwise Basic ATK.',
     ],
   },
   baseStats: { hp: 1058.4, atk: 493.92, def: 551.25, spd: 100 },

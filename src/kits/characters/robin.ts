@@ -15,7 +15,7 @@
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { attackedEnemies } from '../helpers';
-import { autoTargetEnemy } from '../runtime';
+import { autoTargetEnemy, multiHit } from '../runtime';
 
 const ARIA = 'robin.aria';
 const CONCERTO = 'robin.concerto';
@@ -88,7 +88,7 @@ export const robin: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.33, 0.33, 0.34], { toughness: 10 });
       },
     },
     skill: {
@@ -219,7 +219,7 @@ export const robin: CharacterKit = {
       if (ctx.traces.a2) api.advanceAction(self, 0.25, self);
     });
     ctx.on('waveStart', () => {
-      if (ctx.techniqueUsed) api.gainEnergy(self, ctx.param('technique', 'energy'), { fixed: true });
+      if (ctx.techniqueUsed) api.gainEnergy(self, ctx.param('technique', 'energy'));
     });
 
     // The countdown's turn: Concerto ends and Robin acts right away.

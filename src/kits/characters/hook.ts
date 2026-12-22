@@ -6,20 +6,22 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { additionalDamage, applyDebuff, autoTargetEnemy, isBurned, randomEnemy } from '../runtime';
+import { additionalDamage, applyDebuff, autoTargetEnemy, isBurned, multiHit, openingHit, randomEnemy } from '../runtime';
 
-const BURN = 'hook.burn';
+/** Two separate Burns: they stay on an enemy side by side and tick on their own (lee 2026-12-22). */
+const SKILL_BURN = 'hook.burn';
+const TECHNIQUE_BURN = 'hook.techniqueBurn';
 const BURN_DOT = table([0.25, 0.275, 0.3, 0.325, 0.35, 0.3875, 0.4375, 0.5, 0.575, 0.65, 0.6825, 0.715, 0.7475, 0.78, 0.8125]);
 
-function burnDef(multiplier: number, turns: number): BuffDef {
-  return { id: BURN, name: 'Burn (Hook)', kind: 'debuff', duration: turns, flags: ['dot', 'burn'], dot: { element: 'fire', multiplier, scaling: 'atk' } };
+function burnDef(id: string, name: string, multiplier: number, turns: number): BuffDef {
+  return { id, name, kind: 'debuff', duration: turns, flags: ['dot', 'burn'], dot: { element: 'fire', multiplier, scaling: 'atk' } };
 }
 
 
 /** The Skill's Burn: 100% base chance, 2 turns (+1 at E2), DoT 65% ATK. */
 function skillBurn(ctx: KitContext, target: UnitState, slot: 'skill' | 'enhancedSkill'): void {
   const turns = ctx.param(slot, 'turns') + (ctx.eidolon >= 2 ? 1 : 0);
-  applyDebuff(ctx, target, burnDef(ctx.param(slot, 'dot'), turns), ctx.param(slot, 'chance'));
+  applyDebuff(ctx, target, burnDef(SKILL_BURN, 'Burn (Hook)', ctx.param(slot, 'dot'), turns), ctx.param(slot, 'chance'));
 }
 
 export const hook: CharacterKit = {
@@ -34,7 +36,7 @@ export const hook: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1109', 'https://honkai-star-rail.fandom.com/wiki/Hook'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Burn from the Technique (50% ATK) and from the Skill (65% ATK) are the same status: the newer one replaces the older.',
+      'Confirmed by lee 2026-12-22: the Burn from the Technique (50% ATK, 3 turns) and the Burn from the Skill (65% ATK, 2 turns) are two separate debuffs: they stay side by side and tick on their own.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
       'Confirmed by lee: the Talent checks only the main target, before the hit lands.',
       'Confirmed by lee 2026-12-19: E4 Burns the adjacent enemies right after the Talent triggers.',
@@ -97,7 +99,7 @@ export const hook: CharacterKit = {
       toughness: { main: 30 },
       params: { dmg: ult(4.0) },
       run(a) {
-        a.hit(a.target, a.param('ult', 'dmg'), { toughness: 30 });
+        multiHit(a, a.target, a.param('ult', 'dmg'), [0.3, 0.7], { toughness: 30 });
         a.self.data.enhanced = true;
         if (a.traces.a6) {
           a.api.gainEnergy(a.self, 5);
@@ -120,6 +122,8 @@ export const hook: CharacterKit = {
       params: { chance: flat(1), dot: flat(0.5), turns: flat(3), dmg: flat(0.5) },
     },
   },
+
+  attackTechnique: true,
 
   traces: {
     minor: { atkPct: 0.28, hpPct: 0.18, critDmg: 0.133 },
@@ -149,10 +153,11 @@ export const hook: CharacterKit = {
 
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;
+      openingHit(ctx);
       const t = randomEnemy(ctx);
       if (t) api.dealDamage({ source: self, target: t, label: 'Hook Ack! Look at This Mess!', tags: ['technique'], element: 'fire', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });
       for (const e of api.enemies(self)) {
-        applyDebuff(ctx, e, burnDef(ctx.param('technique', 'dot'), ctx.param('technique', 'turns')), ctx.param('technique', 'chance'));
+        applyDebuff(ctx, e, burnDef(TECHNIQUE_BURN, 'Burn (Hook Technique)', ctx.param('technique', 'dot'), ctx.param('technique', 'turns')), ctx.param('technique', 'chance'));
       }
     });
 

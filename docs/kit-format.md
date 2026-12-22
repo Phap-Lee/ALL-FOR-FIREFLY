@@ -49,6 +49,7 @@ From `BattleEvents` in `types.ts`: `battleStart`, `waveStart`, `turnStart`,
 `afterHit`, `unitDefeated`, `weaknessBreak`, `buffApplied`, `buffRemoved`,
 `actionAdvanced`, `actionDelayed`, `energyChanged`, `spChanged`, `ultUsed`,
 `unitSpawned` (a respawned enemy joined; `replaces` is the one it took the place of),
+`enemiesEntered` (after them: all enemies that joined together, for "once per entry" effects),
 `attacked` (an enemy attack landed on an ally: "when the wearer is hit"), `healed` (someone was
 healed; the amount already includes Outgoing Healing and overheal), `hpConsumed` (a unit paid HP
 as a cost; `by` is who made it pay, `amount` can be 0 at 1 HP), `hpReduced` (an ally's HP went down:
@@ -848,8 +849,9 @@ characters are added, so these light cones and relics see them. Shields are buff
 - **Relic set / planar**: `bonuses[2]` and `bonuses[4]`, each with static
   `modifiers` and/or a `setup` script.
 - **Enemy**: level, HP, ATK, SPD, Toughness, weaknesses, RES (missing = 20%,
-  weakness = 0%). DEF defaults to 200 + 10 x level. `trainingDummy` never acts,
-  so damage per AV is pure team output; `fodderMob` dies fast, for kill triggers.
+  weakness = 0%). DEF defaults to 200 + 10 x level. `trainingDummy` attacks the team at random
+  (HP stops at 1, so damage per AV stays comparable); `fodderMob` dies fast, for kill triggers.
+  `bossDummy` is the same dummy with 40% Effect RES and 200 Toughness, to test debuffs and Breaks.
   `rank` (`normal` = fodder, `elite`, `boss`) drives Blast targeting, Wind Shear stacks and the
   "Biggest enemy" focus. Anything added to `ENEMIES` shows up in the UI's enemy-line dropdowns.
 
@@ -880,8 +882,8 @@ characters are added, so these light cones and relics see them. Shields are buff
 
 Enemies hit allies (HP never drops below 1), so defensive kit text now does something:
 
-- **Shield**: a buff flagged `'shield'` with the amount in `data.shield`. The engine drains the
-  biggest Shield first and removes it at 0 (March 7th's Skill).
+- **Shield**: a buff flagged `'shield'` with the amount in `data.shield`. Shields do not add up: every
+  Shield loses the full hit, only the biggest one reduces it, and each is removed at 0 (March 7th's Skill).
 - **Taunt / aggro**: enemies pick a target with weight Path aggro x (1 + `tauntPct`). March 7th's
   Skill puts a live `tauntPct` +5 (+500%) on the Shielded ally while their HP is 30% or more;
   `lowHpAggroCut` in `runtime.ts` gives -50% at 50% HP or lower (Dan Heng, Sushang A2).
@@ -892,6 +894,28 @@ Enemies hit allies (HP never drops below 1), so defensive kit text now does some
   `['followUp', 'counter']`; it plays right after the enemy's attack ends.
 - **Heals**: `api.heal` adds the healer's Outgoing Healing itself. Only pass extra bonuses that
   depend on the target (Natasha's Talent) by scaling the amount.
+
+## 8b. Hit splits and Techniques that start the fight
+
+- **Multi-hit attacks**: the wiki's ability pages list a "Hit Split". Write it with `multiHit`:
+  `multiHit(a, a.target, a.param('basic', 'dmg'), [0.3, 0.7], { toughness: 10 })` deals 30% then 70% of the multiplier
+  (and of the 10 Toughness). For a Blast where the main and adjacent targets have different hit counts, use `splitHits`
+  with one entry per target; a 0 in the split means "not hit by this one":
+
+  ```ts
+  splitHits([
+    { target: a.target, multiplier: a.param('skill', 'dmg'), toughness: 20, split: [0.2, 0.3, 0.5] },
+    ...adj.map((target) => ({ target, multiplier: a.param('skill', 'adj'), toughness: 10, split: [0, 0, 1] })),
+  ], a.hit);
+  ```
+
+  Every hit rolls its own CRIT and adds an Entanglement stack. Put things that happen once per attack (debuffs, Energy,
+  Additional DMG) outside the split.
+- **Attack Techniques**: a Technique that can start a fight gets `attackTechnique: true` on the kit. Pass
+  `toughness: openingToughness(ctx)` to its damage, or call `openingHit(ctx)` when it deals no damage to everyone. Both
+  give 20 Toughness for the one character who starts the fight and 0 for everyone else.
+- **A stat without converted buffs** (Robin's Concerto ATK...): `totalWithoutConversions(api, unit, 'atk')`.
+- **A random pick or tie**: `pickRandom(ctx, list)` uses the battle's seeded RNG.
 
 ## 9. Rules of thumb
 

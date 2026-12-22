@@ -197,6 +197,9 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+/** Damage that is not a hit of an attack (it does not stack Entanglement). */
+const NOT_AN_ATTACK_HIT: ReadonlySet<DamageTag> = new Set<DamageTag>(['dot', 'break', 'superBreak', 'additional', 'trueDmg']);
+
 const BREAK_BUFF = {
   physical: 'break.bleed',
   fire: 'break.burn',
@@ -389,6 +392,7 @@ export class Battle implements BattleApi {
    * Techniques or other battle-start effects that the first enemies got.
    */
   private flushRespawns(): void {
+    const entered: UnitState[] = [];
     while (this.pendingRespawns.length > 0) {
       const dead = this.pendingRespawns.shift()!;
       const m = this.meta(dead);
@@ -398,7 +402,9 @@ export class Battle implements BattleApi {
       if (created.enemy?.setup && this.started) created.enemy.setup(this.enemyContext(unit));
       this.log.push({ type: 'note', av: this.av, unitId: unit.id, text: `${unit.name} enters the battle (respawn ${created.spawn!.generation})` });
       this.emit('unitSpawned', { unit, replaces: dead });
+      entered.push(unit);
     }
+    if (entered.length > 0) this.emit('enemiesEntered', { units: entered });
   }
 
   private uniqueId(base: string): string {
@@ -741,7 +747,6 @@ export class Battle implements BattleApi {
 
     if (kind !== 'followUp') this.gainEnergy(unit, ability.energy ?? this.defaultEnergy(slot));
 
-    this.bumpEntanglement();
     if (isAttack) {
       // Tags of the whole attack = the ability's tags plus every tag its hits carried.
       const tags = [...new Set([...ability.tags, ...this.current.hits.flatMap((h) => h.request.tags)])];
@@ -775,7 +780,6 @@ export class Battle implements BattleApi {
     this.logAction(unit, kind, action.slot, action.label);
     this.emit('beforeAction', info);
     action.run();
-    this.bumpEntanglement();
     // A follow-up that hit an enemy is an attack: "after the wearer attacks" / "after a
     // Follow-up ATK" effects (Wind-Soaring Valorous, Duran, Feixiao's Flying Aureus, ...) see it.
     // Added by the kit thread 2026-12-17: before this, follow-ups never fired afterAttack.
@@ -911,7 +915,7 @@ export class Battle implements BattleApi {
       } else {
         unit.broken = false;
         unit.toughness = unit.maxToughness;
-        // 2.7 (Fugue's Cloudflame Luster). GUESS: the second Toughness bar comes back full with the Toughness.
+        // 2.7 (Fugue's Cloudflame Luster). The second Toughness bar comes back full with the Toughness (confirmed by lee 2026-12-20).
         if (unit.extraToughness) unit.extraToughness.amount = unit.extraToughness.max;
         this.note(unit, 'Recovered from Weakness Break');
       }
@@ -927,13 +931,12 @@ export class Battle implements BattleApi {
       return;
     }
     // Kit crowd control (March 7th's Freeze): a buff flagged 'skipTurn' costs the holder this turn.
-    // A kit Freeze (flag 'frozen') thaws like the Break Freeze above: when its last turn is lost, the
-    // enemy is advanced 50% (every Freeze, confirmed by lee 2026-12-19).
-    // GUESS: a Freeze that lasts more than one turn advances only after its LAST lost turn.
+    // A kit Freeze (flag 'frozen') works like the Break Freeze above: the enemy is advanced 50% after
+    // every turn it loses, also when the Freeze lasts several turns (lee 2026-12-22).
     const cc = unit.buffs.find((b) => b.def.flags?.includes('skipTurn'));
     if (cc && !extra) {
       this.note(unit, `${cc.def.name}: turn skipped`);
-      if (cc.def.flags?.includes('frozen') && (cc.remaining === undefined || cc.remaining <= 1)) this.advanceAction(unit, FREEZE_THAW_ADVANCE);
+      if (cc.def.flags?.includes('frozen')) this.advanceAction(unit, FREEZE_THAW_ADVANCE);
       return;
     }
 
@@ -998,7 +1001,8 @@ export class Battle implements BattleApi {
         const r = this.enemyHitAlly(enemy, u, m, def?.attackElement ?? 'physical');
         taken[u.id] = (taken[u.id] ?? 0) + r.hpLost;
         if (r.distributed) taken[r.distributed.to.id] = (taken[r.distributed.to.id] ?? 0) + r.distributed.hpLost;
-        this.gainEnergy(u, energy);
+        // A memosprite has no Energy: its memomaster gets it, so twice when both are hit (lee 2026-12-22).
+        this.gainEnergy(this.creditOf(u), energy);
         this.emit('attacked', { attacker: enemy, target: u, damage: r.damage, hpLost: r.hpLost, wouldKill: r.wouldKill });
       }
     });
@@ -1010,7 +1014,8 @@ export class Battle implements BattleApi {
    *   ATK x multiplier x (1 + DMG Boost) x DEF x RES x Vulnerability x DMG reduction
    *   DEF multiplier = 1 - DEF / (DEF + 200 + 10 x enemy level), DEF after DEF reduction
    *   RES multiplier = 1 - (All-Type RES + element RES - RES reduction), between -100% and 90%
-   * Shields (buffs flagged 'shield', amount in data.shield) absorb first, the biggest first.
+   * Shields (buffs flagged 'shield', amount in data.shield) absorb first. Several Shields do not add
+   * up: each one loses the full hit, so only the biggest one's worth is blocked (lee 2026-12-22).
    * HP never drops below 1 (rule from lee, 2026-12-17), so allies are never downed.
    *
    * Damage distribution (Fu Xuan's Matrix of Prescience, 1.3): if the target has a buff with
@@ -1050,15 +1055,15 @@ export class Battle implements BattleApi {
     const reduction = 1 - Math.min(1, this.getStat(target, 'dmgReduction', hit));
     const damage = Math.max(0, raw * defMult * (1 - res) * vuln * reduction);
 
-    let left = damage;
+    // Shields do not add up (lee 2026-12-22): every Shield takes the whole hit at the same time, so the
+    // hit is reduced by the biggest one only. That one gets the credit in the survival results.
     const shields = target.buffs.filter((b) => b.def.flags?.includes('shield') && (b.data.shield ?? 0) > 0).sort((a, b) => b.data.shield! - a.data.shield!);
+    const biggest = shields[0];
+    const absorbed = biggest ? Math.min(damage, biggest.data.shield!) : 0;
+    const left = damage - absorbed;
+    if (biggest) this.recordHp('absorb', this.unit(biggest.sourceId) ?? target, target, absorbed, absorbed, biggest.def.name);
     for (const sh of shields) {
-      if (left <= 0) break;
-      const absorbed = Math.min(left, sh.data.shield!);
-      sh.data.shield! -= absorbed;
-      left -= absorbed;
-      const shielder = this.unit(sh.sourceId) ?? target;
-      this.recordHp('absorb', shielder, target, absorbed, absorbed, sh.def.name);
+      sh.data.shield! -= damage;
       if (sh.data.shield! <= 1e-9) this.dropBuff(target, sh.def.id, 'removed');
     }
     // A memosprite that dies at 0 HP (3.2, Netherwing) really loses it all; everyone else stops at 1.
@@ -1497,10 +1502,11 @@ export class Battle implements BattleApi {
       breakdown: result.breakdown,
     });
 
+    if (target.alive) this.bumpEntanglement(req);
     if (!isTrue) this.emit('afterHit', { result });
     this.emit('damageDealt', { result });
-    if (result.causedBreak && target.alive) this.triggerBreak(source, target, req.element);
-    if (layerDepleted && target.alive) this.triggerBreak(source, target, req.element, layerDepleted);
+    if (result.causedBreak) this.triggerBreak(source, target, req.element);
+    if (layerDepleted) this.triggerBreak(source, target, req.element, layerDepleted);
     return result;
   }
 
@@ -1518,7 +1524,8 @@ export class Battle implements BattleApi {
         if (m.enemyInput?.respawn && m.spawn.generation < limit) this.pendingRespawns.push(target);
       }
       this.emit('unitDefeated', { unit: target, killer: source, tags, slot });
-      if (source.side === 'ally' && source.kind === 'character') this.gainEnergy(source, ENERGY_KILL);
+      // A summon's or memosprite's kill gives its owner the Energy (lee 2026-12-22).
+      if (source.side === 'ally') this.gainEnergy(this.creditOf(source), ENERGY_KILL);
     }
   }
 
@@ -1535,6 +1542,14 @@ export class Battle implements BattleApi {
   private triggerBreak(breaker: UnitState, target: UnitState, element: Element, layer?: ExtraToughness): void {
     target.broken = true;
     target.toughness = 0;
+    if (!target.alive) {
+      // The hit that emptied the Toughness also killed the enemy: still a Weakness Break for every "on Weakness
+      // Break" effect (lee 2026-12-22). There is nothing left to take Break DMG, a delay or a debuff.
+      if (this.current) (this.current.event.brokeIds ??= []).push(target.id);
+      this.emit('weaknessBreak', { target, breaker });
+      if (layer) this.emit('extraToughnessDepleted', { target, breaker, layer });
+      return;
+    }
     const hit: HitInfo = { attacker: breaker, target, tags: ['break'], element };
     const be = this.getStat(breaker, 'breakEffect', hit);
 
@@ -1660,13 +1675,15 @@ export class Battle implements BattleApi {
     return dmg;
   }
 
-  /** Entanglement gains 1 stack per action that hits the target, not per hit (confirmed by lee). */
-  private bumpEntanglement(): void {
-    if (!this.current) return;
-    for (const t of this.current.hitTargets) {
-      const b = t.buffs.find((x) => x.def.id === BREAK_BUFF.quantum);
-      if (b) b.stacks = Math.min(ENTANGLEMENT_MAX_STACKS, b.stacks + 1);
-    }
+  /**
+   * Entanglement gains 1 stack per HIT the target takes while Entangled (lee 2026-12-22, replaces "once per
+   * action"). The hit that Breaks the enemy adds nothing: it lands before Entanglement is there. Later hits of
+   * the same attack do. GUESS: only hits of attacks count, not DoTs, Break / Super Break, Additional or True DMG.
+   */
+  private bumpEntanglement(req: DamageRequest): void {
+    if (req.source.side === req.target.side || req.tags.some((t) => NOT_AN_ATTACK_HIT.has(t))) return;
+    const b = req.target.buffs.find((x) => x.def.id === BREAK_BUFF.quantum);
+    if (b) b.stacks = Math.min(ENTANGLEMENT_MAX_STACKS, b.stacks + 1);
   }
 
   // =====================================================================
@@ -2003,6 +2020,22 @@ export class Battle implements BattleApi {
     return this.internal.get(unit.id)?.ctx?.techniqueUsed ?? false;
   }
 
+  /** BattleApi.startsFight: only one attack Technique can open a fight (lee 2026-12-22). GUESS: the first in lineup order. */
+  startsFight(unit: UnitState): boolean {
+    const first = this.units.find((u) => u.kind === 'character' && this.meta(u).kit?.attackTechnique && this.usedTechnique(u));
+    return first === unit;
+  }
+
+  reduceToughness(source: UnitState, target: UnitState, amount: number): void {
+    const element = source.element;
+    if (!target.alive || target.side === source.side || target.broken || !element || amount <= 0) return;
+    const hit: HitInfo = { attacker: source, target, tags: ['technique'], element };
+    const rate = target.weaknesses.includes(element) ? 1 : Math.min(1, this.getStat(source, 'weaknessIgnoreToughness', hit));
+    const eff = Math.min(1 + this.getStat(source, 'breakEfficiency', hit), BREAK_EFFICIENCY_MULT_CAP);
+    target.toughness = Math.max(0, target.toughness - amount * eff * rate);
+    if (target.toughness <= 1e-9) this.triggerBreak(source, target, element);
+  }
+
   onTimeline(unit: UnitState): boolean {
     return unit.alive && this.timeline.has(unit.id);
   }
@@ -2034,7 +2067,6 @@ export class Battle implements BattleApi {
       this.emit('beforeAction', info);
       this.emit('beforeAttack', info);
       s.def.onTurn(unit);
-      this.bumpEntanglement();
       const hits = this.current.hits;
       const hitFoes = [...this.current.hitTargets];
       if (hitFoes.length > 0) {
@@ -2196,7 +2228,6 @@ export class Battle implements BattleApi {
     if (isAttack) this.emit('beforeAttack', info);
     action.run(memo, target);
     if (action.energy) this.gainEnergy(owner, action.energy);
-    this.bumpEntanglement();
     const hits = this.current.hits;
     if (isAttack || this.current.hitTargets.size > 0) {
       const tags = [...new Set([...action.tags, ...hits.flatMap((h) => h.request.tags)])];
@@ -2281,8 +2312,6 @@ export class Battle implements BattleApi {
   heal(source: UnitState, target: UnitState, amount: number, label: string): void {
     // Departed units cannot be targeted by teammates' heals (lee 2026-12-19); their own heals still work.
     if (isDeparted(target) && source.id !== target.id) return;
-    // Incoming enemy damage is not simulated yet, so healing mostly matters for logs and for
-    // effects that count Outgoing Healing (Time Waits for No One counts overheal too).
     // Outgoing Healing of the healer x incoming healing of the target (Blade A4).
     const full = amount * (1 + this.getStat(source, 'healBoost')) * (1 + this.getStat(target, 'incomingHealBoost'));
     const before = target.hp;

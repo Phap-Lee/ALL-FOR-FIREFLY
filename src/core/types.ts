@@ -567,6 +567,8 @@ export interface BattleEvents {
   healed: { source: UnitState; target: UnitState; amount: number; label: string };
   /** A new enemy joined mid-fight, e.g. a respawned fodder mob taking the place of `replaces`. */
   unitSpawned: { unit: UnitState; replaces?: UnitState };
+  /** After every unitSpawned of enemies that joined together (respawns of one action): all of them at once. */
+  enemiesEntered: { units: UnitState[] };
   /**
    * A summon's own turn on the timeline (Jing Yuan's Lightning-Lord) starts / ends. Summon turns
    * do NOT fire turnStart / turnEnd, so effects that count "turns" of characters never see them.
@@ -871,6 +873,17 @@ export interface BattleApi {
    * March 7th (The Hunt): "gains 1 Charge whenever a teammate uses Technique". False for enemies.
    */
   usedTechnique(unit: UnitState): boolean;
+  /**
+   * Did this character start the fight with an attack Technique? Only one can (lee 2026-12-22): the first
+   * character in lineup order with `CharacterKit.attackTechnique` whose Technique is switched on.
+   * Use openingToughness() / openingHit() from runtime.ts instead of calling this directly.
+   */
+  startsFight(unit: UnitState): boolean;
+  /**
+   * Reduce Toughness without dealing damage (the opening hit of an attack Technique). Follows Weakness Types,
+   * Weakness Break Efficiency and can Break the enemy. Does nothing to an enemy that is already Broken.
+   */
+  reduceToughness(source: UnitState, target: UnitState, amount: number): void;
 
   /** Final resolved stat value (base + all modifiers). `hit` enables conditional modifiers. */
   getStat(unit: UnitState, stat: StatKey, hit?: HitInfo, opts?: StatReadOptions): number;
@@ -1216,6 +1229,12 @@ export interface CharacterKit {
   /** Max ability levels before eidolons (basic 6, others 10 in the live game). */
   maxLevels?: Partial<Record<AbilitySlot, number>>;
   abilities: Partial<Record<AbilitySlot, AbilityDef>> & { basic: AbilityDef; skill: AbilityDef; ult: AbilityDef };
+  /**
+   * The Technique attacks the enemy and so starts the fight ("Immediately attacks the enemy"). The one character
+   * who starts the fight takes 20 Toughness (Rappa 30) from every enemy, see BattleApi.startsFight.
+   * nanoka: a Technique whose show_stance_list is not 0.
+   */
+  attackTechnique?: boolean;
   traces: {
     /** Sum of all minor trace stat nodes. */
     minor: StatBlock;
@@ -1305,8 +1324,8 @@ export interface EnemyDef {
    */
   attackPattern?: { single?: number; blast?: number; aoe?: number };
   /**
-   * DMG multipliers (of the enemy's ATK) for those attacks. Defaults (GUESS, kit thread
-   * 2026-12-17): single 250%, Blast 150% main / 75% adjacent, AoE 100%.
+   * DMG multipliers (of the enemy's ATK) for those attacks. Defaults (placeholders lee
+   * keeps as the baseline, 2026-12-22): single 250%, Blast 150% main / 75% adjacent, AoE 100%.
    */
   attackMultiplier?: { single?: number; blast?: number; blastAdjacent?: number; aoe?: number };
   /** Damage type of those attacks. Default Physical. */

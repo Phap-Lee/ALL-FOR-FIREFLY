@@ -157,6 +157,63 @@ export function oncePerTurn(ctx: KitContext, key: string): () => boolean {
   };
 }
 
+// ───────────────────────── Multi-hit attacks ─────────────────────────
+
+/** One target of a multi-hit attack. `multiplier` and `toughness` are the totals; every hit gets its share of both. */
+export interface SplitTarget {
+  target: UnitState;
+  multiplier: number;
+  toughness?: number;
+  /**
+   * Share of each hit, in order: [0.3, 0.7]. Hits with the same position land together. 0 = this target is not hit
+   * at that step (Kafka's Skill hits adjacent enemies only on its 3rd hit: [0, 0, 1]).
+   */
+  split: readonly number[];
+  opts?: Partial<DamageRequest>;
+}
+
+/**
+ * Deal a multi-hit attack with its hit splits (from the wiki, checked with lee's table 2026-12-22). DMG, Toughness
+ * and flat DMG are divided the same way. A target that dies takes no more hits. "After the attack" effects belong
+ * after this call, not inside it: only per-hit effects (Swordplay, Entanglement...) should see each hit.
+ */
+export function splitHits(targets: readonly SplitTarget[], hit: (t: UnitState, multiplier: number, opts: Partial<DamageRequest>) => DamageResult): DamageResult[] {
+  const results: DamageResult[] = [];
+  const steps = Math.max(0, ...targets.map((x) => x.split.length));
+  for (let i = 0; i < steps; i++) {
+    for (const { target, multiplier, toughness = 0, split, opts } of targets) {
+      const part = split[i] ?? 0;
+      if (part <= 0 || !target.alive) continue;
+      results.push(hit(target, multiplier * part, { ...opts, toughness: toughness * part, ...(opts?.flat ? { flat: opts.flat * part } : {}) }));
+    }
+  }
+  return results;
+}
+
+/** splitHits for one enemy inside an ability script: `multiHit(a, a.target, dmg, [0.3, 0.7], { toughness: 10 })`. */
+export function multiHit(a: AbilityContext, target: UnitState, multiplier: number, split: readonly number[], opts: Partial<DamageRequest> = {}): DamageResult[] {
+  return splitHits([{ target, multiplier, toughness: opts.toughness, split, opts }], a.hit);
+}
+
+// ───────────────────────── Techniques that start the fight ─────────────────────────
+
+/**
+ * Toughness an attack Technique's hits reduce: `amount` for the one character who starts the fight, 0 for
+ * everyone else (lee 2026-12-22). Pass it as `toughness` when the Technique's damage hits every enemy.
+ */
+export function openingToughness(ctx: KitContext, amount = 20): number {
+  return ctx.api.startsFight(ctx.self) ? amount : 0;
+}
+
+/**
+ * The same 20 Toughness on every enemy, without damage. For attack Techniques that deal no damage or do not
+ * hit everyone (Clara, March 7th, Serval...). Call it first in the Technique's battleStart handler.
+ */
+export function openingHit(ctx: KitContext, amount = 20): void {
+  if (!ctx.api.startsFight(ctx.self)) return;
+  for (const e of ctx.api.enemies(ctx.self)) ctx.api.reduceToughness(ctx.self, e, amount);
+}
+
 // ───────────────────────── Debuffs, Additional DMG, small checks ─────────────────────────
 
 /**
@@ -197,6 +254,22 @@ export function applyDebuff(
   if (!rolls(ctx, chance)) return undefined;
   if ((def.maxStacks ?? 1) <= 1) ctx.api.removeBuff(target, def.id);
   return ctx.api.addBuff(target, def, { source: ctx.self, ...rest });
+}
+
+/**
+ * ATK, HP, DEF or SPD without buffs converted from other stats or units (StatModifier.conversion), e.g. Robin's
+ * Concerto ATK. For effects that read a stat "not counting converted bonuses" (Tingyun's Benediction, Rappa's A6).
+ */
+export function totalWithoutConversions(api: BattleApi, u: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
+  const read = (part: 'Pct' | 'Flat', excludeConversion: boolean) => api.getStat(u, `${stat}${part}`, undefined, { excludeConversion });
+  const base = (api.total(u, stat) - read('Flat', false)) / (1 + read('Pct', false));
+  return base * (1 + read('Pct', true)) + read('Flat', true);
+}
+
+/** One entry of the list at random, picked with the battle's seeded RNG. Undefined for an empty list. */
+export function pickRandom<T>(ctx: KitContext, list: T[]): T | undefined {
+  if (list.length === 0) return undefined;
+  return list[Math.min(list.length - 1, Math.floor(ctx.api.rng() * list.length))];
 }
 
 /** Roll a chance (0..1) with the battle's seeded RNG. 100% or more never uses the RNG. */

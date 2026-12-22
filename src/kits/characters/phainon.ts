@@ -15,7 +15,7 @@
 import { basic, flat, skill } from '../../core/scaling';
 import type { CharacterKit, DamageTag, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { isTeamUnit, pickRandom } from '../helpers';
-import { autoTargetEnemy } from '../runtime';
+import { autoTargetEnemy, openingHit } from '../runtime';
 import { addFieldWeakness, dropFieldWeakness } from '../weakness';
 import { NETHERWING } from './castorice';
 
@@ -264,13 +264,11 @@ export const phainon: CharacterKit = {
     notes: [
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',
       'He has no Energy at all: the Ultimate costs 12 Coreflame, and none of his abilities regenerates Energy (nanoka lists none).',
-      'Toughness (nanoka show_stance_list / 3, wiki): Basic 10; Skill 20 + 10 adjacent; Enhanced Basic 30 + 20 adjacent; Counter 5 to all + 10 per bounce; Foundation 3.33 per bounce + 20 to all; final hit 20 to all. The Technique\'s 20 belongs to the hit that starts the fight, so its wave-start DMG reduces none.',
+      'Toughness (nanoka show_stance_list / 3, wiki): Basic 10; Skill 20 + 10 adjacent; Enhanced Basic 30 + 20 adjacent; Counter 5 to all + 10 per bounce; Foundation 3.33 per bounce + 20 to all; final hit 20 to all. The Technique\'s 20 belongs to the hit that starts the fight: every enemy loses it when he is the one who starts (lee 2026-12-22); the wave-start DMG itself reduces none.',
       'Hit split (wiki): Enhanced Basic ATK 30% + 70%. The wiki gives no split for the Skill, so it is one hit.',
       "Khaslana's three abilities neither use nor recover Skill Points (wiki).",
       'Territory rule (nanoka): only one Territory at a time, so he cannot use his Ultimate while Castorice\'s Netherwing (Lost Netherland) is on the field.',
       'Crowd Control immunity does nothing here: enemies in the sim do not use Crowd Control.',
-    ],
-    guesses: [
       'Confirmed by lee 2026-12-22: Policy: Phainon uses his Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as he has 12 Coreflame. Khaslana uses Foundation at 4 or more Scourge; below that Calamity with 3 or more enemies (E4: 2 or more), else the Enhanced Basic ATK.',
       'Confirmed by lee 2026-12-22: "Khaslana\'s extra turns, with a SPD set at 60% of his base SPD": the 8 countdowns are spread evenly over ONE full gauge at that SPD (10000 / (0.6 x 94) = 177 AV without a light cone, 157 AV with Thus Burns the Dawn S1), at 1/8, 2/8 ... 8/8. So the first extra turn comes 22 AV after the Ultimate, not right away.',
       'Confirmed by lee 2026-12-22: The 8th countdown is only the final hit: 7 extra turns with an action, then the final hit ends the transformation. The final hit is Ultimate DMG but does not count as using an Ultimate again.',
@@ -284,7 +282,6 @@ export const phainon: CharacterKit = {
       'Confirmed by lee 2026-12-22: "If this happens during an ally target\'s turn, that target\'s buffs last 1 turn longer and the turn ends": his Ultimate is pressed as soon as it is ready in an ally\'s real turn, before the turn-end countdowns (AbilityDef.pressedInTurn). That includes his own turn (his Skill reaches 12 Coreflame), a teammate\'s or memosprite\'s turn, the middle of Archer\'s chain, and Boothill between Skill and Enhanced Basic ATK.',
       'Confirmed by lee 2026-12-22: When the Ultimate ends a turn like that, Ultimates and follow-ups already waiting in front of it play first, still inside that turn. Every buff that counts that ally\'s own turns gets 1 more turn, also ones gained during the turn itself; buffs that count their caster\'s turns (Robin\'s Aria) do not.',
       'Confirmed by lee 2026-12-22: Boothill loses the Enhanced Basic ATK of a turn cut off like that but keeps his Standoff, so he uses it on his next turn. If the Standoff target is Broken or defeated while he is away, the Standoff ends.',
-      'Boothill gets no Pocket Trickshot (nor the A6 Energy and E2 effects) from a Standoff that ends while he is away, because teammates off the field do not react (the rule Archer\'s Talent follows).',
       'Confirmed by lee 2026-12-22: Heals that bounce to random allies (Bailu\'s Skill) only count as targeting him when he is the chosen target, but any of them counts as a teammate\'s heal for Bide in Flames (A4).',
       'Confirmed by lee 2026-12-22: Physical Weakness inside the Territory is a field effect, not a debuff (it does not count for "debuffed enemy" effects), it does not lower Physical RES, and enemies that arrive late get it too.',
       'Confirmed by lee 2026-12-22: "Targeted by an ability from any other target" = every enemy attack that hits him (AoE too, 1 per attack), and every teammate or memosprite ability aimed at one ally (him) or at all allies, whatever it does. An ability that splashes onto him counts too (Huohuo\'s Skill on the ally next to him). Passive Talent heals, follow-ups and light cone or relic effects do not count, and neither do abilities the data marks as self / field only (Skill and Ultimate of Ruan Mei and Robin, Fu Xuan\'s Skill).',
@@ -304,6 +301,7 @@ export const phainon: CharacterKit = {
       'Confirmed by lee 2026-12-22: E2: the extra turn comes right after the Foundation, does not use up one of the 8, and can chain into another one. The +20% Physical RES PEN only while he is Khaslana.',
       'Confirmed by lee 2026-12-22: E6: the True DMG is 36% of all the damage that Foundation dealt (whatever Scourge it used), on the enemy with the most HP left.',
       'Confirmed by lee 2026-12-22: Technique on: 25 Energy for every ally, raised by their Energy Regeneration Rate, +2 Scourge, +1 Skill Point, and 200% to all enemies at the start of the wave, which reduces no Toughness and gives no Energy.',
+      'Confirmed by lee 2026-12-22: Boothill still gets his Pocket Trickshot (A6 Energy and E2 included) from a Standoff that ends while he is off the field during Phainon\'s Territory.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -422,6 +420,8 @@ export const phainon: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { critDmg: 0.373, critRate: 0.12, spdFlat: 5 },
     a2: { name: 'March to Oblivion', text: 'When the battle starts, gains 1 Coreflame. When the transformation ends, gains 3 Coreflame.' },
@@ -461,6 +461,7 @@ export const phainon: CharacterKit = {
       if (ctx.eidolon >= 6) gainCoreflame(ctx, 6);
       if (ctx.traces.a6) addValor(ctx);
       if (!ctx.techniqueUsed) return;
+      openingHit(ctx);
       gainScourge(ctx, ctx.param('technique', 'scourge'));
       api.gainSP(ctx.param('technique', 'sp'), self);
       for (const u of api.allies(self)) if (u.kind === 'character') api.gainEnergy(u, ctx.param('technique', 'energy'), { by: self });

@@ -8,7 +8,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { applyDebuff, autoTargetEnemy, hpPct, randomEnemy } from '../runtime';
+import { applyDebuff, autoTargetEnemy, hpPct, openingHit, randomEnemy, splitHits } from '../runtime';
 
 const FREEZE = 'march7th.freeze';
 const SHIELD = 'march7th.shield';
@@ -128,8 +128,9 @@ export const march7th: CharacterKit = {
       params: { dmg: ult(1.5), chance: flat(0.5), turns: flat(1), freezeDmg: skill(0.6) },
       run(a) {
         const chance = a.param('ult', 'chance') + (a.traces.a6 ? 0.15 : 0);
-        for (const e of a.api.enemies(a.self)) {
-          a.hit(e, a.param('ult', 'dmg'), { toughness: 20 });
+        const foes = a.api.enemies(a.self);
+        splitHits(foes.map((target) => ({ target, multiplier: a.param('ult', 'dmg'), toughness: 20, split: [0.25, 0.25, 0.25, 0.25] })), a.hit);
+        for (const e of foes) {
           if (e.alive && tryFreeze(a, e, chance, a.param('ult', 'freezeDmg')) && a.eidolon >= 1) a.api.gainEnergy(a.self, 6);
         }
       },
@@ -151,6 +152,8 @@ export const march7th: CharacterKit = {
       params: { chance: flat(1), turns: flat(1), dmg: flat(0.5) },
     },
   },
+
+  attackTechnique: true,
 
   traces: {
     minor: { iceDmgBoost: 0.224, defPct: 0.225, effectRes: 0.1 },
@@ -177,6 +180,7 @@ export const march7th: CharacterKit = {
         giveShield(ctx, low, shieldAmount(ctx, 0.24, 320), 3, 'march7th.e2', 'Memory of It');
       }
       if (ctx.techniqueUsed) {
+        openingHit(ctx);
         const t = randomEnemy(ctx);
         if (t) tryFreeze(ctx, t, ctx.param('technique', 'chance'), ctx.param('technique', 'dmg'));
       }

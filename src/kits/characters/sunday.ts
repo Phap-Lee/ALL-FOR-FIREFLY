@@ -134,7 +134,6 @@ export const sunday: CharacterKit = {
       'Confirmed by lee 2026-12-20 (3.0): a memosprite counts as "their summon" (+50%) and is advanced right after its memomaster. Skill, Talent, E1 (40% on all the memosprite\'s hits, Joint ATK halves too), The Beatified, E6 and the Technique +50% are copied onto it; the A6 dispel and the Beatified Skill Point stay with the character. A memosprite summoned later gets none of them; its copies count down on its own turns (The Beatified on Sunday\'s).',
       'Confirmed by lee 2026-12-20: Default policy: Skill every turn there is a Skill Point on the highest-ATK non-Harmony teammate (or the UI pick), Ultimate on the same ally whenever ready.',
     ],
-    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1241.856, atk: 640.332, def: 533.61, spd: 96 },

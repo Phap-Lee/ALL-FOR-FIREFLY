@@ -8,7 +8,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { autoTargetEnemy, oncePerTurn } from '../runtime';
+import { autoTargetEnemy, multiHit, oncePerTurn } from '../runtime';
 
 const FA = 'flyingAureus';
 
@@ -82,7 +82,7 @@ export const feixiao: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.2, 0.2, 0.6], { toughness: 10 });
       },
     },
     skill: {
@@ -94,7 +94,7 @@ export const feixiao: CharacterKit = {
       toughness: { main: 20 },
       params: { dmg: skill(2.0) },
       run(a) {
-        a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
+        multiHit(a, a.target, a.param('skill', 'dmg'), [0.34, 0.33, 0.33], { toughness: 20 });
         if (a.traces.a6) {
           a.api.addBuff(
             a.self,
@@ -127,7 +127,8 @@ export const feixiao: CharacterKit = {
         for (let i = 0; i < 6; i++) {
           const t = a.target.alive ? a.target : autoTargetEnemy(a);
           if (!t) return;
-          a.hit(t, a.param('ult', 'hit') + a.param('ult', 'bonus'), {
+          // Boltsunder Blitz is 2 hits (10% + 90%), Waraxe Skyward 1 (wiki).
+          multiHit(a, t, a.param('ult', 'hit') + a.param('ult', 'bonus'), t.broken ? [0.1, 0.9] : [1], {
             ...(e1(i) > 1 ? { finalMultiplier: e1(i) } : {}),
             label: t.broken ? 'Feixiao Boltsunder Blitz' : 'Feixiao Waraxe Skyward',
             tags: [...tags],

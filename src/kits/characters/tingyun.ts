@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
-import { additionalDamage, autoTargetEnemy } from '../runtime';
+import { additionalDamage, autoTargetEnemy, multiHit, totalWithoutConversions } from '../runtime';
 
 const BENEDICTION = 'tingyun.benediction';
 
@@ -49,7 +49,7 @@ export const tingyun: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1202', 'https://honkai-star-rail.fandom.com/wiki/Tingyun'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Benediction ATK = min(50% of the ally\'s base ATK, 25% of Tingyun\'s current ATK), read live, so Tingyun\'s own buffs raise the cap right away.',
+      'Benediction ATK = min(50% of the ally\'s base ATK, 25% of Tingyun\'s current ATK), read live, so Tingyun\'s own buffs raise the cap right away. ATK converted from another unit\'s stats (Robin\'s Concerto) does not raise it (confirmed by lee 2026-12-22).',
       'Confirmed by lee (2026-12-17): Benediction counts down on the turns of the ally who has it; once it is gone, Tingyun re-casts her Skill on that ally if there is a Skill Point.',
       'Confirmed by lee 2026-12-19: Benediction\'s Additional DMG on the holder\'s attack hits the attack\'s main target; Follow-ups count as attacks.',
       'Confirmed by lee 2026-12-19: Technique Energy (50) and Ultimate Energy (50) are fixed amounts, not raised by Energy Regeneration Rate. A6 (+5 at turn start) is raised by it.',
@@ -69,7 +69,7 @@ export const tingyun: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), {
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.3, 0.7], {
           toughness: 10,
           extraModifiers: a.traces.a4 ? [{ stat: 'dmgBoost', value: 0.4 }] : [],
         });
@@ -98,8 +98,9 @@ export const tingyun: CharacterKit = {
         const atkPct = a.param('skill', 'atk');
         const cap = a.param('skill', 'cap');
         // Live value. On herself, snapshot it to avoid reading her own ATK inside her own ATK.
-        const selfSnapshot = t.id === self.id ? Math.min(atkPct * baseAtk, cap * api.total(self, 'atk')) : 0;
-        const value = t.id === self.id ? selfSnapshot : () => Math.min(atkPct * baseAtk, cap * api.total(self, 'atk'));
+        // The cap leaves out ATK converted from another unit's stats, like Robin's Concerto (lee 2026-12-22).
+        const bonus = () => Math.min(atkPct * baseAtk, cap * totalWithoutConversions(api, self, 'atk'));
+        const value = t.id === self.id ? bonus() : bonus;
         api.addBuff(
           t,
           // Counts down at the end of the holder's own turns, like most buffs (confirmed by lee).

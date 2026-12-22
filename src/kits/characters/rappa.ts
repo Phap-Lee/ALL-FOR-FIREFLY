@@ -16,7 +16,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
-import { autoTargetEnemy } from '../runtime';
+import { autoTargetEnemy, openingToughness, totalWithoutConversions } from '../runtime';
 
 const NAME = 'Rappa';
 const SEALFORM = 'rappa.sealform';
@@ -144,7 +144,6 @@ export const rappa: CharacterKit = {
       'Confirmed by lee 2026-12-20: Technique hits EVERY enemy: each takes 30 Toughness (any Weakness) and 200% Imaginary Break DMG, and splashes 180% (no Toughness) on each of its neighbours. In [A, B, C]: A and C take 200% + 180%, B takes 200% + 180% + 180%. 10 Energy, ERR-boosted.',
       'Confirmed by lee 2026-12-20: Default policy: Ultimate whenever ready outside Sealform; in Sealform Enhanced Basic ATK; outside it Skill when there is a Skill Point, else Basic ATK.',
     ],
-    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1086.624, atk: 717.948, def: 460.845, spd: 96 },
@@ -268,6 +267,8 @@ export const rappa: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { atkPct: 0.28, breakEffect: 0.133, spdFlat: 9 },
     a2: { name: 'Ninjutsu Inscription: Sky High', text: 'When the Weakness of an elite-level or higher enemy is broken, additionally gains 1 Charge and regenerates 10 Energy.' },
@@ -320,7 +321,7 @@ export const rappa: CharacterKit = {
         if (e.alive) {
           api.dealDamage({
             source: self, target: e, label, tags: ['break', 'technique'], element: 'imaginary',
-            scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: ctx.param('technique', 'toughness'), ignoreWeakness: true, reduceToughness: true,
+            scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx, ctx.param('technique', 'toughness')), ignoreWeakness: true, reduceToughness: true,
           });
         }
         for (const adj of neighbours.get(e) ?? []) {
@@ -342,10 +343,7 @@ export const rappa: CharacterKit = {
       }
       if (ctx.traces.a6 && target.alive) {
         // ATK without buffs converted from other characters' stats (Robin's Ultimate).
-        const pct = api.getStat(self, 'atkPct');
-        const flatAtk = api.getStat(self, 'atkFlat');
-        const base = (api.total(self, 'atk') - flatAtk) / (1 + pct);
-        const ownAtk = base * (1 + api.getStat(self, 'atkPct', undefined, { excludeConversion: true })) + api.getStat(self, 'atkFlat', undefined, { excludeConversion: true });
+        const ownAtk = totalWithoutConversions(api, self, 'atk');
         const extra = Math.min(0.08, Math.max(0, Math.floor((ownAtk - 2400) / 100)) * 0.01);
         const def: BuffDef = {
           id: WITHERED_LEAF,

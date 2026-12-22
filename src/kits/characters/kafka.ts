@@ -9,7 +9,7 @@
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { attackedEnemies, hasStatus } from '../helpers';
-import { applyDebuff } from '../runtime';
+import { applyDebuff, multiHit, openingToughness, splitHits } from '../runtime';
 
 const SHOCK = 'kafka.shock';
 const FUA_LEFT = 'kafkaFuaLeft';
@@ -44,10 +44,13 @@ function talentFollowUp(ctx: KitContext, wanted: UnitState): void {
   if (!target) return;
   // Queued follow-ups do not fire beforeAttack, so E1 is applied here, before the hit.
   e1Vuln(ctx, [target]);
-  api.dealDamage({
-    source: self, target, label: 'Kafka Gentle but Cruel', slot: 'talent', tags: ['followUp'],
-    element: 'lightning', scaling: 'atk', multiplier: ctx.param('talent', 'dmg'), toughness: 10,
-  });
+  splitHits(
+    [{ target, multiplier: ctx.param('talent', 'dmg'), toughness: 10, split: [0.15, 0.15, 0.15, 0.15, 0.15, 0.25] }],
+    (t, multiplier, opts) => api.dealDamage({
+      source: self, target: t, label: 'Kafka Gentle but Cruel', slot: 'talent', tags: ['followUp'],
+      element: 'lightning', scaling: 'atk', multiplier, ...opts,
+    }),
+  );
   api.gainEnergy(self, 10);
   if (!target.alive) return;
   applyDebuff(ctx, target, shockDef(ctx), ctx.param('talent', 'chance'));
@@ -92,7 +95,7 @@ export const kafka: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.5, 0.5], { toughness: 10 });
       },
     },
     skill: {
@@ -113,8 +116,11 @@ export const kafka: CharacterKit = {
       run(a) {
         const { api, self } = a;
         const adj = api.adjacent(a.target);
-        a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
-        for (const t of adj) a.hit(t, a.param('skill', 'adj'), { toughness: 10 });
+        // 3 hits; adjacent enemies are hit once, by the last one (lee 2026-12-22).
+        splitHits([
+          { target: a.target, multiplier: a.param('skill', 'dmg'), toughness: 20, split: [0.2, 0.3, 0.5] },
+          ...adj.map((target) => ({ target, multiplier: a.param('skill', 'adj'), toughness: 10, split: [0, 0, 1] })),
+        ], a.hit);
         if (a.target.alive) api.detonateDots(a.target, a.param('skill', 'detonateMain'), { by: self, label: 'Kafka Caressing Moonlight' });
         for (const t of adj) if (t.alive) api.detonateDots(t, a.param('skill', 'detonateAdj'), { by: self, label: 'Kafka Caressing Moonlight' });
       },
@@ -169,6 +175,8 @@ export const kafka: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { atkPct: 0.28, effectHitRate: 0.18, hpPct: 0.1 },
     a2: { name: 'Torture', text: 'Allies with 75% or more Effect Hit Rate get ATK +100%.' },
@@ -201,7 +209,7 @@ export const kafka: CharacterKit = {
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;
       for (const e of api.enemies(self)) {
-        api.dealDamage({ source: self, target: e, label: 'Kafka Mercy Is Not Forgiveness', tags: ['technique'], element: 'lightning', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });
+        api.dealDamage({ source: self, target: e, label: 'Kafka Mercy Is Not Forgiveness', tags: ['technique'], element: 'lightning', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx) });
       }
       for (const e of api.enemies(self)) applyDebuff(ctx, e, shockDef(ctx), ctx.param('technique', 'chance'));
     });

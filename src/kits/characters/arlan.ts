@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext } from '../../core/types';
-import { autoTargetEnemy, hpPct } from '../runtime';
+import { autoTargetEnemy, hpPct, multiHit, openingToughness, splitHits } from '../runtime';
 
 const lowHp = (ctx: KitContext, pct: number) => hpPct(ctx, ctx.self) <= pct;
 
@@ -40,7 +40,7 @@ export const arlan: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.3, 0.7], { toughness: 10 });
       },
     },
     skill: {
@@ -70,10 +70,9 @@ export const arlan: CharacterKit = {
       run(a) {
         const e6 = a.eidolon >= 6 && lowHp(a, 0.5);
         const mods = e6 ? [{ stat: 'dmgBoost' as const, value: 0.2 }] : [];
-        a.hit(a.target, a.param('ult', 'dmg'), { toughness: 20, extraModifiers: mods });
-        for (const t of a.api.adjacent(a.target)) {
-          a.hit(t, a.param('ult', e6 ? 'dmg' : 'adj'), { toughness: 20, extraModifiers: mods });
-        }
+        splitHits([a.target, ...a.api.adjacent(a.target)].map((target) => ({
+          target, multiplier: a.param('ult', e6 || target === a.target ? 'dmg' : 'adj'), toughness: 20, split: [0.3, 0.1, 0.6], opts: { extraModifiers: mods },
+        })), a.hit);
         if (a.eidolon >= 2) a.api.dispel(a.self, 'debuff', 1);
       },
     },
@@ -92,6 +91,8 @@ export const arlan: CharacterKit = {
       params: { dmg: flat(0.8) },
     },
   },
+
+  attackTechnique: true,
 
   traces: {
     minor: { atkPct: 0.28, effectRes: 0.18, hpPct: 0.1 },
@@ -129,7 +130,7 @@ export const arlan: CharacterKit = {
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;
       for (const e of api.enemies(self)) {
-        api.dealDamage({ source: self, target: e, label: 'Arlan Swift Harvest', tags: ['technique'], element: 'lightning', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });
+        api.dealDamage({ source: self, target: e, label: 'Arlan Swift Harvest', tags: ['technique'], element: 'lightning', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx) });
       }
     });
 

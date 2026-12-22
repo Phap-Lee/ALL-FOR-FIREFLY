@@ -20,7 +20,7 @@ const E1 = 'jingliu.e1';
 const E2 = 'jingliu.e2';
 const FREEZE = 'jingliu.freeze';
 
-/** Hit splits from the wiki ability pages (hitsplit). Moon On Glacial River's adjacent hits use the same split (GUESS). */
+/** Hit splits from the wiki ability pages (hitsplit). Moon On Glacial River's adjacent hits use the same split (confirmed by lee). */
 const SPLIT = {
   basic: [0.3, 0.7],
   enhanced: [0.1, 0.1, 0.1, 0.2, 0.5],

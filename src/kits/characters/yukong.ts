@@ -8,7 +8,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { autoTargetEnemy } from '../runtime';
+import { autoTargetEnemy, multiHit } from '../runtime';
 
 const RB = 'yukong.roaringBowstrings';
 const TALENT_CD = 'yukong.talentCooldown';
@@ -46,15 +46,12 @@ export const yukong: CharacterKit = {
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version and no EX Eidolon, same numbers in both.',
       'A2 (resist 1 debuff) does nothing here: enemies do not debuff allies.',
       'Confirmed by lee 2026-12-19: only characters\' real turns use up a stack. Extra turns, follow-ups, Ultimates and summon turns (Lightning-Lord) do not. The turn she casts her Skill does not use one; an E6 Ultimate stack gained during her own turn without the Skill IS used up when that turn ends.',
-      'Confirmed by lee 2026-12-19: A6 gives +2 Energy (boosted by Energy Regeneration Rate) every time an ally takes action while Roaring Bowstrings is up: real and extra turns, Ultimates, follow-ups and Counters, Yukong\'s own included (also the Skill that turns it on).',
+      'Confirmed by lee 2026-12-19: A6 gives +2 Energy (boosted by Energy Regeneration Rate) every time an ally takes action while Roaring Bowstrings is up: real and extra turns, Ultimates, follow-ups and Counters, Yukong\'s own included (also the Skill that turns it on). Confirmed by lee 2026-12-22: actions of summons (Lightning-Lord, Numby, ...) and memosprites count too.',
       'Confirmed by lee 2026-12-19: The Ultimate\'s CRIT Rate/CRIT DMG buff lasts as long as Roaring Bowstrings: it ends when the last stack is used up (community rule, the text gives no duration).',
-      'Confirmed by lee 2026-12-19: Talent Enhanced Basic ATK: one hit of 100% + 80% ATK with double Toughness (20). Its 1-turn cooldown counts on Yukong\'s turns, so it is ready every other turn.',
+      'Confirmed by lee 2026-12-19: Talent Enhanced Basic ATK: 100% + 80% ATK with double Toughness (20), in 3 hits of 20/20/60% (wiki, 2026-12-22). Its 1-turn cooldown counts on Yukong\'s turns, so it is ready every other turn.',
       'Confirmed by lee 2026-12-19: E2: an ally reaching full Energy gives Yukong 5 Energy (boosted by ERR), once per ally until her next Ultimate.',
       'Confirmed by lee 2026-12-19: E6: the extra stack is gained before the Ultimate checks for Roaring Bowstrings, so at E6 the CRIT buff always applies.',
       'Confirmed by lee 2026-12-19: Default policy: Basic ATK when the Talent is ready and Roaring Bowstrings is still up, otherwise Skill if there is a Skill Point. Ultimate only while Roaring Bowstrings is up (any time at E6).',
-    ],
-    guesses: [
-      'A6: summons (Lightning-Lord, Numby, ...) taking action do not count, only characters.',
     ],
   },
   baseStats: { hp: 917.28, atk: 599.76, def: 374.85, spd: 107 },
@@ -77,7 +74,7 @@ export const yukong: CharacterKit = {
           return;
         }
         const mult = a.param('basic', 'dmg') + a.param('talent', 'dmg');
-        a.hit(a.target, mult, { toughness: 10 * (1 + a.param('talent', 'toughness')), label: 'Yukong Arrowslinger (Seven Layers, One Arrow)' });
+        multiHit(a, a.target, mult, [0.2, 0.2, 0.6], { toughness: 10 * (1 + a.param('talent', 'toughness')), label: 'Yukong Arrowslinger (Seven Layers, One Arrow)' });
         api.addBuff(self, { id: TALENT_CD, name: 'Seven Layers, One Arrow (cooldown)', kind: 'neutral', duration: a.param('talent', 'cooldown'), dispellable: false }, { source: self });
       },
     },
@@ -170,11 +167,12 @@ export const yukong: CharacterKit = {
     });
 
     // A6: +2 Energy for every ally action while Roaring Bowstrings is up: turns, extra turns,
-    // Ultimates, follow-ups and Counters (lee 2026-12-19). Her own Skill that turns it on counts.
+    // Ultimates, follow-ups and Counters (lee 2026-12-19). Her own Skill that turns it on counts,
+    // and so do actions of summons and memosprites (lee 2026-12-22).
     if (ctx.traces.a6) {
       const counts = new Set(['turn', 'extraTurn', 'ult', 'followUp', 'counter']);
       ctx.on('afterAction', ({ unit, kind }) => {
-        if (unit.side !== self.side || unit.kind !== 'character') return;
+        if (unit.side !== self.side) return;
         if (!counts.has(kind)) return;
         if (rbStacks(self) > 0) api.gainEnergy(self, 2);
       });

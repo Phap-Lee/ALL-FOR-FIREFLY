@@ -16,7 +16,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { autoTargetEnemy, isDebuffed, randomEnemy } from '../runtime';
+import { autoTargetEnemy, isDebuffed, openingToughness, pickRandom, randomEnemy, splitHits } from '../runtime';
 
 const SD = 'slashedDream';
 const SD_MAX = 9;
@@ -40,29 +40,20 @@ interface TalentWindow {
   open: boolean;
   used: boolean;
   foes: UnitState[];
-  main?: UnitState;
 }
 
 const win = (ctx: KitContext) => ctx.self.data.acheronWindow as TalentWindow;
 const inUlt = (ctx: KitContext) => ctx.self.data.acheronInUlt === true;
 
-/** Living enemy with the most Crimson Knot. Ties: `prefer` if it is one of them, else the first in line. */
-function mostKnots(ctx: KitContext, among?: UnitState[], prefer?: UnitState): UnitState | undefined {
+/** The living enemies tied for the most Crimson Knot. */
+function topKnots(ctx: KitContext, among?: UnitState[]): UnitState[] {
   const list = (among ?? ctx.api.enemies(ctx.self)).filter((e) => e.alive);
-  if (list.length === 0) return undefined;
   const top = Math.max(...list.map(knots));
-  const tied = list.filter((e) => knots(e) === top);
-  return prefer && tied.includes(prefer) ? prefer : tied[0];
+  return list.filter((e) => knots(e) === top);
 }
 
-/** Talent pick among the debuffed enemies: the most Crimson Knot, ties broken at random (lee 2026-12-19). */
-function mostKnotsRandomTie(ctx: KitContext, among: UnitState[]): UnitState | undefined {
-  const list = among.filter((e) => e.alive);
-  if (list.length === 0) return undefined;
-  const top = Math.max(...list.map(knots));
-  const tied = list.filter((e) => knots(e) === top);
-  return tied[Math.min(tied.length - 1, Math.floor(ctx.api.rng() * tied.length))];
-}
+/** Living enemy with the most Crimson Knot. Ties are broken at random, for every effect of hers (lee 2026-12-22). */
+const mostKnots = (ctx: KitContext, among?: UnitState[]): UnitState | undefined => pickRandom(ctx, topKnots(ctx, among));
 
 /** Total Crimson Knot on the field. */
 const knotTotal = (ctx: KitContext) => ctx.api.enemies(ctx.self).reduce((s, e) => s + knots(e), 0);
@@ -105,11 +96,11 @@ export function gainSlashedDream(ctx: KitContext, n: number): void {
 }
 
 /** Talent: 1 Slashed Dream + 1 Crimson Knot on the debuffed enemy with the most Crimson Knot. */
-function talentTrigger(ctx: KitContext, foes: UnitState[], main?: UnitState): void {
+function talentTrigger(ctx: KitContext, foes: UnitState[]): void {
   // No Slashed Dream and no Crimson Knot from her Talent during her own Ultimate (lee 2026-12-18).
   if (inUlt(ctx)) return;
   gainSlashedDream(ctx, 1);
-  addKnots(ctx, mostKnotsRandomTie(ctx, foes) ?? mostKnots(ctx, undefined, main), 1);
+  addKnots(ctx, mostKnots(ctx, foes) ?? mostKnots(ctx), 1);
 }
 
 /** Close a window: if any debuff landed on an enemy in it, the Talent triggers once. */
@@ -117,7 +108,7 @@ function resolveWindow(ctx: KitContext): void {
   const w = win(ctx);
   if (!w.open || w.used || w.foes.length === 0) return;
   w.used = true;
-  talentTrigger(ctx, w.foes, w.main);
+  talentTrigger(ctx, w.foes);
 }
 
 /** The Abyss: 1 or 2 other Nihility characters (E2: one fewer needed). */
@@ -180,13 +171,12 @@ export const acheron: CharacterKit = {
       'EX Eidolon toughness: 10 per enemy from the 300% hit, the 6 bounces reduce none (wiki).',
       'Confirmed by lee 2026-12-19: Talent: when one ability inflicts debuffs on several enemies, the 1 Crimson Knot goes on the one of them with the most stacks, ties broken at random among the tied debuffed enemies. It lands after the attack\'s last hit, before "after the attack" effects (so her EX Eidolon sees it). Never during her Ultimate. Her Skill plus a light cone debuff (Along the Passing Shore) = the Skill\'s own stack on the main target + the Talent\'s stack on the debuffed enemy with the most = 2 Slashed Dream.',
       'Confirmed by lee 2026-12-18: no Slashed Dream and no Crimson Knot from her Talent during her own Ultimate (debuffs it inflicts, like its RES reduction or Mirage Fizzle, give nothing); Quadrivalent Ascendance still pays out right after it. Thunder Core\'s stack comes after the Rainblade hit that earns it. Stygian Resurge clearing Crimson Knot deals no Crimson Knot removal DMG.',
-      'Confirmed by lee 2026-12-18: a debuff an enemy inflicts on itself or another enemy (DEF reduction, DMG taken, ...) during its turn counts as one ability use for her Talent (once per enemy turn). Other debuffs outside ally abilities (DoT ticks at an enemy\'s turn start, respawned enemies, ally effects during an enemy\'s attack) do not.',
+      'Confirmed by lee 2026-12-18: a debuff an enemy inflicts on itself or another enemy (DEF reduction, DMG taken, ...) during its turn counts as one ability use for her Talent (once per enemy turn). Other debuffs outside ally abilities (DoT ticks at an enemy\'s turn start, ally effects during an enemy\'s attack) do not.',
+      'Confirmed by lee 2026-12-22: debuffs that land on enemies as they join the fight (Silver Wolf\'s E2 on respawned enemies, ...) count as one ability use per group that enters together: 1 Slashed Dream and 1 Crimson Knot.',
+      'Confirmed by lee 2026-12-22: every "enemy with the most Crimson Knot" pick (Talent, E2, EX Eidolon Follow-Up, Knot moves, the Ultimate\'s new target) breaks ties at random with the seeded RNG. Only the default policy\'s Ultimate target takes the first in line.',
       'Confirmed by lee 2026-12-19: E1 counts Crimson Knot as a debuff: no (it is a mark here).',
       'Confirmed by lee 2026-12-19: EX Eidolon Follow-Up ATK reduces Toughness only on Weakness (only her Ultimate and E6 say "regardless of Weakness Types").',
       'Confirmed by lee 2026-12-19: Default policy: Skill when there is a Skill Point, else Basic ATK. Ultimate whenever it is ready, aimed at the enemy with the most Crimson Knot.',
-    ],
-    guesses: [
-      'Only the Talent breaks Crimson Knot ties at random. E2, the EX Eidolon Follow-Up and the Ultimate\'s Knot moves still pick the main target (or the first enemy in line) on a tie.',
     ],
   },
   baseStats: { hp: 1125.432, atk: 698.544, def: 436.59, spd: 101 },
@@ -220,8 +210,11 @@ export const acheron: CharacterKit = {
         gainSlashedDream(a, n);
         addKnots(a, a.target, n);
         const adj = a.api.adjacent(a.target);
-        a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20, ...e6Opts(a, ['skill']) });
-        for (const t of adj) a.hit(t, a.param('skill', 'adj'), { toughness: 10, ...e6Opts(a, ['skill']) });
+        // 4 hits; adjacent enemies are hit once, by the last one (lee 2026-12-22).
+        splitHits([
+          { target: a.target, multiplier: a.param('skill', 'dmg'), toughness: 20, split: [0.1, 0.1, 0.1, 0.7], opts: e6Opts(a, ['skill']) },
+          ...adj.map((target) => ({ target, multiplier: a.param('skill', 'adj'), toughness: 10, split: [0, 0, 0, 1], opts: e6Opts(a, ['skill']) })),
+        ], a.hit);
       },
     },
     ult: {
@@ -294,6 +287,8 @@ export const acheron: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { atkPct: 0.28, critDmg: 0.24, lightningDmgBoost: 0.08 },
     a2: {
@@ -343,9 +338,9 @@ export const acheron: CharacterKit = {
     const startFoes: UnitState[] = [];
 
     // ── Talent: one window per ability use (any ally's action, follow-ups and Ultimates included). ──
-    ctx.on('beforeAction', ({ unit, targets }) => {
+    ctx.on('beforeAction', ({ unit }) => {
       if (unit.side !== self.side) return;
-      ctx.self.data.acheronWindow = { open: true, used: false, foes: [], main: targets.find(isFoe) } satisfies TalentWindow;
+      ctx.self.data.acheronWindow = { open: true, used: false, foes: [] } satisfies TalentWindow;
       if (unit.id === self.id && ctx.self.data.acheronCasting === 'ult') ctx.self.data.acheronInUlt = true;
     });
     ctx.on('buffApplied', ({ buff }) => {
@@ -451,7 +446,7 @@ export const acheron: CharacterKit = {
         for (const e of api.enemies(self)) {
           api.dealDamage({
             source: self, target: e, label: 'Acheron Quadrivalent Ascendance', tags: ['technique'], element: 'lightning', scaling: 'atk',
-            multiplier: ctx.param('technique', 'dmg'), toughness: 20, ignoreWeakness: true,
+            multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx), ignoreWeakness: true,
           });
         }
         addQa(ctx, ctx.param('technique', 'qa'));
@@ -463,6 +458,12 @@ export const acheron: CharacterKit = {
       for (const e of api.enemies(self)) e4(e);
     });
     ctx.on('unitSpawned', ({ unit }) => e4(unit));
+    // Enemies that join later with a debuff from an ally on them (Silver Wolf's E2, ...): one Talent trigger per
+    // group that enters together (lee 2026-12-22).
+    ctx.on('enemiesEntered', ({ units }) => {
+      const debuffed = units.filter((e) => isFoe(e) && e.alive && e.buffs.some((b) => b.def.kind === 'debuff' && api.unit(b.sourceId)?.side === self.side));
+      if (debuffed.length > 0) talentTrigger(ctx, debuffed);
+    });
     // Debuffs inflicted while the battle starts count as one ability use (resolved once every battleStart handler ran).
     ctx.on('waveStart', () => {
       if (!ctx.self.data.acheronBattleStart) return;
@@ -484,7 +485,8 @@ export const acheron: CharacterKit = {
   policy: {
     chooseAction: (ctx) => (ctx.api.sp > 0 ? { slot: 'skill', target: autoTargetEnemy(ctx) } : { slot: 'basic', target: autoTargetEnemy(ctx) }),
     wantsUlt: (ctx) => {
-      const t = mostKnots(ctx);
+      // A player's pick, not a game effect: the first in line on a tie, no RNG.
+      const t = topKnots(ctx)[0];
       return t && knots(t) > 0 ? t : true;
     },
   },

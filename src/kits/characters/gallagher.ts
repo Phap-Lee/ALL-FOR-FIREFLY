@@ -13,7 +13,7 @@
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { attackedEnemies, isTeamUnit } from '../helpers';
-import { autoTargetEnemy, hpPct } from '../runtime';
+import { autoTargetEnemy, hpPct, openingToughness } from '../runtime';
 
 const BESOTTED = 'gallagher.besotted';
 const NECTAR = 'gallagherNectar';
@@ -166,6 +166,8 @@ export const gallagher: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { effectRes: 0.28, breakEffect: 0.133, hpPct: 0.18 },
     a2: { name: 'Novel Concoction', text: 'Outgoing Healing + 50% of his Break Effect, up to +75%.' },
@@ -205,7 +207,7 @@ export const gallagher: CharacterKit = {
       if (ctx.techniqueUsed) {
         besotAll(ctx, ctx.param('technique', 'turns'));
         for (const e of api.enemies(self)) {
-          api.dealDamage({ source: self, target: e, label: 'Gallagher Artisan Elixir', tags: ['technique'], element: 'fire', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: 20 });
+          api.dealDamage({ source: self, target: e, label: 'Gallagher Artisan Elixir', tags: ['technique'], element: 'fire', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx) });
         }
       }
     });

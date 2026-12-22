@@ -77,8 +77,6 @@ export const qingque: CharacterKit = {
       'Confirmed by lee 2026-12-19: All chances are rolled with the battle\'s seeded RNG (lee, 2026-12-17): E4\'s 24% and every tile draw.',
       'Confirmed by lee 2026-12-19: The Ultimate\'s 4 tiles make Hidden Hand start at her next turn start (or her next Skill).',
       'Confirmed by lee 2026-12-19: Skill DMG stacks and E4 Self-Sufficer end with her turn. The Self-Sufficer follow-up (tagged Follow-up only) is dealt inside the same action, right after the Basic, so it keeps Hidden Hand and the Skill stacks.',
-    ],
-    guesses: [
       'Confirmed by lee: Hidden Hand also starts right after a Skill draws the 4th matching tile (as in game, the Basic turns into Cherry on Top! at once), not only at turn start.',
       'Confirmed by lee: drawing with a full hand, the new tile replaces one from the suit with the fewest tiles (never its own suit).',
     ],

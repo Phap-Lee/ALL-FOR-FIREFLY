@@ -19,7 +19,7 @@
 import { flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
 import { isTeamUnit, pickRandom } from '../helpers';
-import { autoTargetEnemy } from '../runtime';
+import { autoTargetEnemy, multiHit } from '../runtime';
 
 const NAME = 'Castorice';
 export const NETHERWING = 'castorice.netherwing';
@@ -149,7 +149,9 @@ function breath(ctx: KitContext, nw: UnitState): void {
   const n = Number(nw.data[NW_BREATHS] ?? 0);
   nw.data[NW_BREATHS] = n + 1;
   const mult = ctx.param('memoSkill', n === 0 ? 'breath1' : n === 1 ? 'breath2' : 'breath3');
-  for (const e of api.enemies(self)) netherwingHit(ctx, nw, e, 'Breath Scorches the Shadow', 'memoSkill', mult, 10);
+  // 10 hits of 10% (wiki). The HP cost, the A6 stack and the Talent stack above stay once per Breath (lee 2026-12-22).
+  const foes = api.enemies(self);
+  for (let i = 0; i < 10; i++) for (const e of foes) netherwingHit(ctx, nw, e, 'Breath Scorches the Shadow', 'memoSkill', mult / 10, 1);
 }
 
 const lowHp = (ctx: KitContext, nw: UnitState) => nw.hp <= ctx.param('memoSkill', 'threshold') * ctx.api.maxHp(nw) + 1e-9;
@@ -279,11 +281,9 @@ export const castorice: CharacterKit = {
       'Neither Skill costs a Skill Point (wiki gameplay notes; nanoka bp_need -1). Basic ATK recovers 1. No Energy at all: the Ultimate costs the full Newbud bar.',
       'Toughness (nanoka show_stance_list / 3, wiki): Basic 10; Skill 20 main + 10 adjacent; Enhanced Skill 10 + 10 to all (Castorice, then Netherwing, wiki); Claw 10 and each Breath 10 to all; Wings 5 per bounce.',
       'Netherwing (nanoka memosprite): SPD 165, aggro 100, Max HP 100% of max Newbud. Memosprite Skill and Talent max Lv6 (E3 Memosprite Talent +1, E5 Memosprite Skill +1).',
-      'Breath Scorches the Shadow (wiki): 10 hits of 10% each (dealt as one hit here); the multiplier goes 24% / 28% / 34% at Lv6 and stays at the top until Netherwing leaves.',
+      'Breath Scorches the Shadow (wiki): 10 hits of 10% each (DMG and Toughness split per hit; the HP cost, the A6 stack and the Talent stack once per Breath, lee 2026-12-22); the multiplier goes 24% / 28% / 34% at Lv6 and stays at the top until Netherwing leaves.',
       'Sanctuary of Mooncocoon (her exclusive effect) does nothing here: allies are never downed (HP stops at 1).',
       'Wiki: Breath "does not count as an attack" for Titankin War Armor only; it is a normal attack for everything in the sim.',
-    ],
-    guesses: [
       'Confirmed by lee 2026-12-21: Policy: always her Skill (Enhanced Skill while Netherwing is out), never Basic ATK (neither Skill costs SP); Ultimate as soon as Newbud is full.',
       'Confirmed by lee 2026-12-21: Netherwing policy: on its 1st and 2nd turns Breath Scorches the Shadow while its HP is above 25%, then Claw Splits the Veil ends the turn; on its 3rd turn it breathes until Wings Sweep the Ruins.',
       'Confirmed by lee 2026-12-21: The Ultimate cannot be used while Netherwing is on the field.',
@@ -320,7 +320,7 @@ export const castorice: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: table([0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7]) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10, scaling: 'hp' });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.2, 0.8], { toughness: 10, scaling: 'hp' });
       },
     },
     skill: {

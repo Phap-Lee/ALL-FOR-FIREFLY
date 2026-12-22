@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, StatModifier } from '../../core/types';
-import { applyDebuff, hpPct, isBurned, randomEnemy } from '../runtime';
+import { applyDebuff, hpPct, isBurned, multiHit, randomEnemy, splitHits } from '../runtime';
 import { attackedEnemies } from '../helpers';
 
 const VICTORY_RUSH = 'Himeko Victory Rush';
@@ -30,12 +30,13 @@ function victoryRush(ctx: KitContext): void {
   self.data.rushQueued = false;
   if (charge(ctx) < ctx.param('talent', 'maxCharge')) return;
   self.data.charge = 0;
-  for (const e of api.enemies(self)) {
-    api.dealDamage({
-      source: self, target: e, label: VICTORY_RUSH, slot: 'talent', tags: ['followUp', 'talent'],
-      element: 'fire', scaling: 'atk', multiplier: ctx.param('talent', 'dmg'), toughness: 10,
-    });
-  }
+  splitHits(
+    api.enemies(self).map((target) => ({ target, multiplier: ctx.param('talent', 'dmg'), toughness: 10, split: [0.2, 0.2, 0.2, 0.4] })),
+    (target, multiplier, opts) => api.dealDamage({
+      source: self, target, label: VICTORY_RUSH, slot: 'talent', tags: ['followUp', 'talent'],
+      element: 'fire', scaling: 'atk', multiplier, ...opts,
+    }),
+  );
   api.gainEnergy(self, 10);
   if (ctx.eidolon >= 1) {
     api.addBuff(self, { id: 'himeko.e1', name: 'Childhood', kind: 'buff', duration: 2, modifiers: [{ stat: 'spdPct', value: 0.2 }] }, { source: self });
@@ -78,7 +79,7 @@ export const himeko: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.4, 0.6], { toughness: 10 });
       },
     },
     skill: {
@@ -91,13 +92,16 @@ export const himeko: CharacterKit = {
       params: { dmg: skill(2.0), adj: skill(0.8) },
       run(a) {
         const targets = [a.target, ...a.api.adjacent(a.target)];
-        let breaks = 0;
-        for (const t of targets) {
+        // 7 hits on the main target, 3 on adjacent ones. GUESS: the adjacent hits land with hits 1, 2 and 7.
+        const hits = splitHits(targets.map((t) => {
           const main = t === a.target;
           const bonus = a.traces.a4 && isBurned(t) ? [{ stat: 'dmgBoost' as const, value: 0.2 }] : [];
-          const r = a.hit(t, a.param('skill', main ? 'dmg' : 'adj'), { toughness: main ? 20 : 10, extraModifiers: bonus });
-          if (r.causedBreak) breaks++;
-        }
+          return {
+            target: t, multiplier: a.param('skill', main ? 'dmg' : 'adj'), toughness: main ? 20 : 10,
+            split: main ? [0.2, 0.2, 0.05, 0.05, 0.05, 0.05, 0.4] : [0.2, 0.2, 0, 0, 0, 0, 0.6], opts: { extraModifiers: bonus },
+          };
+        }), a.hit);
+        const breaks = hits.filter((r) => r.causedBreak).length;
         if (a.eidolon >= 4 && breaks > 0) gainCharge(a, breaks);
       },
     },

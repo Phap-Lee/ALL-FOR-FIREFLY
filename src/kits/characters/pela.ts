@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit } from '../../core/types';
-import { additionalDamage, applyDebuff, isDebuffed, randomEnemy } from '../runtime';
+import { additionalDamage, applyDebuff, isDebuffed, multiHit, openingHit, randomEnemy } from '../runtime';
 
 function exposed(defDown: number, turns: number, id = 'pela.exposed', name = 'Exposed'): BuffDef {
   return { id, name, kind: 'debuff', duration: turns, modifiers: [{ stat: 'defReduction', value: defDown }] };
@@ -43,7 +43,7 @@ export const pela: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.5, 0.5], { toughness: 10 });
       },
     },
     skill: {
@@ -111,6 +111,8 @@ export const pela: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { iceDmgBoost: 0.224, atkPct: 0.18, effectHitRate: 0.1 },
     a2: { name: 'Bash', text: 'Deals 20% more DMG to debuffed enemies.' },
@@ -140,6 +142,7 @@ export const pela: CharacterKit = {
 
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;
+      openingHit(ctx);
       const t = randomEnemy(ctx);
       if (t) {
         api.dealDamage({ source: self, target: t, label: 'Pela Preemptive Strike', tags: ['technique'], element: 'ice', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });

@@ -8,7 +8,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { autoTargetEnemy, oncePerTurn, randomEnemy } from '../runtime';
+import { autoTargetEnemy, oncePerTurn, openingHit, randomEnemy } from '../runtime';
 
 const BURDEN = 'hanya.burden';
 const SANCTION = 'hanya.sanction';
@@ -163,6 +163,8 @@ export const hanya: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { atkPct: 0.28, spdFlat: 9, hpPct: 0.1 },
     a2: { name: 'Scrivener', text: 'The ally who triggers Burden\'s Skill Point gets ATK +10% for 1 turn.' },
@@ -219,6 +221,7 @@ export const hanya: CharacterKit = {
 
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;
+      openingHit(ctx);
       const t = randomEnemy(ctx);
       if (t) applyBurden(ctx, t, 0);
     });

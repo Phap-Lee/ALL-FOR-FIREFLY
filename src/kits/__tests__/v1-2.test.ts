@@ -144,7 +144,7 @@ describe('Blade', () => {
     expect(bl.data.bladeTally).toBeCloseTo(0.3 * b.maxHp(bl));
     for (let i = 0; i < 4; i++) b.performAbility(bl, 'enhancedBasic', foes[0], 'turn');
     flushQueue(b);
-    expect(hitsLabelled(b, 'Shuhu')).toHaveLength(1);
+    expect(hitsLabelled(b, 'Shuhu')).toHaveLength(3); // one Follow-Up, 3 hits
     expect(b.getBuff(bl, 'blade.charge')).toBeUndefined();
   });
 
@@ -188,7 +188,7 @@ describe('Kafka', () => {
       [{ def: sleepy() }],
     );
     const [kf, al] = units;
-    const fuas = () => hitsLabelled(b, 'Gentle but Cruel').length;
+    const fuas = () => hitsLabelled(b, 'Gentle but Cruel').length / 6; // 6 hits each
     for (let i = 0; i < 3; i++) {
       b.performAbility(al!, 'basic', foes[0], 'turn');
       flushQueue(b);
