@@ -16,6 +16,7 @@ import { flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
 import { buffWithMemosprite, isMemospriteOf, isTeamUnit } from '../helpers';
+import { odeScale } from '../odes';
 import { autoTargetEnemy } from '../runtime';
 
 const NAME = 'Evernight';
@@ -35,6 +36,8 @@ const RIDDLE_CHARGE = 'evernightRiddleCharge';
 const CALLED = 'evernightCalled';
 /** The enemy her last single-target attack hit. */
 const LAST_TARGET = 'evernightLastTarget';
+/** Dew is being dealt (Ode to Time). */
+const IN_DEW = 'evernightInDew';
 /** Evey's data key: Memoria its Dew consumed. */
 const CONSUMED = 'consumed';
 
@@ -86,10 +89,12 @@ function eveyTarget(ctx: KitContext, evey: UnitState): UnitState | undefined {
 function dew(ctx: KitContext, evey: UnitState, main: UnitState): void {
   const { api, self } = ctx;
   const points = memoria(self);
+  self.data[IN_DEW] = true;
   for (const target of api.enemies(self)) {
     const isMain = target === main;
     eveyHit(ctx, evey, target, 'Dream, Dissolving, as Dew', 'memoSkill', points * ctx.param('memoSkill', isMain ? 'dewMain' : 'dewOther'), isMain ? 30 : 20);
   }
+  self.data[IN_DEW] = false;
   self.resources[MEMORIA] = 0;
   evey.data[CONSUMED] = points;
   // Losing its HP is an HP loss like any other (Talent: +2 Memoria), and takes Evey off the field.
@@ -222,6 +227,7 @@ export const evernight: CharacterKit = {
       'Confirmed by lee 2026-12-22: E6: 30% of the Memoria consumed, rounded down.',
       'Confirmed by lee 2026-12-22: Basic ATK, Ultimate and Dew are one hit per enemy (placeholder: no hit split listed for them).',
       'Confirmed by lee 2026-12-22: nanoka lists a second "Day Gently Slips" with an empty text and higher CRIT DMG numbers (40% at Lv10): a leftover from an early beta. The sim uses the live one with the full text (24%, 26.4% at Lv12).',
+      'Ode to Time (3.7) works only with Cyrene in the team. Its text is in her Memosprite Skill, its rules are in the notes of cyrene.ts.',
     ],
     guesses: [],
   },
@@ -413,9 +419,17 @@ export const evernight: CharacterKit = {
     // Skill: CRIT DMG of all ally memosprites, live and without converted CRIT DMG (A6: more, by the number of Remembrance characters).
     const a6 = () => [0, 0.05, 0.15, 0.5, 0.65][Math.min(4, api.allies(self, { includeDeparted: true }).filter((u) => u.kind === 'character' && u.path === 'remembrance').length)]!;
     api.addAura(self, `${SKILL_CD}.team`, (u) => allyMemo(u) && !!api.getBuff(self, SKILL_CD), [
-      { stat: 'critDmg', conversion: true, value: () => ctx.param('skill', 'critDmg') * api.getStat(self, 'critDmg', undefined, { excludeConversion: true }) },
+      { stat: 'critDmg', conversion: true, value: () => (ctx.param('skill', 'critDmg') + 0.12 * odeScale(ctx)) * api.getStat(self, 'critDmg', undefined, { excludeConversion: true }) },
       ...(ctx.traces.a6 ? [{ stat: 'critDmg' as const, value: a6 }] : []),
     ]);
+
+    // Ode to Time (Cyrene, 3.7): the Skill's bigger share is above; more DMG for Dew, and 1 Memoria after her Skill and Ultimate.
+    api.addAura(self, 'evernight.ode', (u) => isEvey(u) && odeScale(ctx) > 0, [
+      { stat: 'dmgBoost', value: () => 0.18 * odeScale(ctx), when: { custom: (q) => q.hit?.slot === 'memoSkill' && !!self.data[IN_DEW] } },
+    ]);
+    ctx.on('afterAction', ({ unit, slot }) => {
+      if (unit.id === self.id && (slot === 'skill' || slot === 'ult') && odeScale(ctx) > 0) gainMemoria(ctx, 1);
+    });
 
     // Memosprite Talents.
     api.addAura(self, 'evernight.solitude', (u) => both(u) && !!eveyOf(ctx), [{ stat: 'dmgBoost', value: ctx.param('memoTalent', 'dmgBoost') }]);

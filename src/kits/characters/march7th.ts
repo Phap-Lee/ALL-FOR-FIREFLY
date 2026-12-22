@@ -8,6 +8,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
+import { canBeSelected } from '../helpers';
 import { applyDebuff, autoTargetEnemy, hpPct, openingHit, randomEnemy, splitHits } from '../runtime';
 
 const FREEZE = 'march7th.freeze';
@@ -176,7 +177,7 @@ export const march7th: CharacterKit = {
 
     ctx.on('battleStart', () => {
       if (ctx.eidolon >= 2) {
-        const low = api.allies(self).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), self);
+        const low = api.allies(self).filter(canBeSelected).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), self);
         giveShield(ctx, low, shieldAmount(ctx, 0.24, 320), 3, 'march7th.e2', 'Memory of It');
       }
       if (ctx.techniqueUsed) {
@@ -242,7 +243,7 @@ export const march7th: CharacterKit = {
 
   policy: {
     chooseAction(ctx) {
-      const allies = ctx.api.allies(ctx.self);
+      const allies = ctx.api.allies(ctx.self).filter(canBeSelected);
       const shielded = allies.some((u) => u.buffs.some((b) => b.def.id === SHIELD && b.sourceId === ctx.self.id));
       if (ctx.api.sp > 0 && !shielded) {
         const target = allies.reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);

@@ -18,6 +18,7 @@ import { flat, table } from '../../core/scaling';
 import { ELEMENTS } from '../../core/types';
 import type { BuffDef, CharacterKit, Element, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { pickRandom } from '../helpers';
+import { odeScale, onOde } from '../odes';
 import { autoTargetEnemy } from '../runtime';
 import { implantWeakness, implantWeaknesses, trackImplants, weaknessCount } from '../weakness';
 
@@ -26,6 +27,9 @@ export const DISCLOSURE = 'anaxa.qualitativeDisclosure';
 export const SUBLIMATION = 'anaxa.sublimation';
 export const E1_DEF = 'anaxa.e1';
 export const E4_ATK = 'anaxa.e4';
+/** Ode to Reason (Cyrene, 3.7): the 3 more Skill hits, and True Knowledge (team buff, held by Anaxa). */
+export const REASON = 'anaxa.odeToReason';
+export const TRUE_KNOWLEDGE = 'anaxa.trueKnowledge';
 export const implantId = (el: Element) => `anaxa.weakness.${el}`;
 /** self.data keys. */
 const EXTRA_QUEUE = 'anaxaExtraQueue';
@@ -34,6 +38,7 @@ const EXTRA_NOW = 'anaxaExtraNow';
 const MAIN_TARGET = 'anaxaMainTarget';
 const MAIN_DISCLOSED = 'anaxaMainDisclosed';
 const E1_DONE = 'anaxaE1Done';
+const KNOWLEDGE_NEXT = 'anaxaKnowledgeNext';
 
 const ELEMENT_NAMES: Record<Element, string> = {
   physical: 'Physical', fire: 'Fire', ice: 'Ice', lightning: 'Lightning', wind: 'Wind', quantum: 'Quantum', imaginary: 'Imaginary',
@@ -125,6 +130,7 @@ export const anaxa: CharacterKit = {
       'Confirmed by lee 2026-12-21: E4: the +30% ATK stack lands as the Skill starts (Skill 1 has 1 stack, the chained extra Skill 2).',
       'Confirmed by lee 2026-12-21: E6: x1.3 on ALL his damage (finalDmgBoost stat), Break DMG, Super Break and Break DoTs included.',
       'Confirmed by lee 2026-12-21: Technique on: every enemy starts with a Wind Weakness from Anaxa for 3 turns (the "attacker" is taken to be Anaxa).',
+      'Ode to Reason (3.7) works only with Cyrene in the team. Its text is in her Memosprite Skill, its rules are in the notes of cyrene.ts.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -172,7 +178,7 @@ export const anaxa: CharacterKit = {
           a.hit(a.target, mult, { toughness: 10, extraModifiers: mods });
           hitOnce.add(a.target);
         }
-        for (let i = 0; i < a.param('skill', 'bounces'); i++) {
+        for (let i = 0; i < a.param('skill', 'bounces') + (api.getBuff(self, REASON) ? 3 : 0); i++) {
           const alive = api.enemies(self);
           const fresh = alive.filter((e) => !hitOnce.has(e));
           const t = pickRandom(api, fresh.length > 0 ? fresh : alive);
@@ -318,6 +324,23 @@ export const anaxa: CharacterKit = {
     ctx.on('extraTurnEnd', ({ unit }) => {
       if (unit.id === self.id) self.data[EXTRA_NOW] = undefined;
     });
+
+    // Ode to Reason (Cyrene, 3.7).
+    onOde(ctx, () => {
+      api.gainSP(1, self);
+      api.addBuff(self, { id: REASON, name: 'Ode to Reason', kind: 'buff', duration: 1 }, { source: self });
+      self.data[KNOWLEDGE_NEXT] = true;
+      api.advanceAction(self, 1, self);
+    });
+    ctx.on('beforeAction', ({ unit, slot }) => {
+      if (unit.id !== self.id || !self.data[KNOWLEDGE_NEXT] || (slot !== 'basic' && slot !== 'skill')) return;
+      self.data[KNOWLEDGE_NEXT] = false;
+      api.addBuff(self, { id: TRUE_KNOWLEDGE, name: 'True Knowledge', kind: 'buff', duration: 1, tick: 'holderTurnStart' }, { source: self });
+    });
+    api.addAura(self, `${TRUE_KNOWLEDGE}.team`, (u) => u.side === self.side && u.kind === 'character' && u.path === 'erudition' && !!api.getBuff(self, TRUE_KNOWLEDGE), [
+      { stat: 'atkPct', value: () => 0.6 * odeScale(ctx) },
+      { stat: 'dmgBoost', value: () => 0.4 * odeScale(ctx), when: { tags: ['skill'] } },
+    ]);
 
     // E1 Skill Point, E4 ATK stack, A2 Basic ATK Energy.
     ctx.on('beforeAction', ({ unit, slot }) => {

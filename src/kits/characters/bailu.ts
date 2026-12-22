@@ -8,7 +8,7 @@
 import { basic, flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { autoTargetEnemy, hpPct } from '../runtime';
-import { pickRandom } from '../helpers';
+import { canBeSelected, pickRandom } from '../helpers';
 
 const INVIGORATION = 'bailu.invigoration';
 
@@ -202,7 +202,7 @@ export const bailu: CharacterKit = {
 
   policy: {
     chooseAction(ctx) {
-      const low = ctx.api.allies(ctx.self).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
+      const low = ctx.api.allies(ctx.self).filter(canBeSelected).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
       if (ctx.api.sp > 0 && hpPct(ctx, low) < 0.6) return { slot: 'skill', target: low };
       return { slot: 'basic', target: autoTargetEnemy(ctx) };
     },

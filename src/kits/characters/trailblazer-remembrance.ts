@@ -17,6 +17,7 @@
 import { basic, flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
 import { attackerOf } from '../helpers';
+import { DEMIURGE, odeScale, queueDemiurge } from '../odes';
 import { randomEnemy, autoTargetEnemy } from '../runtime';
 
 const NAME = 'Trailblazer (Remembrance)';
@@ -197,6 +198,7 @@ export const trailblazerRemembrance: CharacterKit = {
       'Wiki: "Mem is the attacker" of the Ultimate. Energy past an ally\'s maximum gives no Charge. At 100% Charge, gaining more Charge makes Mem act right away again.',
       'Knock-downs are not simulated (HP never drops below 1, memosprites too), so Mem never leaves and "No... Regrets" (25% advance when Mem disappears) never happens.',
       'Mem\'s Support True DMG is the HOLDER\'s damage (it is dealt by them), so it counts toward that ally in the results, inside the same action.',
+      'Ode to Genesis (3.7) works only with Cyrene in the team. Its text is in her Memosprite Skill, its rules are in the notes of cyrene.ts.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -391,6 +393,17 @@ export const trailblazerRemembrance: CharacterKit = {
         source: src, target, label: "Mem's Support (True DMG)", tags: ['trueDmg'], element: result.request.element, scaling: 'atk', multiplier: 0,
         fixedDamage: result.damage * supportMultiplier(ctx, src),
       });
+    });
+
+    // Ode to Genesis (Cyrene, 3.7): ATK and CRIT Rate from Demiurge for him and Mem, and a Minuet after his Enhanced Basic ATK.
+    const demiurge = () => api.allies(self, { includeDeparted: true }).find((u) => u.defId === DEMIURGE);
+    api.addAura(self, 'trailblazerRemembrance.ode', (u) => (u.id === self.id || u.id === memOf(ctx)?.id) && odeScale(ctx) > 0, [
+      { stat: 'atkFlat', conversion: true, value: () => { const d = demiurge(); return d ? 0.16 * odeScale(ctx) * api.maxHp(d) : 0; } },
+      { stat: 'critRate', conversion: true, value: () => { const d = demiurge(); return d ? 0.72 * odeScale(ctx) * api.getStat(d, 'critRate', undefined, { excludeConversion: true }) : 0; } },
+    ]);
+    ctx.on('afterAction', ({ unit, slot }) => {
+      const d = demiurge();
+      if (unit.id === self.id && slot === 'enhancedBasic' && d && odeScale(ctx) > 0) queueDemiurge(api, d, 'genesis');
     });
 
     // No... Regrets.

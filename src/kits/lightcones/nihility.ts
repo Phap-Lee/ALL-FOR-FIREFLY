@@ -1,7 +1,8 @@
 /** Nihility light cones. Layout explained at the top of hunt.ts. */
-import type { LightConeDef, StatQuery, UnitState } from '../../core/types';
-import { attackedEnemies, attackerOf, countDebuffs, duringOwnAction, hasDebuff, hasDotFrom, hasStatus, isDefReduced, onDebuffInflicted, pickRandom, tryDebuff } from '../helpers';
+import type { BuffDef, LightConeDef, StatQuery, UnitState } from '../../core/types';
+import { attackedEnemies, attackerOf, combatStarter, countDebuffs, duringOwnAction, hasDebuff, hasDotFrom, hasStatus, isDefReduced, onDebuffInflicted, pickRandom, tryDebuff } from '../helpers';
 import { applyDebuff } from '../runtime';
+import { onWeaknessAdded } from '../weakness';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta } from './common';
 
 // ───────────── 3 stars ─────────────
@@ -723,6 +724,51 @@ export const whyDoesTheOceanSing: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.8 ─────────────
+
+export const HER_FLAME = 'lc.neverForgetHerFlame';
+
+export const neverForgetHerFlame: LightConeDef = {
+  id: 'never-forget-her-flame',
+  name: 'Never Forget Her Flame',
+  rarity: 5,
+  path: 'nihility',
+  meta: lcMeta(23050, '3.8', [
+    'The teammate is chosen once, at the start of the battle, by the same rule as The Dahlia\'s Dance Partner: her "Buff target" in the team planner, else whoever starts the fight with an attack Technique, else the highest Break Effect.',
+    '"Break DMG" = the Break DMG tag: Weakness Break, Break DMG from abilities and Super Break; no Break DoTs.',
+    'With several wearers each ally gets the bonus once.',
+    'The Skill Point also comes when the Weakness is one the enemy already had. The first one can come before the first Ultimate, and the Ultimate resets it before its own Weaknesses land.',
+  ]),
+  baseStats: { hp: 1164.24, atk: 529.2, def: 463.05 },
+  passive: {
+    name: 'Immolation',
+    text:
+      "Increases the wearer's Break Effect by 60%. When entering combat, the wearer and the teammate who triggered combat (or the one with the highest Break Effect) deal 32% more Break DMG. Effects of the same type cannot stack. " +
+      'When the wearer adds a Weakness to an enemy, recovers 1 Skill Point, once until the wearer uses the Ultimate.',
+    params: { be: [0.6, 0.75, 0.9, 1.05, 1.2], dmg: [0.32, 0.42, 0.52, 0.62, 0.72] },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      let ready = true;
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id === self.id) ready = true;
+      });
+      onWeaknessAdded(ctx, (by) => {
+        if (by.id !== self.id || !ready) return;
+        ready = false;
+        api.gainSP(1, self);
+      });
+      ctx.on('battleStart', () => {
+        const def: BuffDef = { id: HER_FLAME, name: 'Never Forget Her Flame', kind: 'buff', dispellable: false };
+        for (const u of [self, combatStarter(ctx)]) {
+          if (!u || (api.getBuff(u, HER_FLAME)?.data.dmg ?? 0) >= ctx.lc('dmg')) continue;
+          api.addBuff(u, def, { source: self, field: true, data: { dmg: ctx.lc('dmg') }, modifiers: [{ stat: 'breakDmgBoost', value: ctx.lc('dmg') }] });
+        }
+      });
+    },
+  },
+};
+
 export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   voidLightCone,
   loop,
@@ -746,4 +792,5 @@ export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   liesDanceOnTheBreeze,
   holidayThermaeEscapade,
   whyDoesTheOceanSing,
+  neverForgetHerFlame,
 ];

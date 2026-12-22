@@ -17,6 +17,7 @@
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { ZERO_DEF_FLAG } from '../../core/types';
+import { odeScale, onOde } from '../odes';
 
 export const VENDETTA = 'mydei.vendetta';
 export const TAUNT = 'mydei.taunt';
@@ -25,6 +26,10 @@ export const A6_BUFF = 'mydei.bloodiedChiton';
 export const CHARGE = 'mydeiCharge';
 const GODSLAYER_PENDING = 'mydeiGodslayerPending';
 const GODSLAYER_NOW = 'mydeiGodslayerNow';
+/** What his queued extra turns are for, in order: a Godslayer paid with Charge, or a free one from Ode to Strife (Cyrene, 3.7). */
+const GODSLAYER_QUEUE = 'mydeiGodslayerQueue';
+/** The Godslayer running now is the free one. */
+const GODSLAYER_FREE = 'mydeiGodslayerFree';
 const ULT_TARGET = 'mydeiUltTarget';
 const A2_LEFT = 'mydeiA2Left';
 const A6_RATIO = 'mydeiChargeRatio';
@@ -110,8 +115,13 @@ function checkCharge(ctx: KitContext): void {
   }
   if (inVendetta(self) && !self.data[GODSLAYER_PENDING] && charge(self) >= godslayerCost(ctx) - 1e-9) {
     self.data[GODSLAYER_PENDING] = true;
-    api.queueExtraTurn(self, { label: 'Mydei Godslayer Be God' });
+    queueGodslayer(ctx, 'charge');
   }
+}
+
+function queueGodslayer(ctx: KitContext, kind: 'charge' | 'ode'): void {
+  ((ctx.self.data[GODSLAYER_QUEUE] ??= []) as string[]).push(kind);
+  ctx.api.queueExtraTurn(ctx.self, { label: 'Mydei Godslayer Be God' });
 }
 
 function addCharge(ctx: KitContext, amount: number): void {
@@ -161,6 +171,7 @@ export const mydei: CharacterKit = {
       'Confirmed by lee 2026-12-20: E4 heal: after each enemy attack that hits him while in Vendetta (after the killing-blow check).',
       'Confirmed by lee 2026-12-20: Technique: 80% Max HP to all enemies (no Toughness), Taunt for 1 turn, +50 Charge, at battle start (after E6\'s Vendetta).',
       'Confirmed by lee 2026-12-20: Default policy: Skill outside Vendetta, Kingslayer in Vendetta, Godslayer in its extra turn; Ultimate whenever ready.',
+      'Ode to Strife (3.7) works only with Cyrene in the team. Its text is in her Memosprite Skill, its rules are in the notes of cyrene.ts.',
     ],
   },
   baseStats: { hp: 1552.32, atk: 426.888, def: 194.04, spd: 95 },
@@ -234,7 +245,7 @@ export const mydei: CharacterKit = {
         // Godslayer Be God: 150 Charge (E6: 100), 2 hits of 50%.
         // The free copy of a Coup de Main (Cerydra, 3.5) keeps the Charge for the real one.
         if (!api.isCopy(self)) {
-          self.data[CHARGE] = Math.max(0, charge(self) - godslayerCost(a));
+          if (!self.data[GODSLAYER_FREE]) self.data[CHARGE] = Math.max(0, charge(self) - godslayerCost(a));
           self.data[ULT_TARGET] = undefined;
         }
         const main = a.target;
@@ -384,15 +395,27 @@ export const mydei: CharacterKit = {
 
     // Godslayer's extra turn: it starts, it ends.
     ctx.on('extraTurnStart', ({ unit }) => {
-      if (unit.id !== self.id || !self.data[GODSLAYER_PENDING]) return;
-      self.data[GODSLAYER_PENDING] = false;
+      const queue = (self.data[GODSLAYER_QUEUE] ?? []) as string[];
+      if (unit.id !== self.id || (queue.length === 0 && !self.data[GODSLAYER_PENDING])) return;
+      if (queue.shift() === 'ode') self.data[GODSLAYER_FREE] = true;
+      else self.data[GODSLAYER_PENDING] = false;
       self.data[GODSLAYER_NOW] = true;
     });
     ctx.on('extraTurnEnd', ({ unit }) => {
       if (unit.id !== self.id || !godslayerNow(self)) return;
       self.data[GODSLAYER_NOW] = false;
+      self.data[GODSLAYER_FREE] = false;
       checkCharge(ctx);
     });
+
+    // Ode to Strife (Cyrene, 3.7): a free Godslayer in Vendetta, else he acts at once.
+    onOde(ctx, () => {
+      if (inVendetta(self)) queueGodslayer(ctx, 'ode');
+      else api.advanceAction(self, 1, self);
+    });
+    api.addAura(self, 'mydei.ode', (u) => u.id === self.id && !!self.data[GODSLAYER_FREE], [
+      { stat: 'critDmg', value: () => 2 * odeScale(ctx), when: { custom: (q) => q.hit?.slot === 'enhancedSkill' } },
+    ]);
 
     // E2: healing received becomes Charge (tally of 40, reset after any action).
     if (ctx.eidolon >= 2) {

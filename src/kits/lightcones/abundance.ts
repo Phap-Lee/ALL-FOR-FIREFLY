@@ -5,7 +5,7 @@
  * emits a `healed` event. Time Waits for No One counts the full heal, overheal included.
  */
 import type { LightConeDef } from '../../core/types';
-import { attackedEnemies, duringOwnAction, hpPct, isTeamUnit, pickRandom } from '../helpers';
+import { canBeSelected, attackedEnemies, duringOwnAction, hpPct, isTeamUnit, pickRandom } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, lcMeta } from './common';
 import { oncePerTurn } from '../runtime';
 
@@ -318,7 +318,7 @@ export const nightOfFright: LightConeDef = {
       // After the Ultimate resolves (lee 2026-12-19), so the lowest-HP ally is picked after its effects.
       ctx.on('afterAction', ({ unit, kind }) => {
         if (kind !== 'ult' || unit.side !== self.side || !self.alive) return;
-        const team = api.allies(self).filter(isTeamUnit);
+        const team = api.allies(self).filter((u) => isTeamUnit(u) && canBeSelected(u));
         const low = team.reduce((b, u) => (u.hp / api.maxHp(u) < b.hp / api.maxHp(b) ? u : b), team[0] ?? self);
         api.heal(self, low, ctx.lc('heal') * api.maxHp(low), 'Night of Fright');
       });

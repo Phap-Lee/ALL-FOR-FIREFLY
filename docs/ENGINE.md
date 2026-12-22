@@ -608,9 +608,29 @@ Evernight needed one small addition after lee's review:
 - Event `memospriteSkill { unit }`: a memosprite uses a Memosprite Skill. `memospriteAct` sends it once per action. A kit that uses
   several in one action calls `api.anotherMemospriteSkill(memo)` for each further one (Netherwing's Breaths and Claw).
 
+## 5y. Out-of-Bounds memosprites, filled Ultimates, Super Break without a Break (3.7 and 3.8 batch)
+
+Cyrene's memosprite Demiurge (3.7) is on the field, but nobody can select it:
+
+- `MemospriteDef.outOfBounds`, copied to `UnitState.outOfBounds`. Enemy attacks skip it (`enemyTurn`, AoE too), `adjacent()` leaves it
+  out of the row, and `heal` and `consumeHp` do nothing on it. Buffs and auras for "all allies" reach it.
+  Kits that look for an ally to heal or shield filter with `canBeSelected(u)` (helpers.ts).
+- `activateUlt(unit)`: fills an Ultimate. Energy goes to the maximum as fixed Energy (no ERR), an own resource to its cost.
+- `UltResource.maxNow(ctx)`: a maximum that can change during the fight (Castorice's Newbud, 100% or 200%). `gainResource` asks it.
+- `refreshSpeeds()` also runs when a memosprite comes or goes, for auras such as "SPD +8% while the memosprite is on the field".
+
+The Dahlia (3.8) changes how Toughness is used:
+
+- `reduceToughness(source, target, amount, { fixed: true, element? })`: a fixed Toughness Reduction. Weakness Break Efficiency does
+  not change it and it needs the Weakness. It can Break the enemy. It is not part of a hit, so it turns into no Super Break.
+- `UNBROKEN_SUPER_BREAK_FLAG`: a buff flag. While an ally holds a buff with it, Super Break also works on enemies that are not
+  Broken. The engine does not read it. Every Super Break source asks `superBreakToughness(api, result)` (helpers.ts), which returns the
+  Toughness that may be converted, or 0.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
-Nothing is open.
+Open: the 3.7 and 3.8 batch. The lists are `meta.guesses` in `cyrene.ts` and `thedahlia.ts`, and the notes of the two light cones, the two
+planar sets and Never Forget Her Flame.
 
 Confirmed by lee on 2026-12-22 (the 3.6 batch): all guesses of Evernight, Dan Heng • Permansor Terrae, their two light cones
 and the two cavern sets, now in their `meta.notes`. Tests are in `src/kits/__tests__/v3-6.test.ts`.

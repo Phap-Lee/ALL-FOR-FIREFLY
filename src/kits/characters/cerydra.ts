@@ -14,6 +14,7 @@ import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { COUP_DE_MAIN_FLAG, isDeparted } from '../../core/types';
 import { attackedEnemies, primaryTarget } from '../helpers';
+import { odeScale } from '../odes';
 import { autoTargetEnemy } from '../runtime';
 
 const NAME = 'Cerydra';
@@ -190,6 +191,7 @@ export const cerydra: CharacterKit = {
       'Confirmed by lee 2026-12-22: Technique on: when the battle starts she uses her Skill once on the ally of the policy, not on the character who leads the team. It gives the normal 30 Energy, A6 and her light cone\'s buff too.',
       'Confirmed by lee 2026-12-22: Ultimate and Basic ATK are one hit each (a placeholder: neither the wiki nor nanoka lists a hit split).',
       'Confirmed by lee 2026-12-22: Bronya, Tingyun, Hanya, Sparkle and Jade keep their "highest ATK" automatic pick. Cerydra has a lot of ATK, so next to an HP attacker such as Jingliu it can land on her; pick the buff target in the team planner then.',
+      'Ode to Law (3.7) works only with Cyrene in the team. Its text is in her Memosprite Skill, its rules are in the notes of cyrene.ts.',
     ],
     guesses: [],
   },
@@ -331,7 +333,10 @@ export const cerydra: CharacterKit = {
       self.data[COUP_WORKS] = true;
       self.resources[CHARGE] = Math.max(0, chargeOf(self) - ctx.param('skill', 'need'));
       api.removeBuff(unit, PEERAGE);
+      // Ode to Law (Cyrene, 3.7).
+      if (odeScale(ctx) > 0) gainCharge(ctx, 1);
     });
+    api.addAura(self, 'cerydra.ode', (u) => isHolder(u) && odeScale(ctx) > 0, [{ stat: 'critDmg', value: () => 0.3 * odeScale(ctx) }]);
 
     ctx.on('afterAction', ({ unit, slot }) => {
       if (!isHolder(unit) || !slot) return;

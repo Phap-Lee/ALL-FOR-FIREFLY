@@ -9,7 +9,7 @@
  * Ultimates (Divine Provision, counted down only on Huohuo's own turns, with a use limit). E2 saves an
  * ally from a killing blow through the hpReduced event's `wouldKill`.
  */
-import { isTeamUnit, needsHeal } from '../helpers';
+import { canBeSelected, isTeamUnit, needsHeal } from '../helpers';
 import { basic, flat, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { applyDebuff, autoTargetEnemy, hpPct } from '../runtime';
@@ -26,7 +26,7 @@ const provision = (self: UnitState) => self.buffs.find((b) => b.def.id === PROVI
 
 /** The ally with the lowest HP %. The Talent looks at memosprites too. */
 function lowestHpAlly(ctx: KitContext, only: (u: UnitState) => boolean): UnitState {
-  return ctx.api.allies(ctx.self).filter(only).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
+  return ctx.api.allies(ctx.self).filter((u) => canBeSelected(u) && only(u)).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
 }
 
 /** Gain Divine Provision for `turns` turns (stacks = turns left). Resets the 6 dispels. */

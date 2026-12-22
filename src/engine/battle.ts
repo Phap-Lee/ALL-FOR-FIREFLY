@@ -1170,7 +1170,8 @@ export class Battle implements BattleApi {
   private enemyDefaultAttack(enemy: UnitState): void {
     // Departed allies (2.5, Moze) are off the battlefield: no attack, single or AoE, can reach them,
     // and the allies on either side of one become neighbours for Blast attacks.
-    const team = this.enemies(enemy).filter((u) => !isDeparted(u));
+    // An Out-of-Bounds memosprite (3.7, Demiurge) cannot be selected or hit either.
+    const team = this.enemies(enemy).filter((u) => !isDeparted(u) && !u.outOfBounds);
     if (team.length === 0) return;
     const def = this.meta(enemy).enemy;
     const energy = def?.hitEnergy ?? ENEMY_HIT_ENERGY;
@@ -1426,7 +1427,8 @@ export class Battle implements BattleApi {
   }
 
   adjacent(target: UnitState): UnitState[] {
-    const row = this.units.filter((u) => u.alive && u.side === target.side && u.kind !== 'summon');
+    // An Out-of-Bounds memosprite (3.7) stands next to nobody.
+    const row = this.units.filter((u) => u.alive && u.side === target.side && u.kind !== 'summon' && !u.outOfBounds);
     const i = row.indexOf(target);
     if (i === -1) return [];
     return [row[i - 1], row[i + 1]].filter((u): u is UnitState => u !== undefined);
@@ -2062,9 +2064,19 @@ export class Battle implements BattleApi {
   }
 
   gainResource(unit: UnitState, key: string, amount: number): void {
-    const r = this.meta(unit).kit?.ultResource;
-    const max = r && r.key === key ? r.max : Infinity;
+    const m = this.meta(unit);
+    const r = m.kit?.ultResource;
+    const max = r && r.key === key ? (m.ctx && r.maxNow ? r.maxNow(m.ctx) : r.max) : Infinity;
     unit.resources[key] = Math.min(max, Math.max(0, (unit.resources[key] ?? 0) + amount));
+  }
+
+  /** BattleApi.activateUlt (3.7, Cyrene): see types.ts. */
+  activateUlt(unit: UnitState): void {
+    const r = this.meta(unit).kit?.ultResource;
+    if (!r || !unit.alive) return;
+    if (r.key === 'energy') this.gainEnergy(unit, Math.max(0, r.max - unit.energy), { fixed: true });
+    else unit.resources[r.key] = Math.max(unit.resources[r.key] ?? 0, r.cost);
+    this.note(unit, 'Ultimate activated');
   }
 
   get maxSp(): number {
@@ -2247,12 +2259,13 @@ export class Battle implements BattleApi {
     return first === unit;
   }
 
-  reduceToughness(source: UnitState, target: UnitState, amount: number): void {
-    const element = source.element;
+  reduceToughness(source: UnitState, target: UnitState, amount: number, opts: { fixed?: boolean; element?: Element } = {}): void {
+    const element = opts.element ?? source.element;
     if (!target.alive || target.side === source.side || target.broken || !element || amount <= 0) return;
     const hit: HitInfo = { attacker: source, target, tags: ['technique'], element };
-    const rate = target.weaknesses.includes(element) ? 1 : Math.min(1, this.getStat(source, 'weaknessIgnoreToughness', hit));
-    const eff = Math.min(1 + this.getStat(source, 'breakEfficiency', hit), BREAK_EFFICIENCY_MULT_CAP);
+    const rate = target.weaknesses.includes(element) ? 1 : opts.fixed ? 0 : Math.min(1, this.getStat(source, 'weaknessIgnoreToughness', hit));
+    if (rate <= 0) return;
+    const eff = opts.fixed ? 1 : Math.min(1 + this.getStat(source, 'breakEfficiency', hit), BREAK_EFFICIENCY_MULT_CAP);
     target.toughness = Math.max(0, target.toughness - amount * eff * rate);
     if (target.toughness <= 1e-9) this.triggerBreak(source, target, element);
   }
@@ -2336,6 +2349,7 @@ export class Battle implements BattleApi {
       name: def.name,
       side: owner.side,
       kind: 'memosprite',
+      ...(def.outOfBounds ? { outOfBounds: true } : {}),
       element: owner.element,
       ownerId: owner.id,
       level: owner.level,
@@ -2367,6 +2381,8 @@ export class Battle implements BattleApi {
     if (!def.offTimeline) this.timeline.add(id, this.total(unit, 'spd'), om.slot + 0.5);
     this.note(owner, `${def.name} is summoned (SPD ${def.offTimeline ? 0 : Math.round(this.total(unit, 'spd') * 10) / 10}, HP ${Math.round(unit.hp)})`);
     this.emit('memospriteSummoned', { unit, owner });
+    // "While the memosprite is on the field, SPD +X%" (3.7, Amphoreus, The Eternal Land).
+    this.refreshSpeeds();
     return unit;
   }
 
@@ -2386,6 +2402,7 @@ export class Battle implements BattleApi {
     for (const b of [...memo.buffs]) this.dropBuff(memo, b.def.id, 'removed');
     this.note(m.memo.owner, `${memo.name} leaves the field (${reason})`);
     this.emit('memospriteRemoved', { unit: memo, owner: m.memo.owner, reason });
+    this.refreshSpeeds();
   }
 
   /**
@@ -2488,7 +2505,8 @@ export class Battle implements BattleApi {
   }
 
   consumeHp(unit: UnitState, amount: number, label: string, by: UnitState = unit, opts: { canDeplete?: boolean; ofCurrentHp?: boolean } = {}): number {
-    if (!unit.alive) return 0;
+    // Out-of-Bounds (3.7): its HP only follows its memomaster's, so a team-wide HP cost does not take any from it.
+    if (!unit.alive || unit.outOfBounds) return 0;
     const before = unit.hp;
     const floor = opts.canDeplete && this.canDeplete(unit) ? 0 : Math.min(1, before);
     unit.hp = Math.max(floor, before - amount);
@@ -2539,6 +2557,8 @@ export class Battle implements BattleApi {
   heal(source: UnitState, target: UnitState, amount: number, label: string): void {
     // Departed units cannot be targeted by teammates' heals (lee 2026-12-19); their own heals still work.
     if (isDeparted(target) && source.id !== target.id) return;
+    // Out-of-Bounds (3.7): Demiurge's HP follows Cyrene's, a heal has nothing to do there.
+    if (target.outOfBounds) return;
     // Outgoing Healing of the healer x incoming healing of the target (Blade A4).
     const full = amount * (1 + this.getStat(source, 'healBoost')) * (1 + this.getStat(target, 'incomingHealBoost'));
     const before = target.hp;

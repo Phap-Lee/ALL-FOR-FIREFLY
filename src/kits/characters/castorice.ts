@@ -19,6 +19,7 @@
 import { flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
 import { isTeamUnit, pickRandom } from '../helpers';
+import { odeScale } from '../odes';
 import { autoTargetEnemy, multiHit } from '../runtime';
 
 const NAME = 'Castorice';
@@ -39,6 +40,8 @@ const LAST_PACKET = 'castoriceLastPacket';
 const NW_TURNS = 'turns';
 const NW_BREATHS = 'breaths';
 const NW_ENDING = 'ending';
+/** Ode to Life and Death (Cyrene, 3.7): extra multiplier of this Netherwing's Wings Sweep the Ruins. */
+const NW_ODE = 'odeWings';
 /** True while Netherwing's own turn is running. */
 const NW_ACTING = 'acting';
 
@@ -120,7 +123,7 @@ function endNetherwing(ctx: KitContext, nw: UnitState, reason: string): void {
     for (let i = 0; i < bounces; i++) {
       const t = pickRandom(api, api.enemies(self));
       if (!t) break;
-      netherwingHit(ctx, nw, t, 'Wings Sweep the Ruins', 'memoTalent', ctx.param('memoTalent', 'wingsDmg'), 5);
+      netherwingHit(ctx, nw, t, 'Wings Sweep the Ruins', 'memoTalent', ctx.param('memoTalent', 'wingsDmg') + Number(nw.data[NW_ODE] ?? 0), 5);
     }
     teamHeal();
   };
@@ -315,11 +318,12 @@ export const castorice: CharacterKit = {
       'Confirmed by lee 2026-12-21: E1 checks the target\'s HP as each hit lands (Enhanced Skill: both halves; Claw, Breath and Wings too).',
       'Confirmed by lee 2026-12-21: E6: +20% Quantum RES PEN on all of Castorice\'s and Netherwing\'s damage; Netherwing\'s half of the Enhanced Skill ignores Weakness Type for Toughness (hers does not); Wings bounces 9 times.',
       'Confirmed by lee 2026-12-21: Technique on: Netherwing starts summoned with 50% of max Newbud as HP; the 40% drain of the other allies happens right away, before Netherwing\'s first (100% advanced) turn, so it feeds Netherwing first. Off: nothing.',
+      'Ode to Life and Death (3.7) works only with Cyrene in the team. Its text is in her Memosprite Skill, its rules are in the notes of cyrene.ts.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1629.936, atk: 523.908, def: 485.1, spd: 95 },
-  ultResource: { key: NEWBUD, label: 'Newbud', cost: MAX_NEWBUD, max: MAX_NEWBUD, start: 0 },
+  ultResource: { key: NEWBUD, label: 'Newbud', cost: MAX_NEWBUD, max: MAX_NEWBUD, start: 0, maxNow: (ctx) => (odeScale(ctx) > 0 ? 2 : 1) * MAX_NEWBUD },
   maxLevels: { memoSkill: 6, memoTalent: 6 },
 
   abilities: {
@@ -406,7 +410,13 @@ export const castorice: CharacterKit = {
       },
       canUse: (ctx) => !netherwingOf(ctx),
       run(a) {
-        summonNetherwing(a);
+        const nw = summonNetherwing(a);
+        // Ode to Life and Death: what is left after the Ultimate's cost is the overflow above 100%.
+        const ode = odeScale(a);
+        if (ode <= 0) return;
+        const percent = (100 * newbud(a.self)) / MAX_NEWBUD;
+        a.self.resources[NEWBUD] = 0;
+        nw.data[NW_ODE] = percent * ode * (0.0024 + (a.api.enemies(a.self).length <= 2 ? 0.0048 : 0));
       },
     },
     talent: {

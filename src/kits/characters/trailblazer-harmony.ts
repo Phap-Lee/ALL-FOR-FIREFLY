@@ -13,6 +13,7 @@
  */
 import { basic, flat, skill } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageResult, KitContext, UnitState } from '../../core/types';
+import { superBreakToughness } from '../helpers';
 import { autoTargetEnemy, randomEnemy } from '../runtime';
 
 const NAME = 'Trailblazer (Harmony)';
@@ -181,7 +182,7 @@ export const trailblazerHarmony: CharacterKit = {
       if (!dancing() || source.side !== self.side || target.side === self.side) return;
       // Break DMG that reduces Toughness (Rappa's Talent) converts too (lee 2026-12-20).
       if (tags.some((t) => t === 'dot' || t === 'superBreak' || (t === 'break' && !reduceToughness))) return;
-      if (result.causedBreak || !target.broken || result.toughnessDealt <= 0) return;
+      if (superBreakToughness(api, result) <= 0) return;
       onBroken.add(result);
     });
     ctx.on('afterAttack', ({ unit, hits }) => {

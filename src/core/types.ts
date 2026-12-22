@@ -248,6 +248,11 @@ export interface UnitState {
    * Wondrous BananAmusement Park) skips these.
    */
   readonly countdown?: boolean;
+  /**
+   * Memosprites only (3.7, Demiurge): Out-of-Bounds, "cannot be actively selected by allies or enemies". Copied from
+   * MemospriteDef.outOfBounds, which lists what the engine does with it.
+   */
+  readonly outOfBounds?: boolean;
   /** Character level (80) or enemy level. Used by the DEF and Break formulas. */
   readonly level?: number;
 
@@ -821,6 +826,13 @@ export const cannotAct = (u: UnitState): boolean => u.buffs.some((b) => b.def.fl
  */
 export const COUP_DE_MAIN_FLAG = 'coupDeMain';
 
+/**
+ * Buff flag (3.8, The Dahlia's Zone: "Toughness Reduction taken by enemy targets while not Weakness Broken can also be converted into
+ * Super Break DMG"). While any ally holds a buff with it, every Super Break source of the team also counts Toughness taken from
+ * enemies that are not Broken yet. Kits do not read it themselves: they call `superBreakToughness` (helpers.ts).
+ */
+export const UNBROKEN_SUPER_BREAK_FLAG = 'unbrokenSuperBreak';
+
 /** Buff flag (3.1, Mydei's Vendetta "DEF remains at 0"): the holder's DEF is 0 while it has the buff. */
 export const ZERO_DEF_FLAG = 'zeroDef';
 
@@ -891,6 +903,12 @@ export interface MemospriteDef {
    * count down when the kit calls BattleApi.countDownBuffs(memo).
    */
   offTimeline?: boolean;
+  /**
+   * 3.7 (Cyrene's Demiurge: "considered as Out-of-Bounds"): on the field, but nobody can select it. Enemy attacks (AoE too) never
+   * hit it, it is nobody's neighbour for Blast, heals and HP costs skip it (its HP follows its memomaster's), and auto-play never
+   * picks it (helper `canBeSelected`). "All allies" buffs and auras do reach it.
+   */
+  outOfBounds?: boolean;
 }
 export const isMemosprite = (u: UnitState): boolean => u.kind === 'memosprite';
 
@@ -937,8 +955,10 @@ export interface BattleApi {
   /**
    * Reduce Toughness without dealing damage (the opening hit of an attack Technique). Follows Weakness Types,
    * Weakness Break Efficiency and can Break the enemy. Does nothing to an enemy that is already Broken.
+   * `fixed` (3.8, The Dahlia: "a fixed amount of Toughness Reduction"): Break Efficiency does not change it, and it needs the
+   * Weakness. `element`: its Type when that is not the source's own.
    */
-  reduceToughness(source: UnitState, target: UnitState, amount: number): void;
+  reduceToughness(source: UnitState, target: UnitState, amount: number, opts?: { fixed?: boolean; element?: Element }): void;
 
   /** Final resolved stat value (base + all modifiers). `hit` enables conditional modifiers. */
   getStat(unit: UnitState, stat: StatKey, hit?: HitInfo, opts?: StatReadOptions): number;
@@ -1022,6 +1042,12 @@ export interface BattleApi {
   gainEnergy(unit: UnitState, amount: number, opts?: { fixed?: boolean; by?: UnitState; evenDeparted?: boolean }): void;
   /** Custom resource (CharacterKit.ultResource). Clamped to its max. */
   gainResource(unit: UnitState, key: string, amount: number): void;
+  /**
+   * 3.7 ("activates all teammates' Ultimate", Cyrene): fills the unit's Ultimate right away. Energy goes to its maximum, a resource
+   * of its own to what the Ultimate costs (100% Newbud, 12 Coreflame); more than that is kept. ERR does not count, and it is not
+   * "Energy from a teammate" (no `energyReceived`).
+   */
+  activateUlt(unit: UnitState): void;
   gainSP(amount: number, by?: UnitState): void;
   /**
    * Raise (or lower) the team's Skill Point maximum, e.g. Sparkle's Talent "+2 Max Skill Points
@@ -1290,6 +1316,8 @@ export interface UltResource {
   max: number;
   /** Amount at battle start before kit effects. Energy defaults to 50% of max. */
   start?: number;
+  /** 3.7 (Castorice with Cyrene's Ode: "Newbud can overflow up to 200%"): the maximum right now, when it can change during the fight. Not for Energy. */
+  maxNow?: (ctx: KitContext) => number;
 }
 
 /** What the unit chooses to do on its turn. Engine calls this; UI can let the user override. */

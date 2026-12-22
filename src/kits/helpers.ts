@@ -8,6 +8,7 @@
  * picks them up.
  */
 import type { AttackInfo, BattleApi, BuffDef, BuffInstance, DamageResult, KitContext, UnitState } from '../core/types';
+import { UNBROKEN_SUPER_BREAK_FLAG } from '../core/types';
 
 export type StatusName =
   | 'burn'
@@ -246,7 +247,7 @@ export const MEMOSPRITE_HEAL_BELOW = 0.6;
 export function needsHeal(ctx: KitContext, characterLimit: number): UnitState | undefined {
   return ctx.api
     .allies(ctx.self)
-    .filter((u) => (u.kind === 'memosprite' ? hpPct(ctx.api, u) < MEMOSPRITE_HEAL_BELOW : u.kind === 'character' && hpPct(ctx.api, u) <= characterLimit))
+    .filter((u) => canBeSelected(u) && (u.kind === 'memosprite' ? hpPct(ctx.api, u) < MEMOSPRITE_HEAL_BELOW : u.kind === 'character' && hpPct(ctx.api, u) <= characterLimit))
     .reduce<UnitState | undefined>((low, u) => (!low || hpPct(ctx.api, u) < hpPct(ctx.api, low) ? u : low), undefined);
 }
 
@@ -281,4 +282,45 @@ export function biggestShield(u: UnitState): number {
  */
 export function hasSummon(api: BattleApi, u: UnitState): boolean {
   return !!api.memospriteOf(u) || api.turnOrder().some((s) => s.kind === 'summon' && s.ownerId === u.id && !s.countdown);
+}
+
+// ───────────── Out-of-Bounds (3.7) and Super Break (3.8) ─────────────
+
+/** Can an ally's ability or automatic heal pick this unit? Not an Out-of-Bounds memosprite (Demiurge). */
+export function canBeSelected(u: UnitState): boolean {
+  return !u.outOfBounds;
+}
+
+/**
+ * Toughness of one hit that a Super Break effect converts, 0 when it does not count. Call it in `afterHit`, before the enemy's
+ * state can change:
+ *  - the enemy was already Weakness Broken: the Toughness the hit would have removed;
+ *  - it was not, and The Dahlia's Zone is up (UNBROKEN_SUPER_BREAK_FLAG): the Toughness the hit really removed, the hit
+ *    that Breaks the enemy included.
+ */
+export function superBreakToughness(api: BattleApi, r: DamageResult): number {
+  const { source, target } = r.request;
+  if (r.toughnessDealt <= 0 || target.side === source.side) return 0;
+  if (target.broken && !r.causedBreak) return r.toughnessDealt;
+  const zone = api.allies(source, { includeDeparted: true }).some((u) => u.buffs.some((b) => b.def.flags?.includes(UNBROKEN_SUPER_BREAK_FLAG)));
+  return zone ? r.toughnessDealt : 0;
+}
+
+/**
+ * "The teammate who triggered combat, else the teammate with the highest Break Effect" (3.8, The Dahlia and Never Forget Her
+ * Flame). Who triggers combat is the player's choice in the game, so: the ally picked in the team planner (data.skillTargetId),
+ * else the teammate whose attack Technique starts the fight, else the highest Break Effect (higher ATK on a tie).
+ */
+export function combatStarter(ctx: KitContext, preferred = ctx.self.data.skillTargetId as string | undefined): UnitState | undefined {
+  const { api, self } = ctx;
+  const others = api.allies(self).filter((u) => u.kind === 'character' && u.id !== self.id);
+  return others.find((u) => u.id === preferred) ?? others.find((u) => api.startsFight(u)) ?? highestBreakEffect(api, others);
+}
+
+export function highestBreakEffect(api: BattleApi, units: readonly UnitState[]): UnitState | undefined {
+  return units.reduce<UnitState | undefined>((best, u) => {
+    if (!best) return u;
+    const diff = api.getStat(u, 'breakEffect') - api.getStat(best, 'breakEffect');
+    return diff > 1e-9 || (Math.abs(diff) <= 1e-9 && api.total(u, 'atk') > api.total(best, 'atk')) ? u : best;
+  }, undefined);
 }

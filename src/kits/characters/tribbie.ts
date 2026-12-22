@@ -15,6 +15,7 @@
 import { basic, flat, skill } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { attackedEnemies, isMemospriteOf } from '../helpers';
+import { odeScale } from '../odes';
 import { autoTargetEnemy } from '../runtime';
 
 export const NUMINOSITY = 'tribbie.numinosity';
@@ -99,6 +100,7 @@ export const tribbie: CharacterKit = {
       'Confirmed by lee 2026-12-20: E6 "DMG dealt by Talent\'s Follow-Up ATK increases by 729%" is added to the DMG Boost bucket of every Talent Follow-Up, not a separate multiplier.',
       'Confirmed by lee 2026-12-20: Technique Numinosity (3 turns) also counts down at the start of her turns, so it ends at the start of her 3rd turn.',
       'Confirmed by lee 2026-12-20: Default policy: Skill whenever Numinosity is gone, else Basic ATK; Ultimate whenever ready.',
+      'Ode to Passage (3.7) works only with Cyrene in the team. Its text is in her Memosprite Skill, its rules are in the notes of cyrene.ts.',
     ],
   },
   baseStats: { hp: 1047.816, atk: 523.908, def: 727.65, spd: 96 },
@@ -200,6 +202,9 @@ export const tribbie: CharacterKit = {
     // Zone: enemies take more DMG.
     api.addAura(self, 'tribbie.zone', foe, [{ stat: 'vulnerability', value: () => (tribbieZone(self) ? ctx.param('ult', 'vuln') : 0) }]);
 
+    // Ode to Passage: her DMG ignores 12% DEF.
+    api.addAura(self, 'tribbie.ode', (u) => u.id === self.id && odeScale(ctx) > 0, [{ stat: 'defIgnore', value: () => 0.12 * odeScale(ctx) }]);
+
     // A4: Max HP + 9% of every ally character's Max HP (her own without this bonus: the guard).
     if (ctx.traces.a4) {
       let reading = false;
@@ -263,7 +268,9 @@ export const tribbie: CharacterKit = {
       if (ctx.traces.a6 && unit.id !== self.id) api.gainEnergy(self, 1.5 * foes.length);
 
       if (!tribbieZone(self)) return;
-      const instances = foes.length + (ctx.eidolon >= 2 ? 1 : 0);
+      // Ode to Passage (Cyrene, 3.7): 1 more instance for her own Follow-up ATK.
+      const ode = odeScale(ctx) > 0 && unit.id === self.id && hits.some((h) => h.request.tags.includes('followUp')) ? 1 : 0;
+      const instances = foes.length + (ctx.eidolon >= 2 ? 1 : 0) + ode;
       // Living hit enemies in lineup order, so a tie goes to the one first in line.
       const highest = (): UnitState | undefined =>
         api.enemies(self).filter((f) => foes.includes(f)).reduce<UnitState | undefined>((b, u) => (!b || u.hp > b.hp ? u : b), undefined);

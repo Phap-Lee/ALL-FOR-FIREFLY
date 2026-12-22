@@ -13,19 +13,24 @@
 import { basic, flat, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
-import { attackerOf, biggestShield, isTeamUnit } from '../helpers';
+import { canBeSelected, attackerOf, biggestShield, isTeamUnit } from '../helpers';
+import { onDemiurgeSkill, onOde } from '../odes';
 import { autoTargetEnemy } from '../runtime';
 
 const NAME = 'Dan Heng • Permansor Terrae';
 /** Buff ids */
 export const BONDMATE = 'permansorterrae.bondmate';
 export const SHIELD = 'permansorterrae.shield';
+/** Ode to Earth (Cyrene, 3.7): stacks = Souldragon attacks left that also use the Bondmate's Shield. */
+export const ODE_TO_EARTH = 'permansorterrae.odeToEarth';
 /** Summon id */
 export const SOULDRAGON = 'permansorterrae.souldragon';
 /** self.data keys */
 const BONDMATE_ID = 'permansorBondmate';
 const DRAGON_ID = 'permansorSouldragon';
 const ENHANCED = 'permansorEnhanced';
+/** Ode to Earth was used on him: the next Souldragon action is enhanced for free, with a 50% bigger Shield. */
+const ODE_ACTION = 'permansorOdeAction';
 
 /** Shield tables shared by the Skill and the Ultimate; the Talent has half of each. */
 const SHIELD_ATK = [0.14, 0.1475, 0.155, 0.1625, 0.17, 0.176, 0.182, 0.188, 0.194, 0.2, 0.206, 0.212, 0.218, 0.224, 0.23];
@@ -101,7 +106,7 @@ function setBondmate(ctx: KitContext, target: UnitState): void {
     tags: ['followUp'],
     slot: 'talent',
     actor: self,
-    isAttack: () => enhancedActions(self) > 0,
+    isAttack: () => enhancedActions(self) > 0 || !!self.data[ODE_ACTION],
     onTurn: () => souldragonTurn(ctx),
   });
   self.data[DRAGON_ID] = dragon.id;
@@ -118,19 +123,22 @@ function bondmateHit(ctx: KitContext, target: UnitState, multiplier: number, lab
 
 function souldragonTurn(ctx: KitContext): void {
   const { api, self } = ctx;
-  const enhanced = enhancedActions(self) > 0;
+  const free = !!self.data[ODE_ACTION];
+  self.data[ODE_ACTION] = false;
+  const enhanced = free || enhancedActions(self) > 0;
   // E2: the enhanced Souldragon's Shields and the Bondmate's Additional DMG are 200% of the original.
   const twice = enhanced && ctx.eidolon >= 2 ? 2 : 1;
+  const shieldTimes = twice * (free ? 1.5 : 1);
   for (const u of team(ctx)) {
     api.dispel(u, 'debuff', ctx.param('talent', 'dispel'));
-    giveShield(ctx, u, twice * shieldValue(ctx, ctx.param('talent', 'atk'), ctx.param('talent', 'flat')));
+    giveShield(ctx, u, shieldTimes * shieldValue(ctx, ctx.param('talent', 'atk'), ctx.param('talent', 'flat')));
   }
   if (ctx.traces.a6) {
-    const lowest = team(ctx).reduce<UnitState | undefined>((low, u) => (!low || biggestShield(u) < biggestShield(low) ? u : low), undefined);
-    if (lowest) giveShield(ctx, lowest, twice * shieldValue(ctx, 0.05, 100));
+    const lowest = team(ctx).filter(canBeSelected).reduce<UnitState | undefined>((low, u) => (!low || biggestShield(u) < biggestShield(low) ? u : low), undefined);
+    if (lowest) giveShield(ctx, lowest, shieldTimes * shieldValue(ctx, 0.05, 100));
   }
   if (!enhanced) return;
-  self.data[ENHANCED] = enhancedActions(self) - 1;
+  if (!free) self.data[ENHANCED] = enhancedActions(self) - 1;
   const foes = api.enemies(self);
   for (let i = 0; i < 4; i++) {
     for (const target of foes) {
@@ -145,6 +153,25 @@ function souldragonTurn(ctx: KitContext): void {
     const biggest = api.enemies(self).reduce<UnitState | undefined>((top, e) => (!top || e.hp > top.hp ? e : top), undefined);
     if (biggest) bondmateHit(ctx, biggest, 0.4, 'Sublimity (Bondmate)', 'talent', twice);
   }
+  odeHit(ctx, foes);
+}
+
+/** Ode to Earth: this attack also deals 80% of the Bondmate's Shield as their Additional DMG to every enemy it hit. */
+function odeHit(ctx: KitContext, foes: UnitState[]): void {
+  const { api, self } = ctx;
+  const ode = api.getBuff(self, ODE_TO_EARTH);
+  const bondmate = bondmateOf(ctx);
+  if (!ode || !bondmate) return;
+  const shield = biggestShield(bondmate);
+  for (const target of foes) {
+    if (!target.alive || shield <= 0) continue;
+    api.dealDamage({
+      source: bondmate, target, label: `${NAME} Ode to Earth (Bondmate)`, slot: 'talent', tags: ['additional'], element: bondmate.element ?? 'physical', scaling: 'atk', multiplier: 0,
+      flat: (ode.data.share ?? 0) * shield, ownRecord: true,
+    });
+  }
+  if (ode.stacks <= 1) api.removeBuff(self, ODE_TO_EARTH);
+  else ode.stacks -= 1;
 }
 
 // ───────────── Auto-play ─────────────
@@ -223,6 +250,7 @@ export const permansorTerrae: CharacterKit = {
       'Confirmed by lee 2026-12-22: E2: the Ultimate gives 4 enhanced actions in total, and the 100% advance comes at the end of the Ultimate.',
       'Confirmed by lee 2026-12-22: E6: the 20% extra DMG taken is off while the Bondmate is off the field. The 12% DEF ignore is for everything the Bondmate deals. The 330% hit comes right after the Ultimate\'s own damage.',
       'Confirmed by lee 2026-12-22: Basic ATK and Ultimate are one hit each (placeholder: nanoka lists no hit split).',
+      'Ode to Earth (3.7) works only with Cyrene in the team. Its text is in her Memosprite Skill, its rules are in the notes of cyrene.ts.',
     ],
     guesses: [],
   },
@@ -328,6 +356,19 @@ export const permansorTerrae: CharacterKit = {
   setup(ctx) {
     const { api, self } = ctx;
     self.data[ENHANCED] = 0;
+
+    // Ode to Earth (Cyrene, 3.7).
+    onDemiurgeSkill(ctx, ({ scale }) => {
+      api.removeBuff(self, ODE_TO_EARTH);
+      api.addBuff(self, { id: ODE_TO_EARTH, name: 'Ode to Earth', kind: 'buff', dispellable: false, maxStacks: 3 }, { source: self, stacks: 3, data: { share: 0.8 * scale, dmg: 0.24 * scale } });
+    });
+    onOde(ctx, () => {
+      const dragon = souldragonOf(ctx);
+      if (!dragon) return;
+      self.data[ODE_ACTION] = true;
+      api.advanceAction(dragon, 1, self);
+    });
+    api.addAura(self, 'permansorterrae.ode', (u) => u === bondmateOf(ctx) && !!api.getBuff(self, ODE_TO_EARTH), [{ stat: 'dmgBoost', value: () => api.getBuff(self, ODE_TO_EARTH)?.data.dmg ?? 0 }]);
 
     if (ctx.eidolon >= 6) {
       const onField = () => {

@@ -14,7 +14,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
-import { attackedEnemies } from '../helpers';
+import { attackedEnemies, superBreakToughness } from '../helpers';
 import { applyDebuff, autoTargetEnemy } from '../runtime';
 
 const NAME = 'Fugue';
@@ -303,7 +303,7 @@ export const fugue: CharacterKit = {
       const { source, target, tags, reduceToughness } = result.request;
       if (!self.alive || !ally(source) || ally(target)) return;
       if (tags.some((t) => t === 'dot' || t === 'superBreak' || (t === 'break' && !reduceToughness))) return;
-      if (result.causedBreak || !target.broken || result.toughnessDealt <= 0) return;
+      if (superBreakToughness(api, result) <= 0) return;
       onBroken.add(result);
     });
     ctx.on('afterAttack', ({ unit, hits }) => {

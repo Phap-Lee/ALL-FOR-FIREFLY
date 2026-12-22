@@ -16,6 +16,7 @@
 import { basic, flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { pickRandom } from '../helpers';
+import { odeScale, onOde } from '../odes';
 import { autoTargetEnemy, multiHit, openingToughness, splitHits } from '../runtime';
 
 const NAME = 'Aglaea';
@@ -25,6 +26,9 @@ export const SEAM_STITCH = 'aglaea.seamStitch';
 export const SUPREME_STANCE = 'aglaea.supremeStance';
 export const GM_SPEED = 'aglaea.garmentmakerSpd';
 const E2_IGNORE = 'aglaea.e2';
+/** Ode to Romance (Cyrene, 3.7): "Romance" (70 Energy after the next attack), and the DMG buff until Supreme Stance ends. */
+export const ROMANCE = 'aglaea.romance';
+export const ROMANCE_DMG = 'aglaea.odeToRomance';
 /** self.data keys. */
 const COUNTDOWN_ID = 'aglaeaCountdownId';
 const KEPT_STACKS = 'aglaeaKeptSpdStacks';
@@ -187,6 +191,7 @@ export const aglaea: CharacterKit = {
       'Wiki: summoned by the Skill, Aglaea acts first, then Garmentmaker (its Talent advances it 100%).',
       'Knock-downs are not simulated (HP never drops below 1, memosprites too), so Garmentmaker only leaves when the countdown ends; its Skill heal and the Ultimate HP refill only show in the log.',
       'Multi-hit splits (Basic 20/20/60, Joint ATK 4 hits, Thorned Snare 5 + 3 hits) are dealt hit by hit (lee 2026-12-22). The 3 adjacent hits of Thorned Snare land with its hits 1, 2 and 5.',
+      'Ode to Romance (3.7) works only with Cyrene in the team. Its text is in her Memosprite Skill, its rules are in the notes of cyrene.ts.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -400,10 +405,27 @@ export const aglaea: CharacterKit = {
       else removeCountdown(ctx);
     });
 
+    // Ode to Romance (Cyrene, 3.7).
+    onOde(ctx, () => {
+      addSpeedStack(ctx, maxSpeedStacks(ctx));
+      api.addBuff(self, { id: ROMANCE, name: 'Romance', kind: 'buff', dispellable: false }, { source: self });
+      api.addBuff(self, { id: ROMANCE_DMG, name: 'Ode to Romance', kind: 'buff', dispellable: false }, { source: self });
+    });
+    api.addAura(self, `${ROMANCE_DMG}.both`, (u) => (u.id === self.id || isGm(u)) && !!api.getBuff(self, ROMANCE_DMG), [
+      { stat: 'dmgBoost', value: () => 0.72 * odeScale(ctx) },
+      { stat: 'defIgnore', value: () => 0.36 * odeScale(ctx) },
+    ]);
+    ctx.on('afterAttack', ({ unit }) => {
+      if ((unit.id !== self.id && !isGm(unit)) || !api.getBuff(self, ROMANCE)) return;
+      api.removeBuff(self, ROMANCE);
+      api.gainEnergy(self, 70);
+    });
+
     // Garmentmaker disappears: Supreme Stance ends, 20 Energy, A4 keeps 1 SPD stack.
     ctx.on('memospriteRemoved', ({ unit, owner }) => {
       if (owner.id !== self.id || unit.defId !== GARMENTMAKER) return;
       removeCountdown(ctx);
+      if (inSupremeStance(self)) api.removeBuff(self, ROMANCE_DMG);
       api.removeBuff(self, SUPREME_STANCE);
       api.gainEnergy(self, ctx.param('memoTalent', 'energyOnLeave'));
       if (ctx.traces.a4) self.data[KEPT_STACKS] = Math.min(1, Number(unit.data.lastSpeedStacks ?? 0));
