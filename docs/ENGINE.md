@@ -587,7 +587,13 @@ Cerydra and Hysilens (3.5) needed these additions:
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open: the guesses of the 3.5 batch (`meta.guesses` of Hysilens, Cerydra and the three 3.5 light cones).
+Open (2 lines in `meta.guesses`, both to be checked in the game):
+
+- Cerydra: Seele's automatic Skill starts no Coup de Main and gives no Charge.
+- Hysilens: on a multi-hit attack her Talent's state lands after the first hit, so only the later hits profit from it.
+
+Confirmed by lee on 2026-12-22 (the 3.5 batch): all other guesses of Hysilens, Cerydra and the three light cones, now in
+their `meta.notes`. Tests for the points lee asked to guard are at the end of `src/kits/__tests__/v3-5.test.ts`.
 
 Confirmed by lee on 2026-12-22 (the last pass):
 

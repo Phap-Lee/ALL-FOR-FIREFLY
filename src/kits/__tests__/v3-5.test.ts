@@ -7,6 +7,9 @@ import { valueAt } from '../../core/scaling';
 import type { BattleEvents, CharacterBuild, CharacterKit, DamageLogEntry, EnemyDef, LightConeDef, TargetType, UnitState } from '../../core/types';
 import { Battle, type TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
+import { acheron } from '../characters/acheron';
+import { aglaea } from '../characters/aglaea';
+import { anaxa } from '../characters/anaxa';
 import { archer } from '../characters/archer';
 import { ARCANA, blackswan } from '../characters/blackswan';
 import { boothill, standoffFoe } from '../characters/boothill';
@@ -16,12 +19,13 @@ import { jingliu } from '../characters/jingliu';
 import { kafka } from '../characters/kafka';
 import { SCOURGE, isKhaslana, phainon, COREFLAME } from '../characters/phainon';
 import { CORE_RESONANCE, saber } from '../characters/saber';
+import { seele } from '../characters/seele';
 import { V3_5_CHARACTERS } from '../characters/v3-5';
 import { CHARACTERS, PLANAR_SETS, RELIC_SETS } from '../index';
 import { ALL_LIGHT_CONES, LIGHT_CONES } from '../lightcones';
 import { epochEtchedInGoldenBlood, theForeverVictual } from '../lightcones/harmony';
 import { ENTHRALLMENT, whyDoesTheOceanSing } from '../lightcones/nihility';
-import { createKitContext } from '../runtime';
+import { createKitContext, defaultPolicy } from '../runtime';
 
 const NO_TRACES = { a2: false, a4: false, a6: false };
 const only = (t: 'a2' | 'a4' | 'a6') => ({ ...NO_TRACES, [t]: true });
@@ -506,5 +510,112 @@ describe('3.5 light cones', () => {
     const start = pct();
     for (let i = 0; i < 4; i++) use(b, c!, 'skill', a);
     expect(pct() - start).toBeCloseTo(0.24);
+  });
+});
+
+describe('the points lee asked to guard (2026-12-22)', () => {
+  /** Slot 1 = Cerydra, slot 2 = the ally with Military Merit; Charge set by hand (6 = Peerage). */
+  const backed = (m: TeamMemberInput, charge: number, foes = line(1), cer: Partial<CharacterBuild> = { traces: NO_TRACES }) => {
+    const s = setup([member(cerydra, cer), m], foes);
+    const [c, u] = s.units as [UnitState, UnitState];
+    s.b.gainSP(3);
+    use(s.b, c, 'skill', u);
+    if (charge > 0) {
+      c.resources[CHARGE] = charge - 1;
+      use(s.b, c, 'skill', u);
+    }
+    s.actions.length = 0;
+    return { ...s, c, u };
+  };
+
+  it('A2: a battle starts with 4 Skill Points instead of 3', () => {
+    expect(setup([member(hysilens, { traces: only('a2') })]).b.sp).toBe(4);
+    expect(setup([member(hysilens, { traces: NO_TRACES })]).b.sp).toBe(3);
+  });
+
+  it('Anaxa: copy and original each earn an extra Skill (4 in a row); only the extra ones give Charge', () => {
+    const { b, c, u, actions } = backed(member(anaxa, { traces: NO_TRACES }), 6);
+    internals(b).castQueuedUlt(u); // all seven Weaknesses, so Qualitative Disclosure is up
+    actions.length = 0;
+    turn(b, u);
+    expect(actions.filter((x) => x.unit === u).map((x) => [x.slot, !!x.copy])).toEqual([['skill', true], ['skill', false], ['skill', false], ['skill', false]]);
+    expect(chargeOf(c)).toBe(2);
+    expect(b.getBuff(u, PEERAGE)).toBeUndefined();
+  });
+
+  it('Seele: a Skill in the Resurgence turn starts Coup de Main; her automatic Skill (4.2 rework) does not', () => {
+    const { b, c, u, foes: [e], actions } = backed(member({ ...seele, policy: defaultPolicy }, { traces: NO_TRACES }), 6);
+    internals(b).takeTurn(u, true);
+    expect(actions.filter((x) => x.unit === u && x.slot === 'skill').length).toBe(2);
+    c.resources[CHARGE] = 5;
+    use(b, c, 'skill', u);
+    e!.hp = b.maxHp(e!) * 0.4;
+    const n = b.log.length;
+    use(b, c, 'basic', e); // an ally attack on an enemy below 50% HP
+    expect(hitsSince(b, n).filter((h) => h.sourceUnitId === u.id).length).toBeGreaterThan(0); // it did attack
+    expect(b.getBuff(u, PEERAGE)).toBeDefined();
+    expect(chargeOf(c)).toBe(6);
+  });
+
+  it('Joint ATK: only the memomaster\'s half gives Additional DMG, but each half rolls Hysilens\' Talent', () => {
+    const fight = (first: CharacterKit) => {
+      const s = setup([member(first, { traces: NO_TRACES }), member(aglaea, { traces: NO_TRACES })], line(1));
+      const [h, a] = s.units as [UnitState, UnitState];
+      if (first === cerydra) use(s.b, h, 'skill', a);
+      else use(s.b, h, 'ult');
+      use(s.b, a, 'skill');
+      use(s.b, a, 'ult');
+      return { ...s, h, a };
+    };
+    const x = fight(cerydra);
+    const n = x.b.log.length;
+    use(x.b, x.a, 'enhancedBasic', x.foes[0]);
+    expect(hitsSince(x.b, n).filter((h) => h.label === 'Cerydra Ave Imperator').length).toBe(1);
+    expect(hitsSince(x.b, n).some((h) => h.sourceUnitId !== x.a.id && h.label.startsWith('Garmentmaker'))).toBe(true);
+    // Two attacks, so 2 new states.
+    const y = fight(hysilens);
+    for (const s of STATES) y.b.removeBuff(y.foes[0]!, stateId(s));
+    use(y.b, y.a, 'enhancedBasic', y.foes[0]);
+    expect(statesOn(y.foes[0]!).length).toBe(2);
+  });
+
+  it('Acheron: Hysilens\' Ultimate (Zone and Talent states on 3 enemies) is 1 Slashed Dream', () => {
+    const { b, units: [h, a] } = setup([member(hysilens, { traces: NO_TRACES }), member(acheron, { traces: NO_TRACES })], line(3));
+    const before = a!.resources.slashedDream ?? 0;
+    use(b, h!, 'ult');
+    expect((a!.resources.slashedDream ?? 0) - before).toBe(1);
+  });
+
+  it('Phainon with E1: each of her Skills is 2 Coreflame; Khaslana still feeds her Charge, Energy and Additional DMG', () => {
+    const s = setup([member(cerydra, { traces: only('a6'), eidolon: 1 }), member(phainon, { traces: only('a4') })], line(1));
+    const [c, p] = s.units as [UnitState, UnitState];
+    use(s.b, c, 'skill', p);
+    expect(p.resources[COREFLAME]).toBe(2);
+    p.resources[COREFLAME] = 12;
+    internals(s.b).castQueuedUlt(p);
+    expect(isKhaslana(p)).toBe(true);
+    const [charge, energy, n] = [chargeOf(c), c.energy, s.b.log.length];
+    use(s.b, p, 'enhancedBasic', s.foes[0]);
+    expect(chargeOf(c) - charge).toBe(1);
+    expect(c.energy - energy).toBeCloseTo(5);
+    expect(hitsSince(s.b, n).filter((h) => h.label === 'Cerydra Ave Imperator').length).toBe(1);
+  });
+
+  it('Why Does the Ocean Sing on two wearers: the count follows the latest wearer only', () => {
+    const { b, units: [h, k], foes: [e] } = setup([withLc(member(hysilens, { traces: only('a2') }), whyDoesTheOceanSing), withLc(member(kafka, { traces: NO_TRACES }), whyDoesTheOceanSing, 5)]);
+    for (let i = 0; i < 12; i++) use(b, h!, 'basic', e);
+    for (let i = 0; i < 12 && b.getBuff(e!, ENTHRALLMENT)!.sourceId !== k!.id; i++) use(b, k!, 'ult');
+    const on = b.getBuff(e!, ENTHRALLMENT)!;
+    expect(on.sourceId).toBe(k!.id);
+    const mine = e!.buffs.filter((x) => x.def.kind === 'debuff' && x.sourceId === k!.id).length;
+    expect(mine).toBeLessThan(6);
+    expect(b.getStat(e!, 'vulnerability', { attacker: k!, target: e!, tags: ['dot'], element: 'lightning' })).toBeCloseTo(0.1 * mine);
+  });
+
+  it('The Forever Victual at S5: ATK +80% in all', () => {
+    const { b, units: [c, a] } = setup([withLc(member(cerydra, { traces: NO_TRACES }), theForeverVictual, 5), ally('a')]);
+    const bare = setup([member(cerydra, { traces: NO_TRACES })]);
+    for (let i = 0; i < 4; i++) use(b, c!, 'skill', a);
+    expect(b.getStat(c!, 'atkPct') - bare.b.getStat(bare.units[0]!, 'atkPct')).toBeCloseTo(0.8);
   });
 });

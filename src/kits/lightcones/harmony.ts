@@ -698,9 +698,9 @@ export const epochEtchedInGoldenBlood: LightConeDef = {
   name: 'Epoch Etched in Golden Blood',
   rarity: 5,
   path: 'harmony',
-  meta: lcMeta(23048, '3.5', [
-    'The Skill Point comes after an Ultimate that hit at least one enemy, not after an Ultimate without an attack (Bronya, Robin).',
-    'The Skill DMG bonus works for a Skill aimed at one ally character (the wearer too), also for Cerydra\'s Skill from her Technique. It lasts 3 of that ally\'s turns, refreshes and does not stack.',
+  meta: lcMeta(23048, '3.5', [], [
+    'Confirmed by lee 2026-12-22: The Skill Point comes after an Ultimate that hit at least one enemy, not after an Ultimate without an attack (Bronya, Robin).',
+    'Confirmed by lee 2026-12-22: The Skill DMG bonus works for a Skill aimed at one ally character (the wearer too), also for Cerydra\'s Skill from her Technique. It lasts 3 of that ally\'s turns, refreshes and does not stack.',
   ]),
   baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
   passive: {
@@ -731,7 +731,7 @@ export const theForeverVictual: LightConeDef = {
   name: 'The Forever Victual',
   rarity: 4,
   path: 'harmony',
-  meta: lcMeta(22005, '3.5', ['The ATK stacks come after each Skill and stay for the rest of the battle (the text gives no duration).']),
+  meta: lcMeta(22005, '3.5', [], ['Confirmed by lee 2026-12-22: The ATK stacks come after each Skill and stay for the rest of the battle (the text gives no duration).']),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
     name: 'So Good!',

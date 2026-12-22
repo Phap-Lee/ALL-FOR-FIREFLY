@@ -686,11 +686,11 @@ export const whyDoesTheOceanSing: LightConeDef = {
   name: 'Why Does the Ocean Sing',
   rarity: 5,
   path: 'nihility',
-  meta: lcMeta(23047, '3.5', [
-    'Every debuff the wearer applies or refreshes rolls the 80% base chance (Effect Hit Rate and Effect RES count); landing again refreshes the 3 turns. Enthrallment itself does not trigger it.',
-    'The DoT bonus is read live: 5% for each debuff from the wearer on that enemy right now, at most 6, Enthrallment included. A stacked debuff (Wind Shear) counts once. It is "DMG taken", for DoTs of all allies and Break DoTs too.',
-    'SPD: after each attack that hits an Enthralled enemy, the attacker (character or memosprite, the wearer too) gets SPD +10% for 3 of their own turns; it refreshes and does not stack. An attack that causes Enthrallment itself already gives it.',
-    '"Cannot stack": with two wearers the enemy has only one Enthrallment, the latest.',
+  meta: lcMeta(23047, '3.5', [], [
+    'Confirmed by lee 2026-12-22: Every debuff the wearer applies or refreshes rolls the 80% base chance (Effect Hit Rate and Effect RES count); landing again refreshes the 3 turns. Enthrallment itself does not trigger it.',
+    'Confirmed by lee 2026-12-22: The DoT bonus is read live: 5% for each debuff from the wearer on that enemy right now, at most 6, Enthrallment included. A stacked debuff (Wind Shear) counts once. It is "DMG taken", for DoTs of all allies and Break DoTs too.',
+    'Confirmed by lee 2026-12-22: SPD: after each attack that hits an Enthralled enemy, the attacker (character or memosprite, the wearer too) gets SPD +10% for 3 of their own turns; it refreshes and does not stack. An attack that causes Enthrallment itself already gives it.',
+    'Confirmed by lee 2026-12-22: "Cannot stack": with two wearers the enemy has only one Enthrallment, the latest.',
   ]),
   baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
   passive: {
