@@ -25,8 +25,6 @@ export const E2_VULN = 'cipher.e2';
 export const FOLLOW_UP = 'Cipher The Hospitable Dolosian';
 /** self.data keys. */
 const TALLY = 'cipherTally';
-/** Her Technique's hits are being dealt (their tally is +200%). */
-const TECHNIQUE = 'cipherTechnique';
 /** Her Talent's Follow-up is being dealt (E6: more of it is tallied). */
 const IN_FOLLOW_UP = 'cipherFollowUp';
 
@@ -63,14 +61,14 @@ function speedTier(ctx: KitContext): 0 | 1 | 2 {
 /** Add one damage instance to the tally: 12% on the Patron, 8% on others (A4), never True DMG or overkill. */
 function record(ctx: KitContext, result: DamageResult): void {
   const { self } = ctx;
-  const { source, target, tags } = result.request;
+  const { source, target, tags, slot } = result.request;
   if (source.side !== self.side || target.side === self.side || tags.includes('trueDmg')) return;
   let rate = isPatron(target, self) ? ctx.param('talent', 'tally') : ctx.traces.a4 ? 0.08 : 0;
   // E6: 16% more of her Talent's Follow-up ATK.
   if (ctx.eidolon >= 6 && self.data[IN_FOLLOW_UP] && source.id === self.id) rate += 0.16;
   if (rate === 0) return;
-  // "The gained tally increases by": A2 (+50% / +100%) and the Technique (+200%).
-  const more = 1 + 0.5 * speedTier(ctx) + (self.data[TECHNIQUE] ? ctx.param('technique', 'tally') : 0);
+  // "The gained tally increases by": A2 (+50% / +100%) and, only on the Technique's own hits, +200%.
+  const more = 1 + 0.5 * speedTier(ctx) + (slot === 'technique' && source.id === self.id ? ctx.param('technique', 'tally') : 0);
   // E1: "the tally is 150% of its original value".
   const e1 = ctx.eidolon >= 1 ? 1.5 : 1;
   self.data[TALLY] = damageTally(self) + (result.hpLost ?? result.damage) * rate * more * e1;
@@ -104,24 +102,24 @@ const FOLLOW_UP_SPLIT = [0.2, 0.1, 0.1, 0.6];
 
 function followUp(ctx: KitContext): void {
   const { api, self } = ctx;
+  // No enemy left: cancelled, no Energy and no E1 buff (lee 2026-12-22).
+  const target = patronOf(ctx);
+  if (!target) return;
   if (ctx.eidolon >= 1) {
     api.addBuff(self, { id: E1_ATK, name: 'Read the Room, Seek the Glee', kind: 'buff', duration: 2, modifiers: [{ stat: 'atkPct', value: 0.8 }] }, { source: self });
   }
-  const target = patronOf(ctx);
-  if (target) {
-    const extraModifiers: StatModifier[] = [];
-    if (ctx.traces.a6) extraModifiers.push({ stat: 'critDmg', value: 1 });
-    if (ctx.eidolon >= 6) extraModifiers.push({ stat: 'dmgBoost', value: 3.5 });
-    self.data[IN_FOLLOW_UP] = true;
-    for (const part of FOLLOW_UP_SPLIT) {
-      if (!target.alive) break;
-      api.dealDamage({
-        source: self, target, label: FOLLOW_UP, slot: 'talent', tags: ['followUp'], element: 'quantum', scaling: 'atk',
-        multiplier: ctx.param('talent', 'dmg') * part, toughness: 20 * part, extraModifiers: [...extraModifiers],
-      });
-    }
-    self.data[IN_FOLLOW_UP] = false;
+  const extraModifiers: StatModifier[] = [];
+  if (ctx.traces.a6) extraModifiers.push({ stat: 'critDmg', value: 1 });
+  if (ctx.eidolon >= 6) extraModifiers.push({ stat: 'dmgBoost', value: 3.5 });
+  self.data[IN_FOLLOW_UP] = true;
+  for (const part of FOLLOW_UP_SPLIT) {
+    if (!target.alive) break;
+    api.dealDamage({
+      source: self, target, label: FOLLOW_UP, slot: 'talent', tags: ['followUp'], element: 'quantum', scaling: 'atk',
+      multiplier: ctx.param('talent', 'dmg') * part, toughness: 20 * part, extraModifiers: [...extraModifiers],
+    });
   }
+  self.data[IN_FOLLOW_UP] = false;
   api.gainEnergy(self, 5);
 }
 
@@ -162,22 +160,23 @@ export const cipher: CharacterKit = {
       'Patron and Sleight of Sky\'s +40% DMG taken are unremovable debuffs (wiki), so they count as debuffs on the enemy.',
     ],
     guesses: [
-      'Policy: Skill when her ATK buff is not up or the team has 4 or more Skill Points, else Basic ATK. Everything is aimed at the current Patron. Ultimate as soon as it is ready.',
-      'Highest Max HP tie for Patron: the first enemy in line. A new Patron is picked right away when the old one dies and when an enemy enters while there is none.',
-      'The tally counts everything all allies (Cipher and memosprites included) deal: hits, DoT, Break DMG, Super Break, Additional DMG. Only True DMG and overkill are left out. The blow that kills the Patron still counts at 12%.',
-      'Tally formula: HP lost x 12% (8% on non-Patrons) x (1 + A2 50%/100% + Technique 200%) x 1.5 with E1. The A2 and Technique bonuses add up; E1 multiplies.',
-      'The Ultimate reads the tally at the moment of each True DMG: its own 120% hit is already in the 25% part, and its 40% hits are in the 75% part.',
-      'The 75% part is split evenly among the targets still alive at that moment. If the main target dies to the first hit, its 25% part is lost.',
-      'Follow-up ATK: triggers after any attack by another ally unit (memosprites and summons included) that hit the current living Patron; DoT, Additional DMG and True DMG alone do not trigger it. If that attack killed the Patron there is no Follow-up for it (and it is not used up), unless the attack also hit the enemy that is the new Patron.',
-      'The Follow-up joins the normal action queue and hits whoever is the Patron when it plays. If no enemy is left by then it deals nothing but still gives its 5 Energy (and the E1 ATK).',
-      'Hit splits 10/10/10/10/10/50% (Skill, on the main and adjacent targets alike) and 20/10/10/60% (Follow-up); Toughness is split the same way.',
-      'The Skill inflicts Weaken and gives the +30% ATK before its damage. The +30% ATK lasts 2 of her turns.',
-      'A2 reads her live SPD at every hit, so SPD buffs in battle can reach the 140 / 170 tiers.',
-      'E1: the +80% ATK is given before the Follow-up\'s own damage; it lasts 2 of her turns.',
-      'E2: rolled on every hit of her Basic ATK, Skill, Ultimate and Follow-up, after that hit\'s damage; one +30% debuff that refreshes, no stacking.',
-      'E4: once after every attack that hit the living Patron, Cipher\'s own attacks included; it is logged as Cipher\'s damage.',
-      'E6: the extra 16% is added to the 12% (28% in total) before the A2 / E1 bonuses. The 20% returned is 20% of the tally that was cleared.',
-      'Technique on: her attack hits every enemy at battle start for 100% ATK, after the Patron is chosen (12% tally on it, 8% on the others with A4). It reduces no Toughness.',
+      'Confirmed by lee 2026-12-22: Policy: Skill when her ATK buff is not up or the team has 4 or more Skill Points, else Basic ATK. Everything is aimed at the current Patron. Ultimate as soon as it is ready.',
+      'Confirmed by lee 2026-12-22: Highest Max HP tie for Patron: the first enemy in line. A new Patron is picked right away when the old one dies and when an enemy enters while there is none.',
+      'Confirmed by lee 2026-12-22: The tally counts everything all allies (Cipher and memosprites included) deal: hits, DoT, Break DMG, Super Break, Additional DMG. Only True DMG and overkill are left out. The blow that kills the Patron still counts at 12%.',
+      'Confirmed by lee 2026-12-22: Tally formula: HP lost x 12% (8% on non-Patrons) x (1 + A2 50%/100% + Technique 200%) x 1.5 with E1. The A2 and Technique bonuses add up; E1 multiplies. The Technique\'s +200% is for its own battle-start hits only.',
+      'Confirmed by lee 2026-12-22: The Ultimate reads the tally at the moment of each True DMG: its own 120% hit is already in the 25% part, and its 40% hits are in the 75% part.',
+      'Confirmed by lee 2026-12-22: The 75% part is split evenly among the targets still alive at that moment. If the main target dies to the first hit, its 25% part is lost.',
+      'Confirmed by lee 2026-12-22: Follow-up ATK: triggers after any attack by another ally unit (memosprites and summons included) that hit the current living Patron; DoT, Additional DMG and True DMG alone do not trigger it. If that attack killed the Patron there is no Follow-up for it (and it is not used up), unless the attack also hit the enemy that is the new Patron.',
+      'Confirmed by lee 2026-12-22: The Follow-up joins the normal action queue and hits whoever is the Patron when it plays. If no enemy is left by then it is cancelled: no Energy and no E1 ATK.',
+      'Confirmed by lee 2026-12-22: Hit splits 10/10/10/10/10/50% (Skill, on the main and adjacent targets alike) and 20/10/10/60% (Follow-up); Toughness is split the same way.',
+      'Confirmed by lee 2026-12-22: The Skill inflicts Weaken and gives the +30% ATK before its damage. The +30% ATK lasts 2 of her turns.',
+      'Confirmed by lee 2026-12-22: A2 reads her live SPD at every hit, so SPD buffs in battle can reach the 140 / 170 tiers.',
+      'Confirmed by lee 2026-12-22: E1: the +80% ATK is given before the Follow-up\'s own damage; it lasts 2 of her turns.',
+      'Confirmed by lee 2026-12-22: E2: rolled on every hit of her Basic ATK, Skill, Ultimate and Follow-up, after that hit\'s damage; so later hits of the same attack already get it; one +30% debuff (2 enemy turns) that refreshes, no stacking.',
+      'Confirmed by lee 2026-12-22: E4: once after every attack that hit the living Patron, Cipher\'s own attacks included; it is logged as Cipher\'s damage.',
+      'Confirmed by lee 2026-12-22: E6: the extra 16% is added to the 12% (28% in total) before the A2 / E1 bonuses, only for her Talent\'s Follow-up ATK, never for teammates or her Basic ATK, Skill and Ultimate. The 20% returned is 20% of the tally that was cleared.',
+      'Confirmed by lee 2026-12-22: Technique on: her attack hits every enemy at battle start for 100% ATK, after the Patron is chosen (12% tally on it, 8% on the others with A4). It reduces no Toughness.',
+      'E6: "DMG dealt by this attack" is taken as the Follow-up\'s own hits and the Weakness Break they cause (28%). The E4 Additional DMG that comes after it is tallied at the normal 12%.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -329,13 +328,11 @@ export const cipher: CharacterKit = {
       for (const e of api.enemies(self)) mark(e);
       ensurePatron(ctx);
       if (!ctx.techniqueUsed) return;
-      self.data[TECHNIQUE] = true;
       for (const e of api.enemies(self)) {
         api.dealDamage({
           source: self, target: e, label: 'Cipher Puss in Boots', slot: 'technique', tags: ['technique'], element: 'quantum', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: 0,
         });
       }
-      self.data[TECHNIQUE] = false;
     });
   },
 

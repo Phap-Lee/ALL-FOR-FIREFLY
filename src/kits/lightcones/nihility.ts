@@ -610,9 +610,9 @@ export const liesDanceOnTheBreeze: LightConeDef = {
   rarity: 5,
   path: 'nihility',
   meta: lcMeta(23043, '3.3', [
-    'After every attack of the wearer (Basic ATK, Skill, Ultimate, Follow-up ATK), Bamboozle and Theft are rolled separately on every enemy on the field, also on ones the attack did not hit.',
-    'The 170 SPD check reads the wearer\'s SPD in battle (buffs included) after the attack.',
-    '"Only the most recently inflicted instance takes effect": one Bamboozle and one Theft per enemy, shared by all wearers; a new one replaces the old. Bamboozle and Theft add up (-24% DEF at S1).',
+    'Confirmed by lee 2026-12-22: After every attack of the wearer (Basic ATK, Skill, Ultimate, Follow-up ATK), Bamboozle and Theft are rolled separately on every enemy on the field, also on ones the attack did not hit.',
+    'Confirmed by lee 2026-12-22: The 170 SPD check reads the wearer\'s SPD in battle (buffs included) after the attack.',
+    'Confirmed by lee 2026-12-22: "Only the most recently inflicted instance takes effect": one Bamboozle and one Theft per enemy, shared by all wearers; a new one replaces the old. Bamboozle and Theft add up (-24% DEF at S1).',
   ]),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
   passive: {

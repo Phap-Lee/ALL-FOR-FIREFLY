@@ -31,6 +31,10 @@ const SUMMONED = 'hyacineSummoned';
 const LOW_TARGET = 'hyacineLowTarget';
 /** Inside one healing effect: its heals count as one "provides healing". */
 const HEALING = 'hyacineHealing';
+/** True while a heal of her own kit lands: only those feed the tally, not healing from her light cone or relics (lee 2026-12-22). */
+const KIT_HEAL = 'hyacineKitHeal';
+/** True while Little Ica's Max HP is read from hers: Tempestuous Halt's +20% is left out, Little Ica gets its own (lee 2026-12-22). */
+const SNAPSHOT = 'hyacineSnapshot';
 
 /** A6: SPD above this gives Max HP, and Outgoing Healing per point (at most 200 points). */
 const A6_SPD = 200;
@@ -49,7 +53,9 @@ const isIca = (u: UnitState, owner: UnitState) => isMemospriteOf(u, owner) && u.
 /** One heal from Hyacine or Little Ica. A2 needs to know whether the target is at 50% HP or lower. */
 function heal(ctx: KitContext, source: UnitState, target: UnitState, amount: number, label: string): void {
   ctx.self.data[LOW_TARGET] = hpPct(ctx, target) <= 0.5 + 1e-9;
+  ctx.self.data[KIT_HEAL] = true;
   ctx.api.heal(source, target, amount, label);
+  ctx.self.data[KIT_HEAL] = false;
   ctx.self.data[LOW_TARGET] = false;
 }
 
@@ -108,13 +114,16 @@ function rainclouds(ctx: KitContext, ica: UnitState): void {
 }
 
 function icaDef(ctx: KitContext): MemospriteDef {
+  ctx.self.data[SNAPSHOT] = true;
+  const ownerMaxHp = ctx.api.maxHp(ctx.self);
+  ctx.self.data[SNAPSHOT] = false;
   return {
     id: LITTLE_ICA,
     name: 'Little Ica',
     // "Maintains 0 SPD ... and will not appear in the Action Order."
     spd: 0,
     offTimeline: true,
-    maxHp: ctx.param('talent', 'icaHp') * ctx.api.maxHp(ctx.self),
+    maxHp: ctx.param('talent', 'icaHp') * ownerMaxHp,
     taunt: 100,
     action: (): MemospriteAction => ({
       label: 'Little Ica Rainclouds, Time to Go!', tags: ['memosprite'], target: 'allEnemies', energy: 5, run: (ica) => rainclouds(ctx, ica),
@@ -123,8 +132,8 @@ function icaDef(ctx: KitContext): MemospriteDef {
 }
 
 /** Current HP cannot stay above Max HP once a Max HP bonus is gone (same rule as Mydei's Vendetta). */
-function clampTeamHp(ctx: KitContext): void {
-  for (const u of ctx.api.allies(ctx.self)) if (isTeamUnit(u)) u.hp = Math.min(u.hp, ctx.api.maxHp(u));
+function clampHp(ctx: KitContext, u: UnitState): void {
+  if (isTeamUnit(u)) u.hp = Math.min(u.hp, ctx.api.maxHp(u));
 }
 
 /** Skill to summon Little Ica, then whenever it leaves a Skill Point for the team; Ultimate as soon as it is ready. */
@@ -162,23 +171,23 @@ export const hyacine: CharacterKit = {
       'Little Ica only attacks during After Rain, right after Hyacine\'s Basic ATK, Skill or Ultimate. The Ultimate that starts After Rain counts, so one Ultimate gives 3 attacks: the Ultimate itself and her next 2 turns (After Rain ends at the start of the 3rd).',
     ],
     guesses: [
-      'Policy: Skill to summon Little Ica, then Skill whenever the team has 2 or more Skill Points (so 1 is left for the others), else Basic ATK. Ultimate as soon as it is ready, also while After Rain is still active.',
-      'The healing tally counts the full heal, overheal included, from every heal Hyacine or Little Ica does (on Little Ica too, the Technique, E1), after Outgoing and incoming healing bonuses.',
-      'Talent DMG stack on Little Ica: 1 stack per healing EFFECT, not per ally healed (Skill = 1, Ultimate = 1, one Take Sky in Hand trigger = 1, one E1 heal = 1). It needs Little Ica on the field; the Skill and Ultimate summon it first, so they count.',
-      'Take Sky in Hand: one trigger costs 4% of Little Ica\'s Max HP once, however many allies lost HP, and heals each of them once, however often they were hit. It resolves at the next real turn start of any unit or after the next action of any unit (allies, memosprites, enemies). At 1 HP Little Ica still heals.',
-      'Take Sky in Hand during After Rain: the extra heal goes to every ally, Little Ica included, on top of the first one.',
-      'HP lost while Little Ica is not on the field is not remembered for later. Other memosprites\' HP losses count, Little Ica\'s own never do.',
-      'Little Ica cannot be downed (HP stops at 1, the sim\'s rule for everyone but Netherwing), so "Fall, Then Take Wing" (Hyacine advances 30% when it disappears) is in the kit but never happens for now.',
-      'Little Ica\'s Max HP is 50% of Hyacine\'s Max HP at the moment of the summon (in-battle bonuses included, like Mem). Later changes only reach it through effects that name it or all allies (After Rain, Tempestuous Halt).',
-      'Little Ica\'s extra turn goes to the front of the queue: it attacks right after Hyacine\'s ability, before waiting Ultimates and follow-ups. The Take Sky in Hand heal of that ability lands first, so it is in the tally.',
-      '"After Little Ica uses an ability, the duration of all their Continuous Effects decreases by 1 turn": every buff on it that counts on its own turns loses 1 turn after each Rainclouds, also one gained during that attack. Effects that count on their caster\'s turns do not.',
-      'After Rain: +30% of each ally\'s OWN Max HP + 600, on characters and memosprites. The Ultimate heals before After Rain starts. When Max HP goes up current HP stays the same number; when the bonus ends current HP is cut to the new Max HP.',
-      'Gloomy Grin (A2): the +25% Outgoing Healing is checked for each healed ally on its own, only for that heal.',
-      'Tempestuous Halt (A6) and E4 read her live SPD: strictly above 200 for the +20% Max HP, whole points of excess only, at most 200. Little Ica uses Hyacine\'s SPD.',
-      'Hyacine starts the fight at full HP, the +20% Max HP from Tempestuous Halt included when her SPD is above 200 before the fight.',
-      'E1: "after using an attack" heals the ally (or memosprite) that attacked, for 8% of Hyacine\'s Max HP, after each of its attacks during After Rain, follow-ups and Little Ica\'s own attack included. It is Hyacine\'s healing, so it feeds the tally.',
-      'E2: the ally that lost HP gets SPD +30% for 2 of its own turns; a new HP loss refreshes it, no stacking. Little Ica (0 SPD) gets nothing.',
-      'Technique on: heals the team first, then Max HP +20% of each ally\'s own Max HP for 2 of its own turns. The heal feeds the tally; Little Ica is not out yet.',
+      'Confirmed by lee 2026-12-22: Policy: Skill to summon Little Ica, then Skill whenever the team has 2 or more Skill Points (so 1 is left for the others), else Basic ATK. Ultimate as soon as it is ready, also while After Rain is still active.',
+      'Confirmed by lee 2026-12-22: The healing tally counts the full heal, overheal included, from every heal Hyacine or Little Ica does with her own kit (on Little Ica too, the Technique, E1), after Outgoing and incoming healing bonuses. Heals from teammates, light cones and relics do not feed it.',
+      'Confirmed by lee 2026-12-22: Talent DMG stack on Little Ica: 1 stack per healing EFFECT, not per ally healed (Skill = 1, Ultimate = 1, one Take Sky in Hand trigger = 1, plus 1 for its team heal in After Rain, one E1 heal = 1). It needs Little Ica on the field; the Skill and Ultimate summon it first, so they count.',
+      'Confirmed by lee 2026-12-22: Take Sky in Hand: one trigger costs 4% of Little Ica\'s Max HP once, however many allies lost HP, and heals each of them once, however often they were hit. It resolves at the next real turn start of any unit or after the next action of any unit (allies, memosprites, enemies). At 1 HP Little Ica still heals (in the game the 4% cost can take it to 0 HP and make it disappear; here HP stops at 1).',
+      'Confirmed by lee 2026-12-22: Take Sky in Hand during After Rain: the extra heal goes to every ally, Little Ica included, on top of the first one.',
+      'Confirmed by lee 2026-12-22: HP lost while Little Ica is not on the field is not remembered for later. Other memosprites\' HP losses count, Little Ica\'s own never do.',
+      'Confirmed by lee 2026-12-22: Little Ica cannot be downed (HP stops at 1, the sim\'s rule for everyone but Netherwing), so "Fall, Then Take Wing" (Hyacine advances 30% when it disappears) is in the kit but never happens for now.',
+      'Confirmed by lee 2026-12-22: Little Ica\'s Max HP is 50% of Hyacine\'s Max HP at the moment of the summon (in-battle bonuses included, like Mem), but without Tempestuous Halt\'s +20%, because Little Ica gets that +20% itself. Later changes only reach it through effects that name it or all allies (After Rain, Tempestuous Halt).',
+      'Confirmed by lee 2026-12-22: Little Ica\'s extra turn goes to the front of the queue: it attacks right after Hyacine\'s ability, before waiting Ultimates and follow-ups. The Take Sky in Hand heal of that ability lands first, so it is in the tally.',
+      'Confirmed by lee 2026-12-22: "After Little Ica uses an ability, the duration of all their Continuous Effects decreases by 1 turn": every buff on it that counts on its own turns loses 1 turn after each Rainclouds, also one gained during that attack. Effects that count on their caster\'s turns do not.',
+      'Confirmed by lee 2026-12-22: After Rain: a normal Max HP % buff, +30% of each ally\'s BASE HP + 600 (E1: +80% + 600), on characters and memosprites. The Ultimate heals before After Rain starts. When Max HP goes up current HP stays the same number; when the bonus ends current HP is cut to the new Max HP, which is not an HP loss.',
+      'Confirmed by lee 2026-12-22: Gloomy Grin (A2): the +25% Outgoing Healing is checked for each healed ally on its own, only for that heal.',
+      'Confirmed by lee 2026-12-22: Tempestuous Halt (A6) and E4 read her live SPD: strictly above 200 for the +20% Max HP, whole points of excess only, at most 200. Little Ica uses Hyacine\'s SPD.',
+      'Confirmed by lee 2026-12-22: Hyacine starts the fight at full HP, the +20% Max HP from Tempestuous Halt included when her SPD is above 200 before the fight.',
+      'Confirmed by lee 2026-12-22: E1: "after using an attack" heals the ally (or memosprite) that attacked, for 8% of Hyacine\'s Max HP, after each of its attacks during After Rain, follow-ups and Little Ica\'s own attack included. It is Hyacine\'s healing, so it feeds the tally.',
+      'Confirmed by lee 2026-12-22: E2: the ally that lost HP gets SPD +30% for 2 of its own turns; a new HP loss refreshes it, no stacking. Little Ica (0 SPD) gets nothing.',
+      'Confirmed by lee 2026-12-22: Technique on: heals the team first, then Max HP +20% of each ally\'s BASE HP for 2 of its own turns. The heal feeds the tally; Little Ica is not out yet.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -319,7 +328,7 @@ export const hyacine: CharacterKit = {
     // Every heal from Hyacine or Little Ica goes into the tally and gives Little Ica a Talent stack.
     ctx.on('healed', ({ source, amount }) => {
       if (!mine(source) || amount <= 0) return;
-      self.data[TALLY] = healTally(self) + amount;
+      if (self.data[KIT_HEAL]) self.data[TALLY] = healTally(self) + amount;
       // Heals of one effect are counted together at its end (asOneHealing).
       if (!self.data[HEALING]) addTalentStack(ctx);
     });
@@ -331,7 +340,11 @@ export const hyacine: CharacterKit = {
       { stat: 'hpFlat', value: rain(ctx.param('ult', 'maxHpFlat')) },
     ]);
     ctx.on('buffRemoved', ({ buff }) => {
-      if (buff.sourceId === self.id && (buff.def.id === AFTER_RAIN || buff.def.id === TECHNIQUE_HP)) clampTeamHp(ctx);
+      if (buff.sourceId !== self.id) return;
+      // After Rain covers the whole team; the Technique's buff only its holder.
+      if (buff.def.id === AFTER_RAIN) for (const u of api.allies(self)) clampHp(ctx, u);
+      const holder = buff.def.id === TECHNIQUE_HP ? api.unit(buff.holderId) : undefined;
+      if (holder) clampHp(ctx, holder);
     });
 
     // Take Sky in Hand: allies that lost HP are healed at the next turn start or after the next action.
@@ -351,8 +364,13 @@ export const hyacine: CharacterKit = {
       api.consumeHp(ica, ctx.param('memoTalent', 'cost') * api.maxHp(ica), 'Little Ica Take Sky in Hand', ica);
       asOneHealing(ctx, () => {
         for (const u of targets) heal(ctx, ica, u, amount, 'Little Ica Take Sky in Hand');
-        if (inAfterRain(ctx)) for (const u of api.allies(self)) if (isTeamUnit(u)) heal(ctx, ica, u, amount, 'Little Ica Take Sky in Hand (After Rain)');
       });
+      // After Rain's team heal is a second heal of its own: 1 more Talent stack (lee 2026-12-22).
+      if (inAfterRain(ctx)) {
+        asOneHealing(ctx, () => {
+          for (const u of api.allies(self)) if (isTeamUnit(u)) heal(ctx, ica, u, amount, 'Little Ica Take Sky in Hand (After Rain)');
+        });
+      }
     };
     ctx.on('turnStart', takeSkyInHand);
     ctx.on('enemyActionEnd', takeSkyInHand);
@@ -393,7 +411,7 @@ export const hyacine: CharacterKit = {
       /** Whole points of SPD above 200, at most 200. */
       const excess = () => Math.max(0, Math.min(A6_MAX_EXCESS, Math.floor(over() + 1e-9)));
       api.addAura(self, 'hyacine.a6', mine, [
-        { stat: 'hpPct', value: () => (over() > 1e-9 ? 0.2 : 0) },
+        { stat: 'hpPct', value: () => (over() > 1e-9 && !self.data[SNAPSHOT] ? 0.2 : 0) },
         { stat: 'healBoost', value: () => 0.01 * excess() },
         // E4 enhances this trace.
         ...(ctx.eidolon >= 4 ? [{ stat: 'critDmg' as const, value: () => 0.02 * excess() }] : []),

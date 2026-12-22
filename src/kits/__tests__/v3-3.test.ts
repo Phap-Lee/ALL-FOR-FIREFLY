@@ -215,6 +215,56 @@ describe('Hyacine', () => {
     expect(b.getBuff(ica, TALENT_BUFF)?.remaining).toBe(1);
   });
 
+  it('only her own kit feeds the tally: a relic heal (Guard of Wuthering Snow) and a teammate\'s heal do not (lee 2026-12-22)', () => {
+    const { b, units } = setup([hya({ traces: NO_TRACES }), filler('a')], line(1));
+    const [h, a] = units;
+    b.heal(h!, h!, 500, 'relic');
+    b.heal(a!, h!, 500, 'teammate');
+    expect(healTally(h!)).toBe(0);
+    use(b, h!, 'skill');
+    expect(healTally(h!)).toBeGreaterThan(0);
+  });
+
+  it('Take Sky in Hand gives 1 Talent stack, and 2 during After Rain (its team heal is a second heal, lee 2026-12-22)', () => {
+    for (const [rain, stacks] of [[false, 1], [true, 2]] as const) {
+      const { b, units, foes } = setup([hya({ traces: NO_TRACES }), filler('a', { hp: 5000 }), filler('c', { hp: 5000 })], line(1));
+      const [h, a, c] = units;
+      if (rain) castUlt(b, h!);
+      else use(b, h!, 'skill');
+      const ica = icaFor(b, h!)!;
+      b.removeBuff(ica, TALENT_BUFF);
+      b.consumeHp(a!, 100, 'test');
+      b.consumeHp(c!, 100, 'test');
+      use(b, a!, 'basic', foes[0]);
+      expect(b.getBuff(ica, TALENT_BUFF)?.stacks).toBe(stacks);
+    }
+  });
+
+  it('Little Ica gets Tempestuous Halt\'s +20% Max HP once, not a second time through her Max HP (lee 2026-12-22)', () => {
+    const slow = setup([hya({ traces: NO_TRACES, ...withSpd(150) })], line(1));
+    const fast = setup([hya({ traces: only('a6'), ...withSpd(150) })], line(1));
+    for (const x of [slow, fast]) use(x.b, x.units[0]!, 'skill');
+    const half = 0.5 * slow.b.maxHp(slow.units[0]!);
+    expect(slow.b.maxHp(icaFor(slow.b, slow.units[0]!)!)).toBeCloseTo(half);
+    expect(fast.b.maxHp(fast.units[0]!)).toBeGreaterThan(slow.b.maxHp(slow.units[0]!));
+    expect(fast.b.maxHp(icaFor(fast.b, fast.units[0]!)!)).toBeCloseTo(half * 1.2);
+  });
+
+  it('After Rain scales on BASE HP, and its end is not an HP loss (lee 2026-12-22)', () => {
+    const { b, units } = setup([hya({ traces: NO_TRACES }), filler('a', { hp: 2000 }, { relicStats: { hpPct: 0.5, hpFlat: 700 } })], line(1));
+    const [h, a] = units;
+    const before = b.maxHp(a!);
+    expect(before).toBeCloseTo(3700);
+    castUlt(b, h!);
+    expect(b.maxHp(a!)).toBeCloseTo(3700 + 0.3 * 2000 + 600);
+    a!.hp = b.maxHp(a!);
+    let lost = 0;
+    b.on('hpReduced', () => (lost += 1));
+    b.removeBuff(h!, AFTER_RAIN);
+    expect(a!.hp).toBeCloseTo(3700);
+    expect(lost).toBe(0);
+  });
+
   it('Take Sky in Hand: heals allies that lost HP after the action (2% + 20, 4% of its Max HP once); in After Rain everyone gets it too', () => {
     const { b, units, foes } = setup([hya({ traces: NO_TRACES }), filler('a', { hp: 5000 }), filler('c', { hp: 5000 })], line(1));
     const [h, a, c] = units;
@@ -475,6 +525,43 @@ describe('Cipher', () => {
     n = b.log.length;
     use(b, c!, 'basic', foes[0]);
     expect(hitsSince(b, n).filter((x) => x.label.includes('The Jig Is Up'))).toHaveLength(1);
+  });
+
+  it('E2: the hit that lands it does not get the +30%, the next hits of the same attack do (lee 2026-12-22)', () => {
+    const { b, units, foes } = setup([cip({ traces: NO_TRACES, eidolon: 2, relicStats: { effectHitRate: 2 } })], line(1));
+    const n = b.log.length;
+    use(b, units[0]!, 'skill', foes[0]);
+    const vuln = hitsSince(b, n).map((x) => x.breakdown!.vulnMult);
+    expect(vuln).toHaveLength(6);
+    expect(vuln[0]).toBeCloseTo(1);
+    for (const v of vuln.slice(1)) expect(v).toBeCloseTo(1.3);
+  });
+
+  it('a Follow-up with no enemy left is cancelled: no Energy, no E1 ATK (lee 2026-12-22)', () => {
+    const { b, units, foes } = setup([cip({ traces: NO_TRACES, eidolon: 1 }), filler('a')], line(1));
+    const [c, a] = units;
+    c!.energy = 0;
+    // The Patron dies after the attack that queued the Follow-up, before it plays.
+    b.on('afterAction', ({ unit }) => { if (unit.id === a!.id) b.dealDamage({ source: a!, target: foes[0]!, label: 'kill', tags: ['trueDmg'], element: 'quantum', scaling: 'atk', multiplier: 0, fixedDamage: 2e9 }); });
+    use(b, a!, 'basic', foes[0]);
+    expect(foes[0]!.alive).toBe(false);
+    expect(c!.energy).toBe(0);
+    expect(b.getBuff(c!, E1_ATK)).toBeUndefined();
+  });
+
+  it('E6: teammates and her own Basic ATK stay at 12% (18% with E1)', () => {
+    const { b, units, foes } = setup([cip({ traces: NO_TRACES, eidolon: 6 }), filler('a')], line(1));
+    const c = units[0]!;
+    const seen: Record<string, number> = {};
+    let t = 0;
+    b.on('damageDealt', ({ result }) => {
+      seen[result.request.label] = (damageTally(c) - t) / result.damage;
+      t = damageTally(c);
+    });
+    use(b, c, 'basic', foes[0]);
+    use(b, units[1]!, 'basic', foes[0]);
+    expect(Object.keys(seen)).toHaveLength(4);
+    for (const [label, rate] of Object.entries(seen)) expect(rate).toBeCloseTo((label === FOLLOW_UP ? 0.28 : 0.12) * 1.5);
   });
 
   it('E6: the Follow-up deals +350% DMG and is tallied at 28%', () => {

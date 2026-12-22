@@ -285,11 +285,11 @@ export const longMayRainbowsAdornTheSky: LightConeDef = {
   rarity: 5,
   path: 'remembrance',
   meta: lcMeta(23042, '3.3', [
-    'The HP cost is taken as the ability starts, before its heals: 1% of the CURRENT HP of every ally unit, memosprites included, as one HP loss for the whole team (one packet). At 1 HP nothing is taken.',
-    'The Additional DMG is one hit of 250% of the stored HP on EACH enemy the memosprite attacked, after that attack. It can CRIT and gets DMG Boost like other Additional DMG, with the memosprite\'s stats. The stored HP is then reset.',
-    'Any attack of the memosprite pays it out (its Memosprite Skill, a joint attack, or a Memosprite Talent attack like Netherwing\'s Wings).',
-    'The +18% DMG taken lands as the Memosprite Skill starts, so that Skill already gets it. No chance roll. "Cannot stack": one shared debuff for all wearers, refreshed; the enemies\' own turns count it down.',
-    'Memosprite Skill = the memosprite\'s own actions listed as Memosprite Skill (Rainclouds, Netherwing\'s Breaths, Garmentmaker\'s and Mem\'s Skills). Garmentmaker\'s half of Aglaea\'s joint attack does not count.',
+    'Confirmed by lee 2026-12-22: The HP cost is taken as the ability starts, before its heals: 1% of the CURRENT HP of every ally unit, memosprites included, as one HP loss for the whole team (one packet). At 1 HP nothing is taken.',
+    'Confirmed by lee 2026-12-22: The Additional DMG is one hit of 250% of the stored HP on EACH enemy the memosprite attacked, after that attack. It can CRIT and gets DMG Boost like other Additional DMG, with the memosprite\'s stats. The stored HP is then reset.',
+    'Confirmed by lee 2026-12-22: Any attack of the memosprite pays it out (its Memosprite Skill, a joint attack, or a Memosprite Talent attack like Netherwing\'s Wings).',
+    'Confirmed by lee 2026-12-22: The +18% DMG taken lands as the Memosprite Skill starts, so that Skill already gets it. No chance roll. "Cannot stack": one shared debuff for all wearers, refreshed; the enemies\' own turns count it down.',
+    'Confirmed by lee 2026-12-22: Memosprite Skill = the memosprite\'s own actions listed as Memosprite Skill (Rainclouds, Netherwing\'s Breaths, Garmentmaker\'s and Mem\'s Skills). Garmentmaker\'s half of Aglaea\'s joint attack does not count.',
   ]),
   baseStats: { hp: 1164.24, atk: 476.28, def: 529.2 },
   passive: {

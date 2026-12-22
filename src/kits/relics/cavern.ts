@@ -602,9 +602,9 @@ export const warriorGoddessOfSunAndThunder: RelicSetDef = {
   name: 'Warrior Goddess of Sun and Thunder',
   kind: 'relic',
   meta: relicMeta(125, '3.3', [
-    '"Ally targets other than themselves" = any character or memosprite except the wearer and the wearer\'s own memosprite. Any heal counts (a full-HP ally too).',
-    'Once per turn = once per turn of the wearer; Gentle Rain lasts 2 of the wearer\'s turns and each new trigger refreshes it.',
-    'The +15% CRIT DMG reaches memosprites (team buff). "Cannot stack": with several wearers the team gets it once; each wearer keeps their own SPD +6%.',
+    'Confirmed by lee 2026-12-22: "Ally targets other than themselves" = any character or memosprite except the wearer and the wearer\'s own memosprite. Any heal counts (a full-HP ally too).',
+    'Confirmed by lee 2026-12-22: Once per turn = once per turn of the wearer; Gentle Rain lasts 2 of the wearer\'s turns and each new trigger refreshes it.',
+    'Confirmed by lee 2026-12-22: The +15% CRIT DMG reaches memosprites (team buff). "Cannot stack": with several wearers the team gets it once; each wearer keeps their own SPD +6%.',
   ]),
   bonuses: {
     2: { text: 'Increases SPD by 6%.', modifiers: [{ stat: 'spdPct', value: 0.06 }] },
@@ -633,9 +633,9 @@ export const wavestriderCaptain: RelicSetDef = {
   name: 'Wavestrider Captain',
   kind: 'relic',
   meta: relicMeta(126, '3.3', [
-    'Help: +1 whenever another ally (memosprites included) uses an ability aimed at one ally (the wearer) or at all allies. Ultimates the game marks as self-targeted (Robin) and passive effects do not count.',
-    'Help is counted when that ability starts and never expires. With 2 Help the Ultimate uses both up before its damage, so that Ultimate already has ATK +48%.',
-    'The ATK +48% lasts until the end of the wearer\'s next turn (an Ultimate used outside the wearer\'s own turn: that next turn is the 1 turn; inside it: the turn after, lee\'s own-turn rule).',
+    'Confirmed by lee 2026-12-22: Help: +1 whenever another ally (memosprites included) uses an ability aimed at one ally (the wearer) or at all allies. Ultimates the game marks as self-targeted (Robin) and passive effects do not count.',
+    'Confirmed by lee 2026-12-22: Help is counted when that ability starts and never expires. With 2 Help the Ultimate uses both up before its damage, so that Ultimate already has ATK +48%.',
+    'Confirmed by lee 2026-12-22: The ATK +48% lasts until the end of the wearer\'s next turn (an Ultimate used outside the wearer\'s own turn: that next turn is the 1 turn; inside it: the turn after, lee\'s own-turn rule).',
   ]),
   bonuses: {
     2: { text: 'Increases CRIT DMG by 16%.', modifiers: [{ stat: 'critDmg', value: 0.16 }] },
