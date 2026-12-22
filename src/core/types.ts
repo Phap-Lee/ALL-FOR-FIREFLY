@@ -775,6 +775,14 @@ export interface SummonDef {
    * look for "a target summoned by the wearer" (The Wondrous BananAmusement Park) leave it out.
    */
   countdown?: boolean;
+  /**
+   * 3.6 (Dan Heng - Permansor Terrae's Souldragon: "summons Souldragon FOR the Bondmate"): who acts on the summon's turn, when
+   * that is not its owner. The summon belongs to `owner` ("has a summon", Sunday's advance, a Territory that keeps the
+   * owner on the field), but its action is logged and evented as this character's.
+   */
+  actor?: UnitState;
+  /** 3.6: is this turn an attack (`beforeAttack`)? Default yes. Souldragon only attacks while it is enhanced. */
+  isAttack?: (summon: UnitState) => boolean;
 }
 
 /**

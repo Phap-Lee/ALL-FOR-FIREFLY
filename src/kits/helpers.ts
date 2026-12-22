@@ -264,3 +264,30 @@ export function buffWithMemosprite(api: BattleApi, owner: UnitState, def: BuffDe
 export function isTeamUnit(u: UnitState): boolean {
   return u.kind === 'character' || u.kind === 'memosprite';
 }
+
+// ───────────── Summons and memosprite Max HP (3.6) ─────────────
+
+/**
+ * "If the target has summons" (Though Worlds Apart): a memosprite or a real summon of its own on the field, not a countdown.
+ * Memosprites count as summons, as for Sunday (lee 2026-12-20).
+ */
+export function hasSummon(api: BattleApi, u: UnitState): boolean {
+  return !!api.memospriteOf(u) || api.turnOrder().some((s) => s.kind === 'summon' && s.ownerId === u.id && !s.countdown);
+}
+
+/** data key: while true, bonuses that already go to the memosprite itself are left out of the memomaster's Max HP. */
+const MEMO_MAX_HP_READ = 'memoMaxHpRead';
+export const readingMemoMaxHp = (u: UnitState): boolean => !!u.data[MEMO_MAX_HP_READ];
+
+/**
+ * The memomaster's Max HP for "its Max HP equals X% of the memomaster's Max HP", without a Max HP bonus that the wearer AND
+ * the memosprite both get (World-Remaking Deliverer's +24%): the memosprite gets its own, so it must not count twice.
+ */
+export function maxHpForMemosprite(api: BattleApi, owner: UnitState): number {
+  owner.data[MEMO_MAX_HP_READ] = true;
+  try {
+    return api.maxHp(owner);
+  } finally {
+    owner.data[MEMO_MAX_HP_READ] = false;
+  }
+}

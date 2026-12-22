@@ -16,7 +16,7 @@
  */
 import { basic, flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
-import { attackerOf } from '../helpers';
+import { attackerOf, maxHpForMemosprite } from '../helpers';
 import { randomEnemy, autoTargetEnemy } from '../runtime';
 
 const NAME = 'Trailblazer (Remembrance)';
@@ -80,7 +80,7 @@ function memospriteDef(ctx: KitContext): MemospriteDef {
     id: MEM,
     name: 'Mem',
     spd: ctx.param('talent', 'memSpd'),
-    maxHp: ctx.param('talent', 'hpPct') * api.maxHp(self) + ctx.param('talent', 'hpFlat'),
+    maxHp: ctx.param('talent', 'hpPct') * maxHpForMemosprite(api, self) + ctx.param('talent', 'hpFlat'),
     // Aggro 200 like a character (lee 2026-12-20; nanoka lists 100).
     taunt: 200,
     action: (mem): MemospriteAction => {

@@ -2261,7 +2261,7 @@ export class Battle implements BattleApi {
 
   /**
    * A summon's turn (Lightning-Lord). Its gauge resets, summonTurnStart fires, it acts as a
-   * follow-up-style action LOGGED UNDER ITS OWNER (so the damage counts for the owner, and
+   * follow-up-style action LOGGED UNDER ITS OWNER, or under SummonDef.actor (so the damage counts for the owner, and
    * "after the wearer attacks" / Follow-Up ATK effects of the owner see it), then summonTurnEnd
    * fires and buffs on the summon count down. It never fires turnStart / turnEnd.
    */
@@ -2275,16 +2275,17 @@ export class Battle implements BattleApi {
     m.freshBuffs.clear();
     this.emit('summonTurnStart', { unit, owner: s.owner });
     if (s.def.canAct?.(unit) !== false && this.enemiesOf(unit.side).length > 0) {
-      const owner = s.owner;
+      // The Souldragon (3.6) belongs to the Bondmate but acts for Dan Heng.
+      const actor = s.def.actor ?? s.owner;
       const slot = s.def.slot ?? 'talent';
       const tags = s.def.tags ?? ['followUp'];
-      const foes = this.enemies(owner);
-      const info: ActionInfo = { unit: owner, kind: 'followUp', slot, label: s.def.label, targets: foes };
+      const foes = this.enemies(actor);
+      const info: ActionInfo = { unit: actor, kind: 'followUp', slot, label: s.def.label, targets: foes };
       const prev = this.current;
-      this.current = this.newRecord(owner, 'followup', s.def.label, [], this.meta(owner).kit, slot, undefined, { tags });
-      this.logAction(owner, 'followUp', slot, s.def.label);
+      this.current = this.newRecord(actor, 'followup', s.def.label, [], this.meta(actor).kit, slot, undefined, { tags });
+      this.logAction(actor, 'followUp', slot, s.def.label);
       this.emit('beforeAction', info);
-      this.emit('beforeAttack', info);
+      if (s.def.isAttack?.(unit) !== false) this.emit('beforeAttack', info);
       s.def.onTurn(unit);
       const hits = this.current.hits;
       const hitFoes = [...this.current.hitTargets];

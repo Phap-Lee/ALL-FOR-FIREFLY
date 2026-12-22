@@ -766,6 +766,27 @@ Engine side: ENGINE.md 5w. Kit side, with Cerydra (`cerydra.ts`) and Hysilens (`
 - **"Prefers a state the target does not have"**: filter the list first, then `pickRandom` (`inflict` in `hysilens.ts`).
 - `primaryTarget(ctx, attack)` in `helpers.ts`: the main enemy of someone else's attack (Archer, Cerydra).
 
+## 3w. A summon that belongs to a teammate, a memosprite that ends itself (added with the 3.6 batch)
+
+Engine side: ENGINE.md 5x. Kit side, with Evernight (`evernight.ts`) and Dan Heng • Permansor Terrae (`permansorterrae.ts`):
+
+- **A summon for an ally**: `api.addSummon(bondmate, { ..., actor: self })`. The first argument is who HAS the summon (for
+  BananAmusement Park, Sunday, Though Worlds Apart); `actor` is whose action it is. Damage the summon deals gets
+  `source: self` as usual. `isAttack` says whether this turn attacks; leave it out for a summon that always does.
+- **Damage an ally deals because of your kit** (the Bondmate's Additional DMG): `source: bondmate`, their `element`, tag
+  `'additional'` and `ownRecord: true`, so it shows as the ally's own damage. See `bondmateHit`.
+- **A counter with a bonus per gain and a threshold** (Memoria): send every gain through one function (`gainMemoria`).
+  E2's +2 and "at 16 Evey acts" are then written once. To change the threshold, edit `need` in her `talent.params`.
+- **A memosprite that uses itself up** (Dew): give it `diesAtZeroHp: true` and end the attack with
+  `api.consumeHp(evey, evey.hp, label, evey, { canDeplete: true })`. The HP loss counts for everything that watches HP, the
+  engine takes it off the field, and `memospriteRemoved` fires. Put what the handler needs on `evey.data` first.
+- **"Once per target for each received attack"**: remember the last `packet` of `hpReduced` per unit.
+- **A buff on the caster that strengthens the team**: put the snapshot in the buff's `data` on the caster and read it in an
+  aura (`startSkillBuff`). Units that arrive later get it too, and one buff counts down for everyone.
+- **Memosprite Max HP as a share of the memomaster's**: use `maxHpForMemosprite(api, self)`, not `api.maxHp(self)`. It leaves
+  out bonuses that wearer AND memosprite get (World-Remaking Deliverer), which would count twice.
+- **"If the target has summons"**: `hasSummon(api, unit)` in `helpers.ts`.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -846,6 +867,8 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    (several Skills in one turn, Skill Point maximum, Follow-Up ATK on teammates' attacks).
    From the 3.5 batch: `hysilens.ts` (a DoT on every ally attack, a Zone that answers DoTs), `cerydra.ts` (one backed
    ally, Charge, that ally's Skill played twice).
+   From the 3.6 batch: `evernight.ts` (a counter filled by HP losses, a memosprite that ends itself), `permansorterrae.ts`
+   (stacking team Shields, a summon that belongs to a teammate).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

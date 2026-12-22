@@ -1,0 +1,661 @@
+/**
+ * HSR 3.6 content: Evernight, Dan Heng • Permansor Terrae, the two 3.6 light cones and the two cavern sets, and the engine
+ * addition they needed (SummonDef.actor / isAttack).
+ */
+import { describe, expect, it } from 'vitest';
+import type { BattleEvents, CharacterBuild, CharacterKit, DamageLogEntry, EnemyDef, LightConeDef, RelicSetDef, UnitState } from '../../core/types';
+import { Battle, type TeamMemberInput } from '../../engine/battle';
+import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
+import { castorice } from '../characters/castorice';
+import { A2_CD, MEMORIA, PARTING, RIDDLE, SKILL_CD, TALENT_CD, evernight, eveyOf, memoria, riddleCharge } from '../characters/evernight';
+import { hyacine } from '../characters/hyacine';
+import { BONDMATE, SOULDRAGON, bondmateOf, enhancedActions, permansorTerrae, shieldOf, skillShield, souldragonOf } from '../characters/permansorterrae';
+import { isKhaslana, phainon, COREFLAME } from '../characters/phainon';
+import { trailblazerRemembrance } from '../characters/trailblazer-remembrance';
+import { V3_6_CHARACTERS } from '../characters/v3-6';
+import { hasSummon } from '../helpers';
+import { CHARACTERS, PLANAR_SETS, RELIC_SETS } from '../index';
+import { LIGHT_CONES } from '../lightcones';
+import { REDOUBT, thoughWorldsApart } from '../lightcones/preservation';
+import { NOCTIS, toEvernightsStars } from '../lightcones/remembrance';
+import { DELIVERER, selfEnshroudedRecluse, worldRemakingDeliverer } from '../relics/cavern';
+import { wondrousBananAmusementPark } from '../relics/planar';
+import { createKitContext, defaultPolicy } from '../runtime';
+
+const NO_TRACES = { a2: false, a4: false, a6: false };
+const only = (t: 'a2' | 'a4' | 'a6') => ({ ...NO_TRACES, [t]: true });
+const build = (id: string, extra: Partial<CharacterBuild> = {}): CharacterBuild => ({ ...simpleBuild(id), technique: false, ...extra });
+const sleepy = (o: Partial<EnemyDef> = {}) => dummyEnemy({ id: 'dummy', rank: 'elite', baseStats: { hp: 1e9, atk: 500, spd: 1 }, ...o });
+type Internals = { castQueuedUlt(u: UnitState): void; resolveQueue(): void; takeTurn(u: UnitState, extra: boolean): void; emit(e: 'ultUsed', p: { unit: UnitState }): void; performAbility(u: UnitState, slot: string, t: UnitState | undefined, kind: string): void };
+const internals = (b: Battle) => b as unknown as Internals;
+const turn = (b: Battle, u: UnitState) => {
+  internals(b).takeTurn(u, false);
+  internals(b).resolveQueue();
+};
+const use = (b: Battle, u: UnitState, slot: string, target?: UnitState, kind = slot === 'ult' ? 'ult' : 'turn') => {
+  internals(b).performAbility(u, slot, target, kind);
+  internals(b).resolveQueue();
+};
+/** `kit` with its real policy, but no Ultimate unless the test uses it (Khaslana's needs the policy's yes). */
+const member = (kit: CharacterKit, extra: Partial<CharacterBuild> = {}): TeamMemberInput => ({ kit: kit === phainon ? kit : { ...kit, policy: { ...(kit.policy ?? defaultPolicy), wantsUlt: () => false } }, build: build(kit.id, extra) });
+const withLc = (m: TeamMemberInput, lc: LightConeDef, s: 1 | 2 | 3 | 4 | 5 = 1): TeamMemberInput => ({ ...m, build: { ...m.build, lightCone: { id: lc.id, superimposition: s } }, lightCone: lc });
+const withSet = (m: TeamMemberInput, set: RelicSetDef, pieces: 2 | 4 = 4): TeamMemberInput => ({ ...m, build: { ...m.build, relicSets: [{ id: set.id, pieces }] }, relicSets: [set] });
+const ally = (id: string, o: { atk?: number; spd?: number } = {}): TeamMemberInput => {
+  const k = simpleKit({ id, spd: o.spd ?? 1, atk: o.atk ?? 1000, maxEnergy: 1e6, basic: { dmg: 1, toughness: 10 } });
+  return { kit: { ...k, policy: { chooseAction: () => ({ slot: 'basic' }), wantsUlt: () => false } }, build: build(id) };
+};
+function setup(team: TeamMemberInput[], foes: { def: EnemyDef; id?: string }[] = [{ def: sleepy(), id: 'e0' }], opts: Partial<ConstructorParameters<typeof Battle>[0]> = {}) {
+  const b = new Battle({ maxAv: 1000, ...opts });
+  const units = team.map((m) => b.addCharacter(m));
+  const enemies = foes.map((e) => b.addEnemy(e));
+  const actions: BattleEvents['beforeAction'][] = [];
+  b.on('beforeAction', (e) => actions.push(e));
+  for (const u of units) u.energy = 0;
+  b.start(team);
+  return { b, units, foes: enemies, actions };
+}
+const line = (n: number, o: Partial<EnemyDef> = {}) => Array.from({ length: n }, (_, i) => ({ def: sleepy(o), id: `e${i}` }));
+const hitsSince = (b: Battle, n: number) => b.log.slice(n).filter((e): e is DamageLogEntry => e.type === 'damage');
+const base = (hits: DamageLogEntry[]) => hits.map((h) => h.breakdown!.base);
+const sum = (n: number[]) => n.reduce((a, x) => a + x, 0);
+
+describe('HSR 3.6 catalogue', () => {
+  it('registers both characters (no EX Eidolon) with their signature cones', () => {
+    expect(V3_6_CHARACTERS.map((k) => k.id)).toEqual(['evernight', 'permansorterrae']);
+    for (const k of V3_6_CHARACTERS) {
+      expect(CHARACTERS[k.id]).toBe(k);
+      expect(k.meta.releasedIn).toBe('3.6');
+      expect(k.exEidolon).toBeUndefined();
+      expect(LIGHT_CONES[k.signatureLightCone!]!.path).toBe(k.path);
+      expect(LIGHT_CONES[k.signatureLightCone!]!.meta.releasedIn).toBe('3.6');
+    }
+  });
+
+  it('adds two cavern sets and no planar ornaments', () => {
+    expect(Object.values(RELIC_SETS).filter((s) => s.meta.releasedIn === '3.6').map((s) => s.id)).toEqual(['world-remaking-deliverer', 'self-enshrouded-recluse']);
+    expect(Object.values(PLANAR_SETS).filter((s) => s.meta.releasedIn === '3.6')).toEqual([]);
+  });
+});
+
+describe('Evernight', () => {
+  const evernightTeam = (extra: Partial<CharacterBuild> = {}, more: TeamMemberInput[] = [], foes = line(1)) => {
+    const s = setup([member(evernight, extra), ...more], foes);
+    const self = s.units[0]!;
+    const evey = () => eveyOf({ api: s.b, self })!;
+    return { ...s, self, evey };
+  };
+
+  it('starts with Evey (SPD 160, 50% of her Max HP), 70 Energy and 1 Memoria', () => {
+    const { b, self, evey } = evernightTeam();
+    expect(b.total(evey(), 'spd')).toBeCloseTo(160);
+    expect(b.maxHp(evey())).toBeCloseTo(0.5 * b.maxHp(self));
+    expect(self.energy).toBeCloseTo(70);
+    expect(memoria(self)).toBe(1);
+    // "When summoned, this unit immediately takes action."
+    expect(b.turnOrder()[0]).toBe(evey());
+  });
+
+  it('Skill: no Skill Point, 5% + 10% HP, 1 + 2 + 2 + 2 Memoria, heals Evey', () => {
+    const { b, self, evey } = evernightTeam();
+    const sp = b.sp;
+    const memo = evey();
+    memo.hp = 1;
+    self.resources[MEMORIA] = 0;
+    self.energy = 0;
+    use(b, self, 'skill', self);
+    expect(b.sp).toBe(sp);
+    expect(self.hp).toBeCloseTo(b.maxHp(self) * 0.95 * 0.9);
+    // A2 HP cost (+2), A4 (+1), Skill HP cost (+2), the Skill itself (+2).
+    expect(memoria(self)).toBe(7);
+    expect(self.energy).toBeCloseTo(35);
+    expect(evey()).toBe(memo);
+    expect(memo.hp).toBeCloseTo(1 + 0.5 * b.maxHp(memo));
+  });
+
+  it('an HP loss gives both CRIT DMG +60% for 2 turns and 2 Memoria, once per attack and unit', () => {
+    const { b, self, evey } = evernightTeam({ traces: NO_TRACES });
+    const [cd, memoCd] = [b.getStat(self, 'critDmg'), b.getStat(evey(), 'critDmg')];
+    b.asOneHpLoss(() => {
+      b.consumeHp(self, 100, 'x');
+      b.consumeHp(self, 100, 'x');
+      b.consumeHp(evey(), 10, 'x');
+    });
+    expect(memoria(self)).toBe(4);
+    expect(b.getStat(self, 'critDmg')).toBeCloseTo(cd + 0.6);
+    expect(b.getStat(evey(), 'critDmg')).toBeCloseTo(memoCd + 0.6);
+    expect(b.getBuff(self, TALENT_CD)!.remaining).toBe(2);
+    b.consumeHp(self, 100, 'x');
+    expect(memoria(self)).toBe(6);
+    expect(b.getStat(self, 'critDmg')).toBeCloseTo(cd + 0.6);
+  });
+
+  it('A2: CRIT Rate +35% for both, and 5% of the user\'s own HP for CRIT DMG +15%', () => {
+    const { b, self, evey } = evernightTeam({ traces: only('a2') });
+    const off = evernightTeam({ traces: NO_TRACES });
+    expect(b.getStat(self, 'critRate') - off.b.getStat(off.self, 'critRate')).toBeCloseTo(0.35);
+    expect(b.getStat(evey(), 'critRate') - off.b.getStat(off.evey(), 'critRate')).toBeCloseTo(0.35);
+    turn(b, evey());
+    expect(self.hp).toBeCloseTo(b.maxHp(self));
+    expect(evey().hp).toBeCloseTo(0.95 * b.maxHp(evey()));
+    expect(b.getBuff(self, A2_CD)).toBeDefined();
+    expect(b.getBuff(evey(), A2_CD)).toBeDefined();
+  });
+
+  it('Whirling, Like Rain: 6 hits of 50% + 10% per 4 Memoria of Evey\'s Max HP, 20 Energy, +1 Memoria', () => {
+    const { b, self, evey, foes } = evernightTeam({ traces: NO_TRACES });
+    self.resources[MEMORIA] = 11;
+    const n = b.log.length;
+    const toughness = foes[0]!.toughness;
+    turn(b, evey());
+    const hits = hitsSince(b, n);
+    expect(base(hits).map((x) => x / b.maxHp(evey()))).toEqual([0.07, 0.07, 0.07, 0.07, 0.07, 0.35].map((x) => expect.closeTo(x)));
+    expect(toughness - foes[0]!.toughness).toBeCloseTo(foes[0]!.weaknesses.includes('ice') ? 10 : 0);
+    expect(self.energy).toBeCloseTo(20);
+    expect(memoria(self)).toBe(12);
+  });
+
+  it('at 16 Memoria Evey acts at once, one time, and uses Dew', () => {
+    const { b, self, evey, foes } = evernightTeam({ traces: NO_TRACES }, [], line(3));
+    turn(b, evey());
+    const called: number[] = [];
+    b.on('actionAdvanced', (e) => called.push(e.unit === evey() ? e.pct : NaN));
+    self.resources[MEMORIA] = 13;
+    b.consumeHp(self, 10, 'x');
+    expect(called).toEqual([]);
+    self.resources[MEMORIA] = 14;
+    b.consumeHp(self, 10, 'x');
+    expect(called).toEqual([1]);
+    b.consumeHp(self, 10, 'x');
+    expect(memoria(self)).toBe(18);
+    // Already called for this Memoria.
+    expect(called).toEqual([1]);
+    const memo = evey();
+    const max = b.maxHp(memo);
+    const n = b.log.length;
+    self.energy = 0;
+    turn(b, memo);
+    const hits = hitsSince(b, n);
+    const aim = hits.find((h) => h.breakdown!.base > 0.1 * 18 * max)!.targetId;
+    expect(foes.map((f) => f.id)).toContain(aim);
+    expect(hits).toHaveLength(3);
+    for (const h of hits) expect(h.breakdown!.base).toBeCloseTo((h.targetId === aim ? 0.12 : 0.06) * 18 * max);
+    expect(memo.alive).toBe(false);
+    expect(eveyOf({ api: b, self })).toBeUndefined();
+    // Losing its HP is one more HP loss.
+    expect(memoria(self)).toBe(2);
+    expect(self.energy).toBeCloseTo(10);
+  });
+
+  it('Dew counts the Memoria its own start gives (KQM: 3) and returns 1 Skill Point', () => {
+    const { b, self, evey } = evernightTeam();
+    self.resources[MEMORIA] = 16;
+    const memo = evey();
+    const max = b.maxHp(memo);
+    const sp = b.sp;
+    const n = b.log.length;
+    turn(b, memo);
+    expect(base(hitsSince(b, n))[0]! / max).toBeCloseTo(0.12 * 19);
+    expect(b.sp).toBe(sp + 1);
+  });
+
+  it('when Evey disappears her SPD goes up by 10% + 1% per Memoria (40 at most) until her next turn', () => {
+    const spdAfter = (points: number) => {
+      const { b, self, evey } = evernightTeam({ traces: NO_TRACES });
+      const spd = b.total(self, 'spd');
+      self.resources[MEMORIA] = points;
+      turn(b, evey());
+      const ratio = b.total(self, 'spd') / spd;
+      turn(b, self);
+      expect(b.getBuff(self, PARTING)).toBeUndefined();
+      return ratio;
+    };
+    expect(spdAfter(20)).toBeCloseTo(1.3);
+    expect(spdAfter(60)).toBeCloseTo(1.5);
+  });
+
+  it('enemy hits can take Evey off the field: SPD +10%, and the next Skill brings a new Evey with the running buffs', () => {
+    const { b, self, evey } = evernightTeam({ traces: NO_TRACES });
+    const spd = b.total(self, 'spd');
+    const old = evey();
+    b.consumeHp(old, 1e9, 'x', old, { canDeplete: true });
+    expect(old.alive).toBe(false);
+    expect(b.total(self, 'spd') / spd).toBeCloseTo(1.1);
+    use(b, self, 'skill', self);
+    expect(evey()).not.toBe(old);
+    expect(evey().hp).toBeCloseTo(b.maxHp(evey()));
+    expect(b.getBuff(evey(), TALENT_CD)).toBeDefined();
+    expect(b.turnOrder()[0]).toBe(evey());
+  });
+
+  it('Skill: ally memosprites get 24% of her CRIT DMG, for 2 of her turns, also ones summoned later', () => {
+    const { b, self, evey, units } = evernightTeam({ traces: NO_TRACES }, [member(trailblazerRemembrance)]);
+    const tb = units[1]!;
+    b.consumeHp(self, 1, 'x');
+    const before = b.getStat(evey(), 'critDmg');
+    use(b, self, 'skill', self);
+    const share = 0.24 * b.getStat(self, 'critDmg');
+    expect(b.getStat(evey(), 'critDmg')).toBeCloseTo(before + share);
+    use(b, tb, 'skill', tb);
+    const mem = b.memospriteOf(tb)!;
+    const withBuff = b.getStat(mem, 'critDmg');
+    // Counts at the start of her turns.
+    expect(b.getBuff(self, SKILL_CD)!.remaining).toBe(2);
+    b.removeBuff(self, SKILL_CD);
+    // Friends! Together! ignores converted CRIT DMG, so Mem loses exactly the share.
+    expect(withBuff - b.getStat(mem, 'critDmg')).toBeCloseTo(share);
+    use(b, self, 'skill', self);
+    turn(b, self);
+    expect(b.getBuff(self, SKILL_CD)!.remaining).toBe(2);
+  });
+
+  it('A6: 5 / 15 / 50 / 65% more CRIT DMG with 1 / 2 / 3 / 4 Remembrance characters', () => {
+    const bonus = (n: number) => {
+      const others = [trailblazerRemembrance, castorice, hyacine].slice(0, n - 1).map((k) => member(k));
+      const cd = (traces: CharacterBuild['traces']) => {
+        const { b, self, evey } = evernightTeam({ traces }, others);
+        const before = b.getStat(evey(), 'critDmg');
+        use(b, self, 'skill', self);
+        return b.getStat(evey(), 'critDmg') - before;
+      };
+      return cd(only('a6')) - cd(NO_TRACES);
+    };
+    expect([1, 2, 3, 4].map(bonus)).toEqual([0.05, 0.15, 0.5, 0.65].map((x) => expect.closeTo(x)));
+  });
+
+  it('A4: every ally memosprite\'s ability gives 5 Energy and 1 Memoria', () => {
+    const { b, self, units } = evernightTeam({ traces: only('a4') }, [member(trailblazerRemembrance)]);
+    const tb = units[1]!;
+    use(b, tb, 'skill', tb);
+    const [energy, points] = [self.energy, memoria(self)];
+    turn(b, b.memospriteOf(tb)!);
+    expect(self.energy - energy).toBeCloseTo(5);
+    expect(memoria(self) - points).toBe(1);
+    use(b, tb, 'basic');
+    expect(memoria(self) - points).toBe(1);
+  });
+
+  it('Ultimate: Evey hits everyone for 200% of its Max HP, then Darkest Riddle with 2 Charge', () => {
+    const { b, self, evey, foes } = evernightTeam({ traces: NO_TRACES }, [], line(3));
+    const boost = b.getStat(evey(), 'dmgBoost');
+    const n = b.log.length;
+    use(b, self, 'ult');
+    const hits = hitsSince(b, n).slice(0, 3);
+    for (const h of hits) {
+      expect(h.breakdown!.base).toBeCloseTo(2 * b.maxHp(evey()));
+      expect(h.breakdown!.dmgBoostMult).toBeCloseTo(1 + boost);
+      expect(h.breakdown!.vulnMult).toBeCloseTo(1);
+    }
+    expect(riddleCharge(self)).toBe(2);
+    expect(b.getStat(evey(), 'dmgBoost')).toBeCloseTo(boost + 0.6);
+    expect(b.getStat(self, 'dmgBoost')).toBeCloseTo(0.5 + 0.6);
+    for (const f of foes) expect(b.getStat(f, 'vulnerability')).toBeCloseTo(0.3);
+    // In the state the Skill gives 14 Memoria (+2 for its HP cost).
+    self.resources[MEMORIA] = 0;
+    use(b, self, 'skill', self);
+    expect(memoria(self)).toBe(16);
+  });
+
+  it('Darkest Riddle ends at the start of her turn once 2 Dews used the Charge', () => {
+    const { b, self, evey } = evernightTeam({ traces: NO_TRACES });
+    use(b, self, 'ult');
+    for (const left of [1, 0]) {
+      if (!eveyOf({ api: b, self })) use(b, self, 'skill', self);
+      self.resources[MEMORIA] = 20;
+      turn(b, evey());
+      expect(riddleCharge(self)).toBe(left);
+      expect(b.getBuff(self, RIDDLE)).toBeDefined();
+    }
+    turn(b, self);
+    expect(b.getBuff(self, RIDDLE)).toBeUndefined();
+  });
+
+  it('Evey is attacked more often: aggro 125 x 4', () => {
+    const { b, evey } = evernightTeam();
+    expect(b.getStat(evey(), 'tauntPct')).toBeCloseTo(3);
+  });
+
+  it('Technique: the Skill\'s CRIT DMG and 1 more Memoria at the start, no HP cost', () => {
+    const { b, self } = evernightTeam({ technique: true });
+    expect(b.getBuff(self, SKILL_CD)).toBeDefined();
+    expect(memoria(self)).toBe(2);
+    expect(self.hp).toBeCloseTo(b.maxHp(self));
+  });
+
+  it('E1: memosprites deal 150 / 130 / 125 / 120% with 1 / 2 / 3 / 4+ enemies', () => {
+    const mult = (n: number) => {
+      const { b, evey } = evernightTeam({ eidolon: 1 }, [], line(n));
+      const from = b.log.length;
+      turn(b, evey());
+      return hitsSince(b, from)[0]!.breakdown!.finalMult ?? 1;
+    };
+    expect([1, 2, 3, 4, 5].map(mult)).toEqual([1.5, 1.3, 1.25, 1.2, 1.2].map((x) => expect.closeTo(x)));
+  });
+
+  it('E2: every gain +2 (the Skill in Darkest Riddle is one gain), 4 Charge, CRIT DMG +40%', () => {
+    const { b, self, evey } = evernightTeam({ eidolon: 2, traces: NO_TRACES });
+    const plain = evernightTeam({ traces: NO_TRACES });
+    expect(b.getStat(self, 'critDmg') - plain.b.getStat(plain.self, 'critDmg')).toBeCloseTo(0.4);
+    expect(b.getStat(evey(), 'critDmg') - plain.b.getStat(plain.evey(), 'critDmg')).toBeCloseTo(0.4);
+    use(b, self, 'ult');
+    expect(riddleCharge(self)).toBe(4);
+    self.resources[MEMORIA] = 0;
+    use(b, self, 'skill', self);
+    expect(memoria(self)).toBe(2 + 2 + 14 + 2);
+  });
+
+  it('E4 and E6: Break Efficiency, RES PEN for everyone, 30% of the Memoria back', () => {
+    const { b, self, evey, units } = evernightTeam({ eidolon: 6, traces: NO_TRACES }, [ally('a')]);
+    expect(b.getStat(evey(), 'breakEfficiency')).toBeCloseTo(0.5);
+    for (const u of [self, evey(), units[1]!]) expect(b.getStat(u, 'resPen')).toBeCloseTo(0.2);
+    self.resources[MEMORIA] = 25;
+    turn(b, evey());
+    // HP loss 2 + 2, then 7 (30% of 25, rounded down) + 2.
+    expect(memoria(self)).toBe(4 + 9);
+  });
+
+  it('auto-play never uses the Basic ATK', () => {
+    const { b, self, actions } = evernightTeam();
+    b.run();
+    const slots = new Set(actions.filter((a) => a.unit === self).map((a) => a.slot));
+    expect(slots).toEqual(new Set(['skill']));
+    expect(actions.some((a) => a.label.endsWith('as Dew'))).toBe(true);
+    expect(actions.some((a) => a.label.endsWith('Like Rain'))).toBe(true);
+  });
+});
+
+describe('Dan Heng • Permansor Terrae', () => {
+  const pt = (extra: Partial<CharacterBuild> = {}, more: TeamMemberInput[] = [ally('a'), ally('b', { atk: 500 })], foes = line(1)) => {
+    const s = setup([member(permansorTerrae, extra), ...more], foes);
+    const self = s.units[0]!;
+    const ctx = createKitContext(s.b, self, permansorTerrae, build('permansorterrae', extra), () => {});
+    return { ...s, self, ctx, dragon: () => souldragonOf(ctx)! };
+  };
+
+  it('Skill: Bondmate, Souldragon (SPD 165) and a 20% ATK + 400 Shield that stacks to 300%', () => {
+    const { b, self, units, ctx, dragon } = pt({ traces: NO_TRACES });
+    const [, a] = units as [UnitState, UnitState, UnitState];
+    use(b, self, 'skill', a);
+    const one = 0.2 * b.total(self, 'atk') + 400;
+    expect(skillShield(ctx)).toBeCloseTo(one);
+    expect(bondmateOf(ctx)).toBe(a);
+    expect(dragon().ownerId).toBe(a.id);
+    expect(b.total(dragon(), 'spd')).toBeCloseTo(165);
+    for (const u of units) expect(shieldOf(u)).toBeCloseTo(one);
+    use(b, self, 'skill', a);
+    expect(shieldOf(a)).toBeCloseTo(2 * one);
+    for (let i = 0; i < 3; i++) use(b, self, 'skill', a);
+    expect(shieldOf(a)).toBeCloseTo(3 * one);
+  });
+
+  it('only the latest target is the Bondmate; the same one again keeps the Souldragon', () => {
+    const { b, self, units, ctx, dragon } = pt();
+    const [, a, c] = units as [UnitState, UnitState, UnitState];
+    use(b, self, 'skill', a);
+    const first = dragon();
+    use(b, self, 'skill', a);
+    expect(dragon()).toBe(first);
+    use(b, self, 'skill', c);
+    expect(first.alive).toBe(false);
+    expect(dragon().ownerId).toBe(c.id);
+    expect(b.getBuff(a, BONDMATE)).toBeUndefined();
+    expect(bondmateOf(ctx)).toBe(c);
+    expect(b.turnOrder().filter((u) => u.defId === SOULDRAGON)).toHaveLength(1);
+  });
+
+  it('A2: the Bondmate has 15% of his ATK, also when he is his own Bondmate', () => {
+    const { b, self, units } = pt({ traces: only('a2') });
+    const a = units[1]!;
+    const atk = b.total(a, 'atk');
+    use(b, self, 'skill', a);
+    expect(b.total(a, 'atk')).toBeCloseTo(atk + 0.15 * b.total(self, 'atk'));
+    expect(b.total(a, 'atk')).toBeGreaterThan(atk);
+    const own = b.total(self, 'atk');
+    use(b, self, 'skill', self);
+    expect(b.total(self, 'atk')).toBeCloseTo(1.15 * own);
+    expect(b.total(a, 'atk')).toBeCloseTo(atk);
+  });
+
+  it('Souldragon: dispels 1 debuff and Shields everyone for half a Skill; not an attack, and logged as his', () => {
+    const { b, self, units, foes, actions, dragon } = pt({ traces: NO_TRACES });
+    const [, a] = units as [UnitState, UnitState, UnitState];
+    use(b, self, 'skill', a);
+    const before = shieldOf(a);
+    b.addBuff(a, { id: 'bad1', name: 'bad1', kind: 'debuff', duration: 3 }, { source: foes[0]! });
+    b.addBuff(a, { id: 'bad2', name: 'bad2', kind: 'debuff', duration: 3 }, { source: foes[0]! });
+    const attacks: string[] = [];
+    b.on('beforeAttack', (e) => attacks.push(e.unit.id));
+    b.on('afterAttack', (e) => attacks.push(e.unit.id));
+    const n = b.log.length;
+    turn(b, dragon());
+    expect(shieldOf(a)).toBeCloseTo(1.5 * before);
+    expect(a.buffs.filter((x) => x.def.kind === 'debuff')).toHaveLength(1);
+    expect(hitsSince(b, n)).toEqual([]);
+    expect(attacks).toEqual([]);
+    expect(actions.at(-1)!.unit).toBe(self);
+  });
+
+  it('A6: the ally with the lowest Shield gets 5% ATK + 100 more', () => {
+    const { b, self, units, dragon } = pt({ traces: only('a6') });
+    const [, a, c] = units as [UnitState, UnitState, UnitState];
+    use(b, self, 'skill', a);
+    b.getBuff(c, 'permansorterrae.shield')!.data.shield = 10;
+    const other = shieldOf(a);
+    turn(b, dragon());
+    const talent = 0.1 * b.total(self, 'atk') + 200;
+    expect(shieldOf(a) - other).toBeCloseTo(talent);
+    expect(shieldOf(c) - 10).toBeCloseTo(talent + 0.05 * b.total(self, 'atk') + 100);
+  });
+
+  it('Ultimate: 300% to all, the Shield, and 2 enhanced Souldragon actions (used again: 2 more)', () => {
+    const { b, self, units, foes, actions, dragon } = pt({}, undefined, line(2));
+    const a = units[1]!;
+    use(b, self, 'skill', a);
+    const n = b.log.length;
+    use(b, self, 'ult');
+    expect(base(hitsSince(b, n)).map((x) => x / b.total(self, 'atk'))).toEqual([3, 3].map((x) => expect.closeTo(x)));
+    expect(enhancedActions(self)).toBe(2);
+    use(b, self, 'ult');
+    expect(enhancedActions(self)).toBe(4);
+
+    const from = b.log.length;
+    foes[1]!.hp += 5;
+    const attackers: string[] = [];
+    b.on('afterAttack', (e) => attackers.push(e.unit.id));
+    turn(b, dragon());
+    const hits = hitsSince(b, from);
+    const his = hits.filter((h) => h.sourceUnitId === self.id);
+    const theirs = hits.filter((h) => h.sourceUnitId === a.id);
+    expect(sum(base(his.filter((h) => h.targetId === foes[0]!.id)))).toBeCloseTo(0.8 * b.total(self, 'atk'));
+    expect(his).toHaveLength(8);
+    // 80% on both, then A6: 40% on the enemy with the most HP.
+    expect(base(theirs).map((x) => x / b.total(a, 'atk'))).toEqual([0.8, 0.8, 0.4].map((x) => expect.closeTo(x)));
+    expect(theirs[2]!.targetId).toBe(foes[1]!.id);
+    expect(theirs.every((h) => h.element === a.element)).toBe(true);
+    expect(attackers).toEqual([self.id]);
+    expect(actions.at(-1)!.unit).toBe(self);
+    expect(enhancedActions(self)).toBe(3);
+  });
+
+  it('A4: he starts 40% earlier; each Bondmate attack gives 6 Energy and moves the Souldragon 15%', () => {
+    const { b, self, units, dragon } = pt({ traces: only('a4') });
+    const [, a, c] = units as [UnitState, UnitState, UnitState];
+    use(b, self, 'skill', a);
+    self.energy = 0;
+    const advanced: number[] = [];
+    b.on('actionAdvanced', (e) => {
+      if (e.unit === dragon()) advanced.push(e.pct);
+    });
+    use(b, a, 'basic');
+    expect(self.energy).toBeCloseTo(6);
+    use(b, c, 'basic');
+    expect(self.energy).toBeCloseTo(6);
+    expect(advanced).toEqual([0.15]);
+  });
+
+  it('Technique: a free Skill on the highest-ATK ally before the first turn, or on the picked one', () => {
+    const s = pt({ technique: true });
+    expect(bondmateOf(s.ctx)).toBe(s.units[1]);
+    expect(s.b.sp).toBe(3);
+    const picked = setup([{ ...member(permansorTerrae, { technique: true }), buffTarget: 2 }, ally('a'), ally('b', { atk: 500 })]);
+    expect(bondmateOf({ api: picked.b, self: picked.units[0]! })).toBe(picked.units[2]);
+  });
+
+  it('auto-play: Skill for the Bondmate and to refill Shields, else Basic ATK', () => {
+    const { b, self, units, actions } = pt();
+    turn(b, self);
+    turn(b, self);
+    expect(actions.map((a) => a.slot)).toEqual(['skill', 'basic']);
+    b.removeBuff(units[2]!, 'permansorterrae.shield');
+    turn(b, self);
+    expect(actions.at(-1)!.slot).toBe('skill');
+    expect(actions.at(-1)!.targets[0]).toBe(units[1]);
+  });
+
+  it('E1, E2, E4, E6', () => {
+    const { b, self, units, foes, dragon } = pt({ eidolon: 6 });
+    const a = units[1]!;
+    use(b, self, 'skill', a);
+    expect(b.getStat(a, 'dmgReduction')).toBeCloseTo(0.2);
+    expect(b.getStat(a, 'defIgnore')).toBeCloseTo(0.12);
+    expect(b.getStat(foes[0]!, 'vulnerability')).toBeCloseTo(0.2);
+    const sp = b.sp;
+    const n = b.log.length;
+    use(b, self, 'ult');
+    expect(b.sp).toBe(sp + 1);
+    expect(b.getStat(a, 'resPen')).toBeCloseTo(0.18);
+    const theirs = hitsSince(b, n).filter((h) => h.sourceUnitId === a.id);
+    expect(base(theirs)[0]! / b.total(a, 'atk')).toBeCloseTo(3.3);
+    expect(enhancedActions(self)).toBe(4);
+    expect(b.turnOrder()[0]).toBe(dragon());
+    for (const u of units) b.removeBuff(u, 'permansorterrae.shield');
+    const from = b.log.length;
+    turn(b, dragon());
+    // E5: Talent Lv12. E2: 200%. All Shields are 0 before, so the first ally gets the A6 one on top.
+    expect(shieldOf(a)).toBeCloseTo(2 * (0.106 * b.total(self, 'atk') + 222.5));
+    expect(hitsSince(b, from).filter((h) => h.sourceUnitId === a.id).map((h) => h.breakdown!.finalMult)).toEqual([2, 2].map((x) => expect.closeTo(x)));
+  });
+
+  it('the Souldragon is the Bondmate\'s summon: The Wondrous BananAmusement Park works for the Bondmate', () => {
+    const banana = withSet(ally('a'), wondrousBananAmusementPark, 2);
+    const { b, self, units } = pt({ traces: NO_TRACES }, [banana]);
+    const a = units[1]!;
+    const cd = b.getStat(a, 'critDmg');
+    expect(hasSummon(b, a)).toBe(false);
+    use(b, self, 'skill', a);
+    expect(b.getStat(a, 'critDmg') - cd).toBeCloseTo(0.32);
+    expect(hasSummon(b, a)).toBe(true);
+    expect(hasSummon(b, self)).toBe(false);
+  });
+
+  it('in Phainon\'s Territory his Souldragon stays, Shields only Phainon and keeps attacking', () => {
+    const { b, self, units, dragon } = pt({}, [member(phainon), ally('b')], line(2));
+    const p = units[1]!;
+    use(b, self, 'skill', p);
+    self.data.permansorEnhanced = 1;
+    p.resources[COREFLAME] = 12;
+    internals(b).castQueuedUlt(p);
+    expect(isKhaslana(p)).toBe(true);
+    expect(b.onTimeline(dragon())).toBe(true);
+    b.removeBuff(p, 'permansorterrae.shield');
+    const other = shieldOf(units[2]!);
+    const n = b.log.length;
+    turn(b, dragon());
+    expect(shieldOf(p)).toBeGreaterThan(0);
+    expect(shieldOf(units[2]!)).toBeCloseTo(other);
+    expect(hitsSince(b, n).some((h) => h.sourceUnitId === p.id && h.element === 'physical')).toBe(true);
+  });
+});
+
+describe('To Evernight\'s Stars', () => {
+  it('Noctis comes with the memosprite\'s first ability: DEF ignore for all memosprites, DMG for the pair, Energy when it leaves', () => {
+    const { b, units } = setup([withLc(member(evernight, { traces: NO_TRACES }), toEvernightsStars), member(trailblazerRemembrance)]);
+    const [self, tb] = units as [UnitState, UnitState];
+    const evey = eveyOf({ api: b, self })!;
+    use(b, tb, 'skill', tb);
+    const mem = b.memospriteOf(tb)!;
+    const [own, memo] = [b.getStat(self, 'dmgBoost'), b.getStat(evey, 'dmgBoost')];
+    expect(b.getStat(evey, 'defIgnore')).toBe(0);
+    turn(b, evey);
+    expect(b.getBuff(self, NOCTIS)).toBeDefined();
+    expect(b.getStat(self, 'dmgBoost') - own).toBeCloseTo(0.3);
+    expect(b.getStat(evey, 'dmgBoost') - memo).toBeCloseTo(0.3);
+    expect(b.getStat(evey, 'defIgnore')).toBeCloseTo(0.2);
+    expect(b.getStat(mem, 'defIgnore')).toBeCloseTo(0.2);
+    expect(b.getStat(self, 'defIgnore')).toBe(0);
+    self.energy = 0;
+    b.removeMemosprite(evey, 'test');
+    expect(self.energy).toBeCloseTo(8);
+  });
+
+  it('two wearers: the higher DEF ignore counts once', () => {
+    const { b, units } = setup([withLc(member(evernight, { traces: NO_TRACES }), toEvernightsStars), withLc(member(trailblazerRemembrance), toEvernightsStars, 5)]);
+    const [self, tb] = units as [UnitState, UnitState];
+    const evey = eveyOf({ api: b, self })!;
+    turn(b, evey);
+    use(b, tb, 'skill', tb);
+    turn(b, b.memospriteOf(tb)!);
+    expect(b.getStat(evey, 'defIgnore')).toBeCloseTo(0.3);
+  });
+});
+
+describe('Though Worlds Apart', () => {
+  it('Ultimate: heals 10% ATK (twice for the lowest character), Redoubt +24%, +12% more with a summon', () => {
+    const { b, units } = setup([withLc(member(permansorTerrae, { traces: NO_TRACES }), thoughWorldsApart), ally('a'), ally('b')]);
+    const [self, a, c] = units as [UnitState, UnitState, UnitState];
+    use(b, self, 'skill', a);
+    for (const u of units) u.hp = 500;
+    c.hp = 100;
+    self.energy = 135;
+    // The policy of member() holds the Ultimate, so fire its two steps by hand.
+    internals(b).emit('ultUsed', { unit: self });
+    const heal = 0.1 * b.total(self, 'atk');
+    expect(a.hp).toBeCloseTo(500 + heal);
+    expect(c.hp).toBeCloseTo(100 + 2 * heal);
+    expect(b.getBuff(a, REDOUBT)!.remaining).toBe(3);
+    expect(b.getStat(a, 'dmgBoost')).toBeCloseTo(0.36);
+    expect(b.getStat(c, 'dmgBoost')).toBeCloseTo(0.24);
+  });
+});
+
+describe('World-Remaking Deliverer', () => {
+  it('after her Skill: Max HP +24% for her and Evey, DMG +15% for all; ends at the next Skill or Basic ATK without a memosprite', () => {
+    const { b, units } = setup([withSet(member(trailblazerRemembrance), worldRemakingDeliverer), ally('a')]);
+    const [tb, a] = units as [UnitState, UnitState];
+    const [hp, dmg] = [b.maxHp(tb), b.getStat(a, 'dmgBoost')];
+    use(b, tb, 'basic');
+    expect(b.getBuff(tb, DELIVERER)).toBeUndefined();
+    use(b, tb, 'skill', tb);
+    const mem = b.memospriteOf(tb)!;
+    const memHp = 0.8 * hp + 640;
+    expect(b.maxHp(tb)).toBeGreaterThan(hp * 1.15);
+    expect(b.maxHp(mem)).toBeCloseTo(1.24 * memHp);
+    expect(b.getStat(a, 'dmgBoost') - dmg).toBeCloseTo(0.15);
+    expect(tb.hp).toBeCloseTo(hp);
+    b.removeMemosprite(mem, 'test');
+    expect(b.getStat(a, 'dmgBoost') - dmg).toBeCloseTo(0.15);
+    tb.hp = b.maxHp(tb);
+    // A new Mem while the effect is on: its Max HP does not count the +24% twice.
+    use(b, tb, 'skill', tb);
+    expect(b.maxHp(b.memospriteOf(tb)!)).toBeCloseTo(1.24 * memHp);
+    b.removeMemosprite(b.memospriteOf(tb)!, 'test');
+    use(b, tb, 'basic');
+    expect(b.maxHp(tb)).toBeCloseTo(hp);
+    expect(tb.hp).toBeCloseTo(hp);
+    expect(b.getStat(a, 'dmgBoost')).toBeCloseTo(dmg);
+  });
+});
+
+describe('Self-Enshrouded Recluse', () => {
+  it('Shields +22%, and CRIT DMG +15% while an ally holds one of them', () => {
+    const plain = setup([member(permansorTerrae, { traces: NO_TRACES }), ally('a')]);
+    const { b, units } = setup([withSet(member(permansorTerrae, { traces: NO_TRACES }), selfEnshroudedRecluse), ally('a')]);
+    const [self, a] = units as [UnitState, UnitState];
+    const cd = b.getStat(a, 'critDmg');
+    use(b, self, 'skill', a);
+    use(plain.b, plain.units[0]!, 'skill', plain.units[1]);
+    expect(shieldOf(a) / shieldOf(plain.units[1]!)).toBeCloseTo(1.22);
+    expect(b.getStat(a, 'critDmg') - cd).toBeCloseTo(0.15);
+    b.getBuff(a, 'permansorterrae.shield')!.data.shield = 0;
+    expect(b.getStat(a, 'critDmg')).toBeCloseTo(cd);
+  });
+});

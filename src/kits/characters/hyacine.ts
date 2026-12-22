@@ -16,7 +16,7 @@
  */
 import { flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
-import { isMemospriteOf, isTeamUnit } from '../helpers';
+import { isMemospriteOf, isTeamUnit, maxHpForMemosprite } from '../helpers';
 import { autoTargetEnemy, hpPct } from '../runtime';
 
 export const LITTLE_ICA = 'hyacine.littleIca';
@@ -115,7 +115,7 @@ function rainclouds(ctx: KitContext, ica: UnitState): void {
 
 function icaDef(ctx: KitContext): MemospriteDef {
   ctx.self.data[SNAPSHOT] = true;
-  const ownerMaxHp = ctx.api.maxHp(ctx.self);
+  const ownerMaxHp = maxHpForMemosprite(ctx.api, ctx.self);
   ctx.self.data[SNAPSHOT] = false;
   return {
     id: LITTLE_ICA,

@@ -588,9 +588,22 @@ Cerydra and Hysilens (3.5) needed these additions:
   own. One timeline entry for all `times`, one `dotDamage` event for each.
 - Event `turnStartDots`: after all DoTs of an enemy's turn start, before it recovers from Weakness Break.
 
+## 5x. A summon that acts for someone else (3.6 batch)
+
+Dan Heng • Permansor Terrae's Souldragon is summoned FOR an ally (the Bondmate), but its Shields and Follow-Up ATK are his:
+
+- `SummonDef.actor`: `summonTurn` logs and events the action as this unit's (`ActionInfo.unit`), so "after an ally's
+  Follow-Up ATK" effects see Dan Heng. Everything about HAVING the summon stays with the owner: `ownerId`, the tie-break
+  on the timeline, `departTeammates` (Phainon's own Souldragon stays in his Territory) and "only while the owner is alive".
+- `SummonDef.isAttack(summon)`: false = no `beforeAttack` for this turn (the normal Souldragon only Shields).
+  `afterAttack` already came only when something was hit.
+
+Evernight needed no engine change.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
-Nothing is open.
+The 3.6 batch is waiting for lee's review: see `meta.guesses` of Evernight, Dan Heng • Permansor Terrae, their two light
+cones and the two cavern sets.
 
 Confirmed by lee on 2026-12-22 (the 3.5 batch): all guesses of Hysilens, Cerydra and the three light cones, now in
 their `meta.notes`. Tests for the points lee asked to guard are at the end of `src/kits/__tests__/v3-5.test.ts`.
