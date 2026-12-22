@@ -152,10 +152,9 @@ export const hysilens: CharacterKit = {
       'Confirmed by lee 2026-12-22: Technique on: each enemy gets 2 different states, each with its own 100% base chance roll. Enemies of later waves and replacements get none.',
       'Confirmed by lee 2026-12-22: E1: 116% sits in the "X% of the original DMG" bucket and counts for DoTs of all allies, not for Break DoTs (wiki). The extra state is a second set of the same four with the same "missing one first" rule, rolled only when the Talent\'s first roll landed; not for the Technique.',
       'Confirmed by lee 2026-12-22: E4 (All-Type RES -20%) is part of the Zone\'s debuff. E6: the multiplier goes from 80% to 100% of ATK (added, not x1.2).',
+      'Confirmed by lee 2026-12-22: Talent on a multi-hit attack: the state lands right after the first hit, so that first hit does not profit from it yet ("vs debuffed enemies" bonuses), the later hits do.',
     ],
-    guesses: [
-      'Talent on a multi-hit attack: the state lands right after the first hit, so that first hit does not profit from it yet ("vs debuffed enemies" bonuses), the later hits do. To be checked in the game.',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1203.048, atk: 601.524, def: 485.1, spd: 102 },

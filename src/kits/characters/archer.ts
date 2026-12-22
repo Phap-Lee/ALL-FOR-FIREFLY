@@ -26,6 +26,8 @@ export const FOLLOW_UP = "Archer Mind's Eye (True)";
 export const CHARGE = 'charge';
 /** self.data key: Skills used this turn. */
 const SKILLS = 'archerSkills';
+/** self.data key: the same with the free copies of a Coup de Main (E1). */
+const PLAYED = 'archerSkillsPlayed';
 
 /** Hit splits (wiki): Basic 30% + 35% + 35%; Ultimate 4% x 14 + 44%. */
 const BASIC_SPLIT = [0.3, 0.35, 0.35];
@@ -127,10 +129,10 @@ export const archer: CharacterKit = {
       queueBetween: true,
       run(a) {
         const { api, self } = a;
-        // The free copy of a Coup de Main (Cerydra, 3.5) is not one of the 5 Skills, nor one of E1's 3.
-        const copy = api.isCopy(self);
-        const n = skillsUsed(a) + (copy ? 0 : 1);
-        self.data[SKILLS] = n;
+        // The free copy of a Coup de Main (Cerydra, 3.5) is not one of the 5 Skills, but it counts for E1's 3 (lee 2026-12-22).
+        if (!api.isCopy(self)) self.data[SKILLS] = skillsUsed(a) + 1;
+        const played = Number(self.data[PLAYED] ?? 0) + 1;
+        self.data[PLAYED] = played;
         a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
         api.addBuff(
           self,
@@ -140,7 +142,7 @@ export const archer: CharacterKit = {
           },
           { source: self },
         );
-        if (a.eidolon >= 1 && n === 3 && !copy) api.gainSP(2, self);
+        if (a.eidolon >= 1 && played === 3) api.gainSP(2, self);
       },
     },
     ult: {
@@ -204,6 +206,7 @@ export const archer: CharacterKit = {
     const me = (u: UnitState) => u.id === self.id;
     self.resources[CHARGE] = 0;
     self.data[SKILLS] = 0;
+    self.data[PLAYED] = 0;
     trackImplants(ctx, E2_WEAKNESS);
     if (ctx.traces.a2) api.addMaxSp(2);
     const passives = [
@@ -224,6 +227,7 @@ export const archer: CharacterKit = {
     // Circuit Connection ends with the turn.
     const endCircuit = () => {
       self.data[SKILLS] = 0;
+      self.data[PLAYED] = 0;
       api.removeBuff(self, CIRCUIT);
     };
     ctx.on('turnStart', ({ unit }) => {

@@ -706,6 +706,12 @@ export interface QueuedAction {
    */
   slot?: AbilitySlot;
   kind?: ActionKind;
+  /**
+   * 3.5 (lee 2026-12-22): the queued action IS a use of this ability (Seele "automatically uses her Skill"). Events carry
+   * it as `ActionInfo.slot`, so "after using a Skill" effects see it, and it can start a Coup de Main. It still costs no
+   * Skill Points and gives no Energy.
+   */
+  uses?: AbilitySlot;
   /** Asked when its turn in the queue comes: true = it is dropped without an action (Dr. Ratio after a Territory). */
   cancelled?: () => boolean;
   run: () => void;

@@ -752,6 +752,9 @@ Engine side: ENGINE.md 5w. Kit side, with Cerydra (`cerydra.ts`) and Hysilens (`
   `conversion: true`. When the support can hold the buff too, guard the function against reading itself (`ownAtkShare`).
 - **"Only the latest target has it"**: keep the holder's id in `self.data`, and do all the moving in one function
   (`grantMerit`). The policy then asks `meritHolder(ctx)`, so auto-play stays with one ally.
+- **A queued action that counts as using the Skill** (Seele's automatic Skill): `uses: 'skill'` on the `queueFollowUp`
+  action. "After using a Skill" effects then see it, and it can start a Coup de Main; it costs no Skill Points and gives
+  no Energy. Leave it out for ordinary follow-ups.
 - **"Automatically uses Skill once"** (her Technique): `api.useAbility(self, 'skill', target)` in `waveStart`, when every
   character and light cone has done its battle-start work.
 - **"For each DoT an enemy takes"** (Hysilens' Zone): count in `damageDealt` with the tag `'dot'` (it sees Break DoTs, kit

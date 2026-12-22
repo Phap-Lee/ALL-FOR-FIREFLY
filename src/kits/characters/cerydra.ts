@@ -168,10 +168,10 @@ export const cerydra: CharacterKit = {
       'Confirmed by lee 2026-12-22: Costs the copy skips: Skill Points, Khaslana\'s Scourge (E2 gives no extra turn for the copy), Jingliu\'s Syzygy, The Herta\'s Inspiration, Mydei\'s Godslayer Charge. HP costs are still paid by both.',
       'Confirmed by lee 2026-12-22: Saber: the copy gets the +14% per Core Resonance if the points could fill her Energy, but keeps the points and gives no Energy for them; the original then spends them.',
       'Confirmed by lee 2026-12-22: The Herta: the copy uses up the Interpretation on the target, so the original hits with only the leftover stacks.',
-      'Confirmed by lee 2026-12-22: Archer: the copy still gives a stack of Circuit Connection\'s Skill DMG +100%, so the original is already stronger. It does not count for the 5 Skills or for the 3 of his E1 (guides; lee suggests a check in the game).',
+      'Confirmed by lee 2026-12-22: Archer: the copy still gives a stack of Circuit Connection\'s Skill DMG +100%, so the original is already stronger. It is not one of his 5 Skills, but it does count for the 3 Skills of his E1 (2 paid Skills + the copy = 2 Skill Points back, once per turn).',
       'Confirmed by lee 2026-12-22: Hook, Jingliu E2 and similar "next Skill" bonuses go to the copy, because it comes first.',
       'Confirmed by lee 2026-12-22: The original picks a new target if the copy defeated the first one, and is lost when no enemy is left or the ability cannot be used any more.',
-      'Confirmed by lee 2026-12-22: Coup de Main works for Skills used in the ally\'s turns and extra turns (Anaxa\'s extra Skill and Seele\'s Resurgence too). Anaxa\'s copy and original each earn an extra Skill: 4 in a row, and the 2 extra ones give 1 Charge each.',
+      'Confirmed by lee 2026-12-22: Coup de Main works for Skills used in the ally\'s turns and extra turns (Anaxa\'s extra Skill and Seele\'s Resurgence too). Anaxa\'s copy and original each earn an extra Skill: 4 in a row, and the 2 extra ones give 1 Charge each. Seele\'s automatic Skill also starts it, and gives 1 Charge otherwise.',
       'Confirmed by lee 2026-12-22: Charge: +1 after each Basic ATK or Skill of the ally (enhanced ones, Calamity and extra turns included). Neither the copy nor the original gives any. The 6 Charge are spent after the original, and what is above 6 stays.',
       'Confirmed by lee 2026-12-22: Her Skill gives 1 Charge even when it moves Military Merit to a new ally (0, then 1). Giving it to the first ally of the battle resets nothing.',
       'Confirmed by lee 2026-12-22: If she has Military Merit herself, her Skill gives 2 Charge (1 from the Skill, 1 from the Talent), and the "teammate" parts of E2 and E6 do not work.',
@@ -190,9 +190,7 @@ export const cerydra: CharacterKit = {
       'Confirmed by lee 2026-12-22: Ultimate and Basic ATK are one hit each (a placeholder: neither the wiki nor nanoka lists a hit split).',
       'Confirmed by lee 2026-12-22: Bronya, Tingyun, Hanya, Sparkle and Jade keep their "highest ATK" automatic pick. Cerydra has a lot of ATK, so next to an HP attacker such as Jingliu it can land on her; pick the buff target in the team planner then.',
     ],
-    guesses: [
-      'Seele\'s automatic Skill (her 4.2 rework: "Seele will automatically use her Skill at that target 1 time") starts no Coup de Main and gives no Charge. The sim plays it as a queued action outside her turn; the game text does not settle it.',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1358.28, atk: 620.928, def: 485.1, spd: 99 },

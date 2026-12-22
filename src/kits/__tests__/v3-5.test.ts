@@ -434,6 +434,24 @@ describe('Coup de Main with other kits', () => {
     expect(chargeOf(c)).toBe(4);
   });
 
+  it('Archer E1: the copy counts for the 3 Skills, and the 2 Skill Points come once per turn', () => {
+    const gains = (sp: number) => {
+      const got: [number, number][] = [];
+      let skills = 0;
+      const { mine } = coup(member(archer, { traces: NO_TRACES, eidolon: 1 }), (x, u) => {
+        x.addMaxSp(10);
+        x.gainSP(sp - x.sp);
+        x.on('beforeAction', (i) => { if (i.unit === u && i.slot === 'skill' && !i.copy) skills += 1; });
+        x.on('spChanged', ({ delta }) => { if (delta > 0) got.push([skills, delta]); });
+      });
+      return { got, skills: mine.filter((x) => x.slot === 'skill').length };
+    };
+    // 4 Skill Points: copy + 2 paid Skills, then the refund pays a 3rd.
+    expect(gains(4)).toEqual({ got: [[2, 2]], skills: 4 });
+    // Plenty: all 6 arrows, still one refund.
+    expect(gains(12)).toEqual({ got: [[2, 2]], skills: 6 });
+  });
+
   it('Boothill: the copy starts his Standoff, so the original is lost', () => {
     const { b, c, u, mine } = coup(member(boothill), (x) => x.gainSP(3));
     expect(mine.map((x) => [x.slot, !!x.copy])).toEqual([['skill', true], ['enhancedBasic', false]]);
@@ -543,18 +561,29 @@ describe('the points lee asked to guard (2026-12-22)', () => {
     expect(b.getBuff(u, PEERAGE)).toBeUndefined();
   });
 
-  it('Seele: a Skill in the Resurgence turn starts Coup de Main; her automatic Skill (4.2 rework) does not', () => {
+  it('Seele: Skills in Resurgence and her automatic Skill (4.2 rework) start Coup de Main; else the automatic one gives 1 Charge', () => {
     const { b, c, u, foes: [e], actions } = backed(member({ ...seele, policy: defaultPolicy }, { traces: NO_TRACES }), 6);
     internals(b).takeTurn(u, true);
     expect(actions.filter((x) => x.unit === u && x.slot === 'skill').length).toBe(2);
-    c.resources[CHARGE] = 5;
-    use(b, c, 'skill', u);
-    e!.hp = b.maxHp(e!) * 0.4;
-    const n = b.log.length;
-    use(b, c, 'basic', e); // an ally attack on an enemy below 50% HP
-    expect(hitsSince(b, n).filter((h) => h.sourceUnitId === u.id).length).toBeGreaterThan(0); // it did attack
-    expect(b.getBuff(u, PEERAGE)).toBeDefined();
-    expect(chargeOf(c)).toBe(6);
+    expect(chargeOf(c)).toBe(0);
+    // An ally attacks an enemy below 50% HP: once per Seele turn.
+    const auto = (charge: number) => {
+      c.resources[CHARGE] = charge - 1;
+      use(b, c, 'skill', u);
+      e!.hp = b.maxHp(e!) * 0.4;
+      const [sp, energy] = [b.sp, u.energy];
+      actions.length = 0;
+      use(b, c, 'basic', e, 'followUp');
+      expect([b.sp, u.energy]).toEqual([sp, energy]);
+      return actions.filter((x) => x.unit === u).map((x) => [x.label, !!x.copy]);
+    };
+    expect(auto(6)).toEqual([['Seele Auto-Skill (Coup de Main)', true], ['Seele Auto-Skill', false]]);
+    expect(chargeOf(c)).toBe(0);
+    expect(b.getBuff(u, PEERAGE)).toBeUndefined();
+    e!.hp = b.maxHp(e!);
+    turn(b, u); // her next real turn: the automatic Skill is ready again
+    expect(auto(2)).toEqual([['Seele Auto-Skill', false]]);
+    expect(chargeOf(c)).toBe(3);
   });
 
   it('Joint ATK: only the memomaster\'s half gives Additional DMG, but each half rolls Hysilens\' Talent', () => {

@@ -569,7 +569,7 @@ Phainon, Saber and Archer (3.4) needed these additions:
 
 Cerydra and Hysilens (3.5) needed these additions:
 
-- **Coup de Main** (`useInTurn`, called by `characterTurn` instead of `performAbility`). When the acting ally has a buff with
+- **Coup de Main** (`useInTurn`, called by `characterTurn` instead of `performAbility`; the doubling itself is `withCoupDeMain`). When the acting ally has a buff with
   the flag `coupDeMain`, used a Skill (`skill` / `enhancedSkill`) with an enemy target type, and `AbilityDef.isAttack` does
   not say no:
   1. event `coupDeMain` with `phase: 'start'`;
@@ -580,6 +580,8 @@ Cerydra and Hysilens (3.5) needed these additions:
   5. event `coupDeMain` with `phase: 'end'`.
 
   Both are ONE action choice of one turn: no Ultimate or follow-up plays in between, and buffs count down once.
+- `QueuedAction.uses: 'skill'` (Seele's automatic Skill): the queued action counts as a use of that ability. Events carry it
+  as `slot`, so it gives Cerydra Charge, and `withCoupDeMain` plays it twice when Peerage is active. No Skill Points, no Energy.
 - `api.useAbility(unit, slot, target)`: an ability outside a turn, without Skill Points (kind `technique`).
 - `api.triggerDot(holder, buff, dot, { label, times, detonated })`: DoT DMG of a debuff that has no turn-start tick of its
   own. One timeline entry for all `times`, one `dotDamage` event for each.
@@ -587,12 +589,9 @@ Cerydra and Hysilens (3.5) needed these additions:
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open (2 lines in `meta.guesses`, both to be checked in the game):
+Nothing is open.
 
-- Cerydra: Seele's automatic Skill starts no Coup de Main and gives no Charge.
-- Hysilens: on a multi-hit attack her Talent's state lands after the first hit, so only the later hits profit from it.
-
-Confirmed by lee on 2026-12-22 (the 3.5 batch): all other guesses of Hysilens, Cerydra and the three light cones, now in
+Confirmed by lee on 2026-12-22 (the 3.5 batch): all guesses of Hysilens, Cerydra and the three light cones, now in
 their `meta.notes`. Tests for the points lee asked to guard are at the end of `src/kits/__tests__/v3-5.test.ts`.
 
 Confirmed by lee on 2026-12-22 (the last pass):

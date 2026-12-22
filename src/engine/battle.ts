@@ -542,7 +542,12 @@ export class Battle implements BattleApi {
       if (at < 0) return;
       const next = this.actionQueue.splice(at, 1)[0]!;
       if (next.type === 'followUp') {
-        if (next.unit.alive && !next.action.cancelled?.()) this.runFollowUp(next.unit, next.action);
+        if (next.unit.alive && !next.action.cancelled?.()) {
+          const { unit, action } = next;
+          // An automatic use of the Skill (Seele) can start a Coup de Main too (lee 2026-12-22).
+          if (action.uses) this.withCoupDeMain(unit, action.uses, () => this.runFollowUp(unit, action));
+          else this.runFollowUp(unit, action);
+        }
       } else if (next.type === 'extraTurn') {
         if (next.unit.alive) {
           const prevLock = this.ultLockedBy;
@@ -644,23 +649,30 @@ export class Battle implements BattleApi {
     const m = this.meta(unit);
     const ability = m.kit!.abilities[slot]!;
     const usable = () => !ability.canUse || ability.canUse(m.ctx!);
+    this.withCoupDeMain(unit, slot, () => this.performAbility(unit, slot, wanted, kind), usable);
+  }
+
+  /** Runs `play` once, or twice when the unit's Coup de Main applies to this ability. */
+  private withCoupDeMain(unit: UnitState, slot: AbilitySlot, play: () => void, usable: () => boolean = () => true): void {
+    const m = this.meta(unit);
+    const ability = m.kit!.abilities[slot]!;
     const doubled =
       unit.buffs.some((b) => b.def.flags?.includes(COUP_DE_MAIN_FLAG)) && (slot === 'skill' || slot === 'enhancedSkill') &&
       ENEMY_TARGETS.has(ability.target) && ability.isAttack?.(m.ctx!) !== false;
     if (!doubled) {
-      this.performAbility(unit, slot, wanted, kind);
+      play();
       return;
     }
     this.emit('coupDeMain', { unit, phase: 'start' });
     this.copying = unit;
     try {
-      this.performAbility(unit, slot, wanted, kind);
+      play();
     } finally {
       this.copying = undefined;
     }
     // The copy may have cleared the field: its replacements arrive before the original is used.
     this.flushRespawns();
-    if (unit.alive && !cannotAct(unit) && this.enemies(unit).length > 0 && usable()) this.performAbility(unit, slot, wanted, kind);
+    if (unit.alive && !cannotAct(unit) && this.enemies(unit).length > 0 && usable()) play();
     this.emit('coupDeMain', { unit, phase: 'end' });
   }
 
@@ -881,9 +893,11 @@ export class Battle implements BattleApi {
     const prev = this.current;
     const foes = this.enemies(unit);
     const kind: ActionKind = action.kind ?? 'followUp';
-    const info: ActionInfo = { unit, kind, label: action.label, targets: foes };
-    this.current = this.newRecord(unit, action.slot ? this.simActionFor(action.slot, kind) : 'followup', action.label, [], this.meta(unit).kit, action.slot, undefined, { tags: action.tags });
-    this.logAction(unit, kind, action.slot, action.label);
+    const copy = this.isCopy(unit);
+    const label = `${action.label}${copy ? ' (Coup de Main)' : ''}`;
+    const info: ActionInfo = { unit, kind, label, targets: foes, ...(action.uses ? { slot: action.uses } : {}), ...(copy ? { copy } : {}) };
+    this.current = this.newRecord(unit, action.slot ? this.simActionFor(action.slot, kind) : 'followup', label, [], this.meta(unit).kit, action.slot, undefined, { tags: action.tags });
+    this.logAction(unit, kind, action.slot, label);
     this.emit('beforeAction', info);
     action.run();
     // A follow-up that hit an enemy is an attack: "after the wearer attacks" / "after a
