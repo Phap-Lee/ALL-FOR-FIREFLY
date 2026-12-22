@@ -691,6 +691,62 @@ export const inPursuitOfTheWind: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.5 ─────────────
+
+export const epochEtchedInGoldenBlood: LightConeDef = {
+  id: 'epoch-etched-in-golden-blood',
+  name: 'Epoch Etched in Golden Blood',
+  rarity: 5,
+  path: 'harmony',
+  meta: lcMeta(23048, '3.5', [
+    'The Skill Point comes after an Ultimate that hit at least one enemy, not after an Ultimate without an attack (Bronya, Robin).',
+    'The Skill DMG bonus works for a Skill aimed at one ally character (the wearer too), also for Cerydra\'s Skill from her Technique. It lasts 3 of that ally\'s turns, refreshes and does not stack.',
+  ]),
+  baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
+  passive: {
+    name: 'Conquer',
+    text:
+      "Increases the wearer's ATK by 64%. After using Ultimate to attack, recovers 1 Skill Point(s). After the wearer uses their Skill on one ally character, increases the Skill DMG dealt by the target by 54% for 3 turn(s).",
+    params: { atk: [0.64, 0.8, 0.96, 1.12, 1.28], dmg: [0.54, 0.675, 0.81, 0.945, 1.08] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAttack', ({ unit, slot }) => {
+        if (unit.id === self.id && slot === 'ult') api.gainSP(1, self);
+      });
+      ctx.on('afterAction', ({ unit, slot, targetType, targets }) => {
+        if (unit.id !== self.id || !slot || !SKILL_SLOTS.includes(slot) || targetType !== 'singleAlly' || targets[0]?.kind !== 'character') return;
+        api.addBuff(
+          targets[0],
+          { id: 'lc.conquer', name: 'Conquer', kind: 'buff', duration: 3, modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg'), when: { tags: ['skill'] } }] },
+          { source: self },
+        );
+      });
+    },
+  },
+};
+
+export const theForeverVictual: LightConeDef = {
+  id: 'the-forever-victual',
+  name: 'The Forever Victual',
+  rarity: 4,
+  path: 'harmony',
+  meta: lcMeta(22005, '3.5', ['The ATK stacks come after each Skill and stay for the rest of the battle (the text gives no duration).']),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'So Good!',
+    text: "Increases the wearer's ATK by 16%. After the wearer uses Skill, increases ATK by 8%, stacking up to 3 time(s).",
+    params: { atk: [0.16, 0.2, 0.24, 0.28, 0.32], stack: [0.08, 0.1, 0.12, 0.14, 0.16] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== ctx.self.id || !slot || !SKILL_SLOTS.includes(slot)) return;
+        buffSelf(ctx, { id: 'lc.soGood', name: 'So Good!', kind: 'buff', dispellable: false, maxStacks: 3, modifiers: [{ stat: 'atkPct', value: ctx.lc('stack') }] });
+      });
+    },
+  },
+};
+
 export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   chorus,
   meshingCogs,
@@ -710,4 +766,6 @@ export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   aGroundedAscent,
   ifTimeWereAFlower,
   inPursuitOfTheWind,
+  epochEtchedInGoldenBlood,
+  theForeverVictual,
 ];

@@ -10,9 +10,9 @@
  *  - A Follow-Up ATK after a teammate's attack, paid with Charge.
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
-import type { AttackInfo, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
+import type { CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { cannotAct } from '../../core/types';
-import { attackedEnemies, isTeamUnit, pickRandom } from '../helpers';
+import { isTeamUnit, pickRandom, primaryTarget } from '../helpers';
 import { autoTargetEnemy, openingToughness } from '../runtime';
 import { implantWeakness, trackImplants } from '../weakness';
 
@@ -41,15 +41,6 @@ function gainCharge(ctx: KitContext, n: number): void {
 /** Circuit Connection is over: 5 Skills used, no 2 Skill Points left, or no enemy left. */
 function circuitOver(ctx: KitContext): boolean {
   return skillsUsed(ctx) >= ctx.param('skill', 'maxUses') || ctx.api.sp < 2 || ctx.api.enemies(ctx.self).length === 0;
-}
-
-/** The enemy his Follow-Up ATK goes for: the primary target of the teammate's attack. */
-function primaryTarget(ctx: KitContext, info: AttackInfo): UnitState | undefined {
-  const foes = attackedEnemies(info.unit, info.hits);
-  if (info.targetType === 'singleEnemy' || info.targetType === 'blast') return info.targets.find((t) => t.side !== ctx.self.side) ?? foes[0];
-  // AoE and bounce attacks: the enemy auto-battle aims at, if it was hit.
-  const aim = autoTargetEnemy(ctx);
-  return aim && foes.includes(aim) ? aim : foes[0];
 }
 
 /** Skill at 4 or more Skill Points (at least 2 Skills in a row), else Basic ATK. In a chain: go on while he can. */
@@ -136,7 +127,9 @@ export const archer: CharacterKit = {
       queueBetween: true,
       run(a) {
         const { api, self } = a;
-        const n = skillsUsed(a) + 1;
+        // The free copy of a Coup de Main (Cerydra, 3.5) is not one of the 5 Skills, nor one of E1's 3.
+        const copy = api.isCopy(self);
+        const n = skillsUsed(a) + (copy ? 0 : 1);
         self.data[SKILLS] = n;
         a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
         api.addBuff(
@@ -147,7 +140,7 @@ export const archer: CharacterKit = {
           },
           { source: self },
         );
-        if (a.eidolon >= 1 && n === 3) api.gainSP(2, self);
+        if (a.eidolon >= 1 && n === 3 && !copy) api.gainSP(2, self);
       },
     },
     ult: {

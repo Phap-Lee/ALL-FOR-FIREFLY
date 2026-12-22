@@ -232,8 +232,11 @@ export const mydei: CharacterKit = {
           return;
         }
         // Godslayer Be God: 150 Charge (E6: 100), 2 hits of 50%.
-        self.data[CHARGE] = Math.max(0, charge(self) - godslayerCost(a));
-        self.data[ULT_TARGET] = undefined;
+        // The free copy of a Coup de Main (Cerydra, 3.5) keeps the Charge for the real one.
+        if (!api.isCopy(self)) {
+          self.data[CHARGE] = Math.max(0, charge(self) - godslayerCost(a));
+          self.data[ULT_TARGET] = undefined;
+        }
         const main = a.target;
         const e1 = a.eidolon >= 1;
         const mainMult = a.param('enhancedSkill', 'godMain') + (e1 ? 0.3 : 0);

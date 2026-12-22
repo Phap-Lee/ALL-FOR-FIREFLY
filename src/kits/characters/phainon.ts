@@ -205,7 +205,9 @@ function foundation(ctx: KitContext): void {
   const label = 'Khaslana Foundation: Stardeath Verdict';
   api.dispel(self, 'debuff', 99);
   const spent = Math.min(ctx.param('enhancedSkill', 'maxScourge'), scourgeOf(self));
-  self.resources[SCOURGE] = scourgeOf(self) - spent;
+  // The free copy of a Coup de Main (Cerydra, 3.5) hits with the same Scourge but keeps it, and so gives no E2 extra turn.
+  const copy = api.isCopy(self);
+  if (!copy) self.resources[SCOURGE] = scourgeOf(self) - spent;
   let dealt = 0;
   const hit = (target: UnitState, multiplier: number, toughness: number): void => {
     dealt += api.dealDamage({ source: self, target, label, slot: 'enhancedSkill', tags: ['skill'], element: 'physical', scaling: 'atk', multiplier, toughness }).damage;
@@ -220,7 +222,7 @@ function foundation(ctx: KitContext): void {
   const top = ctx.eidolon >= 6 ? api.enemies(self).reduce<UnitState | undefined>((best, e) => (!best || e.hp > best.hp ? e : best), undefined) : undefined;
   if (top) api.dealDamage({ source: self, target: top, label: 'Khaslana Embers of Old, Rise Still (True DMG)', tags: ['trueDmg'], element: 'physical', scaling: 'atk', multiplier: 0, fixedDamage: 0.36 * dealt });
   // E2: a 4-point Foundation gives 1 more extra turn, right away.
-  if (ctx.eidolon >= 2 && spent >= 4) api.queueExtraTurn(self, { label: 'Khaslana Sky and Earth Churn Mortal Froth', front: true });
+  if (ctx.eidolon >= 2 && spent >= 4 && !copy) api.queueExtraTurn(self, { label: 'Khaslana Sky and Earth Churn Mortal Froth', front: true });
 }
 
 /** Which of the two Enhanced Skills he would use now: Foundation once 4 Scourge are there, else Calamity. */

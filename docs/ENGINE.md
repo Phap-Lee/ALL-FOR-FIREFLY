@@ -565,9 +565,29 @@ Phainon, Saber and Archer (3.4) needed these additions:
   also to a unit with no Energy bar, even when "20% of Max Energy" is 0 for it; Phainon turns it into Coreflame). `gainEnergy` got `evenDeparted` for Energy that
   comes from a buff the unit already holds (Tingyun E2, Bailu E1).
 
+## 5w. Coup de Main, DoTs on demand (3.5 batch)
+
+Cerydra and Hysilens (3.5) needed these additions:
+
+- **Coup de Main** (`useInTurn`, called by `characterTurn` instead of `performAbility`). When the acting ally has a buff with
+  the flag `coupDeMain`, used a Skill (`skill` / `enhancedSkill`) with an enemy target type, and `AbilityDef.isAttack` does
+  not say no:
+  1. event `coupDeMain` with `phase: 'start'`;
+  2. the copy: a normal `performAbility` with `ActionInfo.copy: true` and " (Coup de Main)" in its name. While it plays,
+     `api.isCopy(unit)` is true and `gainSP` ignores what the unit would pay;
+  3. replacements for defeated enemies arrive;
+  4. the original, if the unit can still use it (`canUse`) and an enemy is left;
+  5. event `coupDeMain` with `phase: 'end'`.
+
+  Both are ONE action choice of one turn: no Ultimate or follow-up plays in between, and buffs count down once.
+- `api.useAbility(unit, slot, target)`: an ability outside a turn, without Skill Points (kind `technique`).
+- `api.triggerDot(holder, buff, dot, { label, times, detonated })`: DoT DMG of a debuff that has no turn-start tick of its
+  own. One timeline entry for all `times`, one `dotDamage` event for each.
+- Event `turnStartDots`: after all DoTs of an enemy's turn start, before it recovers from Weakness Break.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
-Nothing is open right now.
+Open: the guesses of the 3.5 batch (`meta.guesses` of Hysilens, Cerydra and the three 3.5 light cones).
 
 Confirmed by lee on 2026-12-22 (the last pass):
 

@@ -14,7 +14,7 @@ import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/ty
 import { attackedEnemies, hasStatus } from '../helpers';
 import { applyDebuff, autoTargetEnemy, debuffChance, rolls } from '../runtime';
 
-const ARCANA = 'blackswan.arcana';
+export const ARCANA = 'blackswan.arcana';
 const EPIPHANY = 'blackswan.epiphany';
 const DEF_DOWN = 'blackswan.defDown';
 

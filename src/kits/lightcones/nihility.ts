@@ -1,6 +1,6 @@
 /** Nihility light cones. Layout explained at the top of hunt.ts. */
 import type { LightConeDef, StatQuery, UnitState } from '../../core/types';
-import { attackedEnemies, countDebuffs, duringOwnAction, hasDebuff, hasDotFrom, hasStatus, isDefReduced, onDebuffInflicted, pickRandom, tryDebuff } from '../helpers';
+import { attackedEnemies, attackerOf, countDebuffs, duringOwnAction, hasDebuff, hasDotFrom, hasStatus, isDefReduced, onDebuffInflicted, pickRandom, tryDebuff } from '../helpers';
 import { applyDebuff } from '../runtime';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta } from './common';
 
@@ -676,6 +676,53 @@ export const holidayThermaeEscapade: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.5 ─────────────
+
+/** Debuff id of Why Does the Ocean Sing. */
+export const ENTHRALLMENT = 'lc.enthrallment';
+
+export const whyDoesTheOceanSing: LightConeDef = {
+  id: 'why-does-the-ocean-sing',
+  name: 'Why Does the Ocean Sing',
+  rarity: 5,
+  path: 'nihility',
+  meta: lcMeta(23047, '3.5', [
+    'Every debuff the wearer applies or refreshes rolls the 80% base chance (Effect Hit Rate and Effect RES count); landing again refreshes the 3 turns. Enthrallment itself does not trigger it.',
+    'The DoT bonus is read live: 5% for each debuff from the wearer on that enemy right now, at most 6, Enthrallment included. A stacked debuff (Wind Shear) counts once. It is "DMG taken", for DoTs of all allies and Break DoTs too.',
+    'SPD: after each attack that hits an Enthralled enemy, the attacker (character or memosprite, the wearer too) gets SPD +10% for 3 of their own turns; it refreshes and does not stack. An attack that causes Enthrallment itself already gives it.',
+    '"Cannot stack": with two wearers the enemy has only one Enthrallment, the latest.',
+  ]),
+  baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
+  passive: {
+    name: 'Solo',
+    text:
+      "Increases the wearer's Effect Hit Rate by 40%. When the wearer inflicts a debuff on an enemy, 80% base chance for it to enter \"Enthrallment\" for 3 turn(s). Effects of the same type cannot stack. " +
+      'In Enthrallment, for every debuff applied by the wearer, the DoT it takes increases by 5%, up to 6 time(s). When it is attacked by an ally, the attacker\'s SPD increases by 10% for 3 turn(s).',
+    params: { ehr: [0.4, 0.45, 0.5, 0.55, 0.6], chance: [0.8, 0.8, 0.8, 0.8, 0.8], dot: [0.05, 0.0625, 0.075, 0.0875, 0.1], spd: [0.1, 0.125, 0.15, 0.175, 0.2] },
+    stats: (lc) => [{ stat: 'effectHitRate', value: lc('ehr') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const fromWearer = (q: StatQuery) => q.holder.buffs.filter((b) => b.def.kind === 'debuff' && b.sourceId === self.id).length;
+      onDebuffInflicted(ctx, (enemy, buff) => {
+        if (buff.def.id === ENTHRALLMENT) return;
+        applyDebuff(
+          ctx,
+          enemy,
+          {
+            id: ENTHRALLMENT, name: 'Enthrallment', kind: 'debuff', duration: 3,
+            modifiers: [{ stat: 'vulnerability', value: (q) => ctx.lc('dot') * Math.min(6, fromWearer(q)), when: { tags: ['dot'] } }],
+          },
+          ctx.lc('chance'),
+        );
+      });
+      ctx.on('afterAttack', ({ unit, hits }) => {
+        if (unit.side !== self.side || !attackedEnemies(unit, hits).some((e) => api.getBuff(e, ENTHRALLMENT)?.sourceId === self.id)) return;
+        api.addBuff(attackerOf(unit, hits), { id: 'lc.solo', name: 'Solo', kind: 'buff', duration: 3, modifiers: [{ stat: 'spdPct', value: ctx.lc('spd') }] }, { source: self });
+      });
+    },
+  },
+};
+
 export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   voidLightCone,
   loop,
@@ -698,4 +745,5 @@ export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   longRoadLeadsHome,
   liesDanceOnTheBreeze,
   holidayThermaeEscapade,
+  whyDoesTheOceanSing,
 ];
