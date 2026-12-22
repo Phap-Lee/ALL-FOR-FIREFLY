@@ -3,13 +3,14 @@
  * hit, lethal Breaks, Technique Toughness, hit splits with once-per-attack effects, and the kit rulings.
  */
 import { describe, expect, it } from 'vitest';
-import type { CharacterBuild, CharacterKit, DamageLogEntry, DamageResult, EnemyDef, UnitState } from '../../core/types';
+import type { CharacterBuild, CharacterKit, DamageLogEntry, DamageResult, EnemyDef, KitMeta, UnitState } from '../../core/types';
 import { Battle } from '../../engine/battle';
 import type { TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { acheron, knots } from '../characters/acheron';
 import { aglaea } from '../characters/aglaea';
 import { boothill, pocketTrickshot } from '../characters/boothill';
+import { clara } from '../characters/clara';
 import { danHeng } from '../characters/danheng';
 import { herta } from '../characters/herta';
 import { ashenRoast, jiaoqiu } from '../characters/jiaoqiu';
@@ -20,6 +21,7 @@ import { yunli } from '../characters/yunli';
 import { bailu } from '../characters/bailu';
 import { blade } from '../characters/blade';
 import { castorice } from '../characters/castorice';
+import { fuxuan } from '../characters/fuxuan';
 import { hook } from '../characters/hook';
 import { AFTER_RAIN, healTally, hyacine, icaOf } from '../characters/hyacine';
 import { kafka } from '../characters/kafka';
@@ -32,7 +34,7 @@ import { sparkle } from '../characters/sparkle';
 import { tingyun } from '../characters/tingyun';
 import { yukong } from '../characters/yukong';
 import { bossDummy, trainingDummy } from '../enemies';
-import { CHARACTERS } from '../index';
+import { CHARACTERS, ENEMIES, LIGHT_CONES, PLANAR_SETS, RELIC_SETS } from '../index';
 import { createKitContext, splitHits, totalWithoutConversions } from '../runtime';
 
 const build = (id: string, extra: Partial<CharacterBuild> = {}): CharacterBuild => ({ ...simpleBuild(id), technique: false, ...extra });
@@ -42,6 +44,7 @@ type Internals = {
   takeTurn(u: UnitState, extra: boolean): void;
   performAbility(u: UnitState, slot: string, t: UnitState | undefined, kind: string): void;
   takeEnemyDamage(e: UnitState, t: UnitState, raw: number, el: string, cause: string): { damage: number; hpLost: number };
+  enemyHitAlly(e: UnitState, t: UnitState, mult: number, el: string): { distributed?: { to: UnitState } };
   emit(event: string, payload: unknown): void;
 };
 const internals = (b: Battle) => b as unknown as Internals;
@@ -467,7 +470,46 @@ describe('Kit rulings (2026-12-22)', () => {
     expect(bossDummy.baseStats).toEqual(trainingDummy.baseStats);
   });
 
+  it("Fu Xuan's Matrix reaches memosprites, also one summoned while it is up", () => {
+    const { b, units, foes } = setup([member(fuxuan), member(aglaea)], line(1));
+    const [fx, ag] = units as [UnitState, UnitState];
+    use(b, fx, 'skill');
+    expect(b.memospriteOf(ag)).toBeUndefined();
+    use(b, ag, 'skill');
+    const gm = b.memospriteOf(ag)!;
+    const knowledge = (u: UnitState) => u.buffs.find((x) => x.def.id === 'fuxuan.knowledge');
+    expect(knowledge(gm)?.data.hpFlat).toBeCloseTo(Number(knowledge(fx)!.data.hpFlat));
+    // 65% of a hit on Garmentmaker goes to Fu Xuan.
+    const hit = internals(b).enemyHitAlly(foes[0]!, gm, 1, 'physical');
+    expect(hit.distributed?.to.id).toBe(fx.id);
+    b.removeBuff(fx, 'fuxuan.matrix');
+    expect(knowledge(gm)).toBeUndefined();
+  });
+
+  it('She Already Shut Her Eyes gives memosprites their lost HP back at the start of a wave too', () => {
+    const kit = member(fuxuan, { lightCone: { id: 'she-already-shut-her-eyes', superimposition: 1 } });
+    const { b, units } = setup([{ ...kit, lightCone: LIGHT_CONES['she-already-shut-her-eyes'] }, member(aglaea)], line(1));
+    const ag = units[1]!;
+    use(b, ag, 'skill');
+    const gm = b.memospriteOf(ag)!;
+    gm.hp = b.maxHp(gm) - 1000;
+    internals(b).emit('waveStart', { wave: 2 });
+    expect(b.maxHp(gm) - gm.hp).toBeCloseTo(200); // 80% of the 1,000 lost
+  });
+
+  it("Clara's Skill deals the 4 Mark of Counter hits before the base hit, without Toughness", () => {
+    const { b, units, foes } = setup([member(clara)], line(1, { weaknesses: ['physical'] }));
+    const e = foes[0]!;
+    b.addBuff(e, { id: 'clara.markOfCounter', name: 'Mark of Counter', kind: 'debuff' }, { source: units[0]! });
+    const before = e.toughness;
+    use(b, units[0]!, 'skill', e);
+    const hits = damage(b, 'Clara').map((h) => h.damage);
+    expect(hits).toHaveLength(5);
+    expect(hits[0]).toBeCloseTo(hits[4]! / 4);
+    expect(before - e.toughness).toBeCloseTo(10);
+  });
+
   it('every "Confirmed by lee" line sits in meta.notes, not in meta.guesses', () => {
-    for (const k of Object.values(CHARACTERS)) expect((k.meta.guesses ?? []).filter((g) => /confirmed by lee/i.test(g)), k.id).toEqual([]);
+    for (const k of [CHARACTERS, LIGHT_CONES, RELIC_SETS, PLANAR_SETS, ENEMIES].flatMap((r): { id: string; meta: KitMeta }[] => Object.values(r))) expect((k.meta.guesses ?? []).filter((g) => /confirmed by lee/i.test(g)), k.id).toEqual([]);
   });
 });

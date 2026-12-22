@@ -9,7 +9,7 @@
  *   4. dealDamage: one hit, including Toughness, Weakness Break and kills
  *   5. triggerBreak / enemy turn start: Break effects (Bleed, Burn, Freeze, ...)
  *
- * Everything marked GUESS is an interpretation that still needs checking against the game.
+ * A new interpretation that still needs checking gets a GUESS comment (none is open as of 2026-12-22).
  */
 
 import {
@@ -960,7 +960,7 @@ export class Battle implements BattleApi {
       const ctx = this.enemyContext(unit);
       const { slot } = m.enemy.policy.chooseAction(ctx);
       const ab = m.enemy.abilities[slot];
-      if (ab?.run) ab.run({ ...ctx, target: this.allies(unit)[0] ?? unit, hit: () => { throw new Error('Enemy hits on allies are not simulated yet'); } });
+      if (ab?.run) ab.run({ ...ctx, target: this.allies(unit)[0] ?? unit, hit: () => { throw new Error('A custom enemy ability cannot hit allies yet; give the enemy an attackPattern instead'); } });
     } else {
       this.enemyDefaultAttack(unit);
     }

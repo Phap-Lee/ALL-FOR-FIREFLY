@@ -97,7 +97,7 @@ function fuyuanAttack(ctx: KitContext): void {
       if (b) hit(b, 0.5, 5);
     }
   }
-  for (const u of api.allies(self)) if (u.kind === 'character') api.dispel(u, 'debuff', 1);
+  for (const u of api.allies(self)) if (isTeamUnit(u)) api.dispel(u, 'debuff', 1);
   healAll(ctx, 'talent', 'Lingsha Fuyuan');
   if (ctx.eidolon >= 4) {
     const team = api.allies(self).filter((u) => u.kind === 'character');
@@ -152,6 +152,9 @@ export const lingsha: CharacterKit = {
       'https://static.nanoka.cc/hsr/4.7/en/character/1222.json',
       'https://honkai-star-rail.fandom.com/wiki/Lingsha',
       'https://honkai-star-rail.fandom.com/wiki/Mistdance_Manifest',
+    ],
+    guesses: [
+      'The E4 heal (lowest current HP) and the A6 check (someone at 60% HP or lower) only look at characters, not memosprites (written before memosprites existed; asked lee 2026-12-22).',
     ],
     notes: [
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',

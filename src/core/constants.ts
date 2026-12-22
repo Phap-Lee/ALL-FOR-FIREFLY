@@ -1,8 +1,7 @@
 /**
  * Game constants shared by the damage formulas and the engine.
  *
- * Anything marked GUESS is not confirmed from a primary source yet.
- * Search the project for "GUESS" to find every one of them.
+ * A new number that is not confirmed yet gets a GUESS comment (none is open as of 2026-12-22).
  */
 
 import type { Element } from './types';
@@ -45,7 +44,10 @@ export const DEFAULT_START_ENERGY_RATIO = 0.5;
 // Enemy defaults
 // ---------------------------------------------------------------------------
 
-/** Enemy base RES to an element it is not weak to and not resistant to. */
+/**
+ * Enemy base RES to an element it is not weak to, when the enemy definition gives no number. The app always sends one:
+ * 10% unless you type another (lee 2026-12-17, src/ui/enemyRes.ts), so this 20% only counts for enemies built in code.
+ */
 export const ENEMY_BASE_RES = 0.2;
 /** RES when the enemy is weak to the element. */
 export const ENEMY_WEAK_RES = 0.0;
@@ -130,12 +132,6 @@ export const BREAK_EFFECT_DURATION: Record<Element, number> = {
   quantum: 1, // Entanglement
   imaginary: 1, // Imprisonment
 };
-
-/*
- * The Break debuff (Bleed, Burn, Shock, Wind Shear, Freeze, Entanglement, Imprisonment) always
- * lands when an enemy is broken by that element: no Effect Hit Rate roll, no Effect RES.
- * Confirmed by lee (2026-12-16). There used to be a base-chance constant here.
- */
 
 /** Bleed: % of enemy Max HP, capped by 2 x LevelMult x MaxToughnessMult. */
 export const BLEED_HP_RATIO_NORMAL = 0.16;

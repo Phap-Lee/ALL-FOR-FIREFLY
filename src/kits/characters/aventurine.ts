@@ -125,6 +125,9 @@ export const aventurine: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Shot_Loaded_Right',
       'https://honkai-star-rail.fandom.com/wiki/The_Red_or_the_Black',
     ],
+    guesses: [
+      'The extra A6 Shield for "the ally with the lowest Shield" and the E6 count of Shielded teammates only look at characters, and a memosprite whose Fortified Wager breaks on the hit gives no Blind Bet (written before memosprites existed; asked lee 2026-12-22).',
+    ],
     notes: [
       'No rework ("enhanced") kit on nanoka; same numbers in 4.7 live and the 4.7.55 beta. No EX Eidolon.',
       'Fortified Wager from every source (Skill, A4, A6, E1) is one Shield per ally: a new one adds to it, up to 200% of the Skill\'s current Shield, and resets the duration to 3 turns.',
@@ -265,7 +268,7 @@ export const aventurine: CharacterKit = {
 
     ctx.on('battleStart', () => {
       if (ctx.techniqueUsed) {
-        for (const u of teamChars(ctx)) {
+        for (const u of api.allies(self).filter(isTeamUnit)) {
           api.addBuff(u, { id: 'aventurine.technique', name: 'The Red or the Black', kind: 'buff', duration: ctx.param('technique', 'turns'), modifiers: [{ stat: 'defPct', value: ctx.param('technique', 'def') }] }, { source: self });
         }
       }

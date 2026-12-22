@@ -62,7 +62,7 @@ DMG = Base x CRIT x DMG% x Weaken x DEF x RES x Vulnerability x Mitigation x Bro
 | DMG% | `1 + dmgBoost + <element>DmgBoost` (tag bonuses via HitFilter) | attacker stats |
 | Weaken | `1 - weaken` (its own multiplier, not part of DMG%; lee 2026-12-19) | attacker `weaken` stat (Natasha's Technique, Luocha E4 on enemies) |
 | DEF | `1 - DEF / (DEF + 200 + 10 x attacker level)`, enemy DEF = `(200 + 10 x level) x (1 + DEF% - reduction - ignore)` | `defReduction` on enemy, `defIgnore` on attacker |
-| RES | `1 - clamp(RES - PEN, -100%, 90%)` | enemy RES (0 if natively weak, 20% default; an implanted weakness keeps the default, see kit-format.md 3b), `resReduction`, `resPen` |
+| RES | `1 - clamp(RES - PEN, -100%, 90%)` | enemy RES (0 if natively weak, 20% if the definition gives none, the app sends 10%; an implanted weakness keeps the default, see kit-format.md 3b), `resReduction`, `resPen` |
 | Vulnerability | `1 + vulnerability` | enemy `vulnerability` stat |
 | Mitigation | product of `(1 - dmgReduction)` | enemy `dmgReduction` |
 | Broken | 0.9 with Toughness up, 1.0 when Broken | `target.broken` |
@@ -178,7 +178,7 @@ ability (guard: 20 actions). Ultimates are still pressed only after the whole tu
 **Kit crowd control.** A buff with the flag `'skipTurn'` (March 7th's Freeze) makes its holder
 lose its next real turn, after its turn-start effects; the buff's own duration (1 turn) ends it at
 that turn's end. If it is a Freeze (flag `'frozen'`), the enemy thaws like a Break Freeze: it is
-advanced 50% after its last lost turn (every Freeze does this, lee 2026-12-19).
+advanced 50% after every turn it loses (lee 2026-12-22).
 
 **Paying HP.** `api.consumeHp(unit, amount, label)` lowers HP without counting as damage and
 never below 1 (Arlan's Skill).
@@ -528,7 +528,9 @@ Phainon, Saber and Archer (3.4) needed these additions:
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Nothing in the engine is open right now.
+Nothing in the engine itself is open right now. Open in the kits: whether some older "an ally" effects should also see
+memosprites (Huohuo, Lingsha, Gallagher, Aventurine, Jingliu, Yukong, Night of Fright; listed in their `meta.guesses`).
+Effects on "all allies" already do (section 5r).
 
 Confirmed by lee on 2026-12-22 (the open-guesses list):
 

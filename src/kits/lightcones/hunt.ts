@@ -403,9 +403,10 @@ export const worrisomeBlissful: LightConeDef = {
   name: 'Worrisome, Blissful',
   rarity: 5,
   path: 'hunt',
-  meta: lcMeta(23016, '1.4', [
+  meta: lcMeta(23016, '1.4', [], [
     'Confirmed by lee 2026-12-17: Tame goes on every enemy hit by the wearer\'s Follow-Up ATK (Topaz\'s Skill, A2 Basic ATK and Numby count, as they are her Follow-Up ATKs), after that attack, so it helps the next hits.',
-  ], ['Confirmed by lee 2026-12-19: Tame is a debuff with no duration that cannot be dispelled.']),
+    'Confirmed by lee 2026-12-19: Tame is a debuff with no duration that cannot be dispelled.',
+  ]),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {
     name: 'One At A Time',
@@ -614,7 +615,7 @@ export const theHellWhereIdealsBurn: LightConeDef = {
   name: 'The Hell Where Ideals Burn',
   rarity: 5,
   path: 'hunt',
-  meta: lcMeta(23046, '3.4', [
+  meta: lcMeta(23046, '3.4', [], [
     'Confirmed by lee 2026-12-22: The Skill Point limit is checked once, when the battle starts, after limit bonuses such as Archer\'s (+2) and Sparkle\'s. The ATK bonus then stays for the whole battle.',
     'Confirmed by lee 2026-12-22: The +10% ATK comes after each Skill (it does not boost the Skill that gives it) and never expires. Every Skill of Archer\'s chain counts.',
   ]),

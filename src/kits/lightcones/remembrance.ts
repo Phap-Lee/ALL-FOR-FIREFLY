@@ -235,7 +235,7 @@ export const makeFarewellsMoreBeautiful: LightConeDef = {
   name: 'Make Farewells More Beautiful',
   rarity: 5,
   path: 'remembrance',
-  meta: lcMeta(23040, '3.2', [
+  meta: lcMeta(23040, '3.2', [], [
     'Confirmed by lee 2026-12-21: "During their own turn" = while the wearer or their memosprite is taking a turn (real or extra), and the HP loss is the wearer\'s or the memosprite\'s: Castorice\'s Skills and Netherwing\'s Breath both count.',
     'Confirmed by lee 2026-12-21: Death Flower is one buff on the wearer (2 turns, counting down on the wearer\'s turns, refreshed by each new HP loss); the memosprite on the field uses it too.',
     'Confirmed by lee 2026-12-21: The 12% advance comes when the memosprite leaves for any reason; it can happen once, and using the Ultimate makes it available again.',
@@ -284,7 +284,7 @@ export const longMayRainbowsAdornTheSky: LightConeDef = {
   name: 'Long May Rainbows Adorn the Sky',
   rarity: 5,
   path: 'remembrance',
-  meta: lcMeta(23042, '3.3', [
+  meta: lcMeta(23042, '3.3', [], [
     'Confirmed by lee 2026-12-22: The HP cost is taken as the ability starts, before its heals: 1% of the CURRENT HP of every ally unit, memosprites included, as one HP loss for the whole team (one packet). At 1 HP nothing is taken.',
     'Confirmed by lee 2026-12-22: The Additional DMG is one hit of 250% of the stored HP on EACH enemy the memosprite attacked, after that attack. It can CRIT and gets DMG Boost like other Additional DMG, with the memosprite\'s stats. The stored HP is then reset.',
     'Confirmed by lee 2026-12-22: Any attack of the memosprite pays it out (its Memosprite Skill, a joint attack, or a Memosprite Talent attack like Netherwing\'s Wings).',
@@ -342,7 +342,7 @@ export const theStorysNextPage: LightConeDef = {
   name: "The Story's Next Page",
   rarity: 4,
   path: 'remembrance',
-  meta: lcMeta(21054, '3.4', [
+  meta: lcMeta(21054, '3.4', [], [
     'Confirmed by lee 2026-12-22: A memosprite attack = the memosprite\'s own attack, or its hits in a joint attack with the wearer (the same rule as the other memosprite light cones). Refreshes, does not stack.',
     'Confirmed by lee 2026-12-22: The 1 turn counts on each holder\'s own turns: the wearer and the memosprite count it down separately. Little Ica takes no turns of its own: each Rainclouds first uses up the old turn, then the buff comes back for 1 turn.',
   ]),
@@ -366,7 +366,7 @@ export const theFlowerRemembers: LightConeDef = {
   name: 'The Flower Remembers',
   rarity: 4,
   path: 'remembrance',
-  meta: lcMeta(21057, '3.4', [
+  meta: lcMeta(21057, '3.4', [], [
     'Confirmed by lee 2026-12-22: The memosprite inherits the wearer\'s CRIT DMG (24%) like every always-on light cone stat, and gets its own 24% on top (48% at S1).',
     'Confirmed by lee 2026-12-22: The memosprite value at S2 to S5 is 30 / 36 / 42 / 48% (nanoka); the wiki page shows the wearer\'s 28 / 32 / 36 / 40% there.',
   ]),

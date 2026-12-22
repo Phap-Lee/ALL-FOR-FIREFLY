@@ -123,7 +123,7 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
 - `trackImplants(ctx, def.id)` in `setup` takes the weakness away when that debuff ends.
 - `isNativeWeakness(target, el)` reads `UnitState.nativeWeaknesses`, the weaknesses the enemy was made
   with. The engine gives 0% RES only to those: an implanted weakness lets the element reduce Toughness
-  but keeps the enemy's normal RES (20% for most), which is why Silver Wolf's Skill also lowers that
+  but keeps the enemy's normal RES (10% in the app unless you change it), which is why Silver Wolf's Skill also lowers that
   RES by 20%. Enemies also carry `UnitState.rank` now, for "Elite-level and above first" rules.
 
 ## 3c. DoT detonation, character Bleed and HP costs (added with the 1.2 batch)
@@ -840,7 +840,7 @@ A Break debuff counts, and so does any debuff whose `flags` include the name (`'
 Any debuff that lowers SPD also counts as Slow. A debuff flagged `'taunt'` on an enemy makes
 it attack only the ally who applied it (the buff's source). Flag a character's own DoTs this way when
 characters are added, so these light cones and relics see them. Shields are buffs flagged
-`'shield'` with the amount in `data.shield`; enemy hits drain them before HP.
+`'shield'` with the amount in `data.shield`; enemy hits drain them before HP (they do not add up, see 8a).
 
 - **Light cone**: `baseStats`, `passive.params` as `[S1, S2, S3, S4, S5]`,
   `passive.stats(lc)` for always-on stats (applied only on matching Path),
@@ -848,7 +848,7 @@ characters are added, so these light cones and relics see them. Shields are buff
   current superimposition).
 - **Relic set / planar**: `bonuses[2]` and `bonuses[4]`, each with static
   `modifiers` and/or a `setup` script.
-- **Enemy**: level, HP, ATK, SPD, Toughness, weaknesses, RES (missing = 20%,
+- **Enemy**: level, HP, ATK, SPD, Toughness, weaknesses, RES (missing = 20% in code; the app sends 10%,
   weakness = 0%). DEF defaults to 200 + 10 x level. `trainingDummy` attacks the team at random
   (HP stops at 1, so damage per AV stays comparable); `fodderMob` dies fast, for kill triggers.
   `bossDummy` is the same dummy with 40% Effect RES and 200 Toughness, to test debuffs and Breaks.
@@ -924,7 +924,8 @@ Enemies hit allies (HP never drops below 1), so defensive kit text now does some
   so two copies of the same character in two simulations don't share state.
 - If the in-game text is ambiguous, pick one reading, write it in
   `meta.guesses`, and if it matters, expose a constant (see
-  `SEELE_AUTO_SKILL_FROM_SELF`).
+  `SEELE_AUTO_SKILL_FROM_SELF`). Once it is confirmed, move the line to `meta.notes` as "Confirmed by ... <date>: ...".
+  Light cones and relics: guesses are the 3rd argument of `lcMeta` / `relicMeta`, notes the 4th.
 
 ## 10. Getting numbers from nanoka.cc
 

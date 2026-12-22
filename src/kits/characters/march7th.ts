@@ -73,7 +73,7 @@ export const march7th: CharacterKit = {
       'Confirmed by lee 2026-12-19: an AoE that hits more than one Shielded ally triggers only 1 Counter (one per enemy attack). The Counter limit (2, E4: 3) resets at the start of March 7th\'s own real turn.',
       'Confirmed by lee 2026-12-19: her Freeze skips the enemy\'s turn, then the enemy is advanced 50% (every Freeze thaws like a Break Freeze).',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Enemy hits drain the Shield first (engine). The Skill taunt is +500% aggro on the holder while at 30% HP or more (nanoka param 5).',
+      'Enemy hits drain her Shield before HP. Shields do not add up: each one loses the full hit and only the biggest one reduces it (lee 2026-12-22). The Skill taunt is +500% aggro on the holder while at 30% HP or more (nanoka param 5).',
       'Counter: after any Shielded ally (any Shield, not only hers) is attacked, she Counters the attacker. It is a Follow-Up ATK (game text), joins the action queue and plays right after the enemy\'s attack.',
       'Confirmed by lee 2026-12-19: Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17): a Freeze either lands (turn skipped) or it does not.',
       'Confirmed by lee 2026-12-19: The frozen enemy takes the Ice Additional DMG at the start of its turn, right before the skipped action.',

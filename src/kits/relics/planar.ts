@@ -447,7 +447,7 @@ export const arcadiaOfWovenDreams: RelicSetDef = {
   id: 'arcadia-of-woven-dreams',
   name: 'Arcadia of Woven Dreams',
   kind: 'planar',
-  meta: relicMeta(321, '3.4', [
+  meta: relicMeta(321, '3.4', [], [
     'Confirmed by lee 2026-12-22: "Ally targets on the field" = characters and memosprites, the wearer included; not summons or countdowns, and not Departed units. So Khaslana fighting alone gets +36% (3 missing), and a team of 4 with one memosprite +9%.',
     'Confirmed by lee 2026-12-22: The number is read live on every hit.',
   ]),
@@ -475,7 +475,7 @@ export const revelryByTheSea: RelicSetDef = {
   id: 'revelry-by-the-sea',
   name: 'Revelry by the Sea',
   kind: 'planar',
-  meta: relicMeta(322, '3.4', [
+  meta: relicMeta(322, '3.4', [], [
     'Confirmed by lee 2026-12-22: The ATK check is live, and the two tiers do not add up: 2400 ATK gives +12% DoT DMG, 3600 gives +24% (not +36%).',
     'Confirmed by lee 2026-12-22: It is a DMG bonus, so it boosts kit DoTs (Kafka, Black Swan ...) but not Break DoTs, whose formula has no DMG bonus.',
   ]),

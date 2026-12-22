@@ -119,6 +119,9 @@ export const huohuo: CharacterKit = {
       'https://static.nanoka.cc/hsr/4.7/en/character/1217.json',
       'https://honkai-star-rail.fandom.com/wiki/Huohuo',
     ],
+    guesses: [
+      'Memosprites do not set off the Talent with their own turns and are never picked as "the lowest-HP ally" (written before memosprites existed; asked lee 2026-12-22). The heal for everyone at 50% HP or lower does reach them.',
+    ],
     notes: [
       'Live kit is her rework (nanoka enhanced["1"], same in 4.7 live and 4.7.55 beta). No EX Eidolon.',
       'Wiki: Basic ATK in 4 hits, 20% + 20% + 20% + 40%. Allies next to the Skill target are not "targeted" by it.',
@@ -129,7 +132,7 @@ export const huohuo: CharacterKit = {
       'Confirmed by lee 2026-12-17: the 6-time limit is for the Talent\'s DISPELS only and goes down only when a debuff is really removed. The Talent heals on every ally turn start and Ultimate while she has Divine Provision.',
       'Confirmed by lee 2026-12-17: on her own turn start the Talent heals (and dispels) first, then Divine Provision loses 1 turn. Extra turns and summon turns do not trigger it.',
       'Confirmed by lee 2026-12-17: A2\'s 30 Energy is fixed (Energy Regeneration Rate does not boost it).',
-      'Talent heals only characters (not summons). The Ultimate\'s Energy is a share of each teammate\'s Max Energy and ignores Energy Regeneration Rate.',
+      'The Ultimate\'s Energy is a share of each teammate\'s Max Energy and ignores Energy Regeneration Rate.',
       'Confirmed by lee 2026-12-19: If the triggering ally is also the lowest-HP ally, they are healed once. Allies at 50% HP or lower are checked after those heals and get one more heal.',
       'Confirmed by lee 2026-12-19: E4: Outgoing Healing + 80% x (1 - target HP %), read before the heal.',
       'Confirmed by lee 2026-12-19: Technique: 100% base chance (Effect Hit Rate and Effect RES apply) to lower every enemy\'s ATK by 25% for 2 turns.',

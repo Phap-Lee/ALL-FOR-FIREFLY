@@ -256,10 +256,11 @@ export const theDayTheCosmosFell: LightConeDef = {
   name: 'The Day The Cosmos Fell',
   rarity: 4,
   path: 'erudition',
-  meta: lcMeta(21040, '2.0', [
+  meta: lcMeta(21040, '2.0', [], [
     'Confirmed by lee 2026-12-19: the check reads the attack\'s target list before the hits, so the triggering attack itself already gets the CRIT DMG.',
-    'Bounce attacks: their random later targets are not known before the hits, so if only the hits reach 2 weak enemies the buff comes after the attack.',
-  ], ['Confirmed by lee 2026-12-19: "The corresponding Weakness" = a Weakness to the wearer\'s own Type (implanted Weaknesses count).']),
+    'Confirmed by lee 2026-12-22: Bounce attacks: their random later targets are not known before the hits, so if only the hits reach 2 weak enemies the buff comes after the attack.',
+    'Confirmed by lee 2026-12-19: "The corresponding Weakness" = a Weakness to the wearer\'s own Type (implanted Weaknesses count).',
+  ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {
     name: 'Stratagem',
@@ -479,7 +480,8 @@ export const theGreatCosmicEnterprise: LightConeDef = {
   name: 'The Great Cosmic Enterprise',
   rarity: 4,
   path: 'erudition',
-  meta: lcMeta(22004, '3.2', ['Confirmed by lee 2026-12-21: The Weakness count is read when each hit lands (native and implanted Weaknesses, max 7).'], [
+  meta: lcMeta(22004, '3.2', [], [
+    'Confirmed by lee 2026-12-21: The Weakness count is read when each hit lands (native and implanted Weaknesses, max 7).',
     'Herta Store light cone (nanoka id 22004, like the other 22xxx 4-star cones).',
   ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
@@ -499,11 +501,12 @@ export const lifeShouldBeCastToFlames: LightConeDef = {
   name: 'Life Should Be Cast to Flames',
   rarity: 5,
   path: 'erudition',
-  meta: lcMeta(23041, '3.2', [
+  meta: lcMeta(23041, '3.2', [], [
     'Confirmed by lee 2026-12-21: The 10 Energy at the start of the wearer\'s turn is boosted by Energy Regeneration Rate (lee\'s rule for light cone "regenerates X Energy"); real turns only.',
     'Confirmed by lee 2026-12-21: "A Weakness implanted by the wearer" = any implant debuff the wearer put on the enemy (Anaxa\'s Talent Weaknesses and Sublimation, Silver Wolf\'s Skill).',
     'Confirmed by lee 2026-12-21: The DEF -12% is applied to every enemy the wearer\'s attack hits, with no chance roll, after the attack. "The same types of effects cannot stack" = one copy per enemy, shared by every wearer.',
-  ], ['nanoka lists a #1 of 0 (unused) in the passive.']),
+    'nanoka lists a #1 of 0 (unused) in the passive.',
+  ]),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
   passive: {
     name: 'Smelt',

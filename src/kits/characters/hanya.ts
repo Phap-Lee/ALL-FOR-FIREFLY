@@ -85,7 +85,7 @@ export const hanya: CharacterKit = {
       'Toughness: Basic 10, Skill 20. Single hits (no split on the wiki).',
       'Confirmed by lee 2026-12-19: An attack "on" the Burden enemy = any Basic ATK, Skill or Ultimate that hits it, Blast and AoE included. Each attack counts once.',
       'Confirmed by lee 2026-12-19: E1 "once per turn" = once per Hanya turn. Kills by any attack of the buffed ally count, follow-ups included.',
-      'Confirmed by lee 2026-12-19: Technique: Burden on a random enemy at the start, with 0 uses counted (no Skill was used). The technique hit itself is not simulated.',
+      'Confirmed by lee 2026-12-19: Technique: Burden on a random enemy at the start, with 0 uses counted (no Skill was used). The technique hit\'s DMG is not simulated; if she starts the fight it reduces 20 Toughness (lee 2026-12-22).',
       'Confirmed by lee 2026-12-19: Default policy: Skill when there is a Skill Point (on the Burden enemy if any), else Basic ATK; Ultimate on the highest-ATK teammate (or self.data.skillTargetId) when it does not already have it.',
     ],
   },

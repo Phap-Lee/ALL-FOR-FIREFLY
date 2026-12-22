@@ -42,6 +42,9 @@ export const yukong: CharacterKit = {
     releasedIn: '1.1',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1207', 'https://honkai-star-rail.fandom.com/wiki/Yukong'],
+    guesses: [
+      'A memosprite\'s own turn does not use up a Roaring Bowstrings stack (written before memosprites existed; asked lee 2026-12-22).',
+    ],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version and no EX Eidolon, same numbers in both.',
       'A2 (resist 1 debuff) does nothing here: enemies do not debuff allies.',

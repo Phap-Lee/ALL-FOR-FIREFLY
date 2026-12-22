@@ -22,6 +22,25 @@ function gainRestore(ctx: KitContext, n: number): void {
   ctx.api.addBuff(ctx.self, { id: RESTORE, name: 'HP Restore (trigger count)', kind: 'neutral', maxStacks: 2, dispellable: false }, { source: ctx.self, stacks: n });
 }
 
+/** Knowledge on one ally unit (memosprites too: "all ally targets"), with the DMG distribution. */
+function giveKnowledge(ctx: KitContext, u: UnitState, hpFlat: number): void {
+  ctx.api.addBuff(
+    u,
+    { id: KNOWLEDGE, name: 'Knowledge', kind: 'buff', dispellable: false, distribute: ctx.param('skill', 'distribute') },
+    {
+      source: ctx.self,
+      // A field effect: it also reaches a Departed ally (Moze, lee 2026-12-19).
+      field: true,
+      data: { hpFlat },
+      modifiers: [
+        { stat: 'hpFlat', value: hpFlat },
+        { stat: 'critRate', value: ctx.param('skill', 'cr') },
+        ...(ctx.eidolon >= 1 ? [{ stat: 'critDmg' as const, value: 0.3 }] : []),
+      ],
+    },
+  );
+}
+
 /**
  * Activate (or refresh) Matrix of Prescience: a buff on Fu Xuan that counts her turns, and
  * Knowledge on every ally: Max HP + 6% of Fu Xuan's Max HP (snapshot), CRIT Rate +12%, E1 CRIT DMG
@@ -32,24 +51,7 @@ function activateMatrix(ctx: KitContext, turns: number): void {
   // Her Max HP without flat HP from buffs (her own Knowledge, Lynx's Survival Response, ...); % buffs count.
   const hpFlat = ctx.param('skill', 'hp') * snapshotMaxHp(api, self);
   api.addBuff(self, { id: MATRIX, name: 'Matrix of Prescience', kind: 'buff', duration: turns, dispellable: false }, { source: self });
-  for (const u of api.allies(self, { includeDeparted: true })) {
-    if (u.kind !== 'character') continue;
-    api.addBuff(
-      u,
-      { id: KNOWLEDGE, name: 'Knowledge', kind: 'buff', dispellable: false, distribute: ctx.param('skill', 'distribute') },
-      {
-        source: self,
-        // A field effect: it also reaches a Departed ally (Moze, lee 2026-12-19).
-        field: true,
-        data: { hpFlat },
-        modifiers: [
-          { stat: 'hpFlat', value: hpFlat },
-          { stat: 'critRate', value: ctx.param('skill', 'cr') },
-          ...(ctx.eidolon >= 1 ? [{ stat: 'critDmg' as const, value: 0.3 }] : []),
-        ],
-      },
-    );
-  }
+  for (const u of api.allies(self, { includeDeparted: true })) if (isTeamUnit(u)) giveKnowledge(ctx, u, hpFlat);
   ctx.self.data.fuxuanMatrixSeen = true;
 }
 
@@ -69,6 +71,7 @@ export const fuxuan: CharacterKit = {
       'No rework and no EX Eidolon (same numbers in 4.7 live and 4.7.55 beta).',
       'Damage distribution happens before DEF, DMG reduction and shields; the share Fu Xuan takes gives her no Energy and no "attacked" effects (wiki gameplay notes). The ally who was hit still gains Energy and triggers "attacked".',
       'Matrix of Prescience counts Fu Xuan\'s turns (wiki). Cast in her own turn, that turn does not count (own-turn rule), so it covers her next 3 turns.',
+      'Knowledge and the DMG distribution reach memosprites too, also ones summoned while the Matrix is up ("all ally targets"; wiki: abilities that target all allies affect the memosprite).',
       'A6 (resist Crowd Control) does nothing here: enemies do not inflict debuffs yet.',
       'Confirmed by lee 2026-12-17: Knowledge\'s Max HP bonus is a snapshot of Fu Xuan\'s Max HP when the Matrix is activated, refreshed on each recast. Max HP % buffs from others count (buff her before the Skill to raise it); flat HP from other abilities (Knowledge, Survival Response) does not.',
       'Confirmed by lee 2026-12-17: A2 gives +20 Energy on every Skill, because the Skill itself activates the Matrix.',
@@ -183,6 +186,12 @@ export const fuxuan: CharacterKit = {
         const k = api.getBuff(u, KNOWLEDGE);
         if (k && k.sourceId === self.id) api.removeBuff(u, KNOWLEDGE);
       }
+    });
+
+    // A memosprite summoned while the Matrix is up steps into it, with the snapshot of the running Matrix.
+    ctx.on('memospriteSummoned', ({ unit }) => {
+      const own = api.getBuff(self, KNOWLEDGE);
+      if (unit.side === self.side && matrix(ctx) && own) giveKnowledge(ctx, unit, Number(own.data.hpFlat));
     });
 
     let e2Used: string | undefined; // "av|attacker" of the action E2 triggered in

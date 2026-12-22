@@ -37,4 +37,5 @@ npm run dev        # start the web app (once the UI lands)
 - Toughness uses the in-game display units since 2.3 (a Basic ATK is usually `10`).
   Older community sheets use 3x larger internal units.
 - Anything not confirmed from a primary source is marked `GUESS` in a comment, and kits
-  list guesses in `meta.guesses`, so you can always search for what still needs checking.
+  list guesses in `meta.guesses` (shown as "Guess: ..." in the app's Data notes). Once an answer is confirmed the line
+  moves to `meta.notes`, so `meta.guesses` only ever holds what still needs checking.

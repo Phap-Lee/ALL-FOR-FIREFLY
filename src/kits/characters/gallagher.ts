@@ -58,6 +58,9 @@ export const gallagher: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Gallagher',
       'https://honkai-star-rail.fandom.com/wiki/Nectar_Blitz',
     ],
+    guesses: [
+      'The Talent heal goes to characters that attack a Besotted enemy, not to a memosprite that does (written before memosprites existed; asked lee 2026-12-22).',
+    ],
     notes: [
       'No rework ("enhanced") kit on nanoka; same numbers in 4.7 live and the 4.7.55 beta. No EX Eidolon.',
       'Hit splits from the wiki: Basic ATK 50% + 50% (5 + 5 Toughness), Nectar Blitz 25% + 15% + 60% (30 Toughness split the same way).',

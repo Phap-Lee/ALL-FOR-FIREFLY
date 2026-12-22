@@ -145,6 +145,9 @@ export const jingliu: CharacterKit = {
       'https://static.nanoka.cc/hsr/4.7/en/character/1212.json',
       'https://honkai-star-rail.fandom.com/wiki/Jingliu',
     ],
+    guesses: [
+      'Memosprites are not drained by her attacks and their HP loss gives no Moonlight (written before memosprites existed; asked lee 2026-12-22).',
+    ],
     notes: [
       'Reworked kit (nanoka enhanced["1"], wiki "Enhanced" tab): Max HP scaling, Moonlight from HP lost by the team, Syzygy limit 4, +1 extra Syzygy on entering Spectral Transmigration. Base stats and minor traces did not change.',
       'Ultimate and Moonlight CRIT DMG grow on the Skill curve (Ult 90% at Lv1, 180% at Lv10, 198% at Lv12); the state\'s CRIT Rate has its own table (40% .. 50% .. 55%). Checked level by level against nanoka.',

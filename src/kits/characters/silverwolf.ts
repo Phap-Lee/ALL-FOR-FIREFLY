@@ -75,7 +75,7 @@ export const silverWolf: CharacterKit = {
       'lee 2026-12-17: the implant goes to the first lineup slot (1, 2, 3, 4) whose Type the enemy is not natively weak to; if it is weak to all of them, slot 1\'s Type with no RES reduction. Implants never move to another enemy when the holder dies; a respawned enemy starts with none. Skilling the same enemy again re-applies the same Type and its RES -20% for 3 more turns.',
       'Skill and Ultimate apply their debuffs BEFORE their damage, so the hit already uses them, and a fresh implant lets the Skill hit reduce Toughness (confirmed by lee 2026-12-17).',
       'Live kit = the 3.4 Novaflare rework (nanoka enhanced["1"]); the 4.7 live and 4.7.55 beta data are the same.',
-      'An implanted Weakness lets that Type reduce Toughness but keeps the enemy\'s normal RES to it (20% for most enemies); the Skill\'s -20% RES to that Type brings it to 0%.',
+      'An implanted Weakness lets that Type reduce Toughness but keeps the enemy\'s normal RES to it (10% by default in the app, set per enemy); the Skill\'s -20% RES to that Type comes on top.',
       'No EX Eidolon on nanoka.',
       'Confirmed by lee 2026-12-19: The implant (with its Type RES -20%), the All-Type RES down, the Ultimate DEF down and each Bug type count as separate debuffs.',
       'Confirmed by lee 2026-12-19: Talent and E2 Bugs: one roll per enemy hit by the attack (the AoE Ultimate rolls for every enemy). E2 also rolls after her own attacks, on top of the Talent roll.',

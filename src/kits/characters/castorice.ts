@@ -157,7 +157,7 @@ function breath(ctx: KitContext, nw: UnitState): void {
 const lowHp = (ctx: KitContext, nw: UnitState) => nw.hp <= ctx.param('memoSkill', 'threshold') * ctx.api.maxHp(nw) + 1e-9;
 
 /**
- * Netherwing's turn (policy, see meta.guesses): on its 1st and 2nd turns it breathes while above 25% HP, then
+ * Netherwing's turn (policy, see meta.notes): on its 1st and 2nd turns it breathes while above 25% HP, then
  * ends the turn with Claw Splits the Veil (the wiki: the turn only ends with Claw, Wings Sweep the Ruins, or when
  * Breath killed every enemy). On its 3rd turn it must breathe until Wings Sweep the Ruins (wiki).
  */

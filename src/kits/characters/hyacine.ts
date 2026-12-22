@@ -70,7 +70,7 @@ function addTalentStack(ctx: KitContext): void {
   ctx.api.addBuff(ica, def, { source: ctx.self });
 }
 
-/** All heals inside `fn` are one healing effect: 1 Talent stack, however many allies it heals (see meta.guesses). */
+/** All heals inside `fn` are one healing effect: 1 Talent stack, however many allies it heals (see meta.notes). */
 function asOneHealing(ctx: KitContext, fn: () => void): void {
   ctx.self.data[HEALING] = true;
   try {

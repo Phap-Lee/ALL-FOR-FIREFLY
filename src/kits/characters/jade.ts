@@ -129,7 +129,7 @@ export const jade: CharacterKit = {
       'No rework and no EX Eidolon: 4.7 live and 4.7.55 beta have the same kit.',
       'Wiki: Charge is capped at 40. Follow-up hit split 15/15/15/15/40, enhanced by the Ultimate 10/10/10/10/60.',
       'The Follow-up ATK gives no Charge. The Debt Collector\'s Additional DMG is not an attack, so it gives no Charge either.',
-      'When Jade is her own Debt Collector she gets no SPD and pays no HP; her attacks still deal the Additional DMG.',
+      'Confirmed by lee 2026-12-22: When Jade is her own Debt Collector she gets no SPD and pays no HP; her attacks still deal the Additional DMG.',
       'E6: while an ally is the Debt Collector, Jade has the Debt Collector state too (Additional DMG after her own attacks, no SPD, no HP cost).',
       'Confirmed by lee 2026-12-18: Charge of 16 or more fires Follow-ups one after another (each takes 8) until less than 8 is left.',
       'Confirmed by lee 2026-12-18: Jade\'s Ultimate gives Charge like her other attacks ("after Jade attacks"); her own Follow-up gives none.',
