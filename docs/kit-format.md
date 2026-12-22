@@ -217,6 +217,12 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
   `turnStart`, so the order (heal first, then count down) is under the kit's control.
 - **Energy as a share of each ally's own Max Energy** (Huohuo's Ultimate):
   `api.gainEnergy(u, pct * api.maxEnergy(u), { fixed: true })`.
+- **Letting the player pick who gets buffed** (Bronya, Tingyun, Sunday, ...): in the policy, read
+  `self.data.skillTargetId` first and fall back to the kit's own pick, then add
+  `buffTarget: { uses: 'Skill', auto: 'highest ATK' }` to the kit. That line makes the "Buff target" dropdown appear in
+  the team planner. A test fails if a kit has one without the other (`team-plan.test.ts`).
+- **An Ultimate that gives teammates Energy** (Tingyun, Huohuo, Sunday): `givesTeamEnergy: true` on the `ult`, so it is
+  used after the other ready Ultimates. The same test file plays every kit and fails when the line is missing.
 - **Picking a teammate by how they attack** (Jade's Skill policy): `api.abilityTargets(u)` lists the
   target types of that character's abilities (`'allEnemies'`, `'blast'`, ...), read from its kit.
 - **Counting DoTs on a target** (Prisoner in Deep Confinement): `countDots(u)` in `helpers.ts` counts

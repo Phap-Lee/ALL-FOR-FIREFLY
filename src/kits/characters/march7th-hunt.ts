@@ -16,6 +16,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageRequest, KitContext, Path, RotationPolicy, StatModifier, UnitState } from '../../core/types';
+import { isDeparted } from '../../core/types';
 import { additionalDamage, oncePerTurn, randomEnemy, splitHits } from '../runtime';
 
 const SHIFU = 'march7thHunt.shifu';
@@ -34,13 +35,19 @@ const DPS_PATHS: Path[] = ['erudition', 'destruction', 'hunt', 'remembrance', 'e
 export const m7hCharge = (self: UnitState): number => Number(self.data[CHARGE] ?? 0);
 export const m7hEnhanced = (self: UnitState): boolean => !!self.data[ENHANCED];
 
-/** March's current Shifu (the ally holding her Shifu buff), if alive. */
+/** March's current Shifu (the ally holding her Shifu buff), if alive. A Departed Moze keeps the buff, so he stays the Shifu. */
 export function shifuOf(api: KitContext['api'], self: UnitState): UnitState | undefined {
-  for (const u of api.allies(self)) if (u.buffs.some((b) => b.def.id === SHIFU && b.sourceId === self.id)) return u;
+  for (const u of api.allies(self, { includeDeparted: true })) if (u.buffs.some((b) => b.def.id === SHIFU && b.sourceId === self.id)) return u;
   return undefined;
 }
 
-/** Who to make Shifu: the ally in data.skillTargetId (the app cannot set it yet), else the other character with the highest ATK. */
+/** The Shifu when a teammate can reach him: not while he is Departed (E1 "on the field", A6's buff). */
+function shifuOnField(ctx: KitContext): UnitState | undefined {
+  const shifu = shifuOf(ctx.api, ctx.self);
+  return shifu && !isDeparted(shifu) ? shifu : undefined;
+}
+
+/** Who to make Shifu: the ally in data.skillTargetId (picked in the team planner), else the other character with the highest ATK. */
 function pickShifu(ctx: KitContext): UnitState | undefined {
   const { api, self } = ctx;
   const others = api.allies(self).filter((u) => u.id !== self.id && u.kind === 'character');
@@ -48,14 +55,18 @@ function pickShifu(ctx: KitContext): UnitState | undefined {
   return others.find((u) => u.id === preferred) ?? others.reduce<UnitState | undefined>((b, u) => (!b || api.total(u, 'atk') > api.total(b, 'atk') ? u : b), undefined);
 }
 
-/** Enhanced Basic ATK once she has 7 Charge; Skill when there is no Shifu (and a Skill Point); else Basic ATK. */
+/**
+ * Enhanced Basic ATK once she has 7 Charge; Skill when there is no Shifu (and a Skill Point); else Basic ATK. The Shifu buff
+ * never runs out, so when the picked buff target could not be targeted at first (a Departed Moze), she re-casts on it later.
+ */
 const marchHuntPolicy: RotationPolicy = {
   chooseAction(ctx) {
     const { api, self } = ctx;
     if (m7hEnhanced(self)) return { slot: 'enhancedBasic' };
-    if (api.sp > 0 && !shifuOf(api, self)) {
+    if (api.sp > 0) {
       const target = pickShifu(ctx);
-      if (target) return { slot: 'skill', target };
+      const shifu = shifuOf(api, self);
+      if (target && (!shifu || (shifu !== target && target.id === self.data.skillTargetId))) return { slot: 'skill', target };
     }
     return { slot: 'basic' };
   },
@@ -122,11 +133,14 @@ export const march7thHunt: CharacterKit = {
       'Confirmed by lee 2026-12-19: If the Enhanced Basic ATK\'s target dies, the remaining hits are lost (no new target).',
       'Confirmed by lee 2026-12-19: E2: "once per turn" resets at the start of March\'s own turns (lee\'s rule for "once per turn"). 5 Toughness and 5 Energy (nanoka hidden values 15 / 5).',
       'Confirmed by lee 2026-12-19: Technique Energy (30) is boosted by Energy Regeneration Rate (like lee\'s light cone ruling).',
+      'A Departed Shifu (Moze) stays the Shifu, because buffs he already had stay (lee 2026-12-19): his attacks still give Charge and her attacks keep the Shifu effect. E1\'s SPD ("on the field") and A6\'s new buff wait until he is back.',
+      'When the picked buff target could not be targeted at first (Departed), she casts her Skill on it as soon as she can.',
       'Confirmed by lee 2026-12-19: Default policy: Enhanced Basic ATK when ready; Skill on the highest-ATK teammate (or self.data.skillTargetId) when there is no Shifu and a Skill Point; else Basic ATK. Ultimate whenever ready.',
     ],
   },
   baseStats: { hp: 1058.4, atk: 564.48, def: 441, spd: 102 },
   ultResource: { key: 'energy', label: 'Energy', cost: 110, max: 110 },
+  buffTarget: { uses: 'Skill', auto: 'highest ATK' },
 
   abilities: {
     basic: {
@@ -175,7 +189,7 @@ export const march7thHunt: CharacterKit = {
         self.data[ENHANCED] = false;
         self.data[ULT_BONUS] = false;
         self.data[E6_PENDING] = false;
-        const shifu = shifuOf(api, self);
+        const shifu = shifuOnField(a);
         if (a.traces.a6 && shifu) {
           api.addBuff(shifu, {
             id: A6, name: 'Tide Tamer', kind: 'buff', duration: 2,
@@ -279,7 +293,7 @@ export const march7thHunt: CharacterKit = {
     const isShifu = (u: UnitState) => shifuOf(api, self)?.id === u.id;
 
     api.addAura(self, 'march7thHunt.talent', me, [{ stat: 'dmgBoost', value: () => (m7hEnhanced(self) ? ctx.param('talent', 'dmg') : 0) }]);
-    if (ctx.eidolon >= 1) api.addAura(self, 'march7thHunt.e1', me, [{ stat: 'spdPct', value: () => (shifuOf(api, self) ? 0.1 : 0) }]);
+    if (ctx.eidolon >= 1) api.addAura(self, 'march7thHunt.e1', me, [{ stat: 'spdPct', value: () => (shifuOnField(ctx) ? 0.1 : 0) }]);
 
     ctx.on('battleStart', () => {
       self.data[CHARGE] = 0;

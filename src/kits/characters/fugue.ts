@@ -33,7 +33,7 @@ export const inTorridScorch = (self: UnitState): boolean => self.buffs.some((b) 
 export const hasFoxianPrayer = (u: UnitState, fugue: UnitState): boolean => u.buffs.some((b) => b.def.id === FOXIAN && b.sourceId === fugue.id);
 
 /**
- * Skill target: the ally in data.skillTargetId (the app cannot set it yet), else the teammate with the highest Break Effect (highest ATK on
+ * Skill target: the ally in data.skillTargetId (picked in the team planner), else the teammate with the highest Break Effect (highest ATK on
  * a tie), else Fugue herself.
  */
 export function fugueTarget(ctx: KitContext): UnitState {
@@ -121,12 +121,13 @@ export const fugue: CharacterKit = {
       'Confirmed by lee 2026-12-20: Foxian Prayer\'s 50% does not stack with other Weakness-ignoring Toughness (the higher rate is used: 100% for Rappa Talent/Technique, her Ultimate; 50% for Rappa\'s Enhanced Basic ATK). Its DEF Reduction rolls once per enemy hit per attack with her live EHR, 2 turns, refreshed.',
       'Confirmed by lee 2026-12-20: Torrid Scorch lasts 3 of her turns (Skill, EBA, EBA, Skill), Foxian Prayer moves with the newest target and ends with it, neither dispellable; the Skill can target herself; A4 refunds 1 SP after her first Skill.',
       'Confirmed by lee 2026-12-20: A6 on any Break (Cloudflame Breaks too), excludes Fugue and summons, 220% check on her live Break Effect when each stack is added, both stacks refresh at the newest tier. A2 fixed 15%, ally Breaks only (Cloudflame Breaks too). E2 3 Energy per Break (ERR-boosted), 24% advance for all ally characters incl. her. E6 Foxian Prayer on every ally character incl. her (her own +50% WBE stacks with E1\'s).',
-      'Confirmed by lee 2026-12-20: Technique 40% advance + the Skill\'s DEF Reduction on all enemies (100% base chance, 2 turns). Default policy: Skill when Torrid Scorch is down (highest Break Effect teammate or data.skillTargetId, which the app cannot set yet), Enhanced Basic ATK while it is up, Ultimate when ready.',
+      'Confirmed by lee 2026-12-20: Technique 40% advance + the Skill\'s DEF Reduction on all enemies (100% base chance, 2 turns). Default policy: Skill when Torrid Scorch is down (highest Break Effect teammate or data.skillTargetId, picked in the team planner), Enhanced Basic ATK while it is up, Ultimate when ready.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1125.432, atk: 582.12, def: 557.865, spd: 102 },
   ultResource: { key: 'energy', label: 'Energy', cost: 130, max: 130 },
+  buffTarget: { uses: 'Skill', auto: 'highest Break Effect' },
 
   abilities: {
     basic: {

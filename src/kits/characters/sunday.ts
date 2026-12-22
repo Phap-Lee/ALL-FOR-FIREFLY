@@ -51,7 +51,7 @@ function beatifiedHolders(ctx: KitContext): UnitState[] {
 }
 
 /**
- * Skill / Ultimate target: the ally in data.skillTargetId (the app cannot set it yet), else the teammate with the highest ATK who is not
+ * Skill / Ultimate target: the ally in data.skillTargetId (picked in the team planner), else the teammate with the highest ATK who is not
  * Harmony (his Skill cannot make Harmony characters act), else any teammate, else himself.
  */
 export function sundayTarget(ctx: KitContext): UnitState {
@@ -132,12 +132,13 @@ export const sunday: CharacterKit = {
       'Confirmed by lee 2026-12-20: E6: Talent stacks to 3, lasts 4 turns, the Ultimate adds a stack; excess CRIT Rate over 100% -> 2x CRIT DMG, read live from in-combat CRIT Rate without target-conditional CRIT Rate (Acheron E1, Seele E1). A6 dispels 1 debuff.',
       'Confirmed by lee 2026-12-20: The Beatified\'s CRIT DMG is a SNAPSHOT of Sunday\'s CRIT DMG at cast (without converted CRIT DMG on him), like Bronya\'s Ultimate and Sparkle\'s Skill; later changes to his CRIT DMG do not move it.',
       'Confirmed by lee 2026-12-20 (3.0): a memosprite counts as "their summon" (+50%) and is advanced right after its memomaster. Skill, Talent, E1 (40% on all the memosprite\'s hits, Joint ATK halves too), The Beatified, E6 and the Technique +50% are copied onto it; the A6 dispel and the Beatified Skill Point stay with the character. A memosprite summoned later gets none of them; its copies count down on its own turns (The Beatified on Sunday\'s).',
-      'Confirmed by lee 2026-12-20: Default policy: Skill every turn there is a Skill Point on the highest-ATK non-Harmony teammate (or data.skillTargetId, which the app cannot set yet), Ultimate on the same ally whenever ready.',
+      'Confirmed by lee 2026-12-20: Default policy: Skill every turn there is a Skill Point on the highest-ATK non-Harmony teammate (or data.skillTargetId, picked in the team planner), Ultimate on the same ally whenever ready.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1241.856, atk: 640.332, def: 533.61, spd: 96 },
   ultResource: { key: 'energy', label: 'Energy', cost: 130, max: 130 },
+  buffTarget: { uses: 'Skill and Ultimate', auto: 'highest ATK, Harmony last' },
 
   abilities: {
     basic: {
@@ -199,6 +200,7 @@ export const sunday: CharacterKit = {
       tags: [],
       target: 'singleAlly',
       energy: 5,
+      givesTeamEnergy: true,
       params: {
         energyPct: flat(0.2),
         cdPct: table([0.12, 0.138, 0.156, 0.174, 0.192, 0.21, 0.2325, 0.255, 0.2775, 0.3, 0.318, 0.336, 0.354, 0.372, 0.39]),

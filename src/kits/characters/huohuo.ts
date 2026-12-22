@@ -189,6 +189,7 @@ export const huohuo: CharacterKit = {
       tags: [],
       target: 'allAllies',
       energy: 5,
+      givesTeamEnergy: true,
       params: {
         energy: table([0.15, 0.155, 0.16, 0.165, 0.17, 0.175, 0.18125, 0.1875, 0.19375, 0.2, 0.205, 0.21, 0.215, 0.22, 0.225]),
         atk: ult(0.4),

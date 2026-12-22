@@ -126,6 +126,10 @@ export interface CatalogCharacter {
   image?: string;
   /** The character's EX Eidolon (Affinitive Eidolon), if it has one. The slot shows a toggle for it. */
   exEidolon?: { name: string; text: string };
+  /** This support buffs one teammate you can pick: `uses` = with what ("Skill"), `auto` = who it picks on its own ("highest ATK"). */
+  buffTarget?: { uses: string; auto: string };
+  /** The Ultimate gives teammates Energy, so the automatic Ultimate order puts it last. */
+  ultGivesEnergy?: boolean;
 }
 
 export interface CatalogLightCone {

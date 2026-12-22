@@ -157,6 +157,13 @@ A follow-up counts as an automatic attack in an extra turn.
 - A unit has at most one Ult waiting. A queued Ult is checked again when its turn comes
   (alive, still full, not locked, policy still wants it); if not, it is dropped and pressed again
   later, at the back of the line.
+- **Several Ultimates ready together** (lee 2026-12-22, `ultRank` + `queueReadyUlts`). Automatic: first ready, first used,
+  and team order when they fill up together. An Ultimate that gives teammates Energy (`AbilityDef.givesTeamEnergy`: Tingyun,
+  Huohuo, Sunday) goes behind the others. If one is already waiting when another Ultimate fills up, it steps back
+  behind that one, so the Energy lands on a bar that was just emptied. It does not wait for Ultimates that are not
+  ready, or that auto-play is saving (`wantsUlt` says no).
+- `BattleOptions.ultOrder` / `SimInput.ultOrder` (team positions, highest priority first) replaces the automatic rule: whenever
+  two Ultimates are ready, the higher one goes first, Energy givers included. The team planner sets it.
 - `queueFollowUp(unit, action, { oncePerAction: true })` is for follow-ups that react to "an ally attacks" (Kafka, Dr.
   Ratio, Archer). One action queues at most one copy, so a joint attack (two attacks, one action) gives one, not two
   (lee 2026-12-22). It returns `false` when nothing was queued: spend the charge only on `true`, and the unused one stays
@@ -558,16 +565,16 @@ Phainon, Saber and Archer (3.4) needed these additions:
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Still open (found on 2026-12-22, waiting for lee):
+Nothing is open right now.
 
-- The auto-play rule of 20 older kits (Seele, Bronya, Feixiao, most of the 1.0 roster, Silver Wolf, Guinaifen). It is in each
-  kit's `meta.guesses`. Most have no `policy` of their own and use `defaultPolicy` (runtime.ts): Skill whenever there is a
-  Skill Point, Ultimate as soon as it is ready. Asta is the one that looks wrong: she takes Skill Points from the damage
-  dealers.
-- Support target: Bronya, Tingyun, Sunday, Sparkle, Hanya, Jade, March 7th (The Hunt), Fugue and Trailblazer (Remembrance)
-  read `self.data.skillTargetId` first, but nothing in the app sets it, so their automatic pick (highest ATK for most) always decides.
-- Several Ultimates ready at the same moment are used in team order (`queueReadyUlts` in battle.ts).
-- Survival results: "support" = healing without overheal + damage absorbed by Shields; "damage taken" = before Shields.
+Confirmed by lee on 2026-12-22 (the last pass):
+
+- The auto-play rule of 20 older kits (Seele, Bronya, Feixiao, most of the 1.0 roster, Silver Wolf, Guinaifen) stays as it is. Most
+  have no `policy` of their own and use `defaultPolicy` (runtime.ts): Skill whenever there is a Skill Point, Ultimate as
+  soon as it is ready.
+- Several Ultimates ready together: the ones that give teammates Energy go last, and a custom order beats that (section 5a).
+- Survival results: "support" = healing without overheal + damage absorbed by Shields; "damage taken" = the full hit,
+  including the part Shields absorb.
 - A newly picked limited 5-star starts at E0 and its light cone at S1 (src/ui/rarityDefaults.ts).
 
 Confirmed by lee on 2026-12-22 (the open-guesses list):

@@ -41,7 +41,7 @@ function giveDreamdiver(ctx: KitContext, ally: UnitState, critDmg: number, durat
   return ctx.api.addBuff(ally, def, { source: ctx.self, modifiers, duration, data: { critDmg } });
 }
 
-/** Skill: the strongest other ally by ATK (or the one in data.skillTargetId, which the app cannot set yet); Basic ATK when she cannot pay. */
+/** Skill: the strongest other ally by ATK (or the one in data.skillTargetId, picked in the team planner); Basic ATK when she cannot pay. */
 const sparklePolicy: RotationPolicy = {
   chooseAction(ctx) {
     const others = ctx.api.allies(ctx.self).filter((u) => u.id !== ctx.self.id && u.kind === 'character');
@@ -88,6 +88,7 @@ export const sparkle: CharacterKit = {
   },
   baseStats: { hp: 1397.088, atk: 523.908, def: 485.1, spd: 101 },
   ultResource: { key: 'energy', label: 'Energy', cost: 110, max: 110 },
+  buffTarget: { uses: 'Skill', auto: 'highest ATK' },
 
   abilities: {
     basic: {
@@ -155,7 +156,7 @@ export const sparkle: CharacterKit = {
         for (const u of api.allies(self)) if (isTeamUnit(u)) api.addBuff(u, cipher, { source: self });
         // E6: one holder of her Skill buff spreads it to teammates with Cipher.
         if (a.eidolon >= 6) {
-          const holder = api.allies(self).find((u) => u.buffs.some((b) => b.def.id === DREAMDIVER && b.sourceId === self.id));
+          const holder = api.allies(self, { includeDeparted: true }).find((u) => u.buffs.some((b) => b.def.id === DREAMDIVER && b.sourceId === self.id));
           const buff = holder?.buffs.find((b) => b.def.id === DREAMDIVER);
           if (holder && buff) {
             for (const u of api.allies(self)) {

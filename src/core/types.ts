@@ -1172,6 +1172,11 @@ export interface AbilityDef {
    */
   pressedInTurn?: boolean;
   /**
+   * An Ultimate that gives teammates Energy (Tingyun, Huohuo, Sunday). Auto-play uses it after every other Ultimate that
+   * is ready, so no Energy is lost on bars that are still full (lee 2026-12-22). A custom Ultimate order overrides this.
+   */
+  givesTeamEnergy?: boolean;
+  /**
    * 3.4: a singleAlly ability that also reaches the allies next to its target (Huohuo's Skill). They are listed in
    * ActionInfo.targets after the main one, so "when targeted by an ally's ability" effects see them.
    */
@@ -1241,6 +1246,12 @@ export interface CharacterKit {
    * story, so its kits set 6.
    */
   defaultEidolon?: number;
+  /**
+   * Set this when the kit's policy lets the player pick who gets buffed: it reads `self.data.skillTargetId` first and
+   * falls back to its own pick. The team planner then shows a "Buff target" dropdown. `uses` = what goes to that ally,
+   * `auto` = how the kit picks when nothing is chosen (both are shown in the UI).
+   */
+  buffTarget?: { uses: string; auto: string };
   path: Path;
   element: Element;
   meta: KitMeta;

@@ -18,7 +18,9 @@ import { parseStore, PRESET_STORAGE_KEY, type PresetStore } from "./presets";
 import { summarize } from "./metrics";
 import { summarizeSurvival } from "./survival";
 import { SLOT_COLORS } from "./charts/common";
+import type { Lineup } from "./teamPlan";
 import { TeamSlot } from "./components/TeamSlot";
+import { UltOrderPanel } from "./components/UltOrderPanel";
 import { FightSettingsPanel } from "./components/FightSettingsPanel";
 import { PresetFilePanel } from "./components/PresetFilePanel";
 import { Results, type Baseline } from "./components/Results";
@@ -91,6 +93,9 @@ export function App() {
   const colorOf = (unitId: string): string =>
     SLOT_COLORS[(run.ok ? run.slotOf[unitId] : 0) ?? 0] ?? "var(--series-1)";
 
+  // Who stands in each slot, for the choices about teammates (buff target, Ultimate order).
+  const lineup: Lineup = slots.map((s) => catalog.characters.find((c) => c.id === s.characterId));
+
   const updateSlot = (i: number) => (next: SlotConfig) => setSlots(slots.map((s, j) => (j === i ? next : s)));
 
   return (
@@ -114,11 +119,13 @@ export function App() {
               color={SLOT_COLORS[i] ?? "var(--series-1)"}
               slot={slot}
               catalog={catalog}
+              team={lineup}
               onChange={updateSlot(i)}
               presets={presets}
               onPresetsChange={setPresets}
             />
           ))}
+          <UltOrderPanel team={lineup} colors={SLOT_COLORS} order={settings.ultOrder} onChange={(ultOrder) => setSettings({ ...settings, ultOrder })} />
           <PresetFilePanel store={presets} onChange={setPresets} />
           <FightSettingsPanel settings={settings} onChange={setSettings} />
           <div className="actions">

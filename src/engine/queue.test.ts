@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AbilityContext, CharacterKit } from '../core/types';
 import { dummyEnemy, simpleBuild, simpleKit } from './fixtures';
-import { Battle } from './battle';
+import { Battle, type BattleOptions } from './battle';
 
 /**
  * Follow-ups, extra turns and Ultimates wait in ONE first-in, first-out line
@@ -39,7 +39,11 @@ const followUp = (a: AbilityContext, label: string) =>
 
 /** Play one turn of each kit (the dummy is too slow to act) and list what each ally did. */
 function order(...kits: CharacterKit[]): string[] {
-  const b = new Battle({ maxAv: 100 });
+  return orderWith({}, ...kits);
+}
+
+function orderWith(opts: Partial<BattleOptions>, ...kits: CharacterKit[]): string[] {
+  const b = new Battle({ maxAv: 100, ...opts });
   for (const kit of kits) b.addCharacter({ kit, build: simpleBuild(kit.id) });
   b.addEnemy({ def: dummyEnemy({ id: 'dummy', baseStats: { hp: 1e12, atk: 1, spd: 1 } }) });
   b.run();
@@ -135,5 +139,62 @@ describe('one queue for follow-ups, extra turns and Ultimates', () => {
     });
     // Queue: [Ult, extra 1, extra 2] -> the follow-up goes in front of extra 1, behind the Ult.
     expect(order(kit)).toEqual(['a:skill', 'a:ult', 'a:Cut in', 'a:skill*', 'a:skill*']);
+  });
+});
+
+/**
+ * Several Ultimates ready at the same moment (lee 2026-12-22): Ultimates that give teammates Energy go after all the
+ * others, and a custom order (BattleOptions.ultOrder, set in the team planner) wins over that.
+ */
+describe('who uses their Ultimate first', () => {
+  /** Does nothing special: its Skill just hits. Slower than the 100 SPD scripted kit, and it starts with no Energy. */
+  const plain = (id: string): CharacterKit => {
+    const k = scripted(id, () => {});
+    return { ...k, baseStats: { ...k.baseStats, spd: 50 } };
+  };
+  /** The same, with an Ultimate that counts as giving teammates Energy. */
+  const giver = (k: CharacterKit): CharacterKit => ({ ...k, abilities: { ...k.abilities, ult: { ...k.abilities.ult, givesTeamEnergy: true } } });
+  const fillAll = (a: AbilityContext) => a.api.allies(a.self).forEach((u) => fillUlt(a, u));
+
+  it('without Energy givers: team order', () => {
+    expect(order(scripted('a', fillAll), plain('b'), plain('c'))).toEqual(['a:skill', 'a:ult', 'b:ult', 'c:ult']);
+  });
+
+  it('an Energy giver goes last, wherever it stands in the team', () => {
+    expect(order(giver(scripted('a', fillAll)), plain('b'), plain('c'))).toEqual(['a:skill', 'b:ult', 'c:ult', 'a:ult']);
+    expect(order(scripted('a', fillAll), giver(plain('b')), plain('c'))).toEqual(['a:skill', 'a:ult', 'c:ult', 'b:ult']);
+  });
+
+  it('two Energy givers: team order between them', () => {
+    expect(order(giver(scripted('a', fillAll)), plain('b'), giver(plain('c')))).toEqual(['a:skill', 'b:ult', 'a:ult', 'c:ult']);
+  });
+
+  it('an Energy giver does not wait for teammates whose Ultimate is not ready', () => {
+    expect(order(giver(scripted('a', (a) => fillUlt(a))), plain('b'))).toEqual(['a:skill', 'a:ult']);
+  });
+
+  it('a custom order wins, also over "Energy givers last"', () => {
+    const team = [giver(scripted('a', fillAll)), plain('b'), plain('c')];
+    expect(orderWith({ ultOrder: [0, 2, 1] }, ...team)).toEqual(['a:skill', 'a:ult', 'c:ult', 'b:ult']);
+    expect(orderWith({ ultOrder: [2, 0, 1] }, ...team)).toEqual(['a:skill', 'c:ult', 'a:ult', 'b:ult']);
+  });
+
+  it('a member missing from the custom order goes after everyone in it', () => {
+    expect(orderWith({ ultOrder: [2] }, scripted('a', fillAll), plain('b'), plain('c'))).toEqual(['a:skill', 'c:ult', 'a:ult', 'b:ult']);
+  });
+
+  it('an Energy giver that is still waiting steps back when another Ultimate fills up', () => {
+    // Line after the Skill: f1, a's Ultimate, f2. f1 fills b, whose Ultimate joins behind f2. a then goes behind b.
+    const a = giver(
+      scripted('a', (x) => {
+        const b = x.api.allies(x.self).find((u) => u.id === 'b')!;
+        x.api.queueFollowUp(x.self, { label: 'f1', run: () => void fillUlt(x, b) });
+        fillUlt(x);
+        followUp(x, 'f2');
+      }),
+    );
+    expect(order(a, plain('b'))).toEqual(['a:skill', 'a:f1', 'a:f2', 'b:ult', 'a:ult']);
+    // With a on top of a custom order it keeps its place in line.
+    expect(orderWith({ ultOrder: [0, 1] }, a, plain('b'))).toEqual(['a:skill', 'a:f1', 'a:ult', 'a:f2', 'b:ult']);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * One team slot: character, build preset, technique toggle, eidolon, light cone, relic sets, main stats, substats.
+ * One team slot: character, build preset, technique toggle, buff target, eidolon, light cone, relic sets, main stats, substats.
  * It is a "controlled" component: it gets the slot config as a prop and reports
  * every change through onChange; App.tsx owns the state.
  */
@@ -11,6 +11,7 @@ import { Picker, type PickerOption } from "./Picker";
 import { ElementTag, PathTag, Stars, Thumb } from "./Badges";
 import { PresetBar } from "./PresetBar";
 import { switchCharacter, switchLightCone, type PresetStore } from "../presets";
+import { activeBuffTarget, buffTargetSlots, type Lineup } from "../teamPlan";
 import {
   formatStat,
   MAIN_STAT_OPTIONS,
@@ -31,13 +32,15 @@ interface Props {
   color: string;
   slot: SlotConfig;
   catalog: Catalog;
+  /** The characters in all slots, for the "Buff target" dropdown. */
+  team: Lineup;
   onChange: (next: SlotConfig) => void;
   /** Saved build presets (shared by all slots) and how to change them. */
   presets: PresetStore;
   onPresetsChange: (next: PresetStore) => void;
 }
 
-export function TeamSlot({ index, color, slot, catalog, onChange, presets, onPresetsChange }: Props) {
+export function TeamSlot({ index, color, slot, catalog, team, onChange, presets, onPresetsChange }: Props) {
   const [open, setOpen] = useState(false);
   const char = catalog.characters.find((c) => c.id === slot.characterId);
   const stats = statsForSlot(catalog, slot);
@@ -106,6 +109,20 @@ export function TeamSlot({ index, color, slot, catalog, onChange, presets, onPre
                 onChange={(e) => set("exEidolon", e.target.checked)}
               />
               EX Eidolon: {char.exEidolon.name}
+            </label>
+          )}
+
+          {/* Only supports whose kit lets you pick (CharacterKit.buffTarget), and only with a teammate to pick. */}
+          {char.buffTarget && buffTargetSlots(team, index).length > 0 && (
+            <label className="buff-target">
+              Buff target ({char.buffTarget.uses})
+              <select
+                value={activeBuffTarget(team, index, slot.buffTarget) ?? ""}
+                onChange={(e) => set("buffTarget", e.target.value === "" ? undefined : Number(e.target.value))}
+              >
+                <option value="">Automatic ({char.buffTarget.auto})</option>
+                {buffTargetSlots(team, index).map((i) => <option key={i} value={i}>Slot {i + 1}: {team[i]!.name}</option>)}
+              </select>
             </label>
           )}
 

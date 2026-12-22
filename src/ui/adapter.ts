@@ -14,6 +14,7 @@ import type { Catalog, SimResult } from "./contract";
 import type { FinalStats, SlotConfig } from "./gear";
 import { realCatalog, realStats, toBuild } from "./realData";
 import type { TargetPriority } from "../core/types";
+import { cleanUltOrder } from "./teamPlan";
 import { cleanOverrides, slotRes, slotWeaknesses, type EnemyElementOverrides } from "./enemyRes";
 
 /**
@@ -41,6 +42,8 @@ export interface FightSettings {
    * first, for on-kill testing) or the biggest enemy (Boss/Elite first).
    */
   targeting: TargetPriority;
+  /** Who uses their Ultimate first when several are ready: slot numbers, first = highest priority. Left out = automatic (teamPlan.ts). */
+  ultOrder?: number[];
 }
 
 export const MAX_ENEMIES = 5;
@@ -73,6 +76,7 @@ export function normalizeSettings(saved: unknown): FightSettings {
     cycles: typeof s.cycles === "number" ? s.cycles : DEFAULT_SETTINGS.cycles,
     critMode: s.critMode === "rolled" ? "rolled" : "expected",
     targeting: s.targeting === "lowestHp" || s.targeting === "highestRank" ? s.targeting : "lowestHpPct",
+    ultOrder: cleanUltOrder(s.ultOrder),
     enemies: enemies.slice(0, MAX_ENEMIES).map((e) => ({ enemyId: e.enemyId, respawn: !!e.respawn, hp: e.hp, ...cleanOverrides(e) })),
   };
 }
@@ -128,11 +132,22 @@ export function runFight(slots: SlotConfig[], settings: FightSettings): FightRun
     slotIndices.push(i);
   });
 
+  // Slot numbers → positions in the engine's team, which has no empty slots. An empty slot is left out.
+  const teamPosition = (slotNumber: number): number[] => {
+    const at = slotIndices.indexOf(slotNumber);
+    return at >= 0 ? [at] : [];
+  };
+  team.forEach((member, i) => {
+    const picked = slots[slotIndices[i]!]!.buffTarget;
+    if (picked !== undefined) member.buffTarget = teamPosition(picked)[0];
+  });
+  const ultOrder = settings.ultOrder?.flatMap(teamPosition);
+
   const enemies = toEnemyInputs(settings.enemies);
 
   if (team.length === 0) return { result: { maxAv: 0, units: [], events: [] }, slotOf: {} };
 
-  const result = simulate({ team, enemies, cycles: settings.cycles, critMode: settings.critMode, targeting: settings.targeting, seed: 1 });
+  const result = simulate({ team, enemies, cycles: settings.cycles, critMode: settings.critMode, targeting: settings.targeting, ultOrder, seed: 1 });
 
   // The engine names each character's unit after its kit id ("seele", or "seele-2" for a
   // second copy) and adds them in the order we passed. Match them up in that order.

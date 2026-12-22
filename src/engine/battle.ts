@@ -9,8 +9,7 @@
  *   4. dealDamage: one hit, including Toughness, Weakness Break and kills
  *   5. triggerBreak / enemy turn start: Break effects (Bleed, Burn, Freeze, ...)
  *
- * A new interpretation that still needs checking gets a GUESS comment (open now: the order of
- * several ready Ultimates, queueReadyUlts).
+ * A new interpretation that still needs checking gets a GUESS comment (none are open now).
  */
 
 import {
@@ -111,6 +110,11 @@ export interface BattleOptions {
   maxAv: number;
   /** How auto-battle picks single-target attacks. Default 'lowestHpPct'. */
   targeting?: TargetPriority;
+  /**
+   * Who uses their Ultimate first when several are ready: positions in the team (0 = first member), highest priority
+   * first. Left out = automatic: first ready, first used (team order on a tie), Ultimates that give teammates Energy last.
+   */
+  ultOrder?: number[];
 }
 
 export interface TeamMemberInput {
@@ -119,6 +123,11 @@ export interface TeamMemberInput {
   lightCone?: LightConeDef;
   /** Definitions of the relic sets in build.relicSets. */
   relicSets?: RelicSetDef[];
+  /**
+   * Who a kit with `buffTarget` buffs: a position in the team (0 = first member). It arrives in the kit as
+   * `self.data.skillTargetId`. Left out = the kit's automatic pick.
+   */
+  buffTarget?: number;
 }
 
 export interface EnemyInput {
@@ -154,6 +163,8 @@ interface Internal {
   taunt: number;
   kit?: CharacterKit;
   build?: CharacterBuild;
+  /** Team position of the ally picked as buff target (TeamMemberInput.buffTarget). */
+  buffTarget?: number;
   ctx?: KitContext;
   policy?: RotationPolicy;
   enemy?: EnemyDef;
@@ -257,6 +268,7 @@ export class Battle implements BattleApi {
   private readonly critMode: CritMode;
   private readonly maxAv: number;
   private readonly targeting: TargetPriority;
+  private readonly ultOrder: number[] | undefined;
   private started = false;
   /** Enemies that died and will come back once the current action has finished. */
   private readonly pendingRespawns: UnitState[] = [];
@@ -267,6 +279,7 @@ export class Battle implements BattleApi {
     this.critMode = opts.critMode === 'rolled' ? 'crit' : 'expected';
     this.maxAv = opts.maxAv;
     this.targeting = opts.targeting ?? 'lowestHpPct';
+    this.ultOrder = opts.ultOrder;
   }
 
   // =====================================================================
@@ -307,6 +320,7 @@ export class Battle implements BattleApi {
       taunt: m.kit.taunt ?? PATH_TAUNT[m.kit.path],
       kit: m.kit,
       build: m.build,
+      buffTarget: m.buffTarget,
       sheet: sources,
       freshBuffs: new Set(),
     });
@@ -449,6 +463,7 @@ export class Battle implements BattleApi {
   start(members: TeamMemberInput[] = []): void {
     if (this.started) return;
     this.started = true;
+    this.assignBuffTargets();
     for (const u of this.units) {
       const m = this.meta(u);
       if (m.kit && m.ctx) {
@@ -471,6 +486,16 @@ export class Battle implements BattleApi {
     this.emit('battleStart', {});
     this.emit('waveStart', { wave: 1 });
     this.resolveQueue();
+  }
+
+  /** Hand every kit the teammate picked as its buff target. A position with nobody (else) on it means the automatic pick. */
+  private assignBuffTargets(): void {
+    const team = this.units.filter((u) => u.side === 'ally' && u.kind === 'character');
+    for (const u of team) {
+      const at = this.meta(u).buffTarget;
+      const target = at === undefined ? undefined : team[at];
+      if (target && target !== u) u.data.skillTargetId = target.id;
+    }
   }
 
   /** Run until the AV limit or until every enemy is defeated. */
@@ -871,19 +896,39 @@ export class Battle implements BattleApi {
   }
 
   /**
+   * Priority of a unit's Ultimate, lowest number first (lee 2026-12-22). With a custom order (BattleOptions.ultOrder) it is
+   * the unit's place in that order. Without one, Ultimates that give teammates Energy (AbilityDef.givesTeamEnergy: Tingyun,
+   * Huohuo, Sunday) go after all others, so the Energy lands on bars that were just emptied.
+   */
+  private ultRank(u: UnitState): number {
+    const { slot, kit } = this.meta(u);
+    if (!this.ultOrder) return kit?.abilities.ult.givesTeamEnergy ? 1 : 0;
+    const at = this.ultOrder.indexOf(slot);
+    return at >= 0 ? at : this.ultOrder.length + slot; // not in the list: after everyone who is
+  }
+
+  /**
    * "Press" every Ultimate that is ready and wanted right now: each one joins the back of the
-   * action queue, in team order. A unit never has two Ultimates waiting at once.
-   * GUESS: team order (slot 1 first) when several are ready at the same moment. A player picks the order by hand.
+   * action queue, by priority (ultRank), then in team order. A unit never has two Ultimates waiting at once.
    * Called at the end of every action and right before a follow-up or extra turn is queued,
    * so an Ultimate that filled up before that trigger stands in front of it.
+   *
+   * An Ultimate that is still waiting when one with a higher priority joins steps back behind it. It does not pull the
+   * new one forward: that one filled up after the follow-ups and extra turns already in line, so it plays after them.
    */
   private queueReadyUlts(): void {
-    for (const u of this.units) {
-      if (u.side !== 'ally' || cannotAct(u) || !this.ultReady(u) || this.ultLocked(u)) continue;
-      if (this.actionQueue.some((x) => x.type === 'ult' && x.unit === u)) continue;
-      if (this.wantsUlt(u) === false) continue;
-      this.actionQueue.push({ type: 'ult', unit: u });
-    }
+    const joining = this.units.filter(
+      (u) =>
+        u.side === 'ally' && !cannotAct(u) && this.ultReady(u) && !this.ultLocked(u) &&
+        !this.actionQueue.some((x) => x.type === 'ult' && x.unit === u) &&
+        this.wantsUlt(u) !== false,
+    );
+    if (joining.length === 0) return;
+    const best = Math.min(...joining.map((u) => this.ultRank(u)));
+    const stepsBack = this.actionQueue.filter((x) => x.type === 'ult' && this.ultRank(x.unit) > best);
+    for (const x of stepsBack) this.actionQueue.splice(this.actionQueue.indexOf(x), 1);
+    const inOrder = [...stepsBack.map((x) => x.unit), ...joining].sort((a, b) => this.ultRank(a) - this.ultRank(b));
+    for (const unit of inOrder) this.actionQueue.push({ type: 'ult', unit });
   }
 
   /**

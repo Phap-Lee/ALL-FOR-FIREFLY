@@ -32,11 +32,12 @@ export const jadeCharge = (self: UnitState): number => Number(self.data[CHARGE] 
 export const pawnedAsset = (self: UnitState): number => self.buffs.find((b) => b.def.id === PAWNED)?.stacks ?? 0;
 /** The ally Jade made her Debt Collector (from her Skill), if one is up. */
 export function debtCollector(api: KitContext['api'], self: UnitState): UnitState | undefined {
-  for (const u of api.allies(self)) if (u.buffs.some((b) => b.def.id === COLLECTOR && b.sourceId === self.id)) return u;
+  // Moze keeps the buffs he had when he went Departed (lee 2026-12-19), so he can be the Debt Collector then too.
+  for (const u of api.allies(self, { includeDeparted: true })) if (u.buffs.some((b) => b.def.id === COLLECTOR && b.sourceId === self.id)) return u;
   return undefined;
 }
 
-/** Skill on the ally in data.skillTargetId (the app cannot set it yet), else the other character with the highest ATK. */
+/** Skill on the ally in data.skillTargetId (picked in the team planner), else the other character with the highest ATK. */
 const jadePolicy: RotationPolicy = {
   chooseAction(ctx) {
     const { api, self } = ctx;
@@ -139,6 +140,7 @@ export const jade: CharacterKit = {
   },
   baseStats: { hp: 1086.624, atk: 659.736, def: 509.355, spd: 103 },
   ultResource: { key: 'energy', label: 'Energy', cost: 140, max: 140 },
+  buffTarget: { uses: 'Skill', auto: 'AoE attacker first, then highest ATK' },
 
   abilities: {
     basic: {

@@ -18,8 +18,11 @@ import { defaultEidolon, defaultSuperimposition } from "./rarityDefaults";
 
 export const PRESET_STORAGE_KEY = "hsr-sim.presets.v1";
 
-/** The gear part of a slot: SlotConfig without the character and the loaded-preset marker. */
-export type PresetBuild = Omit<SlotConfig, "characterId" | "presetId">;
+/**
+ * The gear part of a slot: SlotConfig without the character, the loaded-preset marker and the buff target
+ * (that one is about the team, so loading a preset leaves it alone).
+ */
+export type PresetBuild = Omit<SlotConfig, "characterId" | "presetId" | "buffTarget">;
 
 export interface BuildPreset {
   /** Unique id, never shown. */
