@@ -191,7 +191,7 @@ export const mydei: CharacterKit = {
       params: { dmg: skill(0.9), adj: skill(0.5), hpCost: flat(0.5) },
       run(a) {
         const { api, self } = a;
-        api.consumeHp(self, a.param('skill', 'hpCost') * self.hp, 'Mydei Deaths are Legion');
+        api.consumeHp(self, a.param('skill', 'hpCost') * self.hp, 'Mydei Deaths are Legion', self, { ofCurrentHp: true });
         const adj = api.adjacent(a.target);
         a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20, scaling: 'hp' });
         for (const t of adj) if (t.alive) a.hit(t, a.param('skill', 'adj'), { toughness: 10, scaling: 'hp' });
@@ -224,7 +224,7 @@ export const mydei: CharacterKit = {
         const { api, self } = a;
         if (!godslayerNow(self)) {
           // Kingslayer Be King.
-          api.consumeHp(self, a.param('enhancedSkill', 'hpCost') * self.hp, 'Mydei Kingslayer Be King');
+          api.consumeHp(self, a.param('enhancedSkill', 'hpCost') * self.hp, 'Mydei Kingslayer Be King', self, { ofCurrentHp: true });
           const adj = api.adjacent(a.target);
           a.hit(a.target, a.param('enhancedSkill', 'dmg'), { toughness: 20, scaling: 'hp' });
           for (const t of adj) if (t.alive) a.hit(t, a.param('enhancedSkill', 'adj'), { toughness: 10, scaling: 'hp' });

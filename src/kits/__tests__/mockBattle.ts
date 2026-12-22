@@ -171,6 +171,9 @@ export class MockBattle implements BattleApi {
     this.emit('attacked', { attacker, target, damage: hpLost, hpLost });
     this.flush();
   }
+  asOneHpLoss<T>(fn: () => T): T {
+    return fn();
+  }
   consumeHp(u: UnitState, n: number, label = 'HP cost', by: UnitState = u) {
     const before = u.hp;
     u.hp = Math.max(Math.min(1, before), before - n);

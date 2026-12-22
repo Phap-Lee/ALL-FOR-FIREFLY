@@ -5,7 +5,7 @@
  * stats, relic main/sub stats) but not the wearer's buffs, so each buff below is put on the memosprite too
  * (helpers buffWithMemosprite / an aura that follows whichever memosprite is on the field).
  */
-import type { LightConeDef } from '../../core/types';
+import type { LightConeDef, UnitState } from '../../core/types';
 import { buffWithMemosprite, isMemospriteOf, memospriteAttacked } from '../helpers';
 import { lcMeta } from './common';
 
@@ -230,4 +230,51 @@ export const memorysCurtainNeverFalls: LightConeDef = {
   },
 };
 
-export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold, memorysCurtainNeverFalls];
+export const makeFarewellsMoreBeautiful: LightConeDef = {
+  id: 'make-farewells-more-beautiful',
+  name: 'Make Farewells More Beautiful',
+  rarity: 5,
+  path: 'remembrance',
+  meta: lcMeta(23040, '3.2', [
+    'Confirmed by lee 2026-12-21: "During their own turn" = while the wearer or their memosprite is taking a turn (real or extra), and the HP loss is the wearer\'s or the memosprite\'s: Castorice\'s Skills and Netherwing\'s Breath both count.',
+    'Confirmed by lee 2026-12-21: Death Flower is one buff on the wearer (2 turns, counting down on the wearer\'s turns, refreshed by each new HP loss); the memosprite on the field uses it too.',
+    'Confirmed by lee 2026-12-21: The 12% advance comes when the memosprite leaves for any reason; it can happen once, and using the Ultimate makes it available again.',
+  ]),
+  baseStats: { hp: 1270.08, atk: 529.2, def: 396.9 },
+  passive: {
+    name: 'Engrave',
+    text:
+      'Increases the wearer\'s Max HP by 30%. When the wearer or their memosprite loses HP during their own turn, the wearer gains "Death Flower": the wearer and their memosprite ignore 30% ' +
+      "of the target's DEF for 2 turn(s). When the wearer's memosprite disappears, advances the wearer's action by 12%; once, reset each time the wearer uses their Ultimate.",
+    params: { hp: [0.3, 0.375, 0.45, 0.525, 0.6], def: [0.3, 0.35, 0.4, 0.45, 0.5], turns: [2, 2, 2, 2, 2], advance: [0.12, 0.15, 0.18, 0.21, 0.24] },
+    stats: (lc) => [{ stat: 'hpPct', value: lc('hp') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const ID = `lc.makeFarewells.${self.id}`;
+      const mine = (u: UnitState) => u.id === self.id || isMemospriteOf(u, self);
+      let turnOf: string | undefined;
+      ctx.on('turnStart', ({ unit }) => (turnOf = unit.id));
+      ctx.on('extraTurnStart', ({ unit }) => (turnOf = unit.id));
+      ctx.on('turnEnd', () => (turnOf = undefined));
+      ctx.on('extraTurnEnd', () => (turnOf = undefined));
+      ctx.on('hpReduced', ({ unit, amount }) => {
+        if (amount <= 0 || !mine(unit) || !turnOf) return;
+        const actor = api.unit(turnOf);
+        if (!actor || !mine(actor)) return;
+        api.addBuff(self, { id: ID, name: 'Death Flower', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'defIgnore', value: ctx.lc('def') }] }, { source: self });
+      });
+      api.addAura(self, `${ID}.memo`, (u) => isMemospriteOf(u, self), [{ stat: 'defIgnore', value: () => (api.getBuff(self, ID) ? ctx.lc('def') : 0) }]);
+      let used = false;
+      ctx.on('memospriteRemoved', ({ owner }) => {
+        if (owner.id !== self.id || used) return;
+        used = true;
+        api.advanceAction(self, ctx.lc('advance'), self);
+      });
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id === self.id) used = false;
+      });
+    },
+  },
+};
+
+export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold, memorysCurtainNeverFalls, makeFarewellsMoreBeautiful];

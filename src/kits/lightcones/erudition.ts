@@ -3,6 +3,7 @@ import type { LightConeDef, UnitState } from '../../core/types';
 import { attackedEnemies, hpPct } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onKill } from './common';
 import { oncePerTurn } from '../runtime';
+import { hasImplantFrom, weaknessCount } from '../weakness';
 
 // ───────────── 3 stars ─────────────
 
@@ -473,6 +474,60 @@ export const intoTheUnreachableVeil: LightConeDef = {
   },
 };
 
+export const theGreatCosmicEnterprise: LightConeDef = {
+  id: 'the-great-cosmic-enterprise',
+  name: 'The Great Cosmic Enterprise',
+  rarity: 4,
+  path: 'erudition',
+  meta: lcMeta(22004, '3.2', ['Confirmed by lee 2026-12-21: The Weakness count is read when each hit lands (native and implanted Weaknesses, max 7).'], [
+    'Herta Store light cone (nanoka id 22004, like the other 22xxx 4-star cones).',
+  ]),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Mutual Benefit',
+    text: "Increases the wearer's ATK by 8%. For every 1 different Weakness Type an enemy target has, increases the DMG dealt to it by the wearer by 4%, up to 7 Weakness Types.",
+    params: { atk: [0.08, 0.1, 0.12, 0.14, 0.16], dmg: [0.04, 0.05, 0.06, 0.07, 0.08], max: [7, 7, 7, 7, 7] },
+    stats: (lc) => [
+      { stat: 'atkPct', value: lc('atk') },
+      { stat: 'dmgBoost', value: (q) => (q.hit ? lc('dmg') * Math.min(lc('max'), weaknessCount(q.hit.target)) : 0) },
+    ],
+  },
+};
+
+export const lifeShouldBeCastToFlames: LightConeDef = {
+  id: 'life-should-be-cast-to-flames',
+  name: 'Life Should Be Cast to Flames',
+  rarity: 5,
+  path: 'erudition',
+  meta: lcMeta(23041, '3.2', [
+    'Confirmed by lee 2026-12-21: The 10 Energy at the start of the wearer\'s turn is boosted by Energy Regeneration Rate (lee\'s rule for light cone "regenerates X Energy"); real turns only.',
+    'Confirmed by lee 2026-12-21: "A Weakness implanted by the wearer" = any implant debuff the wearer put on the enemy (Anaxa\'s Talent Weaknesses and Sublimation, Silver Wolf\'s Skill).',
+    'Confirmed by lee 2026-12-21: The DEF -12% is applied to every enemy the wearer\'s attack hits, with no chance roll, after the attack. "The same types of effects cannot stack" = one copy per enemy, shared by every wearer.',
+  ], ['nanoka lists a #1 of 0 (unused) in the passive.']),
+  baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
+  passive: {
+    name: 'Smelt',
+    text:
+      "When the wearer's turn starts, regenerates 10 Energy. If the enemy target has a Weakness implanted by the wearer, increases the wearer's DMG dealt to it by 60%. " +
+      "When an enemy target gets attacked by the wearer, decreases the target's DEF by 12% for 2 turn(s). The same types of effects cannot stack.",
+    params: { def: [0.12, 0.15, 0.18, 0.21, 0.24], dmg: [0.6, 0.7, 0.8, 0.9, 1], turns: [2, 2, 2, 2, 2], energy: [10, 10, 10, 10, 10] },
+    stats: (lc) => [{ stat: 'dmgBoost', value: lc('dmg'), when: { custom: (q) => !!q.hit && hasImplantFrom(q.hit.target, q.holder.id) } }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('turnStart', ({ unit }) => {
+        if (unit.id === self.id) api.gainEnergy(self, ctx.lc('energy'));
+      });
+      ctx.on('afterAttack', ({ unit, hits }) => {
+        if (unit.id !== self.id) return;
+        for (const e of attackedEnemies(self, hits)) {
+          if (!e.alive) continue;
+          api.addBuff(e, { id: 'lc.lifeShouldBeCastToFlames', name: 'Smelt (DEF down)', kind: 'debuff', duration: ctx.lc('turns'), modifiers: [{ stat: 'defReduction', value: ctx.lc('def') }] }, { source: self });
+        }
+      });
+    },
+  },
+};
+
 export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   dataBank,
   passkey,
@@ -491,4 +546,6 @@ export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   eternalCalculus,
   ninjutsuInscriptionDazzlingEvilbreaker,
   intoTheUnreachableVeil,
+  theGreatCosmicEnterprise,
+  lifeShouldBeCastToFlames,
 ];

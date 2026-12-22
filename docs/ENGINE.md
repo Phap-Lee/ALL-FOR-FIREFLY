@@ -445,6 +445,35 @@ Mydei (3.1) needed three small additions:
 - `AbilityDef.displayName(ctx)`: the timeline label for one use of an ability, when one slot plays two abilities
   (Mydei's Enhanced Skill is "Kingslayer Be King" on his turns and "Godslayer Be God" in his extra turn).
 
+## 5t. Memosprites that die, HP past the 1 HP floor, borrowed scaling stats (3.2 batch)
+
+Castorice (3.2), her memosprite Netherwing, and Anaxa needed these additions (with lee's answers of 2026-12-21):
+
+- `MemospriteDef.diesAtZeroHp`: this memosprite really loses HP down to 0 (everyone else stops at 1). Enemy hits
+  and `consumeHp(unit, amount, label, by, { canDeplete: true })` can take it to 0; `hpReduced` fires with
+  `unit.hp === 0`, and once the handlers ran the engine removes it (reason "HP 0") unless a handler already did
+  (Castorice's kit plays "Wings Sweep the Ruins" there first).
+- Event `hpOverflow { unit, amount, cause, by }`: the part of an enemy hit (after Shields), of shared-out damage or
+  of an HP cost that the 1 HP floor stopped. It fires after `hpReduced`, and also when the unit was already at 1 HP.
+  Netherwing takes this at 500% ("Mooncocoon Shrouds the Form").
+- `consumeHp(..., { ofCurrentHp: true })`: the cost is X% of CURRENT HP (Castorice's and Mydei's Skills). Such a
+  cost has no unpayable part (at 1 HP it is 0, lee), so it never fires `hpOverflow`.
+- Event `enemyActionEnd { unit, extra }`: an enemy's action is over (also when it died before acting). With
+  `afterAction` it covers "after any unit takes action" (Contained Dark Tide's reset, one HP-loss event per action).
+- `DamageRequest.scalingFrom`: read the scaling stat from another unit. Netherwing's hits keep Netherwing as the
+  attacker (its own buffs, DMG Boost, CRIT, RES PEN) but deal "X% of Castorice's Max HP".
+- The "X% of the original DMG" bucket (lee 2026-12-22): ONE additive multiplier per hit, 1 + the sum of every
+  bonus, so Castorice E1 +40% with another +50% is x1.9 (not x2.1). Two ways in: `DamageRequest.finalMultiplier`
+  (per hit; kits ADD to it: `(req.finalMultiplier ?? 1) + 0.4`; Acheron, Feixiao E1, Tribbie E2, Castorice E1) and
+  the stat `finalDmgBoost` (everything the holder deals, Anaxa E6). It applies to normal hits, Break DMG, Super
+  Break, the Weakness Break hit and Break DoT / Freeze / Entanglement ticks; not to fixed / True DMG.
+- HP-loss packets (lee 2026-12-22): `hpReduced.packet` numbers what is lost at the same moment. Each HP cost
+  (`consumeHp`) is one packet, each enemy attack is one packet (all its targets, distributed damage), and
+  `api.asOneHpLoss(fn)` makes one packet of a drain of several allies (Castorice's Skills, Jingliu). What a handler
+  passes on inside it (Mooncocoon) joins the same packet. "When allies lose HP" effects count packets.
+- Fix: `ownRecord` damage from a memosprite during someone else's action no longer loops forever (the record is
+  filed under the memomaster, whose id never matched the memosprite's).
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

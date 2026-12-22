@@ -101,6 +101,12 @@ export type StatKey =
   | 'breakEffect' | 'breakEfficiency' // breakEfficiency = Weakness Break Efficiency
   | 'breakDmgBoost' | 'superBreakDmgBoost'
   /**
+   * 3.2 (Anaxa E6: "the DMG dealt by Anaxa is 130% of the original DMG"): every kind of damage this attacker
+   * deals (normal hits, Break DMG, Super Break, Break DoTs) x (1 + value), on top of everything else. Several
+   * sources add up. For an effect on some hits only, set DamageRequest.finalMultiplier in beforeHit instead.
+   */
+  | 'finalDmgBoost'
+  /**
    * 2.7 (Fugue's Foxian Prayer): this attacker also reduces Toughness of enemies WITHOUT the matching
    * Weakness, at this fraction of the normal amount (0.5 = 50%). Capped at 1. Not used on hits that
    * already ignore Weakness (DamageRequest.ignoreWeakness): such effects do not stack.
@@ -410,6 +416,12 @@ export interface DamageRequest {
   element: Element;
   scaling: ScalingStat;
   multiplier: number;
+  /**
+   * Read the scaling stat (ATK / HP / DEF) from this unit instead of `source` (3.2): a memosprite hit "equal to
+   * X% of Castorice's Max HP" keeps the memosprite as `source` (its own buffs, DMG Boost, CRIT, RES PEN) but
+   * scales on its memomaster's Max HP. Read with the hit, like the source's own stat.
+   */
+  scalingFrom?: UnitState;
   /** Flat add to base damage. */
   flat?: number;
   /** Toughness reduced by this hit (before Weakness Break Efficiency). */
@@ -442,10 +454,10 @@ export interface DamageRequest {
   /** Set on DoT damage: the id of the DoT debuff that dealt it (Kafka E4 "DMG from her Shock"). */
   dotId?: string;
   /**
-   * A separate multiplier on the final damage of a normal hit (2.1): "the DMG dealt increases to 160%
-   * of the original DMG" (Acheron's The Abyss). It multiplies on top of every other zone instead of
-   * adding to DMG Boost. Several of them multiply together; a `beforeHit` handler may set it with
-   * `req.finalMultiplier = (req.finalMultiplier ?? 1) * 1.6`. Not used for Break / Super Break / fixed DMG.
+   * The "X% of the original DMG" bucket of this hit (2.1): "the DMG dealt increases to 160% of the original DMG"
+   * (Acheron's The Abyss). It multiplies on top of every other zone instead of adding to DMG Boost. lee 2026-12-22:
+   * the bonuses of this bucket ADD UP (1 + sum), with the attacker's `finalDmgBoost` stat too, so a `beforeHit`
+   * handler adds its part: `req.finalMultiplier = (req.finalMultiplier ?? 1) + 0.6`. Not used for fixed / True DMG.
    */
   finalMultiplier?: number;
   /**
@@ -579,8 +591,19 @@ export interface BattleEvents {
    * Matrix of Prescience ('distributed'), or paying HP ('cost', also fires hpConsumed). Fires only
    * when HP actually went down. `wouldKill`: the hit would have downed the unit if HP did not stop
    * at 1 (a "killing blow"). For "when the wearer's HP is reduced" and "tally of HP lost".
+   * `packet` (3.2): the HP-loss packet. Every loss of one enemy attack (all its targets, distributed damage), one
+   * HP cost, or one `asOneHpLoss` group (a drain of the whole team at once) shares the same number, also what the
+   * 1 HP floor passed on (Mooncocoon). For "when allies lose HP" effects that count once per packet (lee 2026-12-22).
    */
-  hpReduced: { unit: UnitState; amount: number; cause: 'hit' | 'distributed' | 'cost'; by?: UnitState; wouldKill: boolean };
+  hpReduced: { unit: UnitState; amount: number; cause: 'hit' | 'distributed' | 'cost'; by?: UnitState; wouldKill: boolean; packet: number };
+  /**
+   * HP loss that the 1 HP floor stopped (3.2): the part of an enemy hit (after Shields) or an HP cost that
+   * would have taken `unit` below 1 HP. Fires after hpReduced, also when the unit was already at 1 HP and
+   * lost nothing. For "allies' HP can be reduced to 1, then X takes the rest" (Castorice's Netherwing).
+   * Never fires for a memosprite with `diesAtZeroHp` (it really loses that HP), nor for costs of X% of CURRENT HP
+   * (`consumeHp(..., { ofCurrentHp: true })`: at 1 HP such a cost is 0, lee 2026-12-21).
+   */
+  hpOverflow: { unit: UnitState; amount: number; cause: 'hit' | 'distributed' | 'cost'; by?: UnitState };
   /**
    * A DoT on `holder` just dealt damage (1.4): a normal turn-start tick or a detonation, for
    * Break DoTs (Break Burn, Bleed, Shock, Wind Shear) and kit DoTs (BuffDef.dot) alike. `buff` is the
@@ -603,6 +626,11 @@ export interface BattleEvents {
    * turns too (`extra: true`). For "when an enemy takes action" effects such as Jiaoqiu's Zone.
    */
   enemyAction: { unit: UnitState; extra: boolean };
+  /**
+   * 3.2: an enemy's action is over (after its attack; also fires when it died before acting). With
+   * `afterAction` (allies) this covers "after any unit takes action" (Castorice's Contained Dark Tide reset).
+   */
+  enemyActionEnd: { unit: UnitState; extra: boolean };
   /**
    * An enemy's second Toughness bar (UnitState.extraToughness, 2.7 Fugue's Cloudflame Luster) reached 0
    * from `breaker`'s hit. It is a real Weakness Break: `weaknessBreak` fires first, then this event.
@@ -745,6 +773,13 @@ export interface MemospriteDef {
   taunt: number;
   /** What it does on its turn. undefined = the turn passes with no action. */
   action: (memo: UnitState) => MemospriteAction | undefined;
+  /**
+   * 3.2 (Castorice's Netherwing: "when its HP is 0, it disappears"): its HP can reach 0. Enemy hits and
+   * `consumeHp(..., { canDeplete: true })` then take it to 0, `hpReduced` fires with `unit.hp === 0`, and the
+   * engine removes it (reason "HP 0") once the handlers ran, unless a handler already removed it. Without the
+   * flag a memosprite's HP stops at 1 like everyone's (knock-downs are not simulated).
+   */
+  diesAtZeroHp?: boolean;
 }
 export const isMemosprite = (u: UnitState): boolean => u.kind === 'memosprite';
 
@@ -804,9 +839,17 @@ export interface BattleApi {
   heal(source: UnitState, target: UnitState, amount: number, label: string): void;
   /**
    * Pay HP as a cost (Arlan's Skill). Not damage: nothing can block it and it cannot kill; HP stops
-   * at 1. Returns the HP actually lost.
+   * at 1. Returns the HP actually lost. What the floor stopped fires `hpOverflow` (3.2).
+   * `canDeplete` (3.2): a memosprite with `diesAtZeroHp` may go to 0 HP and is then removed (Netherwing).
+   * `ofCurrentHp` (3.2): the cost is X% of the unit's CURRENT HP (Castorice's Skills, Mydei's Skills), so the
+   * part the floor stops is not an unpayable overflow: no `hpOverflow`.
    */
-  consumeHp(unit: UnitState, amount: number, label: string, by?: UnitState): number;
+  consumeHp(unit: UnitState, amount: number, label: string, by?: UnitState, opts?: { canDeplete?: boolean; ofCurrentHp?: boolean }): number;
+  /**
+   * 3.2: every HP loss inside `fn` is ONE HP-loss packet (same `hpReduced.packet`): use it when one effect drains
+   * several allies at once (Castorice's Skills, Jingliu's Crescent Transmigration). Returns what `fn` returns.
+   */
+  asOneHpLoss<T>(fn: () => T): T;
   /**
    * Set current HP directly (Blade's Ultimate "sets HP to 50%" when he is lower). Not a heal and not
    * damage: no events. To LOWER HP as a cost, use consumeHp instead so `hpConsumed` fires.

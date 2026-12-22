@@ -121,14 +121,14 @@ export const feixiao: CharacterKit = {
       run(a) {
         // Engine already deducted the 6 points (ultResource.cost).
         const tags = a.traces.a4 ? (['ult', 'followUp'] as const) : (['ult'] as const);
-        // E1: every Blitz/Skyward adds 10% of the original DMG to the rest of this Ult, up to 5 stacks.
-        // Damage grows linearly with the multiplier, so scaling the multiplier is the same as an
-        // extra x(1 + 10% x stacks) on the damage.
+        // E1: every Blitz/Skyward adds 10% of the original DMG to the rest of this Ult, up to 5 stacks. It goes
+        // in the "X% of the original DMG" bucket (finalMultiplier), whose bonuses add up (lee 2026-12-22).
         const e1 = (stacks: number) => (a.eidolon >= 1 ? 1 + 0.1 * Math.min(5, stacks) : 1);
         for (let i = 0; i < 6; i++) {
           const t = a.target.alive ? a.target : autoTargetEnemy(a);
           if (!t) return;
-          a.hit(t, (a.param('ult', 'hit') + a.param('ult', 'bonus')) * e1(i), {
+          a.hit(t, a.param('ult', 'hit') + a.param('ult', 'bonus'), {
+            ...(e1(i) > 1 ? { finalMultiplier: e1(i) } : {}),
             label: t.broken ? 'Feixiao Boltsunder Blitz' : 'Feixiao Waraxe Skyward',
             tags: [...tags],
             toughness: 5,
@@ -137,7 +137,7 @@ export const feixiao: CharacterKit = {
           });
         }
         const t = a.target.alive ? a.target : autoTargetEnemy(a);
-        if (t) a.hit(t, a.param('ult', 'final') * e1(6), { tags: [...tags], toughness: 0, ignoreWeakness: true });
+        if (t) a.hit(t, a.param('ult', 'final'), { ...(e1(6) > 1 ? { finalMultiplier: e1(6) } : {}), tags: [...tags], toughness: 0, ignoreWeakness: true });
       },
     },
     talent: {
