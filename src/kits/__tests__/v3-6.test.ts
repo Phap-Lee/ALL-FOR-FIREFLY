@@ -8,10 +8,13 @@ import { Battle, type TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { aglaea } from '../characters/aglaea';
 import { aventurine } from '../characters/aventurine';
+import { blade } from '../characters/blade';
 import { castorice, netherwingOf } from '../characters/castorice';
 import { A2_CD, MEMORIA, PARTING, RIDDLE, SKILL_CD, TALENT_CD, evernight, eveyOf, memoria, riddleCharge } from '../characters/evernight';
 import { AFTER_RAIN, TECHNIQUE_HP, hyacine } from '../characters/hyacine';
 import { BONDMATE, SOULDRAGON, bondmateOf, enhancedActions, permansorTerrae, shieldOf, skillShield, souldragonOf } from '../characters/permansorterrae';
+import { jingliu } from '../characters/jingliu';
+import { mydei } from '../characters/mydei';
 import { isKhaslana, phainon, COREFLAME } from '../characters/phainon';
 import { trailblazerRemembrance } from '../characters/trailblazer-remembrance';
 import { V3_6_CHARACTERS } from '../characters/v3-6';
@@ -19,9 +22,9 @@ import { hasSummon } from '../helpers';
 import { CHARACTERS, PLANAR_SETS, RELIC_SETS } from '../index';
 import { LIGHT_CONES } from '../lightcones';
 import { REDOUBT, thoughWorldsApart } from '../lightcones/preservation';
-import { NOCTIS, toEvernightsStars } from '../lightcones/remembrance';
-import { DELIVERER, selfEnshroudedRecluse, worldRemakingDeliverer } from '../relics/cavern';
-import { wondrousBananAmusementPark } from '../relics/planar';
+import { NOCTIS, makeFarewellsMoreBeautiful, toEvernightsStars } from '../lightcones/remembrance';
+import { DELIVERER, longevousDisciple, selfEnshroudedRecluse, worldRemakingDeliverer } from '../relics/cavern';
+import { boneCollectionsSereneDemesne, fleetOfTheAgeless, wondrousBananAmusementPark } from '../relics/planar';
 import { createKitContext, defaultPolicy } from '../runtime';
 
 const NO_TRACES = { a2: false, a4: false, a6: false };
@@ -879,6 +882,93 @@ describe('memosprite Max HP: one rule for Evey, Mem, Little Ica and Garmentmaker
     use(b, cas, 'enhancedSkill');
     expect(b.getBuff(cas, DELIVERER)).toBeDefined();
     expect(b.maxHp(b.memospriteOf(cas)!)).toBe(34000);
+  });
+
+  it('the pre-battle base has unconditional light cone, 2-piece and planar Max HP, and nothing conditional', () => {
+    const base = (m: TeamMemberInput) => {
+      const { b, units } = setup([m]);
+      const memo = b.memospriteOf(units[0]!)!;
+      const pct = b.getStat(units[0]!, 'hpPct', undefined, { sheetOnly: true });
+      return { memo: b.maxHp(memo), sheet: b.sheetTotal(units[0]!, 'hp'), pct };
+    };
+    const plain = member(evernight, { traces: NO_TRACES });
+    const bare = base(plain);
+    expect(bare.memo).toBeCloseTo(0.5 * bare.sheet);
+    // Her own HP at Lv80; her HP% traces are the rest.
+    const own = bare.sheet / (1 + bare.pct);
+    // Light cone: its base HP and its +30%.
+    for (const lc of [toEvernightsStars, makeFarewellsMoreBeautiful]) {
+      const got = base(withLc(plain, lc));
+      expect(got.sheet, lc.name).toBeCloseTo((own + lc.baseStats.hp) * (1 + bare.pct + 0.3));
+      expect(got.memo, lc.name).toBeCloseTo(0.5 * got.sheet);
+    }
+    for (const set of [longevousDisciple, boneCollectionsSereneDemesne, fleetOfTheAgeless]) {
+      expect(base(withSet(plain, set, 2)).memo, set.name).toBeCloseTo(0.5 * own * (1 + bare.pct + 0.12));
+    }
+    expect(base(withSet(plain, worldRemakingDeliverer)).memo).toBeCloseTo(bare.memo);
+  });
+
+  it('HP cut by a lost Max HP bonus is no HP loss: no event, and no Talent reacts', () => {
+    const { b, units } = setup([evernight, jingliu, castorice, mydei].map((k) => member(k)));
+    const second = setup([blade, hyacine].map((k) => member(k)));
+    const watch = (x: Battle) => {
+      const fired: string[] = [];
+      for (const e of ['hpReduced', 'hpConsumed', 'hpOverflow'] as const) x.on(e, () => fired.push(e));
+      return fired;
+    };
+    /** Everything a Talent could change: resources, kit counters, Energy and buffs of the whole team. */
+    const state = (x: Battle, us: UnitState[]) => JSON.stringify(us.map((u) => [u.id, u.energy, u.resources, Object.entries(u.data).filter(([, v]) => typeof v !== 'object'), u.buffs.map((f) => [f.def.id, f.stacks, f.remaining])]));
+    for (const [x, us] of [[b, units], [second.b, second.units]] as const) {
+      const fired = watch(x);
+      const everyone = x.allies(us[0]!).filter((u) => u.kind !== 'summon');
+      expect(everyone.length).toBeGreaterThan(us.length - 1);
+      for (const u of everyone) {
+        const before = state(x, everyone);
+        const max = x.maxHp(u);
+        x.addBuff(u, { id: 'test.hp', name: 'Max HP', kind: 'buff', modifiers: [{ stat: 'hpFlat', value: 5000 }] }, { source: us[0]! });
+        u.hp = x.maxHp(u);
+        x.removeBuff(u, 'test.hp');
+        expect(u.hp, u.name).toBeCloseTo(x.maxHp(u));
+        expect(x.maxHp(u), u.name).toBeCloseTo(max);
+        expect(state(x, everyone), u.name).toBe(before);
+      }
+      expect(fired).toEqual([]);
+    }
+    // After Rain is an aura: the same for the whole team.
+    const [bl, hya] = second.units as [UnitState, UnitState];
+    use(second.b, hya, 'ult');
+    const team = second.b.allies(hya).filter((u) => u.kind !== 'summon');
+    for (const u of team) u.hp = second.b.maxHp(u);
+    const charge = bl.buffs.find((f) => f.def.id === 'blade.charge')?.stacks;
+    const fired = watch(second.b);
+    second.b.removeBuff(hya, AFTER_RAIN);
+    for (const u of team) expect(u.hp, u.name).toBeCloseTo(second.b.maxHp(u));
+    expect(bl.buffs.find((f) => f.def.id === 'blade.charge')?.stacks).toBe(charge);
+    expect(fired).toEqual([]);
+  });
+
+  it('Tempestuous Halt ends when Hyacine drops to 200 SPD: both lose 20% Max HP and the HP above it', () => {
+    const { b, units } = setup([member(hyacine, { traces: only('a6'), eidolon: 4 })]);
+    const hya = units[0]!;
+    use(b, hya, 'skill');
+    const ica = b.memospriteOf(hya)!;
+    const pair = [hya, ica];
+    const plain = pair.map((u) => b.sheetTotal(u, 'hp'));
+    const bonus = pair.map((u, i) => (0.2 * plain[i]!) / (1 + b.getStat(u, 'hpPct', undefined, { sheetOnly: true })));
+    const spd = (more: number) => b.addBuff(hya, { id: 'test.spd', name: 'SPD', kind: 'buff', modifiers: [{ stat: 'spdFlat', value: more }] }, { source: hya });
+    const own = b.total(hya, 'spd');
+    b.addBuff(hya, { id: 'test.to200', name: 'SPD', kind: 'buff', modifiers: [{ stat: 'spdFlat', value: 200 - own }] }, { source: hya });
+    expect(b.total(hya, 'spd')).toBeCloseTo(200);
+    pair.forEach((u, i) => expect(b.maxHp(u)).toBeCloseTo(plain[i]!));
+    const stats = () => pair.flatMap((u) => [b.getStat(u, 'healBoost'), b.getStat(u, 'critDmg')]);
+    const at200 = stats();
+    spd(10);
+    pair.forEach((u, i) => expect(b.maxHp(u)).toBeCloseTo(plain[i]! + bonus[i]!));
+    stats().forEach((v, i) => expect(v - at200[i]!).toBeCloseTo(i % 2 ? 0.2 : 0.1));
+    for (const u of pair) u.hp = b.maxHp(u);
+    b.removeBuff(hya, 'test.spd');
+    pair.forEach((u, i) => expect(u.hp).toBeCloseTo(plain[i]!));
+    expect(stats()).toEqual(at200.map((v) => expect.closeTo(v)));
   });
 });
 
