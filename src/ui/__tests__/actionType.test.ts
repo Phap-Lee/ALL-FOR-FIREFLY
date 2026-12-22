@@ -33,7 +33,8 @@ describe("timeline action type labels", () => {
   });
 
   it("every ally action from the real engine gets a type", () => {
-    // Every character in one fight: every ally action must get a type.
+    // Every character in one fight: every ally action must get a type. Slower with every new character, hence the
+    // longer time limit (the default is 5 seconds).
     const slots = Object.keys(CHARACTERS).map((id) => ({ ...emptySlot(), characterId: id }));
     const { result } = runFight(slots, DEFAULT_SETTINGS);
     const allyIds = new Set(result.units.filter((u) => u.kind === "ally").map((u) => u.id));
@@ -47,5 +48,5 @@ describe("timeline action type labels", () => {
     expect(labels).toContain("Feixiao Thunderhunt (Follow-up, from Skill)");
     expect(labels).toContain("Feixiao Stormborn (Technique)");
     expect(labels).toContain("Seele Phantom Illusion (Technique)");
-  });
+  }, 30_000);
 });

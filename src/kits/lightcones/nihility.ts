@@ -1,6 +1,7 @@
 /** Nihility light cones. Layout explained at the top of hunt.ts. */
 import type { LightConeDef, StatQuery, UnitState } from '../../core/types';
 import { attackedEnemies, countDebuffs, duringOwnAction, hasDebuff, hasDotFrom, hasStatus, isDefReduced, onDebuffInflicted, pickRandom, tryDebuff } from '../helpers';
+import { applyDebuff } from '../runtime';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta } from './common';
 
 // ───────────── 3 stars ─────────────
@@ -601,6 +602,43 @@ export const longRoadLeadsHome: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.3 ─────────────
+
+export const liesDanceOnTheBreeze: LightConeDef = {
+  id: 'lies-dance-on-the-breeze',
+  name: 'Lies Dance on the Breeze',
+  rarity: 5,
+  path: 'nihility',
+  meta: lcMeta(23043, '3.3', [
+    'Confirmed by lee 2026-12-22: After every attack of the wearer (Basic ATK, Skill, Ultimate, Follow-up ATK), Bamboozle and Theft are rolled separately on every enemy on the field, also on ones the attack did not hit.',
+    'Confirmed by lee 2026-12-22: The 170 SPD check reads the wearer\'s SPD in battle (buffs included) after the attack.',
+    'Confirmed by lee 2026-12-22: "Only the most recently inflicted instance takes effect": one Bamboozle and one Theft per enemy, shared by all wearers; a new one replaces the old. Bamboozle and Theft add up (-24% DEF at S1).',
+  ]),
+  baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
+  passive: {
+    name: 'Deceit',
+    text:
+      "Increases the wearer's SPD by 18%. After the wearer uses an attack, there is a 120% base chance to inflict \"Bamboozle\" on every enemy: DEF -16% for 2 turn(s). If the wearer's SPD is 170 or higher, " +
+      'there is a 120% base chance to inflict "Theft" on every enemy: DEF -8% for 2 turn(s). When either is repeatedly inflicted, only the most recently inflicted instance takes effect.',
+    params: { spd: [0.18, 0.21, 0.24, 0.27, 0.3], chance: [1.2, 1.2, 1.2, 1.2, 1.2], bamboozle: [0.16, 0.18, 0.2, 0.22, 0.24], theft: [0.08, 0.09, 0.1, 0.11, 0.12], turns: [2, 2, 2, 2, 2], spdNeeded: [170, 170, 170, 170, 170] },
+    stats: (lc) => [{ stat: 'spdPct', value: lc('spd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const inflict = (e: UnitState, id: string, name: string, def: number): void => {
+        applyDebuff(ctx, e, { id, name, kind: 'debuff', duration: ctx.lc('turns'), modifiers: [{ stat: 'defReduction', value: def }] }, ctx.lc('chance'));
+      };
+      ctx.on('afterAttack', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        const fast = api.total(self, 'spd') + 1e-9 >= ctx.lc('spdNeeded');
+        for (const e of api.enemies(self)) {
+          inflict(e, 'lc.liesDance.bamboozle', 'Bamboozle', ctx.lc('bamboozle'));
+          if (fast) inflict(e, 'lc.liesDance.theft', 'Theft', ctx.lc('theft'));
+        }
+      });
+    },
+  },
+};
+
 export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   voidLightCone,
   loop,
@@ -621,4 +659,5 @@ export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   boundlessChoreo,
   thoseManySprings,
   longRoadLeadsHome,
+  liesDanceOnTheBreeze,
 ];

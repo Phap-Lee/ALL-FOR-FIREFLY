@@ -171,6 +171,11 @@ export class MockBattle implements BattleApi {
     this.emit('attacked', { attacker, target, damage: hpLost, hpLost });
     this.flush();
   }
+  countDownBuffs(holder: UnitState): void {
+    for (const b of [...holder.buffs]) {
+      if (b.remaining !== undefined && --b.remaining <= 0) this.removeBuff(holder, b.def.id);
+    }
+  }
   asOneHpLoss<T>(fn: () => T): T {
     return fn();
   }

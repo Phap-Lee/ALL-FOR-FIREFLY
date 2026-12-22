@@ -474,6 +474,22 @@ Castorice (3.2), her memosprite Netherwing, and Anaxa needed these additions (wi
 - Fix: `ownRecord` damage from a memosprite during someone else's action no longer loops forever (the record is
   filed under the memomaster, whose id never matched the memosprite's).
 
+## 5u. Memosprites outside the Action Order, damage without overkill (3.3 batch)
+
+Hyacine (3.3), her memosprite Little Ica, and Cipher needed these additions:
+
+- `MemospriteDef.offTimeline`: the memosprite never enters the Action Order ("maintains 0 SPD"). It has no real
+  turns; it only acts when the kit grants an extra turn (`api.queueExtraTurn(memo, { front: true })`, which runs
+  `MemospriteDef.action`) or calls `api.memospriteAct`. Action Advance / Delay and SPD changes do nothing to it.
+- `api.countDownBuffs(holder)`: takes 1 turn off every buff and debuff on the holder that counts the holder's own
+  turns, outside a real turn. Little Ica calls it after each of its abilities. Buffs that count on their caster's
+  turns are not touched.
+- `DamageResult.hpLost`: the HP the target really lost, so `damage` minus overkill. Set for normal hits, the
+  Weakness Break hit and DoT / Break ticks. Cipher's tally reads it ("Overflow DMG will not be tallied").
+- `MemospriteAction.slot`: `'memoSkill'` (default) or `'memoTalent'`. It becomes the action's slot in
+  `beforeAction` / `afterAction` and in the results, so "when the memosprite uses Memosprite Skill" effects skip a
+  Memosprite Talent attack (Castorice's Wings Sweep the Ruins).
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Still open:

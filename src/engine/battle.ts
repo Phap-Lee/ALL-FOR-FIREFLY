@@ -1439,8 +1439,10 @@ export class Battle implements BattleApi {
     }
 
     this.currentRequest = prevReq;
+    const hpBefore = target.hp;
     this.applyDamage(source, target, result.damage, req.tags, req.slot);
     result.killed = !target.alive;
+    result.hpLost = Math.min(hpBefore, result.damage);
 
     this.recordHit(result);
     this.log.push({
@@ -1508,8 +1510,9 @@ export class Battle implements BattleApi {
       maxToughness: target.maxToughness,
       breakDmgBonus: this.getStat(breaker, 'breakDmgBoost', hit),
     }) * this.finalDmgFactor(breaker, hit);
+    const hpLost = Math.min(target.hp, dmg);
     this.applyDamage(breaker, target, dmg, ['break']);
-    this.recordHit({ request: { source: breaker, target, label: 'Break', tags: ['break'], element, scaling: 'atk', multiplier: 0 }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: true, killed: !target.alive });
+    this.recordHit({ request: { source: breaker, target, label: 'Break', tags: ['break'], element, scaling: 'atk', multiplier: 0 }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: true, killed: !target.alive, hpLost });
     this.current.event.brokeIds = [target.id];
     this.emit('damageDealt', { result: this.current.hits[this.current.hits.length - 1]! });
     this.finishRecord();
@@ -1607,8 +1610,9 @@ export class Battle implements BattleApi {
       this.finalDmgFactor(src, hit);
     const prev = this.current;
     this.current = this.newRecord(src, action, label, [target], undefined, undefined, undefined);
+    const hpLost = Math.min(target.hp, dmg);
     this.applyDamage(src, target, dmg, tags);
-    const result: DamageResult = { request: { source: src, target, label, tags, element, scaling: 'atk', multiplier: 0, dotId: b.def.id }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: false, killed: !target.alive };
+    const result: DamageResult = { request: { source: src, target, label, tags, element, scaling: 'atk', multiplier: 0, dotId: b.def.id }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: false, killed: !target.alive, hpLost };
     this.recordHit(result);
     this.emit('damageDealt', { result });
     this.finishRecord();
@@ -1677,6 +1681,16 @@ export class Battle implements BattleApi {
 
   removeBuff(target: UnitState, buffId: string): void {
     this.dropBuff(target, buffId, 'removed');
+  }
+
+  /** BattleApi.countDownBuffs (3.3, Little Ica): one countdown step outside a real turn. */
+  countDownBuffs(holder: UnitState): void {
+    for (const b of [...holder.buffs]) {
+      const tick = b.def.tick ?? 'holderTurnEnd';
+      if (b.remaining === undefined || (tick !== 'holderTurnEnd' && tick !== 'holderTurnStart')) continue;
+      b.remaining -= 1;
+      if (b.remaining <= 0) this.dropBuff(holder, b.def.id, 'expired');
+    }
   }
 
   private dropBuff(target: UnitState, buffId: string, reason: 'expired' | 'dispelled' | 'removed'): void {
@@ -1978,8 +1992,9 @@ export class Battle implements BattleApi {
     this.units.splice(this.units.indexOf(owner) + 1, 0, unit);
     unit.hp = this.maxHp(unit);
     // Full gauge. Ties with the memomaster: the memosprite goes right after it (lee 2026-12-20, same as summons).
-    this.timeline.add(id, this.total(unit, 'spd'), om.slot + 0.5);
-    this.note(owner, `${def.name} is summoned (SPD ${Math.round(this.total(unit, 'spd') * 10) / 10}, HP ${Math.round(unit.hp)})`);
+    // Little Ica (3.3) never enters the Action Order.
+    if (!def.offTimeline) this.timeline.add(id, this.total(unit, 'spd'), om.slot + 0.5);
+    this.note(owner, `${def.name} is summoned (SPD ${def.offTimeline ? 0 : Math.round(this.total(unit, 'spd') * 10) / 10}, HP ${Math.round(unit.hp)})`);
     this.emit('memospriteSummoned', { unit, owner });
     return unit;
   }
@@ -2050,13 +2065,14 @@ export class Battle implements BattleApi {
     else if (action.target === 'allEnemies') target = foes[0]!;
     else target = this.autoTarget(memo) ?? foes[0]!;
     const targets = this.targetsFor(memo, { target: action.target } as AbilityDef, target);
-    const info: ActionInfo = { unit: memo, kind, slot: 'memoSkill', label: action.label, targets, targetType: action.target };
+    const slot = action.slot ?? 'memoSkill';
+    const info: ActionInfo = { unit: memo, kind, slot, label: action.label, targets, targetType: action.target };
     const prev = this.current;
-    this.current = this.newRecord(owner, 'memosprite', action.label, targets, this.meta(owner).kit, 'memoSkill', target, {
+    this.current = this.newRecord(owner, 'memosprite', action.label, targets, this.meta(owner).kit, slot, target, {
       tags: action.tags,
       extraTurn: kind === 'extraTurn',
     });
-    this.logAction(owner, kind, 'memoSkill', action.label);
+    this.logAction(owner, kind, slot, action.label);
     const isAttack = action.tags.length > 0 && targets.some((t) => t.side !== memo.side);
     this.emit('beforeAction', info);
     if (isAttack) this.emit('beforeAttack', info);

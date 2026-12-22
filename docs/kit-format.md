@@ -77,7 +77,7 @@ When a kit has to pick a target itself, use `autoTargetEnemy(ctx)` from `runtime
 rather than hard-coding "lowest HP".
 `consumeHp(unit, amount, label, by?)` pays HP as a cost (never below 1, not damage) and fires
 `hpConsumed`. `setHp(unit, hp, label)` sets HP directly with no event (Blade's Ultimate raising him
-to 50%). `detonateDots(target, fraction, { by, label?, filter? })` makes DoTs go off at once (3c).
+to 50%). `countDownBuffs(unit)` takes 1 turn off a unit's own-turn buffs (3t). `detonateDots(target, fraction, { by, label?, filter? })` makes DoTs go off at once (3c).
 
 Helpers in `runtime.ts` added with the 1.0 4-star batch:
 - `applyDebuff(ctx, target, def, baseChance, { fixed? })`: a debuff with a chance to land.
@@ -649,6 +649,34 @@ Engine side: ENGINE.md 5t. Kit side, with Castorice (`castorice.ts`) and Anaxa (
 - **"After summoning, advance the owner 100%" and the owner acts first** (Castorice E2): `api.advanceAction(self, 1,
   self)` in `memospriteSummoned`. On an exact tie the lineup order wins, and a memosprite sits right after its owner.
 
+## 3t. Tallies, marks that move and memosprites that only follow (added with the 3.3 batch)
+
+Engine side: ENGINE.md 5u. Kit side, with Hyacine (`hyacine.ts`) and Cipher (`cipher.ts`) as the examples:
+
+- **A healing tally spent as damage** (Rainclouds): add `healed.amount` to `self.data`, then deal a hit with
+  `multiplier: 0, flat: share * tally`. The hit still gets DMG Boost, CRIT, DEF and RES. Read the tally once before
+  the loop over the enemies, so each one takes the same amount.
+- **A damage tally** (Cipher): listen to `damageDealt` (every kind of damage), skip hits tagged `trueDmg`, and use
+  `result.hpLost ?? result.damage`. Pay it out with `tags: ['trueDmg'], fixedDamage: amount`.
+- **One stack per healing effect, not per ally** (First Light Heals the World): wrap the loop of heals
+  (`asOneHealing` in hyacine.ts); lee confirmed this on 2026-12-22, and that After Rain's team heal is one more. To make it 1 stack per ally instead, call `addTalentStack` on every `healed`.
+- **"Heal allies that lost HP, at any turn start or after any action"**: collect unit ids in `hpReduced`, resolve
+  and clear the list in `turnStart`, `afterAction` and `enemyActionEnd`.
+- **A memosprite that attacks right after its memomaster**: `offTimeline: true`, and in the owner's `afterAction`
+  `api.queueExtraTurn(memo, { front: true })`. Use `api.countDownBuffs(memo)` in the memosprite's `afterAction`.
+- **Outgoing Healing that depends on the target** (Gloomy Grin): set a flag in `self.data` around each `api.heal`
+  and let an aura's `healBoost` value read it.
+- **Stats that follow SPD** (Tempestuous Halt, Empyrean Strides): aura values are functions, so
+  `value: () => ... api.total(self, 'spd')` is always up to date. Never do this for `spdPct` / `spdFlat` itself.
+- **A memosprite's Max HP read from its memomaster when both get the same bonus** (Tempestuous Halt): leave the
+  shared bonus out while reading it (the `SNAPSHOT` flag in hyacine.ts), or it counts twice.
+- **One mark that moves** (Patron): one `setPatron` function that removes it from the living enemies and adds it to
+  the new one; call it from abilities, and an `ensurePatron` from `battleStart`, `unitDefeated` and `unitSpawned`.
+  The dead enemy keeps its mark, so the killing blow still counts as damage to the Patron.
+- **A follow-up after OTHER allies' attacks**: in `afterAttack`, check `unit.id !== self.id`, that a real attack hit
+  (not DoT / Additional / True DMG) landed on the target, then `oncePerTurn` last, so a failed check does not use
+  up the trigger.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -722,6 +750,8 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    DEF scaling), `gallagher.ts` (Break DMG taken debuff, heals on hits, Enhanced Basic from the Ultimate).
    From the 3.2 batch: `castorice.ts` (Ultimate bar from HP loss, memosprite with its own HP that can die, repeated
    memosprite skill), `anaxa.ts` (Weakness implants per hit, state tied to the Weakness count, free extra Skill).
+   From the 3.3 batch: `hyacine.ts` (healing tally turned into damage, memosprite outside the Action Order),
+   `cipher.ts` (damage tally paid out as True DMG, a mark that moves, once-per-turn follow-up).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);
