@@ -528,9 +528,8 @@ Phainon, Saber and Archer (3.4) needed these additions:
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Nothing in the engine itself is open right now. Open in the kits: whether some older "an ally" effects should also see
-memosprites (Huohuo, Lingsha, Gallagher, Aventurine, Jingliu, Yukong, Night of Fright; listed in their `meta.guesses`).
-Effects on "all allies" already do (section 5r).
+Nothing in the engine is open right now; a few kit details are, listed in `meta.guesses` (Luocha, Yukong, Jingliu, and
+which ally auto-play picks for Huohuo, Gallagher, Lynx and Aventurine).
 
 Confirmed by lee on 2026-12-22 (the open-guesses list):
 
@@ -549,6 +548,9 @@ Confirmed by lee on 2026-12-22 (the open-guesses list):
   0 Toughness (a sandbox compromise: in the game only one attack Technique can open a fight). With none on, enemies keep
   all their Toughness (the game's plain overworld attack would take 10).
 - Entanglement counts only the hits of attacks, not DoTs, Break / Super Break, Additional or True DMG.
+- Memosprites are "ally targets": every "an ally" / "all allies" effect counts them (Huohuo, Night of Fright, Gallagher,
+  Aventurine, Jingliu, Yukong, Fu Xuan). Only text that says "ally character" leaves them out (Robin's advance, Tribbie's
+  Talent, Lingsha's A6).
 - Enemies that join together emit one `enemiesEntered { units }` after their `unitSpawned` events.
 - The Training Dummy and Fodder Mob numbers stay as the baseline; Boss Dummy is the same dummy with 40% Effect RES and
   200 Toughness.

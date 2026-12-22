@@ -100,7 +100,7 @@ function fuyuanAttack(ctx: KitContext): void {
   for (const u of api.allies(self)) if (isTeamUnit(u)) api.dispel(u, 'debuff', 1);
   healAll(ctx, 'talent', 'Lingsha Fuyuan');
   if (ctx.eidolon >= 4) {
-    const team = api.allies(self).filter((u) => u.kind === 'character');
+    const team = api.allies(self).filter(isTeamUnit);
     const low = team.reduce((lo, u) => (u.hp < lo.hp ? u : lo), team[0] ?? self);
     api.heal(self, low, 0.4 * api.total(self, 'atk'), 'Lingsha Redolence from Canopied Banquet');
   }
@@ -153,9 +153,6 @@ export const lingsha: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Lingsha',
       'https://honkai-star-rail.fandom.com/wiki/Mistdance_Manifest',
     ],
-    guesses: [
-      'The E4 heal (lowest current HP) and the A6 check (someone at 60% HP or lower) only look at characters, not memosprites (written before memosprites existed; asked lee 2026-12-22).',
-    ],
     notes: [
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',
       'Toughness (wiki): Basic ATK 10, Skill 10 to every enemy, Ultimate 20 to every enemy, Fuyuan 10 to every enemy + 10 on the bounce, E6 bounces 5 each. Every ability is 1 hit.',
@@ -174,6 +171,8 @@ export const lingsha: CharacterKit = {
       'Confirmed by lee 2026-12-19: E2 Break Effect +40% for 3 turns counts down on each ally\'s own turns.',
       'Confirmed by lee 2026-12-19: Technique: Fuyuan starts with 3 actions (the normal Skill amount) and no 20% Advance.',
       'Confirmed by lee 2026-12-19: Default policy: Skill when there is a Skill Point and Fuyuan is gone or has 2 actions or fewer (so +3 is not lost to the cap of 5), else Basic ATK. Ultimate when ready, unless Fuyuan is the next unit to act (the 100% Advance would be wasted).',
+      'Confirmed by lee 2026-12-22: the E4 heal can pick a memosprite (the ally target whose current HP is the lowest).',
+      'Confirmed by lee 2026-12-22: A6 Ember\'s Echo looks at characters only: a memosprite losing HP or sitting at 60% HP or lower neither triggers it nor starts its cooldown.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -317,11 +316,12 @@ export const lingsha: CharacterKit = {
       befogAll(ctx, ctx.param('technique', 'turns'));
     });
 
-    // A6 Ember's Echo: any ally's HP going down while someone is at 60% HP or lower.
+    // A6 Ember's Echo: any ally CHARACTER's HP going down while a character is at 60% HP or lower (lee 2026-12-22:
+    // memosprites never count, neither for the HP loss nor for the 60%).
     if (ctx.traces.a6) {
       let queued = false;
       ctx.on('hpReduced', ({ unit }) => {
-        if (!isAlly(unit) || queued || !fuyuanOf(ctx) || api.getBuff(self, A6_COOLDOWN)) return;
+        if (!isAlly(unit) || unit.kind !== 'character' || queued || !fuyuanOf(ctx) || api.getBuff(self, A6_COOLDOWN)) return;
         const low = api.allies(self).some((u) => u.kind === 'character' && u.hp / api.maxHp(u) <= 0.6 + 1e-9);
         if (!low) return;
         queued = true;

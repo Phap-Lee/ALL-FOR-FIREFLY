@@ -24,8 +24,9 @@ const BASIC_SPLIT = [0.2, 0.2, 0.2, 0.4];
 
 const provision = (self: UnitState) => self.buffs.find((b) => b.def.id === PROVISION);
 
-function lowestHpAlly(ctx: KitContext): UnitState {
-  return ctx.api.allies(ctx.self).filter((u) => u.kind === 'character').reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
+/** The ally with the lowest HP %. The Talent looks at memosprites too; the auto-play Skill only at characters. */
+function lowestHpAlly(ctx: KitContext, only: (u: UnitState) => boolean): UnitState {
+  return ctx.api.allies(ctx.self).filter(only).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
 }
 
 /** Gain Divine Provision for `turns` turns (stacks = turns left). Resets the 6 dispels. */
@@ -77,12 +78,12 @@ function talentCleanse(ctx: KitContext, target: UnitState): void {
 
 /**
  * Talent trigger (ally turn start or ally Ultimate while she has Divine Provision): heal that ally and
- * the lowest-HP ally, then every ally at 50% HP or lower. No limit on the heals (lee 2026-12-17);
+ * the lowest-HP ally, then every ally at 50% HP or lower, memosprites included (lee 2026-12-22). No limit on the heals (lee 2026-12-17);
  * only the dispels are limited.
  */
 function talentHeal(ctx: KitContext, ally: UnitState): void {
   const { api, self } = ctx;
-  if (!self.alive || !provision(self) || ally.side !== self.side || ally.kind !== 'character') return;
+  if (!self.alive || !provision(self) || ally.side !== self.side || !isTeamUnit(ally)) return;
   const pct = ctx.param('talent', 'heal');
   const add = ctx.param('talent', 'flat');
   const label = 'Huohuo Possession: Ethereal Metaflow';
@@ -92,7 +93,7 @@ function talentHeal(ctx: KitContext, ally: UnitState): void {
     hhHeal(ctx, u, pct, add, label, () => talentCleanse(ctx, u));
     heals += 1;
   };
-  const first = new Set([ally, lowestHpAlly(ctx)]);
+  const first = new Set([ally, lowestHpAlly(ctx, isTeamUnit)]);
   for (const u of first) healOne(u);
   for (const u of api.allies(self)) {
     if (isTeamUnit(u) && hpPct(ctx, u) <= ctx.param('talent', 'threshold') + 1e-9) healOne(u);
@@ -120,7 +121,7 @@ export const huohuo: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Huohuo',
     ],
     guesses: [
-      'Memosprites do not set off the Talent with their own turns and are never picked as "the lowest-HP ally" (written before memosprites existed; asked lee 2026-12-22). The heal for everyone at 50% HP or lower does reach them.',
+      'Auto-play only: the Skill picks its target among characters, never a memosprite (asked lee 2026-12-22).',
     ],
     notes: [
       'Live kit is her rework (nanoka enhanced["1"], same in 4.7 live and 4.7.55 beta). No EX Eidolon.',
@@ -137,6 +138,7 @@ export const huohuo: CharacterKit = {
       'Confirmed by lee 2026-12-19: E4: Outgoing Healing + 80% x (1 - target HP %), read before the heal.',
       'Confirmed by lee 2026-12-19: Technique: 100% base chance (Effect Hit Rate and Effect RES apply) to lower every enemy\'s ATK by 25% for 2 turns.',
       'Confirmed by lee 2026-12-19: Default policy: Skill on the lowest-HP ally when Divine Provision is down or on its last turn, or when an ally is at 50% HP or lower; else Basic ATK. Ultimate whenever ready.',
+      'Confirmed by lee 2026-12-22: memosprites are ally targets for the Talent: a memosprite\'s own real turn sets it off (heal, dispel, A6 Energy), and it can be the lowest-HP ally or one of the allies at 50% HP or lower.',
     ],
   },
   baseStats: { hp: 1358.28, atk: 601.524, def: 509.355, spd: 98 },
@@ -301,7 +303,7 @@ export const huohuo: CharacterKit = {
 
   policy: {
     chooseAction(ctx) {
-      const low = lowestHpAlly(ctx);
+      const low = lowestHpAlly(ctx, (u) => u.kind === 'character');
       const p = provision(ctx.self);
       if (ctx.api.sp > 0 && (!p || p.stacks <= 1 || hpPct(ctx, low) <= 0.5)) return { slot: 'skill', target: low };
       return { slot: 'basic', target: autoTargetEnemy(ctx) };

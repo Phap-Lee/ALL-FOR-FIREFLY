@@ -9,6 +9,7 @@
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
 import { autoTargetEnemy, multiHit } from '../runtime';
+import { isTeamUnit } from '../helpers';
 
 const RB = 'yukong.roaringBowstrings';
 const TALENT_CD = 'yukong.talentCooldown';
@@ -43,18 +44,19 @@ export const yukong: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1207', 'https://honkai-star-rail.fandom.com/wiki/Yukong'],
     guesses: [
-      'A memosprite\'s own turn does not use up a Roaring Bowstrings stack (written before memosprites existed; asked lee 2026-12-22).',
+      'A memosprite that leaves the field during its own turn (Netherwing\'s last turn) has no turn end, so it uses up no Roaring Bowstrings stack (asked lee 2026-12-22).',
     ],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version and no EX Eidolon, same numbers in both.',
       'A2 (resist 1 debuff) does nothing here: enemies do not debuff allies.',
-      'Confirmed by lee 2026-12-19: only characters\' real turns use up a stack. Extra turns, follow-ups, Ultimates and summon turns (Lightning-Lord) do not. The turn she casts her Skill does not use one; an E6 Ultimate stack gained during her own turn without the Skill IS used up when that turn ends.',
+      'Confirmed by lee 2026-12-19: real turns use up a stack (memosprites included since 2026-12-22, see below). Extra turns, follow-ups, Ultimates and summon turns (Lightning-Lord) do not. The turn she casts her Skill does not use one; an E6 Ultimate stack gained during her own turn without the Skill IS used up when that turn ends.',
       'Confirmed by lee 2026-12-19: A6 gives +2 Energy (boosted by Energy Regeneration Rate) every time an ally takes action while Roaring Bowstrings is up: real and extra turns, Ultimates, follow-ups and Counters, Yukong\'s own included (also the Skill that turns it on). Confirmed by lee 2026-12-22: actions of summons (Lightning-Lord, Numby, ...) and memosprites count too.',
       'Confirmed by lee 2026-12-19: The Ultimate\'s CRIT Rate/CRIT DMG buff lasts as long as Roaring Bowstrings: it ends when the last stack is used up (community rule, the text gives no duration).',
       'Confirmed by lee 2026-12-19: Talent Enhanced Basic ATK: 100% + 80% ATK with double Toughness (20), in 3 hits of 20/20/60% (wiki, 2026-12-22). Its 1-turn cooldown counts on Yukong\'s turns, so it is ready every other turn.',
       'Confirmed by lee 2026-12-19: E2: an ally reaching full Energy gives Yukong 5 Energy (boosted by ERR), once per ally until her next Ultimate.',
       'Confirmed by lee 2026-12-19: E6: the extra stack is gained before the Ultimate checks for Roaring Bowstrings, so at E6 the CRIT buff always applies.',
       'Confirmed by lee 2026-12-19: Default policy: Basic ATK when the Talent is ready and Roaring Bowstrings is still up, otherwise Skill if there is a Skill Point. Ultimate only while Roaring Bowstrings is up (any time at E6).',
+      'Confirmed by lee 2026-12-22: a memosprite\'s own real turn uses up 1 Roaring Bowstrings stack when it ends (this replaces "characters only" from 2026-12-19). Summons (Lightning-Lord, Numby, Fuyuan) and extra turns (Little Ica) still do not.',
     ],
   },
   baseStats: { hp: 917.28, atk: 599.76, def: 374.85, spd: 107 },
@@ -181,9 +183,9 @@ export const yukong: CharacterKit = {
       });
     }
 
-    // Every ally's real turn end uses up 1 stack, except the end of Yukong's own Skill turn.
+    // Every ally's real turn end (characters and memosprites, not summons) uses up 1 stack, except the end of Yukong's own Skill turn.
     ctx.on('turnEnd', ({ unit }) => {
-      if (unit.side !== self.side || unit.kind !== 'character') return;
+      if (unit.side !== self.side || !isTeamUnit(unit)) return;
       if (unit.id === self.id && self.data.yukongSkillTurn) {
         self.data.yukongSkillTurn = false;
         return;

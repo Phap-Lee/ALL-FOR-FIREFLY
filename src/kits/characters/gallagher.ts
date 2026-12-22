@@ -12,7 +12,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { attackedEnemies, isTeamUnit } from '../helpers';
+import { attackHalves, isTeamUnit } from '../helpers';
 import { autoTargetEnemy, hpPct, openingToughness } from '../runtime';
 
 const BESOTTED = 'gallagher.besotted';
@@ -59,7 +59,7 @@ export const gallagher: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Nectar_Blitz',
     ],
     guesses: [
-      'The Talent heal goes to characters that attack a Besotted enemy, not to a memosprite that does (written before memosprites existed; asked lee 2026-12-22).',
+      'Auto-play only: the Skill picks its target among characters, never a memosprite (asked lee 2026-12-22).',
     ],
     notes: [
       'No rework ("enhanced") kit on nanoka; same numbers in 4.7 live and the 4.7.55 beta. No EX Eidolon.',
@@ -69,6 +69,7 @@ export const gallagher: CharacterKit = {
       'Confirmed by lee 2026-12-19: Besotted and Nectar Blitz\'s ATK reduction always land (no base chance in the text).',
       'Confirmed by lee 2026-12-19: E1 Energy (20) is boosted by Energy Regeneration Rate, like other "regenerates Energy" effects.',
       'Confirmed by lee 2026-12-19: Default policy: Nectar Blitz whenever he has it; Skill on the lowest-HP ally when one is at 50% HP or lower and there is a Skill Point; else Basic ATK. Ultimate whenever it is ready.',
+      'Confirmed by lee 2026-12-22: a memosprite that attacks a Besotted enemy heals itself (not its memomaster). In a joint attack each half heals its own unit; the Trailblazer\'s Ultimate, where only Mem attacks, heals Mem.',
     ],
   },
   baseStats: { hp: 1305.36, atk: 529.2, def: 441, spd: 98 },
@@ -216,15 +217,16 @@ export const gallagher: CharacterKit = {
     });
 
     // Talent: the attacker heals for every Besotted enemy it attacked. A6: Nectar Blitz heals the teammates too.
+    // A memosprite heals itself; in a joint attack each half heals its own unit (lee 2026-12-22).
     ctx.on('afterAttack', ({ unit, slot, hits }) => {
-      if (!isAlly(unit) || unit.kind !== 'character' || !self.alive) return;
-      const besotted = attackedEnemies(unit, hits).filter(isBesotted);
-      if (besotted.length === 0) return;
+      if (!isAlly(unit) || !isTeamUnit(unit) || !self.alive) return;
       const amount = ctx.param('talent', 'heal');
-      for (let i = 0; i < besotted.length; i++) {
-        api.heal(self, unit, amount, 'Gallagher Tipsy Tussle');
-        if (ctx.traces.a6 && unit.id === self.id && slot === 'enhancedBasic') {
-          for (const u of api.allies(self)) if (isTeamUnit(u) && u.id !== self.id) api.heal(self, u, amount, 'Gallagher Bottoms Up');
+      for (const { attacker, enemies } of attackHalves(unit, hits)) {
+        for (let i = enemies.filter(isBesotted).length; i > 0; i--) {
+          api.heal(self, attacker, amount, 'Gallagher Tipsy Tussle');
+          if (ctx.traces.a6 && unit.id === self.id && slot === 'enhancedBasic') {
+            for (const u of api.allies(self)) if (isTeamUnit(u) && u.id !== self.id) api.heal(self, u, amount, 'Gallagher Bottoms Up');
+          }
         }
       }
     });

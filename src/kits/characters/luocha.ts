@@ -79,6 +79,9 @@ export const luocha: CharacterKit = {
     releasedIn: '1.1',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1203', 'https://honkai-star-rail.fandom.com/wiki/Luocha'],
+    guesses: [
+      'Zone heal in a joint attack (Aglaea + Garmentmaker): only the memomaster counts as the attacker, the memosprite gets the smaller A4 heal (asked lee 2026-12-22).',
+    ],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version and no EX Eidolon, same numbers in both.',
       'The automatic heal needs allies to lose HP, so pick enemies that attack to see it work. A6 (resist Crowd Control) does nothing here.',

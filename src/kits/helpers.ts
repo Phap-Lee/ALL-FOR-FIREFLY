@@ -214,6 +214,21 @@ export function memospriteAttacked(owner: UnitState, info: AttackInfo): boolean 
   return info.hits.some((h) => isMemospriteOf(h.request.source, owner));
 }
 
+/**
+ * Who attacked in this attack, and which enemies each of them hit: `unit` itself, plus every memosprite whose hits are
+ * part of the attack (a joint attack). For "the attacking ally ..." effects that go to each half (lee 2026-12-22).
+ * A unit with no hits of its own is left out (the Remembrance Trailblazer's Ultimate: only Mem attacks).
+ */
+export function attackHalves(unit: UnitState, hits: readonly DamageResult[]): { attacker: UnitState; enemies: UnitState[] }[] {
+  const memos = hits.map((h) => h.request.source).filter((s) => s.kind === 'memosprite' && s.id !== unit.id);
+  return [unit, ...new Set(memos)]
+    .map((attacker) => ({
+      attacker,
+      enemies: attackedEnemies(attacker, hits.filter(({ request: { source } }) => source.id === attacker.id || (attacker === unit && source.kind !== 'memosprite'))),
+    }))
+    .filter((half) => half.enemies.length > 0);
+}
+
 /** Add a buff to `owner` and to their memosprite if it is on the field ("the wearer and their memosprite"). */
 export function buffWithMemosprite(api: BattleApi, owner: UnitState, def: BuffDef, stacks?: number): void {
   api.addBuff(owner, def, { source: owner, stacks });

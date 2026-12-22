@@ -24,6 +24,12 @@ import { castorice } from '../characters/castorice';
 import { fuxuan } from '../characters/fuxuan';
 import { hook } from '../characters/hook';
 import { AFTER_RAIN, healTally, hyacine, icaOf } from '../characters/hyacine';
+import { aventurine } from '../characters/aventurine';
+import { gallagher } from '../characters/gallagher';
+import { huohuo } from '../characters/huohuo';
+import { jingliu } from '../characters/jingliu';
+import { lingsha } from '../characters/lingsha';
+import { trailblazerRemembrance } from '../characters/trailblazer-remembrance';
 import { kafka } from '../characters/kafka';
 import { moze } from '../characters/moze';
 import { rappa } from '../characters/rappa';
@@ -511,5 +517,157 @@ describe('Kit rulings (2026-12-22)', () => {
 
   it('every "Confirmed by lee" line sits in meta.notes, not in meta.guesses', () => {
     for (const k of [CHARACTERS, LIGHT_CONES, RELIC_SETS, PLANAR_SETS, ENEMIES].flatMap((r): { id: string; meta: KitMeta }[] => Object.values(r))) expect((k.meta.guesses ?? []).filter((g) => /confirmed by lee/i.test(g)), k.id).toEqual([]);
+  });
+});
+
+describe('Memosprites are ally targets (lee 2026-12-22)', () => {
+  /** `kit` (with its options) next to Aglaea with Garmentmaker on the field. `heals` fills up from here on. */
+  const withGm = (kit: TeamMemberInput, enemies = line(1)) => {
+    const { b, units, foes } = setup([kit, member(aglaea)], enemies);
+    const [me, ag] = units as [UnitState, UnitState];
+    use(b, ag, 'skill');
+    const gm = b.memospriteOf(ag)!;
+    const heals: { to: string; amount: number; label: string }[] = [];
+    b.on('healed', ({ target, amount, label }) => heals.push({ to: target.id, amount, label }));
+    return { b, me, ag, gm, foes, heals };
+  };
+  const healedBy = (heals: { to: string; label: string }[], label: string) => heals.filter((h) => h.label.includes(label)).map((h) => h.to);
+
+  it("Huohuo: a memosprite's real turn sets off the Talent, dispels, and gives her A6 Energy", () => {
+    const { b, me, gm, heals } = withGm(member(huohuo));
+    use(b, me, 'skill');
+    b.addBuff(gm, { id: 'x', name: 'x', kind: 'debuff', duration: 9 }, { source: gm });
+    me.data.huohuoUses = 6;
+    me.energy = 0;
+    heals.length = 0;
+    internals(b).emit('turnStart', { unit: gm });
+    const healed = healedBy(heals, 'Ethereal Metaflow');
+    expect(healed).toContain(gm.id);
+    expect(me.data.huohuoUses).toBe(5);
+    expect(me.energy).toBeCloseTo(healed.length);
+  });
+
+  it('Huohuo: a memosprite can be the lowest-HP ally of the Talent', () => {
+    const { b, me, ag, gm, heals } = withGm(member(huohuo));
+    use(b, me, 'skill');
+    gm.hp = b.maxHp(gm) * 0.8; // the lowest, but above the 50% line
+    heals.length = 0;
+    internals(b).emit('turnStart', { unit: ag });
+    expect(healedBy(heals, 'Ethereal Metaflow')).toEqual([ag.id, gm.id]);
+  });
+
+  it('Night of Fright: heals the lowest-HP memosprite for 10% of its own Max HP and gives it the ATK stack', () => {
+    const kit = member(huohuo, { lightCone: { id: 'night-of-fright', superimposition: 1 } });
+    const { b, me, gm, heals } = withGm({ ...kit, lightCone: LIGHT_CONES['night-of-fright'] });
+    gm.hp = b.maxHp(gm) * 0.3;
+    use(b, me, 'ult');
+    const heal = heals.find((h) => h.label === 'Night of Fright')!;
+    expect(heal.to).toBe(gm.id);
+    expect(heal.amount).toBeCloseTo(0.1 * b.maxHp(gm));
+    expect(gm.buffs.some((x) => x.def.id === 'lc.nightOfFright')).toBe(true);
+  });
+
+  it('Lingsha: E4 can heal a memosprite, A6 looks at characters only', () => {
+    const { b, me, ag, gm, heals } = withGm(member(lingsha, { eidolon: 4 }));
+    use(b, me, 'skill');
+    const echo = () => me.buffs.some((x) => x.def.id === 'lingsha.embersEcho');
+    // Garmentmaker drops low and pays HP: nothing. It pays HP while a character is low: still nothing.
+    gm.hp = 100;
+    b.consumeHp(gm, 10, 'test');
+    ag.hp = b.maxHp(ag) * 0.5;
+    b.consumeHp(gm, 10, 'test');
+    expect(echo()).toBe(false);
+    // A healthy character pays HP while only the memosprite is low: nothing either.
+    ag.hp = b.maxHp(ag);
+    b.consumeHp(ag, 10, 'test');
+    expect(echo()).toBe(false);
+    ag.hp = b.maxHp(ag) * 0.5;
+    gm.hp = 1;
+    b.consumeHp(ag, 10, 'test');
+    expect(echo()).toBe(true);
+    internals(b).resolveQueue();
+    expect(healedBy(heals, 'Redolence')).toEqual([gm.id]);
+  });
+
+  it('Gallagher: a memosprite heals itself, and each half of a joint attack heals its own unit', () => {
+    const { b, me, ag, gm, foes, heals } = withGm(member(gallagher));
+    use(b, me, 'ult');
+    heals.length = 0;
+    internals(b).takeTurn(gm, false);
+    expect(healedBy(heals, 'Tipsy Tussle')).toEqual([gm.id]);
+    use(b, ag, 'ult');
+    heals.length = 0;
+    use(b, ag, 'enhancedBasic', foes[0]!);
+    expect(healedBy(heals, 'Tipsy Tussle')).toEqual([ag.id, gm.id]);
+  });
+
+  it("Gallagher: the Remembrance Trailblazer's Ultimate heals Mem, who is the only attacker", () => {
+    const { b, units, heals } = (() => {
+      const r = setup([member(gallagher), member(trailblazerRemembrance)], line(1));
+      const list: { to: string; label: string }[] = [];
+      r.b.on('healed', ({ target, label }) => list.push({ to: target.id, label }));
+      return { ...r, heals: list };
+    })();
+    const [gl, tb] = units as [UnitState, UnitState];
+    use(b, tb, 'skill');
+    use(b, gl, 'ult');
+    heals.length = 0;
+    use(b, tb, 'ult');
+    expect(healedBy(heals, 'Tipsy Tussle')).toEqual([b.memospriteOf(tb)!.id]);
+  });
+
+  it('Aventurine: a hit that breaks a memosprite\'s Fortified Wager gives 1 Blind Bet, and E6 counts it', () => {
+    const { b, me, ag, gm } = withGm(member(aventurine, { eidolon: 6 }));
+    use(b, me, 'skill');
+    const dmg = () => b.getStat(me, 'dmgBoost');
+    const both = dmg();
+    b.removeBuff(gm, 'aventurine.fortifiedWager');
+    expect(both - dmg()).toBeCloseTo(0.5);
+    use(b, me, 'skill');
+    me.data.aventurineBB = 0;
+    const foe = b.enemies(ag)[0]!;
+    internals(b).emit('enemyAction', { unit: foe, extra: false });
+    b.removeBuff(gm, 'aventurine.fortifiedWager');
+    internals(b).emit('attacked', { attacker: foe, target: gm, damage: 1, hpLost: 1, wouldKill: false });
+    expect(me.data.aventurineBB).toBe(1);
+  });
+
+  it('Aventurine A6: the extra Shield goes to a memosprite that has the lowest one', () => {
+    const { b, me, ag, gm } = withGm(member(aventurine));
+    const shield = (u: UnitState) => u.buffs.find((x) => x.def.id === 'aventurine.fortifiedWager')?.data.shield ?? 0;
+    b.removeBuff(gm, 'aventurine.fortifiedWager');
+    const before = shield(ag);
+    me.data.aventurineBB = 6;
+    const foe = b.enemies(ag)[0]!;
+    internals(b).emit('enemyAction', { unit: foe, extra: false });
+    internals(b).emit('attacked', { attacker: foe, target: ag, damage: 1, hpLost: 1, wouldKill: false });
+    internals(b).resolveQueue();
+    expect(shield(ag) - before).toBeGreaterThan(0);
+    expect(shield(gm)).toBeCloseTo(2 * (shield(ag) - before));
+  });
+
+  it('Jingliu: drains memosprites, and their HP costs and hits count for Moonlight', () => {
+    const { b, me, gm, foes } = withGm(member(jingliu));
+    use(b, me, 'skill', foes[0]!);
+    use(b, me, 'skill', foes[0]!);
+    const moon = () => me.buffs.find((x) => x.def.id === 'jingliu.moonlight')?.stacks ?? 0;
+    me.energy = 0; // no Ultimate right after, it drains too
+    const hp = gm.hp;
+    use(b, me, 'enhancedSkill', foes[0]!);
+    expect(hp - gm.hp).toBeCloseTo(0.05 * b.maxHp(gm));
+    expect(moon()).toBe(2); // Aglaea and Garmentmaker
+    internals(b).emit('attacked', { attacker: foes[0]!, target: gm, damage: 1, hpLost: 1, wouldKill: false });
+    expect(moon()).toBe(3);
+  });
+
+  it("Yukong: a memosprite's real turn uses up a Bowstrings stack, its extra turn does not", () => {
+    const { b, me, gm } = withGm(member(yukong));
+    use(b, me, 'skill');
+    const stacks = () => me.buffs.find((x) => x.def.id === 'yukong.roaringBowstrings')?.stacks ?? 0;
+    expect(stacks()).toBe(2);
+    internals(b).takeTurn(gm, true);
+    expect(stacks()).toBe(2);
+    internals(b).takeTurn(gm, false);
+    expect(stacks()).toBe(1);
   });
 });

@@ -12,6 +12,7 @@
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { AbilityContext, BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
 import { applyDebuff, autoTargetEnemy } from '../runtime';
+import { isTeamUnit } from '../helpers';
 
 const SYZYGY = 'jingliu.syzygy';
 const STATE = 'jingliu.spectralTransmigration';
@@ -96,14 +97,14 @@ function allyHurt(ctx: KitContext, key: string): void {
 }
 
 /**
- * In the state, each attack drains 5% Max HP from every teammate (never below 1). One drain of the whole team =
+ * In the state, each attack drains 5% Max HP from every teammate, memosprites too (never below 1). One drain of the whole team =
  * one HP-loss packet (3.2, lee 2026-12-22: "when allies lose HP" effects such as Castorice's Talent count it once).
  */
 function drainTeam(a: AbilityContext): void {
   if (!inState(a.self)) return;
   a.api.asOneHpLoss(() => {
     for (const u of a.api.allies(a.self)) {
-      if (u.id === a.self.id || u.kind !== 'character') continue;
+      if (u.id === a.self.id || !isTeamUnit(u)) continue;
       a.api.consumeHp(u, a.param('talent', 'hpCost') * a.api.maxHp(u), 'Jingliu Crescent Transmigration', a.self);
     }
   });
@@ -146,7 +147,7 @@ export const jingliu: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Jingliu',
     ],
     guesses: [
-      'Memosprites are not drained by her attacks and their HP loss gives no Moonlight (written before memosprites existed; asked lee 2026-12-22).',
+      'HP Netherwing loses in place of an ally (Mooncocoon, 500%) counts once more for Moonlight, next to the hit or cost that caused it (asked lee 2026-12-22).',
     ],
     notes: [
       'Reworked kit (nanoka enhanced["1"], wiki "Enhanced" tab): Max HP scaling, Moonlight from HP lost by the team, Syzygy limit 4, +1 extra Syzygy on entering Spectral Transmigration. Base stats and minor traces did not change.',
@@ -162,6 +163,7 @@ export const jingliu: CharacterKit = {
       'Confirmed by lee 2026-12-17: The 20-count runs all fight, in the state or not.',
       'Confirmed by lee 2026-12-17: E2 (+80% DMG to the next Enhanced Skill) is used up by that Enhanced Skill.',
       'Confirmed by lee 2026-12-17: Technique: the Freeze is tried on every enemy at battle start (100% base chance, so Effect RES can stop it); a frozen enemy takes 80% of her Max HP as Ice Additional DMG at its turn start and loses that turn.',
+      'Confirmed by lee 2026-12-22: her drain also takes 5% Max HP from every memosprite, and a memosprite\'s HP costs and enemy hits count for Moonlight and the 20-count like any ally\'s.',
     ],
   },
   baseStats: { hp: 1435.896, atk: 679.14, def: 485.1, spd: 96 },
@@ -291,7 +293,7 @@ export const jingliu: CharacterKit = {
 
   setup(ctx) {
     const { api, self } = ctx;
-    const ally = (u: UnitState) => u.side === self.side && u.kind === 'character';
+    const ally = (u: UnitState) => u.side === self.side && isTeamUnit(u);
 
     // Allies receiving DMG: an enemy hit (once per attack per ally), and Fu Xuan's distributed share.
     ctx.on('attacked', ({ attacker, target }) => {

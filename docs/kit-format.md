@@ -560,7 +560,9 @@ Engine side: ENGINE.md 5r. Kit side, with Aglaea (`aglaea.ts`) and the Remembran
 - **"All allies"** already includes memosprites (`api.allies()`). Use `isTeamUnit(u)` (helpers.ts) for "all
   allies" heals, shields and buffs (lee 2026-12-20: heals, shields, team buffs and team Action Advances reach
   memosprites). Energy stays character-only (memosprites have no Energy bar), and "ally CHARACTERS" effects
-  (Robin's Ultimate advance) skip them: filter `u.kind === 'character'`.
+  (Robin's Ultimate advance, Lingsha's A6) skip them: filter `u.kind === 'character'`. The same goes for "an ally" in
+  triggers and lowest-HP picks: use `isTeamUnit` (lee 2026-12-22). For "the attacking ally", `attackHalves(unit, hits)`
+  gives each half of a joint attack with the enemies it hit (Gallagher's Talent).
 - **"From the memomaster's pre-combat stats"** (Garmentmaker's SPD and HP, Poet of Mourning Collapse):
   `api.sheetTotal(self, 'spd')` reads only the stat sheet (no buffs, no auras).
 - **A memosprite gives its memomaster Energy**: `energy` on the action (before ERR).

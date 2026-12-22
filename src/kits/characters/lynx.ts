@@ -79,6 +79,9 @@ export const lynx: CharacterKit = {
     releasedIn: '1.3',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1110', 'https://honkai-star-rail.fandom.com/wiki/Lynx'],
+    guesses: [
+      'Auto-play only: the Skill picks its target among characters, never a memosprite (asked lee 2026-12-22).',
+    ],
     notes: [
       'Confirmed by lee 2026-12-19 (default policy): Ultimate only when at least one ally is below 60% HP, same as Bailu and Natasha.',
       'No rework and no EX Eidolon (same numbers in 4.7 live and 4.7.55 beta).',
