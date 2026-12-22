@@ -234,6 +234,9 @@ export class Battle implements BattleApi {
   /** Unit whose extra turn (granted with allowUlt: false) is being played right now. */
   private ultLockedBy: UnitState | undefined;
   private current: ActionRecord | undefined;
+  /** HP-loss packets (3.2, see asOneHpLoss): the current packet id and how deep the open packets go. */
+  private hpPacketId = 0;
+  private hpPacketDepth = 0;
   private actingUnit: UnitState | undefined;
   private readonly random: () => number;
   private readonly critMode: CritMode;
@@ -948,15 +951,18 @@ export class Battle implements BattleApi {
     this.current!.event.targetIds = hit.map((u) => u.id);
     const mult = def?.attackMultiplier ?? {};
     const taken: Record<string, number> = {};
-    for (const u of hit) {
-      const m =
-        kind === 'aoe' ? (mult.aoe ?? 1) : kind === 'blast' ? (u === main ? (mult.blast ?? 1.5) : (mult.blastAdjacent ?? 0.75)) : (mult.single ?? 2.5);
-      const r = this.enemyHitAlly(enemy, u, m, def?.attackElement ?? 'physical');
-      taken[u.id] = (taken[u.id] ?? 0) + r.hpLost;
-      if (r.distributed) taken[r.distributed.to.id] = (taken[r.distributed.to.id] ?? 0) + r.distributed.hpLost;
-      this.gainEnergy(u, energy);
-      this.emit('attacked', { attacker: enemy, target: u, damage: r.damage, hpLost: r.hpLost, wouldKill: r.wouldKill });
-    }
+    // One enemy attack hits all its targets at once: one HP-loss packet (lee 2026-12-22).
+    this.asOneHpLoss(() => {
+      for (const u of hit) {
+        const m =
+          kind === 'aoe' ? (mult.aoe ?? 1) : kind === 'blast' ? (u === main ? (mult.blast ?? 1.5) : (mult.blastAdjacent ?? 0.75)) : (mult.single ?? 2.5);
+        const r = this.enemyHitAlly(enemy, u, m, def?.attackElement ?? 'physical');
+        taken[u.id] = (taken[u.id] ?? 0) + r.hpLost;
+        if (r.distributed) taken[r.distributed.to.id] = (taken[r.distributed.to.id] ?? 0) + r.distributed.hpLost;
+        this.gainEnergy(u, energy);
+        this.emit('attacked', { attacker: enemy, target: u, damage: r.damage, hpLost: r.hpLost, wouldKill: r.wouldKill });
+      }
+    });
     this.current!.event.damageTaken = taken;
   }
 
@@ -1025,9 +1031,11 @@ export class Battle implements BattleApi {
     this.log.push({ type: 'note', av: this.av, unitId: target.id, text: `${what}: ${Math.round(damage)} DMG, ${Math.round(hpLost)} HP lost (HP ${Math.round(target.hp)})` });
     // A killing blow: what got past the Shields is at least the HP the target had (3.1: also at 1 HP).
     const wouldKill = left > 0 && left >= target.hp + hpLost;
-    if (hpLost > 0) this.emit('hpReduced', { unit: target, amount: hpLost, cause, by: enemy, wouldKill });
-    // 3.2: what the 1 HP floor stopped (Castorice's Netherwing takes it on).
-    if (floor === 1 && left - hpLost > 1e-9) this.emit('hpOverflow', { unit: target, amount: left - hpLost, cause, by: enemy });
+    // One hit = one HP-loss packet, with whatever the 1 HP floor stopped (3.2: Castorice's Netherwing takes it on).
+    this.asOneHpLoss(() => {
+      if (hpLost > 0) this.emit('hpReduced', { unit: target, amount: hpLost, cause, by: enemy, wouldKill, packet: this.hpPacketId });
+      if (floor === 1 && left - hpLost > 1e-9) this.emit('hpOverflow', { unit: target, amount: left - hpLost, cause, by: enemy });
+    });
     this.removeIfDepleted(target);
     return { damage, hpLost, wouldKill };
   }
@@ -1375,9 +1383,9 @@ export class Battle implements BattleApi {
         dmgBonus: req.noAttackerBuffs ? 0 : this.getStat(source, 'dmgBoost', hit) + this.getStat(source, `${req.element}DmgBoost`, hit),
         weaken: req.noAttackerBuffs ? 0 : this.getStat(source, 'weaken', hit),
       });
-      // A separate final multiplier (Acheron's The Abyss, 2.1): multiplies on top of every zone. The
-      // attacker's finalDmgBoost stat (3.2, Anaxa E6) multiplies on top of it.
-      const finalMult = (req.finalMultiplier ?? 1) * this.finalDmgFactor(source, hit, req);
+      // The "X% of the original DMG" bucket (Acheron's The Abyss 2.1, Anaxa E6 3.2): multiplies on top of every
+      // zone; its bonuses add up (lee 2026-12-22).
+      const finalMult = this.finalDmgFactor(source, hit, req);
       result.damage = h.damage * finalMult;
       result.isCrit = isDot || req.noAttackerBuffs ? false : critMode === 'expected' ? 'expected' : critMode === 'crit';
       result.breakdown = {
@@ -2065,6 +2073,20 @@ export class Battle implements BattleApi {
     this.current = prev;
   }
 
+  /**
+   * BattleApi.asOneHpLoss (3.2): every HP loss inside `fn` is one HP-loss packet (same hpReduced.packet), e.g. a
+   * drain of the whole team at once. Packets nest: an inner one joins the outer one.
+   */
+  asOneHpLoss<T>(fn: () => T): T {
+    if (this.hpPacketDepth === 0) this.hpPacketId++;
+    this.hpPacketDepth++;
+    try {
+      return fn();
+    } finally {
+      this.hpPacketDepth--;
+    }
+  }
+
   rng(): number {
     return this.random();
   }
@@ -2082,10 +2104,12 @@ export class Battle implements BattleApi {
     if (lost > 0) this.note(unit, `${label}: consumed ${Math.round(lost)} HP`);
     if (lost > 0) this.recordHp('cost', by, unit, lost, lost, label);
     this.emit('hpConsumed', { unit, amount: lost, by, label });
-    if (lost > 0) this.emit('hpReduced', { unit, amount: lost, cause: 'cost', by, wouldKill: false });
-    // 3.2: the part of the cost the 1 HP floor stopped (Castorice's Netherwing takes it on). A cost of X% of
-    // CURRENT HP never has an unpayable part (lee 2026-12-21: at 1 HP it costs nothing), so no overflow.
-    if (floor > 0 && !opts.ofCurrentHp && amount - lost > 1e-9) this.emit('hpOverflow', { unit, amount: amount - lost, cause: 'cost', by });
+    // One cost = one HP-loss packet, with whatever the 1 HP floor stopped (3.2: Castorice's Netherwing takes it
+    // on). A cost of X% of CURRENT HP never has an unpayable part (lee 2026-12-21: at 1 HP it costs nothing).
+    this.asOneHpLoss(() => {
+      if (lost > 0) this.emit('hpReduced', { unit, amount: lost, cause: 'cost', by, wouldKill: false, packet: this.hpPacketId });
+      if (floor > 0 && !opts.ofCurrentHp && amount - lost > 1e-9) this.emit('hpOverflow', { unit, amount: amount - lost, cause: 'cost', by });
+    });
     this.removeIfDepleted(unit);
     return lost;
   }
@@ -2096,8 +2120,10 @@ export class Battle implements BattleApi {
    * DMG (they skip the formula) or "not affected by other buffs" hits.
    */
   private finalDmgFactor(source: UnitState, hit: HitInfo, req?: DamageRequest): number {
-    if (req?.noAttackerBuffs) return 1;
-    return 1 + this.getStat(source, 'finalDmgBoost', hit);
+    // One additive bucket (lee 2026-12-22): 1 + every "X% of the original DMG" bonus, the request's and the stat's.
+    const own = (req?.finalMultiplier ?? 1) - 1;
+    if (req?.noAttackerBuffs) return 1 + own;
+    return 1 + own + this.getStat(source, 'finalDmgBoost', hit);
   }
 
   /** A memosprite whose HP can reach 0 (MemospriteDef.diesAtZeroHp, 3.2). */

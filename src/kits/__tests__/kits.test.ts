@@ -226,11 +226,16 @@ describe('rules confirmed by lee (2026-12-16)', () => {
     const e = api.addEnemy('e1', 1e15);
     f.unit.resources.flyingAureus = 6;
     api.use(feixiao, f.ctx, 'ult', e);
-    const mults = api.called('dealDamage').map((c) => (c[0] as { multiplier: number }).multiplier);
+    const reqs = api.called('dealDamage').map((c) => c[0] as { multiplier: number; finalMultiplier?: number });
     const hit = 0.6 + 0.3; // Lv10 Blitz/Skyward
-    expect(mults).toHaveLength(7);
-    [1, 1.1, 1.2, 1.3, 1.4, 1.5].forEach((m, i) => expect(mults[i]).toBeCloseTo(hit * m));
-    expect(mults[6]).toBeCloseTo(1.6 * 1.5);
+    expect(reqs).toHaveLength(7);
+    // 3.2 (lee 2026-12-22): the bonus goes in the "X% of the original DMG" bucket (finalMultiplier).
+    [1, 1.1, 1.2, 1.3, 1.4, 1.5].forEach((m, i) => {
+      expect(reqs[i]!.multiplier).toBeCloseTo(hit);
+      expect(reqs[i]!.finalMultiplier ?? 1).toBeCloseTo(m);
+    });
+    expect(reqs[6]!.multiplier).toBeCloseTo(1.6);
+    expect(reqs[6]!.finalMultiplier).toBeCloseTo(1.5);
   });
 });
 

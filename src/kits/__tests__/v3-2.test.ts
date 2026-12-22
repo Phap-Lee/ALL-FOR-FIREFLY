@@ -177,6 +177,26 @@ describe('engine additions (3.2)', () => {
     b.addBuff(a!, { id: 'test.final', name: 'test', kind: 'buff', modifiers: [{ stat: 'finalDmgBoost', value: 0.5 }] }, { source: a! });
     const after = [b.dealDamage(req([])).damage, b.dealDamage(req(['break'])).damage, b.dealDamage(req(['superBreak'])).damage];
     after.forEach((d, i) => expect(d / before[i]!).toBeCloseTo(1.5));
+    // lee 2026-12-22: one additive "X% of the original DMG" bucket: 1 + 0.4 + 0.5 = 1.9, not 1.4 x 1.5.
+    const both = b.dealDamage({ ...req([]), finalMultiplier: 1.4 });
+    expect(both.breakdown!.finalMult).toBeCloseTo(1.9);
+  });
+
+  it('HP-loss packets: one per HP cost or enemy attack; asOneHpLoss groups a drain of several allies', () => {
+    const { b, units } = setup([filler('a', { hp: 5000 }), filler('b', { hp: 5000 })], line(1, { attackPattern: { aoe: 1 } }));
+    const [a, c] = units;
+    const packets: number[] = [];
+    b.on('hpReduced', ({ packet }) => packets.push(packet));
+    b.consumeHp(a!, 100, 'test');
+    b.consumeHp(c!, 100, 'test');
+    expect(new Set(packets).size).toBe(2);
+    packets.length = 0;
+    b.asOneHpLoss(() => {
+      b.consumeHp(a!, 100, 'test');
+      b.consumeHp(c!, 100, 'test');
+    });
+    expect(packets).toHaveLength(2);
+    expect(new Set(packets).size).toBe(1);
   });
 
   it('diesAtZeroHp: a memosprite that can reach 0 HP leaves the field; others stop at 1', () => {
@@ -318,10 +338,13 @@ describe('Castorice', () => {
     turn(b, nw);
     expect(b.getBuff(c!, TALENT_BUFF)?.stacks).toBe(3);
     expect(b.getBuff(nw, TALENT_BUFF)?.stacks).toBe(3);
-    // One enemy action hitting several allies is one event.
+    // One enemy attack hitting several allies at once is one packet; two separate HP costs are two.
     const fresh = setup([cas({ traces: { a2: false, a4: false, a6: false } }), filler('f', { hp: 5000 }), filler('g', { hp: 5000 })], line(1, { attackPattern: { aoe: 1 } }));
     internals(fresh.b).takeTurn(fresh.foes[0]!, false);
     expect(fresh.b.getBuff(fresh.units[0]!, TALENT_BUFF)?.stacks).toBe(1);
+    fresh.b.consumeHp(fresh.units[1]!, 10, 'test');
+    fresh.b.consumeHp(fresh.units[2]!, 10, 'test');
+    expect(fresh.b.getBuff(fresh.units[0]!, TALENT_BUFF)?.stacks).toBe(3);
   });
 
   it('Mooncocoon Shrouds the Form: HP loss past 1 HP is taken by Netherwing at 500%; at 0 HP it leaves with Wings Sweep the Ruins', () => {
@@ -331,10 +354,12 @@ describe('Castorice', () => {
     const nw = netherwingOf(ctxOf(b, c!, castorice))!;
     b.setHp(nw, 20000, 'test');
     f!.hp = 101;
+    const stacks = b.getBuff(c!, TALENT_BUFF)?.stacks ?? 0;
     b.consumeHp(f!, 300, 'test');
-    // 100 lost (-> Netherwing +100), 200 stopped by the floor (-> Netherwing -1000).
+    // 100 lost (-> Netherwing +100), 200 stopped by the floor (-> Netherwing -1000). One packet: 1 Talent stack.
     expect(f!.hp).toBe(1);
     expect(nw.hp).toBeCloseTo(20000 + 100 - 1000);
+    expect(b.getBuff(c!, TALENT_BUFF)?.stacks).toBe(Math.min(3, stacks + 1));
     // Her Skills cost X% of CURRENT HP: at 1 HP nothing overflows (lee 2026-12-21).
     const nwHp = nw.hp;
     use(b, c!, 'enhancedSkill');
@@ -349,6 +374,9 @@ describe('Castorice', () => {
     expect(hitsSince(b, n).filter((h) => h.label === 'Netherwing Wings Sweep the Ruins')).toHaveLength(6);
     expect(attacks).toEqual([`${nw.id}:Netherwing Wings Sweep the Ruins`]);
     expect(b.events.some((e) => e.label === 'Netherwing Wings Sweep the Ruins' && e.actorId === c!.id)).toBe(true);
+    // lee 2026-12-22: the Wings heal lands while Netherwing is still there, so Contained Dark Tide makes no Newbud.
+    expect(f!.hp).toBeGreaterThan(1);
+    expect(newbud(c!)).toBe(0);
   });
 
   it('A2 Contained Dark Tide: heals (overheal too) become Newbud, capped at 12% of max Newbud per ally until any unit acts', () => {
@@ -386,6 +414,10 @@ describe('Castorice', () => {
     internals(b).castQueuedUlt(c);
     expect(b.getBuff(c, ARDENT_WILL)?.stacks).toBe(2);
     const nw = netherwingOf(ctxOf(b, c, castorice))!;
+    // lee 2026-12-22: the summon also advances her 100%, and she acts before Netherwing.
+    expect(avUntil(b, c)).toBe(0);
+    expect(avUntil(b, nw)).toBe(0);
+    expect((b as unknown as { timeline: { peek(): { id: string } } }).timeline.peek().id).toBe(c.id);
     noUlts(b, () => internals(b).resolveQueue());
     turn(b, nw);
     // Two free Breaths, then three paid ones (100 -> 75 -> 50 -> 25).

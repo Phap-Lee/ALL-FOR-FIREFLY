@@ -454,10 +454,10 @@ export interface DamageRequest {
   /** Set on DoT damage: the id of the DoT debuff that dealt it (Kafka E4 "DMG from her Shock"). */
   dotId?: string;
   /**
-   * A separate multiplier on the final damage of a normal hit (2.1): "the DMG dealt increases to 160%
-   * of the original DMG" (Acheron's The Abyss). It multiplies on top of every other zone instead of
-   * adding to DMG Boost. Several of them multiply together; a `beforeHit` handler may set it with
-   * `req.finalMultiplier = (req.finalMultiplier ?? 1) * 1.6`. Not used for Break / Super Break / fixed DMG.
+   * The "X% of the original DMG" bucket of this hit (2.1): "the DMG dealt increases to 160% of the original DMG"
+   * (Acheron's The Abyss). It multiplies on top of every other zone instead of adding to DMG Boost. lee 2026-12-22:
+   * the bonuses of this bucket ADD UP (1 + sum), with the attacker's `finalDmgBoost` stat too, so a `beforeHit`
+   * handler adds its part: `req.finalMultiplier = (req.finalMultiplier ?? 1) + 0.6`. Not used for fixed / True DMG.
    */
   finalMultiplier?: number;
   /**
@@ -591,8 +591,11 @@ export interface BattleEvents {
    * Matrix of Prescience ('distributed'), or paying HP ('cost', also fires hpConsumed). Fires only
    * when HP actually went down. `wouldKill`: the hit would have downed the unit if HP did not stop
    * at 1 (a "killing blow"). For "when the wearer's HP is reduced" and "tally of HP lost".
+   * `packet` (3.2): the HP-loss packet. Every loss of one enemy attack (all its targets, distributed damage), one
+   * HP cost, or one `asOneHpLoss` group (a drain of the whole team at once) shares the same number, also what the
+   * 1 HP floor passed on (Mooncocoon). For "when allies lose HP" effects that count once per packet (lee 2026-12-22).
    */
-  hpReduced: { unit: UnitState; amount: number; cause: 'hit' | 'distributed' | 'cost'; by?: UnitState; wouldKill: boolean };
+  hpReduced: { unit: UnitState; amount: number; cause: 'hit' | 'distributed' | 'cost'; by?: UnitState; wouldKill: boolean; packet: number };
   /**
    * HP loss that the 1 HP floor stopped (3.2): the part of an enemy hit (after Shields) or an HP cost that
    * would have taken `unit` below 1 HP. Fires after hpReduced, also when the unit was already at 1 HP and
@@ -842,6 +845,11 @@ export interface BattleApi {
    * part the floor stops is not an unpayable overflow: no `hpOverflow`.
    */
   consumeHp(unit: UnitState, amount: number, label: string, by?: UnitState, opts?: { canDeplete?: boolean; ofCurrentHp?: boolean }): number;
+  /**
+   * 3.2: every HP loss inside `fn` is ONE HP-loss packet (same `hpReduced.packet`): use it when one effect drains
+   * several allies at once (Castorice's Skills, Jingliu's Crescent Transmigration). Returns what `fn` returns.
+   */
+  asOneHpLoss<T>(fn: () => T): T;
   /**
    * Set current HP directly (Blade's Ultimate "sets HP to 50%" when he is lower). Not a heal and not
    * damage: no events. To LOWER HP as a cost, use consumeHp instead so `hpConsumed` fires.

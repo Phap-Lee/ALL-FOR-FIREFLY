@@ -462,10 +462,15 @@ Castorice (3.2), her memosprite Netherwing, and Anaxa needed these additions (wi
   `afterAction` it covers "after any unit takes action" (Contained Dark Tide's reset, one HP-loss event per action).
 - `DamageRequest.scalingFrom`: read the scaling stat from another unit. Netherwing's hits keep Netherwing as the
   attacker (its own buffs, DMG Boost, CRIT, RES PEN) but deal "X% of Castorice's Max HP".
-- Stat `finalDmgBoost` ("deals X% of the original DMG" on everything, Anaxa E6): every kind of damage the holder
-  deals is multiplied by (1 + value): normal hits (on top of `finalMultiplier`), Break DMG, Super Break, the
-  Weakness Break hit and Break DoT / Freeze / Entanglement ticks. Not fixed / True DMG or "not affected by other
-  buffs" hits. Several sources add up (GUESS; only Anaxa uses it so far).
+- The "X% of the original DMG" bucket (lee 2026-12-22): ONE additive multiplier per hit, 1 + the sum of every
+  bonus, so Castorice E1 +40% with another +50% is x1.9 (not x2.1). Two ways in: `DamageRequest.finalMultiplier`
+  (per hit; kits ADD to it: `(req.finalMultiplier ?? 1) + 0.4`; Acheron, Feixiao E1, Tribbie E2, Castorice E1) and
+  the stat `finalDmgBoost` (everything the holder deals, Anaxa E6). It applies to normal hits, Break DMG, Super
+  Break, the Weakness Break hit and Break DoT / Freeze / Entanglement ticks; not to fixed / True DMG.
+- HP-loss packets (lee 2026-12-22): `hpReduced.packet` numbers what is lost at the same moment. Each HP cost
+  (`consumeHp`) is one packet, each enemy attack is one packet (all its targets, distributed damage), and
+  `api.asOneHpLoss(fn)` makes one packet of a drain of several allies (Castorice's Skills, Jingliu). What a handler
+  passes on inside it (Mooncocoon) joins the same packet. "When allies lose HP" effects count packets.
 - Fix: `ownRecord` damage from a memosprite during someone else's action no longer loops forever (the record is
   filed under the memomaster, whose id never matched the memosprite's).
 

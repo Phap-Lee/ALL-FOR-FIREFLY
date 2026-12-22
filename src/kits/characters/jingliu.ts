@@ -95,13 +95,18 @@ function allyHurt(ctx: KitContext, key: string): void {
   if (count % ctx.param('talent', 'every') === 0) gainSyzygy(ctx, 1);
 }
 
-/** In the state, each attack drains 5% Max HP from every teammate (never below 1). */
+/**
+ * In the state, each attack drains 5% Max HP from every teammate (never below 1). One drain of the whole team =
+ * one HP-loss packet (3.2, lee 2026-12-22: "when allies lose HP" effects such as Castorice's Talent count it once).
+ */
 function drainTeam(a: AbilityContext): void {
   if (!inState(a.self)) return;
-  for (const u of a.api.allies(a.self)) {
-    if (u.id === a.self.id || u.kind !== 'character') continue;
-    a.api.consumeHp(u, a.param('talent', 'hpCost') * a.api.maxHp(u), 'Jingliu Crescent Transmigration', a.self);
-  }
+  a.api.asOneHpLoss(() => {
+    for (const u of a.api.allies(a.self)) {
+      if (u.id === a.self.id || u.kind !== 'character') continue;
+      a.api.consumeHp(u, a.param('talent', 'hpCost') * a.api.maxHp(u), 'Jingliu Crescent Transmigration', a.self);
+    }
+  });
 }
 
 /** E1: CRIT DMG +36% for 1 turn when using the Ultimate or Enhanced Skill (helps that attack too). */
