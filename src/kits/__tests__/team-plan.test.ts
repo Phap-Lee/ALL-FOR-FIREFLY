@@ -176,6 +176,17 @@ describe('Tingyun waits for her buff target (lee 2026-12-22)', () => {
     expect(b.events.slice(from).filter((e) => e.slot === 'ult').map((e) => e.actorId).slice(0, 4)).toEqual(expected);
   });
 
+  it.each(['tingyun', 'sunday'])('%s does not wait for an ally who is almost full, even 1 Energy short (lee 2026-12-22)', (id) => {
+    const { b, units } = manual(at(id, 0, 1), at('danheng'), at('arlan'));
+    const [support, target] = units as [UnitState, UnitState];
+    target.energy = b.maxEnergy(target) - 1;
+    b.gainEnergy(support, 1000, { fixed: true });
+    const from = b.events.length;
+    (b as unknown as Internals).resolveQueue();
+    // The support goes first; its Energy then fills the ally, who follows.
+    expect(b.events.slice(from).filter((e) => e.slot === 'ult').map((e) => e.actorId)).toEqual([id, 'danheng']);
+  });
+
   it.each(['firefly', 'rappa'])('%s has a full bar but cannot use the Ultimate in the transformed state: Tingyun does not wait', (id) => {
     expect(filledTogether(id, (b, u) => use(b, u, 'ult'))).toEqual(['tingyun']);
   });

@@ -161,7 +161,7 @@ A follow-up counts as an automatic attack in an extra turn.
   order when they fill up together. An Ultimate that gives teammates Energy (`AbilityDef.givesTeamEnergy`) then steps back
   right behind the ones it waits for (`holdEnergyUlts`), so the Energy lands on a bar that was just emptied: Tingyun and
   Sunday wait only for the ally they aim at, Huohuo for everyone (not for other Energy givers). They do not wait for an
-  Ultimate that is not ready, or that auto-play is holding (`wantsUlt` says no: Firefly in Complete Combustion, a
+  Ultimate that is not ready, however close it is, or that auto-play is holding (`wantsUlt` says no: Firefly in Complete Combustion, a
   healer saving hers).
 - `BattleOptions.ultOrder` / `SimInput.ultOrder` (team positions, highest priority first) replaces the automatic rule: whenever
   two Ultimates are ready, the higher one goes first, Energy givers included. The team planner sets it, and leaves it out
