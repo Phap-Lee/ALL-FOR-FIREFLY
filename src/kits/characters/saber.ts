@@ -193,7 +193,8 @@ export const saber: CharacterKit = {
           if (a.target.alive) a.hit(a.target, (a.param('skill', 'dmg') + bonus) * part, { toughness: 20 * part });
           for (const t of adjacent) if (t.alive) a.hit(t, (a.param('skill', 'adj') + bonus) * part, { toughness: 10 * part });
         }
-        if (!empowered) return;
+        // The free copy of a Coup de Main (Cerydra, 3.5) keeps the points for the real Skill, so it gives no Energy for them.
+        if (!empowered || api.isCopy(self)) return;
         self.resources[CORE_RESONANCE] = 0;
         api.gainEnergy(self, points * a.param('talent', 'energyPerPoint'), { fixed: true });
       },

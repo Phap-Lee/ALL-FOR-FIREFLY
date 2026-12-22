@@ -525,6 +525,8 @@ export interface ActionInfo {
    * (Sacerdos' Relived Ordeal). Unset for follow-ups and counters.
    */
   targetType?: TargetType;
+  /** 3.5: this is the free copy a Coup de Main plays before the real Skill (see COUP_DE_MAIN_FLAG). */
+  copy?: boolean;
 }
 
 export interface AttackInfo extends ActionInfo {
@@ -632,6 +634,14 @@ export interface BattleEvents {
    */
   dotDamage: { holder: UnitState; buff: BuffInstance; result: DamageResult; detonated: boolean };
   /**
+   * 3.5: every DoT an enemy takes at the start of its turn (Break DoTs, then kit DoTs) has triggered; it has not
+   * recovered from Weakness Break or acted yet. Also fires when a DoT just killed it. Not in extra turns. For effects
+   * that come "after all other DoTs" (Hysilens' Zone).
+   */
+  turnStartDots: { unit: UnitState };
+  /** 3.5: `unit` starts / has finished a Coup de Main (the copy AND the real Skill), see COUP_DE_MAIN_FLAG. */
+  coupDeMain: { unit: UnitState; phase: 'start' | 'end' };
+  /**
    * A Weakness Broken enemy is about to recover at its turn start (Toughness refills), after its
    * Break DoTs ticked (1.6). A handler may set `outcome.prevent = true` to keep it Broken: it then
    * also loses this turn (like a Freeze, no 50% advance). For Ruan Mei's Thanatoplum Rebloom.
@@ -696,6 +706,12 @@ export interface QueuedAction {
    */
   slot?: AbilitySlot;
   kind?: ActionKind;
+  /**
+   * 3.5 (lee 2026-12-22): the queued action IS a use of this ability (Seele "automatically uses her Skill"). Events carry
+   * it as `ActionInfo.slot`, so "after using a Skill" effects see it, and it can start a Coup de Main. It still costs no
+   * Skill Points and gives no Energy.
+   */
+  uses?: AbilitySlot;
   /** Asked when its turn in the queue comes: true = it is dropped without an action (Dr. Ratio after a Territory). */
   cancelled?: () => boolean;
   run: () => void;
@@ -781,6 +797,15 @@ export const isDeparted = (u: UnitState): boolean => u.buffs.some((b) => b.def.f
  */
 export const CANNOT_ACT_FLAG = 'cannotAct';
 export const cannotAct = (u: UnitState): boolean => u.buffs.some((b) => b.def.flags?.includes(CANNOT_ACT_FLAG));
+
+/**
+ * Buff flag (3.5, Cerydra's Peerage, "Coup de Main: copy and immediately use the ability about to be used, then use the
+ * original ability"). When the holder uses a Skill on enemies in its turn or extra turn, the engine plays it twice:
+ * first a copy (ActionInfo.copy, BattleApi.isCopy; the Skill Points are paid once, before it), then the real one. Nothing can cut in
+ * between, and the copy never starts another Coup de Main. Self-target Skills and uses that are not an attack
+ * (AbilityDef.isAttack answering false, Khaslana's Calamity) do not trigger it.
+ */
+export const COUP_DE_MAIN_FLAG = 'coupDeMain';
 
 /** Buff flag (3.1, Mydei's Vendetta "DEF remains at 0"): the holder's DEF is 0 while it has the buff. */
 export const ZERO_DEF_FLAG = 'zeroDef';
@@ -943,6 +968,14 @@ export interface BattleApi {
    */
   detonateDots(target: UnitState, fraction: number, opts: { by: UnitState; label?: string; filter?: (b: BuffInstance) => boolean }): number;
 
+  /**
+   * 3.5: a DoT that is not a debuff's own turn-start tick (Hysilens' Zone: "DoT equal to 80% of her ATK" for each DoT the
+   * enemy took). Deals `dot` to `holder` `times` times as DoT DMG of `buff`'s source, in one timeline entry of that
+   * source, and fires `dotDamage` for each one, so Black Swan's Arcana and the like react.
+   * `detonated`: false at a turn start, true when an attack caused it. Returns the total damage.
+   */
+  triggerDot(holder: UnitState, buff: BuffInstance, dot: NonNullable<BuffDef['dot']>, opts: { label: string; times?: number; detonated?: boolean }): number;
+
   addBuff(target: UnitState, def: BuffDef, opts: AddBuffOptions): BuffInstance;
   removeBuff(target: UnitState, buffId: string): void;
   /**
@@ -977,6 +1010,18 @@ export interface BattleApi {
    * while she is on the battlefield" (2.0). Current Skill Points above a lowered maximum are cut.
    */
   addMaxSp(amount: number): void;
+
+  /**
+   * 3.5: use one of the unit's own abilities right now, outside its turn and without Skill Points, for "automatically uses
+   * Skill once" (Cerydra's Technique). It counts as using that ability and gives its Energy. Only call it outside
+   * another action (battleStart / waveStart).
+   */
+  useAbility(unit: UnitState, slot: AbilitySlot, target?: UnitState): void;
+  /**
+   * 3.5: is `unit` playing the free copy of a Coup de Main right now? The engine already takes Skill Points only once for both. A
+   * Skill that pays with something else (Khaslana's Scourge, Jingliu's Syzygy) asks this and keeps its resource.
+   */
+  isCopy(unit: UnitState): boolean;
 
   /**
    * Insert a follow-up / extra attack. It joins the back of the action queue, which follow-ups,

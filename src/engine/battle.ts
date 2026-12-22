@@ -86,7 +86,7 @@ import type {
   UnitState,
   SummonDef,
 } from '../core/types';
-import { CANNOT_ACT_FLAG, cannotAct, DEPARTED_FLAG, isDeparted, PATH_TAUNT, ZERO_DEF_FLAG } from '../core/types';
+import { CANNOT_ACT_FLAG, cannotAct, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, isDeparted, PATH_TAUNT, ZERO_DEF_FLAG } from '../core/types';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
 import type { HpEvent, SimAction, SimEvent } from './sim-types';
@@ -100,6 +100,9 @@ export const ENEMY_HIT_ENERGY = 10;
 
 /** Safety limit on actions in one turn (abilities with endsTurn: false, like Qingque's Skill). */
 const MAX_ACTIONS_PER_TURN = 20;
+
+/** Target types that mean "used on enemies" (Coup de Main, 3.5). */
+const ENEMY_TARGETS: ReadonlySet<TargetType> = new Set<TargetType>(['singleEnemy', 'blast', 'allEnemies', 'bounce']);
 
 export interface BattleOptions {
   /** 'expected' (average crits, deterministic) is best for comparing teams. */
@@ -265,6 +268,10 @@ export class Battle implements BattleApi {
   private hpPacketId = 0;
   private hpPacketDepth = 0;
   private actingUnit: UnitState | undefined;
+  /** 3.5: the unit playing the free copy of a Coup de Main right now. */
+  private copying: UnitState | undefined;
+  /** Skill Points paid for a Coup de Main when the Skill was pressed (before the copy), and by whom; the original pays nothing more. */
+  private coupPaid: { unit: UnitState; sp: number } | undefined;
   private readonly random: () => number;
   private readonly critMode: CritMode;
   private readonly maxAv: number;
@@ -537,7 +544,12 @@ export class Battle implements BattleApi {
       if (at < 0) return;
       const next = this.actionQueue.splice(at, 1)[0]!;
       if (next.type === 'followUp') {
-        if (next.unit.alive && !next.action.cancelled?.()) this.runFollowUp(next.unit, next.action);
+        if (next.unit.alive && !next.action.cancelled?.()) {
+          const { unit, action } = next;
+          // An automatic use of the Skill (Seele) can start a Coup de Main too (lee 2026-12-22).
+          if (action.uses) this.withCoupDeMain(unit, action.uses, () => this.runFollowUp(unit, action));
+          else this.runFollowUp(unit, action);
+        }
       } else if (next.type === 'extraTurn') {
         if (next.unit.alive) {
           const prevLock = this.ultLockedBy;
@@ -616,7 +628,7 @@ export class Battle implements BattleApi {
       if (!ability || this.spCost(choice.slot, ability) > this._sp || (ability.canUse && !ability.canUse(ctx))) {
         choice = { slot: 'basic', target: choice.target };
       }
-      this.performAbility(unit, choice.slot, choice.target, extra ? 'extraTurn' : 'turn');
+      this.useInTurn(unit, choice.slot, choice.target, extra ? 'extraTurn' : 'turn');
       const used = m.kit!.abilities[choice.slot]!;
       if (this.turnIsOver(unit, used, ctx)) return;
       if (!extra) this.playUltsPressedInTurn();
@@ -628,6 +640,66 @@ export class Battle implements BattleApi {
         if (cannotAct(unit) || this.turnIsOver(unit, used, ctx)) return;
       }
     }
+  }
+
+  /**
+   * The ability chosen in a turn. With Coup de Main (3.5, COUP_DE_MAIN_FLAG, Cerydra's Peerage) a Skill on enemies is
+   * played twice: a copy, then the original, for one payment when the Skill is pressed. If the original cannot be used
+   * any more (Boothill is in a Standoff after the copy, no enemies left) it is lost.
+   */
+  private useInTurn(unit: UnitState, slot: AbilitySlot, wanted: UnitState | undefined, kind: ActionKind): void {
+    const m = this.meta(unit);
+    const ability = m.kit!.abilities[slot]!;
+    const usable = () => !ability.canUse || ability.canUse(m.ctx!);
+    this.withCoupDeMain(unit, slot, () => this.performAbility(unit, slot, wanted, kind), usable);
+  }
+
+  /** Runs `play` once, or twice when the unit's Coup de Main applies to this ability. */
+  private withCoupDeMain(unit: UnitState, slot: AbilitySlot, play: () => void, usable: () => boolean = () => true): void {
+    const m = this.meta(unit);
+    const ability = m.kit!.abilities[slot]!;
+    const doubled =
+      unit.buffs.some((b) => b.def.flags?.includes(COUP_DE_MAIN_FLAG)) && (slot === 'skill' || slot === 'enhancedSkill') &&
+      ENEMY_TARGETS.has(ability.target) && ability.isAttack?.(m.ctx!) !== false;
+    if (!doubled) {
+      play();
+      return;
+    }
+    this.emit('coupDeMain', { unit, phase: 'start' });
+    this.copying = unit;
+    this.coupPaid = { unit, sp: 0 };
+    try {
+      play();
+      this.copying = undefined;
+      // The copy may have cleared the field: its replacements arrive before the original is used.
+      this.flushRespawns();
+      if (unit.alive && !cannotAct(unit) && this.enemies(unit).length > 0 && this.usableWhenPaid(usable)) play();
+    } finally {
+      this.copying = undefined;
+      this.coupPaid = undefined;
+    }
+    this.emit('coupDeMain', { unit, phase: 'end' });
+  }
+
+  /** `usable` for the original of a Coup de Main: its Skill Points are already paid, so they count as still there. */
+  private usableWhenPaid(usable: () => boolean): boolean {
+    const sp = this._sp;
+    this._sp += this.coupPaid?.sp ?? 0;
+    try {
+      return usable();
+    } finally {
+      this._sp = sp;
+    }
+  }
+
+  /** BattleApi.isCopy (3.5). */
+  isCopy(unit: UnitState): boolean {
+    return this.copying === unit;
+  }
+
+  /** BattleApi.useAbility (3.5). */
+  useAbility(unit: UnitState, slot: AbilitySlot, target?: UnitState): void {
+    this.performAbility(unit, slot, target, 'technique');
   }
 
   /** After an action: does the unit's turn end here? (AbilityDef.endsTurn, a downed unit, no enemies left.) */
@@ -756,7 +828,8 @@ export class Battle implements BattleApi {
     const targets = this.targetsFor(unit, ability, target);
     // displayName (3.1): one slot that plays two abilities (Mydei's Kingslayer / Godslayer) names the one used.
     const shownName = ability.displayName?.(m.ctx!) ?? ability.name;
-    const info: ActionInfo = { unit, kind, slot, label: `${kit.name} ${shownName}`, targets, targetType: ability.target };
+    const copy = this.isCopy(unit);
+    const info: ActionInfo = { unit, kind, slot, label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}) };
 
     const prev = this.current;
     this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target, {
@@ -836,9 +909,11 @@ export class Battle implements BattleApi {
     const prev = this.current;
     const foes = this.enemies(unit);
     const kind: ActionKind = action.kind ?? 'followUp';
-    const info: ActionInfo = { unit, kind, label: action.label, targets: foes };
-    this.current = this.newRecord(unit, action.slot ? this.simActionFor(action.slot, kind) : 'followup', action.label, [], this.meta(unit).kit, action.slot, undefined, { tags: action.tags });
-    this.logAction(unit, kind, action.slot, action.label);
+    const copy = this.isCopy(unit);
+    const label = `${action.label}${copy ? ' (Coup de Main)' : ''}`;
+    const info: ActionInfo = { unit, kind, label, targets: foes, ...(action.uses ? { slot: action.uses } : {}), ...(copy ? { copy } : {}) };
+    this.current = this.newRecord(unit, action.slot ? this.simActionFor(action.slot, kind) : 'followup', label, [], this.meta(unit).kit, action.slot, undefined, { tags: action.tags });
+    this.logAction(unit, kind, action.slot, label);
     this.emit('beforeAction', info);
     action.run();
     // A follow-up that hit an enemy is an attack: "after the wearer attacks" / "after a
@@ -1011,6 +1086,7 @@ export class Battle implements BattleApi {
     }
     if (!extra) {
       this.triggerKitDots(unit);
+      this.emit('turnStartDots', { unit });
       if (!unit.alive) return;
       this.tickBuffs('holderTurnStart', unit);
     }
@@ -1286,6 +1362,22 @@ export class Battle implements BattleApi {
     this.current = prev;
     this.emit('dotDamage', { holder, buff: b, result: r, detonated });
     return r.damage;
+  }
+
+  /** BattleApi.triggerDot (3.5): see types.ts. */
+  triggerDot(holder: UnitState, buff: BuffInstance, dot: NonNullable<BuffDef['dot']>, opts: { label: string; times?: number; detonated?: boolean }): number {
+    const source = this.unit(buff.sourceId);
+    if (!source || !holder.alive) return 0;
+    const prev = this.current;
+    this.current = this.newRecord(source, 'dot', opts.label, [holder], undefined, undefined, undefined);
+    const results: DamageResult[] = [];
+    for (let i = 0; i < (opts.times ?? 1) && holder.alive; i++) {
+      results.push(this.dealDamage({ source, target: holder, label: opts.label, tags: ['dot'], element: dot.element, scaling: dot.scaling, multiplier: dot.multiplier, dotId: buff.def.id }));
+    }
+    this.finishRecord();
+    this.current = prev;
+    for (const result of results) this.emit('dotDamage', { holder, buff, result, detonated: opts.detonated ?? false });
+    return results.reduce((sum, r) => sum + r.damage, 0);
   }
 
   /** BattleApi.detonateDots: see types.ts. Break DoTs and kit DoTs, in the order they were applied. */
@@ -1978,6 +2070,12 @@ export class Battle implements BattleApi {
   }
 
   gainSP(amount: number, by?: UnitState): void {
+    // A Coup de Main is paid once, when the Skill is pressed (lee 2026-12-22): before the copy, so Skill Points the copy gives
+    // back (Archer E1) do not overflow. The original pays nothing more.
+    if (amount < 0 && by && this.coupPaid?.unit === by) {
+      if (!this.isCopy(by)) return;
+      this.coupPaid.sp -= amount;
+    }
     const before = this._sp;
     this._sp = Math.min(this.maxSp, Math.max(0, this._sp + amount));
     const delta = this._sp - before;

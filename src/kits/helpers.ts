@@ -136,6 +136,18 @@ export function attackedEnemies(self: UnitState, hits: readonly DamageResult[]):
 }
 
 /**
+ * The main enemy of an ally's attack, for "deals DMG to the primary target of that attack" (Archer's Follow-Up ATK, Cerydra's
+ * Additional DMG): the chosen target of a single-target or Blast attack. AoE, bounce and follow-up attacks have none, so
+ * it is the enemy auto-battle aims at if it was hit, else the first one hit (lee 2026-12-22, for Archer).
+ */
+export function primaryTarget(ctx: KitContext, info: AttackInfo): UnitState | undefined {
+  const foes = attackedEnemies(info.unit, info.hits);
+  if (info.targetType === 'singleEnemy' || info.targetType === 'blast') return info.targets.find((t) => t.side !== ctx.self.side) ?? foes[0];
+  const aim = ctx.api.autoTarget(ctx.self);
+  return aim && foes.includes(aim) ? aim : foes[0];
+}
+
+/**
  * "DEF-reduced": the unit has a debuff that lowers its DEF (a `defReduction` modifier), e.g. Pela's
  * Exposed, Silver Wolf's DEF Bug or her Ultimate. Added with the 1.1 batch (Before the Tutorial
  * Mission Starts).

@@ -185,7 +185,8 @@ export const theHerta: CharacterKit = {
         const { api, self } = a;
         const main = a.target;
         const insp = api.getBuff(self, INSPIRATION);
-        if (insp) {
+        // A Coup de Main copy (Cerydra, 3.5) uses no Inspiration, or the real one could not be used after it.
+        if (insp && !api.isCopy(self)) {
           insp.stacks -= 1;
           if (insp.stacks <= 0) api.removeBuff(self, INSPIRATION);
         }

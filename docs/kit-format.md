@@ -738,6 +738,34 @@ Engine side: ENGINE.md 5v. Kit side, with Phainon (`phainon.ts`), Saber (`saber.
 - **Light cones that read a maximum** (`aThanklessCoronation`: Max Energy, `theHellWhereIdealsBurn`: Max Skill Points):
   aura values are functions, so they also notice a maximum that changes later in the fight.
 
+## 3v. A Skill played twice, a Zone that answers DoTs (added with the 3.5 batch)
+
+Engine side: ENGINE.md 5w. Kit side, with Cerydra (`cerydra.ts`) and Hysilens (`hysilens.ts`):
+
+- **Coup de Main**: give an ally a buff with `flags: [COUP_DE_MAIN_FLAG]`. That is all a kit does; the engine plays the
+  holder's next Skill on enemies twice. Listen to `coupDeMain` (`phase: 'start' | 'end'`) for what happens around it:
+  Cerydra gains no Charge in between, and at the end she spends 6 and takes the buff off.
+- **A Skill that costs something other than Skill Points** must ask `api.isCopy(self)` before paying, or the copy eats
+  what the real Skill needs: Khaslana's Scourge, Saber's Core Resonance, Jingliu's Syzygy, The Herta's Inspiration,
+  Mydei's Charge. A limit per turn is a cost too (Archer's 5 Skills). Remember this for every new kit.
+- **An ally's buff that follows the support's live stats** (Military Merit): a modifier with a function as `value` and
+  `conversion: true`. When the support can hold the buff too, guard the function against reading itself (`ownAtkShare`).
+- **"Only the latest target has it"**: keep the holder's id in `self.data`, and do all the moving in one function
+  (`grantMerit`). The policy then asks `meritHolder(ctx)`, so auto-play stays with one ally.
+- **A queued action that counts as using the Skill** (Seele's automatic Skill): `uses: 'skill'` on the `queueFollowUp`
+  action. "After using a Skill" effects then see it, and it can start a Coup de Main; it costs no Skill Points and gives
+  no Energy. Leave it out for ordinary follow-ups.
+- **"Automatically uses Skill once"** (her Technique): `api.useAbility(self, 'skill', target)` in `waveStart`, when every
+  character and light cone has done its battle-start work.
+- **"For each DoT an enemy takes"** (Hysilens' Zone): count in `damageDealt` with the tag `'dot'` (it sees Break DoTs, kit
+  DoTs, detonations and splashes), then answer in `turnStartDots` (an enemy's turn start) and `afterAttack` with
+  `api.triggerDot(enemy, zoneDebuff, dot, { label, times })`. The Zone's own DoT carries the debuff's id as `dotId`, which
+  is how the count skips it. To change the limit of 8, edit `cap` in her `ult.params`.
+- **A debuff on "all enemies while the Zone is up"**: put it on at the deployment and in `unitSpawned`, take it off in
+  `buffRemoved` of the Zone buff.
+- **"Prefers a state the target does not have"**: filter the list first, then `pickRandom` (`inflict` in `hysilens.ts`).
+- `primaryTarget(ctx, attack)` in `helpers.ts`: the main enemy of someone else's attack (Archer, Cerydra).
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -816,6 +844,8 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    From the 3.4 batch: `phainon.ts` (transformation without teammates, extra turns on countdowns, a Counter that waits
    for all enemies), `saber.ts` (stacks turned into Energy, banked overflow, a locked next action), `archer.ts`
    (several Skills in one turn, Skill Point maximum, Follow-Up ATK on teammates' attacks).
+   From the 3.5 batch: `hysilens.ts` (a DoT on every ally attack, a Zone that answers DoTs), `cerydra.ts` (one backed
+   ally, Charge, that ally's Skill played twice).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

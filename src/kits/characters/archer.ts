@@ -10,9 +10,9 @@
  *  - A Follow-Up ATK after a teammate's attack, paid with Charge.
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
-import type { AttackInfo, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
+import type { CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { cannotAct } from '../../core/types';
-import { attackedEnemies, isTeamUnit, pickRandom } from '../helpers';
+import { isTeamUnit, pickRandom, primaryTarget } from '../helpers';
 import { autoTargetEnemy, openingToughness } from '../runtime';
 import { implantWeakness, trackImplants } from '../weakness';
 
@@ -26,6 +26,8 @@ export const FOLLOW_UP = "Archer Mind's Eye (True)";
 export const CHARGE = 'charge';
 /** self.data key: Skills used this turn. */
 const SKILLS = 'archerSkills';
+/** self.data key: the same with the free copies of a Coup de Main (E1). */
+const PLAYED = 'archerSkillsPlayed';
 
 /** Hit splits (wiki): Basic 30% + 35% + 35%; Ultimate 4% x 14 + 44%. */
 const BASIC_SPLIT = [0.3, 0.35, 0.35];
@@ -41,15 +43,6 @@ function gainCharge(ctx: KitContext, n: number): void {
 /** Circuit Connection is over: 5 Skills used, no 2 Skill Points left, or no enemy left. */
 function circuitOver(ctx: KitContext): boolean {
   return skillsUsed(ctx) >= ctx.param('skill', 'maxUses') || ctx.api.sp < 2 || ctx.api.enemies(ctx.self).length === 0;
-}
-
-/** The enemy his Follow-Up ATK goes for: the primary target of the teammate's attack. */
-function primaryTarget(ctx: KitContext, info: AttackInfo): UnitState | undefined {
-  const foes = attackedEnemies(info.unit, info.hits);
-  if (info.targetType === 'singleEnemy' || info.targetType === 'blast') return info.targets.find((t) => t.side !== ctx.self.side) ?? foes[0];
-  // AoE and bounce attacks: the enemy auto-battle aims at, if it was hit.
-  const aim = autoTargetEnemy(ctx);
-  return aim && foes.includes(aim) ? aim : foes[0];
 }
 
 /** Skill at 4 or more Skill Points (at least 2 Skills in a row), else Basic ATK. In a chain: go on while he can. */
@@ -136,8 +129,10 @@ export const archer: CharacterKit = {
       queueBetween: true,
       run(a) {
         const { api, self } = a;
-        const n = skillsUsed(a) + 1;
-        self.data[SKILLS] = n;
+        // The free copy of a Coup de Main (Cerydra, 3.5) is not one of the 5 Skills, but it counts for E1's 3 (lee 2026-12-22).
+        if (!api.isCopy(self)) self.data[SKILLS] = skillsUsed(a) + 1;
+        const played = Number(self.data[PLAYED] ?? 0) + 1;
+        self.data[PLAYED] = played;
         a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
         api.addBuff(
           self,
@@ -147,7 +142,7 @@ export const archer: CharacterKit = {
           },
           { source: self },
         );
-        if (a.eidolon >= 1 && n === 3) api.gainSP(2, self);
+        if (a.eidolon >= 1 && played === 3) api.gainSP(2, self);
       },
     },
     ult: {
@@ -211,6 +206,7 @@ export const archer: CharacterKit = {
     const me = (u: UnitState) => u.id === self.id;
     self.resources[CHARGE] = 0;
     self.data[SKILLS] = 0;
+    self.data[PLAYED] = 0;
     trackImplants(ctx, E2_WEAKNESS);
     if (ctx.traces.a2) api.addMaxSp(2);
     const passives = [
@@ -231,6 +227,7 @@ export const archer: CharacterKit = {
     // Circuit Connection ends with the turn.
     const endCircuit = () => {
       self.data[SKILLS] = 0;
+      self.data[PLAYED] = 0;
       api.removeBuff(self, CIRCUIT);
     };
     ctx.on('turnStart', ({ unit }) => {

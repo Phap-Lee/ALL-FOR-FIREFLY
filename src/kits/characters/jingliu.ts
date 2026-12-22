@@ -213,7 +213,7 @@ export const jingliu: CharacterKit = {
       run(a) {
         drainTeam(a);
         e1Buff(a);
-        setSyzygy(a, syzygy(a.self) - 1);
+        if (!a.api.isCopy(a.self)) setSyzygy(a, syzygy(a.self) - 1); // a Coup de Main copy (Cerydra, 3.5) is free
         const e2 = a.api.getBuff(a.self, E2) ? [{ stat: 'dmgBoost' as const, value: 0.8 }] : [];
         const main = a.param('enhancedSkill', 'dmg');
         const adj = a.param('enhancedSkill', 'adj');

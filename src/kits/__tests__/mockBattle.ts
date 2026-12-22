@@ -190,6 +190,12 @@ export class MockBattle implements BattleApi {
     this.calls.push({ fn: 'detonateDots', args: [target.id, fraction, opts.by.id] });
     return 0;
   }
+  triggerDot(holder: UnitState, buff: Parameters<BattleApi['triggerDot']>[1], _dot: Parameters<BattleApi['triggerDot']>[2], opts: Parameters<BattleApi['triggerDot']>[3]) {
+    this.calls.push({ fn: 'triggerDot', args: [holder.id, buff.def.id, opts] });
+    return 0;
+  }
+  useAbility(unit: UnitState, slot: string, target?: UnitState) { this.calls.push({ fn: 'useAbility', args: [unit.id, slot, target?.id] }); }
+  isCopy() { return false; }
   addBuff(target: UnitState, def: Parameters<BattleApi['addBuff']>[1], opts: Parameters<BattleApi['addBuff']>[2]) {
     this.calls.push({ fn: 'addBuff', args: [target.id, def.id, opts] });
     const existing = target.buffs.find((b) => b.def.id === def.id);

@@ -8,7 +8,7 @@
  */
 import { basic, skill, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { autoTargetEnemy, createAbilityContext, multiHit, oncePerTurn } from '../runtime';
+import { createAbilityContext, lowestHpEnemy, multiHit, oncePerTurn } from '../runtime';
 
 /**
  * Seele's own attacks also trigger her automatic Skill (confirmed by lee, 2026-12-16).
@@ -17,6 +17,7 @@ import { autoTargetEnemy, createAbilityContext, multiHit, oncePerTurn } from '..
 export const SEELE_AUTO_SKILL_FROM_SELF = true;
 
 const AMPLIFICATION_ID = 'seele.amplification';
+const AUTO_SKILL = 'Seele Auto-Skill';
 const E6_MARK_ID = 'seele.butterflyFlurryMark';
 
 function enterAmplification(ctx: KitContext): void {
@@ -57,6 +58,7 @@ export const seele: CharacterKit = {
       'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Confirmed by lee: Seele\'s own attacks trigger her auto-Skill.',
       'Confirmed by lee: the auto-Skill counts as Skill DMG (not Follow-up), grants the Skill SPD buff, and its kills trigger Resurgence.',
+      'Confirmed by lee 2026-12-22: the auto-Skill counts as using her Skill, without Skill Points or Energy: it gives Cerydra 1 Charge, starts a Coup de Main when Peerage is active, and triggers every other "after using a Skill" effect. A Coup de Main uses up one automatic Skill for both halves; it resets only at her next real turn.',
       'Confirmed by lee (2026-12-17): Resurgence uses the shared action queue. Resurgence is queued at the moment of the kill. Her auto-Skill cuts in front of any Resurgence still waiting, and its kill queues another Resurgence (Skill kill -> Ult kill -> auto-Skill kill plays as Skill, Ult, auto-Skill, then their three Resurgences in that order). An Ultimate pressed during Resurgence waits until the extra turn is over. An Ultimate kill always triggers Resurgence.',
       'Confirmed by lee: Amplification counts down at the end of Seele\'s normal turns (not extra turns) and cannot be dispelled.',
       'Confirmed by lee: E6 True DMG uses the last Ultimate hit\'s damage and triggers on every attack on the marked enemy.',
@@ -229,17 +231,19 @@ export const seele: CharacterKit = {
     ctx.on('afterAttack', (info) => {
       if (info.unit.side !== self.side || !self.alive) return;
       if (!SEELE_AUTO_SKILL_FROM_SELF && info.unit.id === self.id) return;
-      if (info.label === 'Seele Auto-Skill') return; // never chain on itself
+      if (info.label.startsWith(AUTO_SKILL)) return; // never chain on itself (nor on its Coup de Main copy)
       const lowTarget = info.targets.find((t) => t.side !== self.side && t.alive && HP_RATIO(ctx, t) <= 0.5);
       const anyLowHit = info.targets.some((t) => t.side !== self.side && (!t.alive || HP_RATIO(ctx, t) <= 0.5));
       if (!anyLowHit || !autoSkillAvailable()) return;
       // It cuts in front of any Resurgence still waiting (confirmed by lee, 2026-12-17), so
       // Skill kill -> Ult kill -> auto-Skill kill plays all three before the Resurgences.
       api.queueFollowUp(self, {
-        label: 'Seele Auto-Skill',
+        label: AUTO_SKILL,
         tags: ['skill'],
+        uses: 'skill', // it counts as using her Skill (lee 2026-12-22)
         run: () => {
-          const target = lowTarget?.alive ? lowTarget : autoTargetEnemy(ctx);
+          // "If there are no valid targets, she attacks the enemy with the lowest HP percentage" (whatever the fight's target priority).
+          const target = lowTarget?.alive ? lowTarget : lowestHpEnemy(ctx);
           if (!target) return;
           const a = createAbilityContext(ctx, seele, 'skill', target);
           // Same effect as the Skill, without SP or Energy (the engine skips both for queued actions).
