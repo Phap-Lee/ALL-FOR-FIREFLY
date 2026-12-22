@@ -3,8 +3,9 @@
  * Static bonuses go in `modifiers`; anything conditional is a `setup` script.
  * A 4-piece wearer also has the 2-piece bonus (the engine runs both).
  */
-import type { KitContext, RelicSetDef } from '../../core/types';
-import { buffWithMemosprite, countDebuffs, countDots, hasDebuff, hasStatus, hpPct, isMemospriteOf, onDebuffInflicted } from '../helpers';
+import type { KitContext, RelicSetDef, UnitState } from '../../core/types';
+import { buffWithMemosprite, countDebuffs, countDots, hasDebuff, hasStatus, hpPct, isMemospriteOf, isTeamUnit, onDebuffInflicted } from '../helpers';
+import { oncePerTurn } from '../runtime';
 import { NANOKA_RELICS, relicMeta } from './common';
 
 const isSkill = (slot?: string) => slot === 'skill' || slot === 'enhancedSkill';
@@ -594,6 +595,71 @@ export const poetOfMourningCollapse: RelicSetDef = {
   },
 };
 
+// ───────────── Version 3.3 ─────────────
+
+export const warriorGoddessOfSunAndThunder: RelicSetDef = {
+  id: 'warrior-goddess-of-sun-and-thunder',
+  name: 'Warrior Goddess of Sun and Thunder',
+  kind: 'relic',
+  meta: relicMeta(125, '3.3', [
+    '"Ally targets other than themselves" = any character or memosprite except the wearer and the wearer\'s own memosprite. Any heal counts (a full-HP ally too).',
+    'Once per turn = once per turn of the wearer; Gentle Rain lasts 2 of the wearer\'s turns and each new trigger refreshes it.',
+    'The +15% CRIT DMG reaches memosprites (team buff). "Cannot stack": with several wearers the team gets it once; each wearer keeps their own SPD +6%.',
+  ]),
+  bonuses: {
+    2: { text: 'Increases SPD by 6%.', modifiers: [{ stat: 'spdPct', value: 0.06 }] },
+    4: {
+      text:
+        'When the wearer or their memosprite heals an ally other than themselves, the wearer gains "Gentle Rain" for 2 turn(s), once per turn. While the wearer has "Gentle Rain", SPD +6% and all allies\' CRIT DMG +15%. This effect cannot stack.',
+      setup(ctx) {
+        const { api, self } = ctx;
+        const ID = 'relic.gentleRain';
+        const ready = oncePerTurn(ctx, ID);
+        const mine = (u: UnitState) => u.id === self.id || isMemospriteOf(u, self);
+        ctx.on('healed', ({ source, target }) => {
+          if (!mine(source) || mine(target) || target.side !== self.side || !isTeamUnit(target) || !ready()) return;
+          buffSelf(ctx, { id: ID, name: 'Gentle Rain', kind: 'buff', duration: 2, modifiers: [{ stat: 'spdPct', value: 0.06 }] });
+        });
+        // No stacking: only the first ally with Gentle Rain gives the team its CRIT DMG.
+        const leads = () => api.allies(self).find((u) => u.buffs.some((b) => b.def.id === ID))?.id === self.id;
+        api.addAura(self, `${ID}.team`, (u) => u.side === self.side && isTeamUnit(u) && leads(), [{ stat: 'critDmg', value: 0.15 }]);
+      },
+    },
+  },
+};
+
+export const wavestriderCaptain: RelicSetDef = {
+  id: 'wavestrider-captain',
+  name: 'Wavestrider Captain',
+  kind: 'relic',
+  meta: relicMeta(126, '3.3', [
+    'Help: +1 whenever another ally (memosprites included) uses an ability aimed at one ally (the wearer) or at all allies. Ultimates the game marks as self-targeted (Robin) and passive effects do not count.',
+    'Help is counted when that ability starts and never expires. With 2 Help the Ultimate uses both up before its damage, so that Ultimate already has ATK +48%.',
+    'The ATK +48% lasts until the end of the wearer\'s next turn (an Ultimate used outside the wearer\'s own turn: that next turn is the 1 turn; inside it: the turn after, lee\'s own-turn rule).',
+  ]),
+  bonuses: {
+    2: { text: 'Increases CRIT DMG by 16%.', modifiers: [{ stat: 'critDmg', value: 0.16 }] },
+    4: {
+      text:
+        'When the wearer becomes the target of another ally\'s ability, gains 1 stack of "Help", up to 2. Using the Ultimate with 2 stacks consumes them all: ATK +48% for 1 turn(s).',
+      setup(ctx) {
+        const { api, self } = ctx;
+        const HELP = 'relic.wavestriderHelp';
+        ctx.on('beforeAction', ({ unit, targets, targetType }) => {
+          if (unit.side !== self.side || unit.id === self.id || (targetType !== 'singleAlly' && targetType !== 'allAllies')) return;
+          if (!targets.some((t) => t.id === self.id)) return;
+          buffSelf(ctx, { id: HELP, name: 'Help', kind: 'buff', dispellable: false, maxStacks: 2 });
+        });
+        ctx.on('ultUsed', ({ unit }) => {
+          if (unit.id !== self.id || (api.getBuff(self, HELP)?.stacks ?? 0) < 2) return;
+          api.removeBuff(self, HELP);
+          buffSelf(ctx, { id: 'relic.wavestrider', name: 'Wavestrider Captain', kind: 'buff', duration: 1, modifiers: [{ stat: 'atkPct', value: 0.48 }] });
+        });
+      },
+    },
+  },
+};
+
 export const CAVERN_RELICS: RelicSetDef[] = [
   passerbyOfWanderingCloud,
   musketeerOfWildWheat,
@@ -619,4 +685,6 @@ export const CAVERN_RELICS: RelicSetDef[] = [
   scholarLostInErudition,
   heroOfTriumphantSong,
   poetOfMourningCollapse,
+  warriorGoddessOfSunAndThunder,
+  wavestriderCaptain,
 ];

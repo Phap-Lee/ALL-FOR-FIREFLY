@@ -501,6 +501,11 @@ export interface DamageResult {
   toughnessDealt: number;
   causedBreak: boolean;
   killed: boolean;
+  /**
+   * 3.3 (Cipher's tally: "Overflow DMG will not be tallied"): the HP the target really lost, i.e. `damage` without
+   * the part past its last HP. Set for every kind of damage.
+   */
+  hpLost?: number;
   breakdown?: DamageBreakdown;
 }
 
@@ -746,6 +751,11 @@ export interface MemospriteAction {
   wanted?: UnitState;
   /** Energy the memomaster regenerates (before ERR). Memosprite Skills give 10 (nanoka sp_base). */
   energy?: number;
+  /**
+   * 3.3: the ability slot of the action. Default 'memoSkill' (a Memosprite Skill). 'memoTalent' for an attack that
+   * comes from the Memosprite Talent (Netherwing's Wings Sweep the Ruins), which is not "using Memosprite Skill".
+   */
+  slot?: 'memoSkill' | 'memoTalent';
   run: (memo: UnitState, target: UnitState) => void;
 }
 
@@ -780,6 +790,13 @@ export interface MemospriteDef {
    * flag a memosprite's HP stops at 1 like everyone's (knock-downs are not simulated).
    */
   diesAtZeroHp?: boolean;
+  /**
+   * 3.3 (Hyacine's Little Ica: "maintains 0 SPD and will not appear in the Action Order"): it is on the field (buffs,
+   * heals and enemy attacks reach it) but never on the timeline: no turns of its own, Action Advance / Delay do
+   * nothing. It acts through BattleApi.queueExtraTurn(memo), which runs `action`. With no real turns, its buffs only
+   * count down when the kit calls BattleApi.countDownBuffs(memo).
+   */
+  offTimeline?: boolean;
 }
 export const isMemosprite = (u: UnitState): boolean => u.kind === 'memosprite';
 
@@ -866,6 +883,12 @@ export interface BattleApi {
 
   addBuff(target: UnitState, def: BuffDef, opts: AddBuffOptions): BuffInstance;
   removeBuff(target: UnitState, buffId: string): void;
+  /**
+   * 3.3 (Little Ica: "after using an ability, the duration of all their Continuous Effects decreases by 1 turn"):
+   * every buff and debuff on `holder` whose duration counts on the holder's turns loses 1 turn right now and expires
+   * at 0. Effects that count on their caster's turns are left alone.
+   */
+  countDownBuffs(holder: UnitState): void;
   getBuff(target: UnitState, buffId: string): BuffInstance | undefined;
   /** Remove up to `count` dispellable buffs/debuffs. */
   dispel(target: UnitState, kind: 'buff' | 'debuff', count: number): void;

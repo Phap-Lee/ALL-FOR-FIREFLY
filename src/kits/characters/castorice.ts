@@ -125,7 +125,7 @@ function endNetherwing(ctx: KitContext, nw: UnitState, reason: string): void {
     teamHeal();
   };
   if (nw.data[NW_ACTING]) wings();
-  else api.memospriteAct(nw, { label: 'Netherwing Wings Sweep the Ruins', tags: ['memosprite'], target: 'allEnemies', energy: 0, run: wings });
+  else api.memospriteAct(nw, { label: 'Netherwing Wings Sweep the Ruins', tags: ['memosprite'], target: 'allEnemies', energy: 0, slot: 'memoTalent', run: wings });
   // No enemy left (the action did not run): the heal still happens.
   if (!healed) teamHeal();
   api.removeMemosprite(nw, reason);

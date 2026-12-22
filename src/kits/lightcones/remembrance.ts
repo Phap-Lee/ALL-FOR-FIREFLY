@@ -6,8 +6,8 @@
  * (helpers buffWithMemosprite / an aura that follows whichever memosprite is on the field).
  */
 import type { LightConeDef, UnitState } from '../../core/types';
-import { buffWithMemosprite, isMemospriteOf, memospriteAttacked } from '../helpers';
-import { lcMeta } from './common';
+import { attackedEnemies, buffWithMemosprite, isMemospriteOf, isTeamUnit, memospriteAttacked } from '../helpers';
+import { BASIC_SLOTS, SKILL_SLOTS, lcMeta } from './common';
 
 // ───────────── 3 stars ─────────────
 
@@ -277,4 +277,60 @@ export const makeFarewellsMoreBeautiful: LightConeDef = {
   },
 };
 
-export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold, memorysCurtainNeverFalls, makeFarewellsMoreBeautiful];
+// ───────────── Version 3.3 ─────────────
+
+export const longMayRainbowsAdornTheSky: LightConeDef = {
+  id: 'long-may-rainbows-adorn-the-sky',
+  name: 'Long May Rainbows Adorn the Sky',
+  rarity: 5,
+  path: 'remembrance',
+  meta: lcMeta(23042, '3.3', [
+    'The HP cost is taken as the ability starts, before its heals: 1% of the CURRENT HP of every ally unit, memosprites included, as one HP loss for the whole team (one packet). At 1 HP nothing is taken.',
+    'The Additional DMG is one hit of 250% of the stored HP on EACH enemy the memosprite attacked, after that attack. It can CRIT and gets DMG Boost like other Additional DMG, with the memosprite\'s stats. The stored HP is then reset.',
+    'Any attack of the memosprite pays it out (its Memosprite Skill, a joint attack, or a Memosprite Talent attack like Netherwing\'s Wings).',
+    'The +18% DMG taken lands as the Memosprite Skill starts, so that Skill already gets it. No chance roll. "Cannot stack": one shared debuff for all wearers, refreshed; the enemies\' own turns count it down.',
+    'Memosprite Skill = the memosprite\'s own actions listed as Memosprite Skill (Rainclouds, Netherwing\'s Breaths, Garmentmaker\'s and Mem\'s Skills). Garmentmaker\'s half of Aglaea\'s joint attack does not count.',
+  ]),
+  baseStats: { hp: 1164.24, atk: 476.28, def: 529.2 },
+  passive: {
+    name: 'Tolerant',
+    text:
+      "Increases the wearer's SPD by 18%. When the wearer uses Basic ATK, Skill, or Ultimate, consumes all allies' HP equal to 1% of their current HP; after the next attack of the wearer's memosprite, it " +
+      "deals 1 instance of Additional DMG equal to 250% of the total consumed HP to the attacked target, of the memosprite's type. The total is then reset. When the memosprite uses Memosprite Skill, " +
+      'all enemies take 18% more DMG for 2 turn(s). Effects of the same type cannot stack.',
+    params: { spd: [0.18, 0.21, 0.24, 0.27, 0.3], hp: [0.01, 0.0125, 0.015, 0.0175, 0.02], dmg: [2.5, 3.125, 3.75, 4.375, 5], vuln: [0.18, 0.225, 0.27, 0.315, 0.36], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'spdPct', value: lc('spd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      let stored = 0;
+      ctx.on('beforeAction', ({ unit, slot }) => {
+        if (unit.id === self.id && slot && (BASIC_SLOTS.includes(slot) || SKILL_SLOTS.includes(slot) || slot === 'ult')) {
+          api.asOneHpLoss(() => {
+            for (const u of api.allies(self)) {
+              if (isTeamUnit(u)) stored += api.consumeHp(u, ctx.lc('hp') * u.hp, 'Long May Rainbows Adorn the Sky', self, { ofCurrentHp: true });
+            }
+          });
+        }
+        if (isMemospriteOf(unit, self) && slot === 'memoSkill') {
+          for (const e of api.enemies(self)) {
+            api.addBuff(e, { id: 'lc.longMayRainbows', name: 'Tolerant', kind: 'debuff', duration: ctx.lc('turns'), modifiers: [{ stat: 'vulnerability', value: ctx.lc('vuln') }] }, { source: self });
+          }
+        }
+      });
+      ctx.on('afterAttack', (info) => {
+        if (stored <= 0 || !memospriteAttacked(self, info)) return;
+        const hits = info.hits.filter((h) => isMemospriteOf(h.request.source, self));
+        const memo = hits[0]?.request.source;
+        if (!memo) return;
+        const amount = ctx.lc('dmg') * stored;
+        stored = 0;
+        for (const target of attackedEnemies(self, hits)) {
+          if (!target.alive) continue;
+          api.dealDamage({ source: memo, target, label: 'Long May Rainbows Adorn the Sky', tags: ['additional'], element: memo.element ?? self.element ?? 'physical', scaling: 'hp', multiplier: 0, flat: amount });
+        }
+      });
+    },
+  },
+};
+
+export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold, memorysCurtainNeverFalls, makeFarewellsMoreBeautiful, longMayRainbowsAdornTheSky];
