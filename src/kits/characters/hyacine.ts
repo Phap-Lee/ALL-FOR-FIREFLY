@@ -33,8 +33,6 @@ const LOW_TARGET = 'hyacineLowTarget';
 const HEALING = 'hyacineHealing';
 /** True while a heal of her own kit lands: only those feed the tally, not healing from her light cone or relics (lee 2026-12-22). */
 const KIT_HEAL = 'hyacineKitHeal';
-/** True while Little Ica's Max HP is read from hers: Tempestuous Halt's +20% is left out, Little Ica gets its own (lee 2026-12-22). */
-const SNAPSHOT = 'hyacineSnapshot';
 
 /** A6: SPD above this gives Max HP, and Outgoing Healing per point (at most 200 points). */
 const A6_SPD = 200;
@@ -114,9 +112,6 @@ function rainclouds(ctx: KitContext, ica: UnitState): void {
 }
 
 function icaDef(ctx: KitContext): MemospriteDef {
-  ctx.self.data[SNAPSHOT] = true;
-  const ownerMaxHp = ctx.api.maxHp(ctx.self);
-  ctx.self.data[SNAPSHOT] = false;
   return {
     id: LITTLE_ICA,
     name: 'Little Ica',
@@ -125,7 +120,8 @@ function icaDef(ctx: KitContext): MemospriteDef {
     offTimeline: true,
     // Enemy hits and Take Sky in Hand's own cost can take it to 0 HP: it then leaves the field (lee 2026-12-22).
     diesAtZeroHp: true,
-    maxHp: ctx.param('talent', 'icaHp') * ownerMaxHp,
+    // Her Max HP before the battle: Tempestuous Halt and After Rain reach Little Ica itself (lee 2026-12-22).
+    maxHp: ctx.param('talent', 'icaHp') * ctx.api.sheetTotal(ctx.self, 'hp'),
     taunt: 100,
     action: (): MemospriteAction => ({
       label: 'Little Ica Rainclouds, Time to Go!', tags: ['memosprite'], target: 'allEnemies', energy: 5, run: (ica) => rainclouds(ctx, ica),
@@ -178,7 +174,7 @@ export const hyacine: CharacterKit = {
       'Confirmed by lee 2026-12-22: Take Sky in Hand during After Rain: the extra heal goes to every ally, Little Ica included, on top of the first one.',
       'Confirmed by lee 2026-12-22: HP lost while Little Ica is not on the field is not remembered for later. Other memosprites\' HP losses count, Little Ica\'s own never do.',
       'Confirmed by lee 2026-12-22: Little Ica can reach 0 HP (enemy hits, the 4% Max HP cost of Take Sky in Hand) and then disappears: "Fall, Then Take Wing" advances Hyacine by 30%. After Rain and the healing tally stay with Hyacine.',
-      'Confirmed by lee 2026-12-22: Little Ica\'s Max HP is 50% of Hyacine\'s Max HP at the moment of the summon (in-battle bonuses included, like Mem), but without Tempestuous Halt\'s +20%, because Little Ica gets that +20% itself. Later changes only reach it through effects that name it or all allies (After Rain, Tempestuous Halt).',
+      'Confirmed by lee 2026-12-22: Little Ica\'s base Max HP is 50% of Hyacine\'s Max HP before the battle. In-battle bonuses count once, when they reach Little Ica itself (After Rain, Tempestuous Halt\'s +20%, the Technique).',
       'Confirmed by lee 2026-12-22: Little Ica\'s extra turn goes to the front of the queue: it attacks right after Hyacine\'s ability, before waiting Ultimates and follow-ups. The Take Sky in Hand heal of that ability lands first, so it is in the tally.',
       'Confirmed by lee 2026-12-22: "After Little Ica uses an ability, the duration of all their Continuous Effects decreases by 1 turn": every buff on it that counts on its own turns loses 1 turn after each Rainclouds, also one gained during that attack; a light cone buff given "after the memosprite attacks" comes after that countdown. Effects that count on their caster\'s turns do not.',
       'Confirmed by lee 2026-12-22: After Rain: a normal Max HP % buff, +30% of each ally\'s BASE HP + 600 (E1: +80% + 600), on characters and memosprites. The Ultimate heals before After Rain starts. When Max HP goes up current HP stays the same number; when the bonus ends current HP is cut to the new Max HP, which is not an HP loss.',
@@ -340,11 +336,8 @@ export const hyacine: CharacterKit = {
       { stat: 'hpFlat', value: rain(ctx.param('ult', 'maxHpFlat')) },
     ]);
     ctx.on('buffRemoved', ({ buff }) => {
-      if (buff.sourceId !== self.id) return;
-      // After Rain covers the whole team; the Technique's buff only its holder.
-      if (buff.def.id === AFTER_RAIN) for (const u of api.allies(self)) clampHp(ctx, u);
-      const holder = buff.def.id === TECHNIQUE_HP ? api.unit(buff.holderId) : undefined;
-      if (holder) clampHp(ctx, holder);
+      // The engine cuts the holder's HP. Hers also carry auras for others: After Rain (all allies) and SPD for Tempestuous Halt (Little Ica).
+      if (buff.holderId === self.id) for (const u of api.allies(self)) clampHp(ctx, u);
     });
 
     // Take Sky in Hand: allies that lost HP are healed at the next turn start or after the next action.
@@ -421,7 +414,7 @@ export const hyacine: CharacterKit = {
       /** Whole points of SPD above 200, at most 200. */
       const excess = () => Math.max(0, Math.min(A6_MAX_EXCESS, Math.floor(over() + 1e-9)));
       api.addAura(self, 'hyacine.a6', mine, [
-        { stat: 'hpPct', value: () => (over() > 1e-9 && !self.data[SNAPSHOT] ? 0.2 : 0) },
+        { stat: 'hpPct', value: () => (over() > 1e-9 ? 0.2 : 0) },
         { stat: 'healBoost', value: () => 0.01 * excess() },
         // E4 enhances this trace.
         ...(ctx.eidolon >= 4 ? [{ stat: 'critDmg' as const, value: () => 0.02 * excess() }] : []),
@@ -445,7 +438,11 @@ export const hyacine: CharacterKit = {
       asOneHealing(ctx, () => {
         for (const u of team) heal(ctx, self, u, amount, 'Hyacine Day So Right, Life So Fine!');
       });
-      for (const u of team) {
+    });
+    // Technique, Max HP: after every battleStart effect, so a memosprite summoned there (Evey, Garmentmaker) has it in any lineup order.
+    ctx.on('waveStart', ({ wave }) => {
+      if (wave !== 1 || !ctx.techniqueUsed) return;
+      for (const u of api.allies(self).filter(isTeamUnit)) {
         api.addBuff(u, { id: TECHNIQUE_HP, name: 'Day So Right, Life So Fine!', kind: 'buff', duration: ctx.param('technique', 'turns'), modifiers: [{ stat: 'hpPct', value: ctx.param('technique', 'maxHp') }] }, { source: self });
       }
     });

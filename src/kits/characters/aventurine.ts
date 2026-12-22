@@ -11,7 +11,7 @@
  *  - DEF scaling hits (`scaling: 'def'`), a CRIT Rate that grows with DEF, and a debuff that raises the
  *    CRIT DMG of allies who hit it (Unnerved, read in `beforeHit`).
  */
-import { isTeamUnit } from '../helpers';
+import { biggestShield, isTeamUnit } from '../helpers';
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { autoTargetEnemy, randomEnemy } from '../runtime';
@@ -25,8 +25,6 @@ const BB_COST = 7;
 const FW_DEF: BuffDef = { id: FW, name: 'Fortified Wager', kind: 'buff', duration: 3, flags: ['shield', 'stackingShield'] };
 
 export const hasFw = (u: UnitState) => u.buffs.some((b) => b.def.id === FW && (b.data.shield ?? 0) > 0);
-/** All Shield on a unit (any source). */
-const shieldTotal = (u: UnitState) => u.buffs.reduce((s, b) => s + (b.def.flags?.includes('shield') ? (b.data.shield ?? 0) : 0), 0);
 export const blindBet = (u: UnitState) => Number(u.data.aventurineBB ?? 0);
 
 /** pct x his DEF + flat, times (1 + his Shield bonus). */
@@ -101,7 +99,7 @@ function talentFollowUp(ctx: KitContext): void {
   if (ctx.traces.a6) {
     const amount = shieldValue(ctx, 0.072, 96);
     fwTeam(ctx, amount);
-    const lowest = team(ctx).reduce<UnitState | undefined>((lo, u) => (!lo || shieldTotal(u) < shieldTotal(lo) ? u : lo), undefined);
+    const lowest = team(ctx).reduce<UnitState | undefined>((lo, u) => (!lo || biggestShield(u) < biggestShield(lo) ? u : lo), undefined);
     if (lowest) giveFw(ctx, lowest, amount);
   }
   queueTalentIfReady(ctx);
@@ -126,6 +124,7 @@ export const aventurine: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/The_Red_or_the_Black',
     ],
     notes: [
+      'Confirmed by lee 2026-12-22: A6, "the ally with the lowest Shield": each ally counts with their biggest Shield, whoever gave it, because Shields do not add up.',
       'Confirmed by lee 2026-12-22: Auto-play: the Skill is cast again when a character\'s Fortified Wager runs low, not when a memosprite\'s does.',
       'No rework ("enhanced") kit on nanoka; same numbers in 4.7 live and the 4.7.55 beta. No EX Eidolon.',
       'Fortified Wager from every source (Skill, A4, A6, E1) is one Shield per ally: a new one adds to it, up to 200% of the Skill\'s current Shield, and resets the duration to 3 turns.',
@@ -255,7 +254,7 @@ export const aventurine: CharacterKit = {
     // E6: DMG +50% per teammate with any Shield.
     if (ctx.eidolon >= 6) {
       api.addAura(self, 'aventurine.e6', (u) => u.id === self.id, [
-        { stat: 'dmgBoost', value: () => Math.min(1.5, 0.5 * team(ctx).filter((u) => u.id !== self.id && shieldTotal(u) > 0).length) },
+        { stat: 'dmgBoost', value: () => Math.min(1.5, 0.5 * team(ctx).filter((u) => u.id !== self.id && biggestShield(u) > 0).length) },
       ]);
     }
     // Unnerved: allies hitting it deal more CRIT DMG.

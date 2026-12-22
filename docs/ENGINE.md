@@ -427,6 +427,11 @@ The Path of Remembrance brings memosprites (Aglaea's Garmentmaker, the Trailblaz
   attack it by aggro. Its HP stops at 1, unless its MemospriteDef has `diesAtZeroHp` (Netherwing, Little Ica), and hits on it stay out of the
   survival results (`hpEvents`). With `fixedMaxHp` (Netherwing's 34,000) Max HP buffs do nothing to it; the other stats of
   the same buff still count. Only Netherwing has it; other memosprites get every Max HP buff (lee 2026-12-22).
+- Max HP, one rule for Evey, Mem, Little Ica and Garmentmaker (lee 2026-12-22): the base is a share of the memomaster's Max HP
+  BEFORE the battle (`api.sheetTotal(owner, 'hp')`), whenever it is summoned. In-battle Max HP buffs count when they reach the
+  memosprite itself, so nothing counts twice.
+- When any buff leaves a character or memosprite, the engine cuts its current HP to its Max HP (`dropBuff`). Not an HP loss. An aura
+  that ends must do this for its own targets (After Rain).
 - Its turns are REAL turns (`memospriteTurn`): `turnStart` / `turnEnd`, buff countdowns, turn-start DoTs. On its
   turn it calls `def.action(memo)` and acts through `api.memospriteAct(memo, action)`: target choice
   (`action.wanted` first), `beforeAction` / `beforeAttack`, `run`, Energy (`action.energy`, 10 for Memosprite
@@ -588,9 +593,27 @@ Cerydra and Hysilens (3.5) needed these additions:
   own. One timeline entry for all `times`, one `dotDamage` event for each.
 - Event `turnStartDots`: after all DoTs of an enemy's turn start, before it recovers from Weakness Break.
 
+## 5x. A summon that acts for someone else (3.6 batch)
+
+Dan Heng • Permansor Terrae's Souldragon is summoned FOR an ally (the Bondmate), but its Shields and Follow-Up ATK are his:
+
+- `SummonDef.actor`: `summonTurn` logs and events the action as this unit's (`ActionInfo.unit`), so "after an ally's
+  Follow-Up ATK" effects see Dan Heng. Everything about HAVING the summon stays with the owner: `ownerId`, the tie-break
+  on the timeline, `departTeammates` (Phainon's own Souldragon stays in his Territory) and "only while the owner is alive".
+- `SummonDef.isAttack(summon)`: false = no `beforeAttack` for this turn (the normal Souldragon only Shields).
+  `afterAttack` already came only when something was hit.
+
+Evernight needed one small addition after lee's review:
+
+- Event `memospriteSkill { unit }`: a memosprite uses a Memosprite Skill. `memospriteAct` sends it once per action. A kit that uses
+  several in one action calls `api.anotherMemospriteSkill(memo)` for each further one (Netherwing's Breaths and Claw).
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Nothing is open.
+
+Confirmed by lee on 2026-12-22 (the 3.6 batch): all guesses of Evernight, Dan Heng • Permansor Terrae, their two light cones
+and the two cavern sets, now in their `meta.notes`. Tests are in `src/kits/__tests__/v3-6.test.ts`.
 
 Confirmed by lee on 2026-12-22 (the 3.5 batch): all guesses of Hysilens, Cerydra and the three light cones, now in
 their `meta.notes`. Tests for the points lee asked to guard are at the end of `src/kits/__tests__/v3-5.test.ts`.

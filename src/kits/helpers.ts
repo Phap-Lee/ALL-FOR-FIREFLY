@@ -264,3 +264,21 @@ export function buffWithMemosprite(api: BattleApi, owner: UnitState, def: BuffDe
 export function isTeamUnit(u: UnitState): boolean {
   return u.kind === 'character' || u.kind === 'memosprite';
 }
+
+/**
+ * The biggest Shield on a unit. Shields do not add up (lee 2026-12-22), so this is what really protects it. For "the ally with the
+ * lowest Shield Effect" (Aventurine's A6, Dan Heng • Permansor Terrae's A6).
+ */
+export function biggestShield(u: UnitState): number {
+  return Math.max(0, ...u.buffs.map((b) => (b.def.flags?.includes('shield') ? (b.data.shield ?? 0) : 0)));
+}
+
+// ───────────── Summons (3.6) ─────────────
+
+/**
+ * "If the target has summons" (Though Worlds Apart): a memosprite or a real summon of its own on the field, not a countdown.
+ * Memosprites count as summons, as for Sunday (lee 2026-12-20).
+ */
+export function hasSummon(api: BattleApi, u: UnitState): boolean {
+  return !!api.memospriteOf(u) || api.turnOrder().some((s) => s.kind === 'summon' && s.ownerId === u.id && !s.countdown);
+}

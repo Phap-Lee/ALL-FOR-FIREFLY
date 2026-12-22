@@ -255,6 +255,7 @@ export class MockBattle implements BattleApi {
   memomasterOf(memo: UnitState): UnitState | undefined { return memo.ownerId ? this.unit(memo.ownerId) : undefined; }
   removeMemosprite(memo: UnitState, reason: string) { memo.alive = false; this.calls.push({ fn: 'removeMemosprite', args: [memo.id, reason] }); }
   memospriteAct(memo: UnitState, action: MemospriteAction) { this.calls.push({ fn: 'memospriteAct', args: [memo.id, action.label] }); }
+  anotherMemospriteSkill(memo: UnitState) { this.calls.push({ fn: 'anotherMemospriteSkill', args: [memo.id] }); }
   memospriteHalf(_memo: UnitState, pickTargets: () => UnitState[], hit: (targets: UnitState[]) => void) { hit(pickTargets()); }
   note() {}
 

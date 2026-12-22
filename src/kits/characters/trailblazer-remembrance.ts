@@ -80,7 +80,7 @@ function memospriteDef(ctx: KitContext): MemospriteDef {
     id: MEM,
     name: 'Mem',
     spd: ctx.param('talent', 'memSpd'),
-    maxHp: ctx.param('talent', 'hpPct') * api.maxHp(self) + ctx.param('talent', 'hpFlat'),
+    maxHp: ctx.param('talent', 'hpPct') * api.sheetTotal(self, 'hp') + ctx.param('talent', 'hpFlat'),
     // Aggro 200 like a character (lee 2026-12-20; nanoka lists 100).
     taunt: 200,
     action: (mem): MemospriteAction => {
@@ -192,6 +192,7 @@ export const trailblazerRemembrance: CharacterKit = {
       'The live kit includes the later Bonus Ability "Unfinished Epilogue" (wiki: added in 3.7, unlocked by a mission): it is always on here.',
       'Toughness (nanoka / wiki): Basic ATK 10, Ultimate 20 to all (dealt by Mem), Enhanced Basic ATK 5 + 5 to all (Trailblazer, then Mem), Baddies! Trouble! 5 per bounce and 10 to all. Technique none.',
       'Energy (nanoka): Basic ATK 20, Skill 30, Enhanced Basic ATK 30 (+1 Skill Point), Ultimate 5, Mem\'s Memosprite Skills 10 for the Trailblazer. Max Energy 160.',
+      'Confirmed by lee 2026-12-22: Mem\'s base Max HP comes from the Trailblazer\'s Max HP before the battle. In-battle Max HP buffs count only when they reach Mem itself.',
       'Mem: aggro 200, SPD 130, Max HP 80% of the Trailblazer\'s + 640. Memosprite Skill and Talent max Lv6 (E3/E5 +1).',
       'Wiki: "Mem is the attacker" of the Ultimate. Energy past an ally\'s maximum gives no Charge. At 100% Charge, gaining more Charge makes Mem act right away again.',
       'Knock-downs are not simulated (HP never drops below 1, memosprites too), so Mem never leaves and "No... Regrets" (25% advance when Mem disappears) never happens.',

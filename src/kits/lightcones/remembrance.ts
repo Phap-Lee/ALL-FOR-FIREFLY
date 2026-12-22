@@ -382,4 +382,50 @@ export const theFlowerRemembers: LightConeDef = {
   },
 };
 
-export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold, memorysCurtainNeverFalls, makeFarewellsMoreBeautiful, longMayRainbowsAdornTheSky, theStorysNextPage, theFlowerRemembers];
+// ───────────── Version 3.6 ─────────────
+
+export const NOCTIS = 'lc.toEvernightsStars';
+
+export const toEvernightsStars: LightConeDef = {
+  id: 'to-evernights-stars',
+  name: "To Evernight's Stars",
+  rarity: 5,
+  path: 'remembrance',
+  meta: lcMeta(23049, '3.6', [], [
+    'Confirmed by lee 2026-12-22: Noctis comes with the first Memosprite Skill action of the wearer\'s memosprite, right before its damage, and then stays for the whole battle (the text gives no duration). The memosprite\'s half of a joint attack does not give it.',
+    'Confirmed by lee 2026-12-22: The +30% DMG and the 8 Energy need Noctis too: the English text is unclear, the Chinese text lists them inside "while holding Noctis".',
+    'Confirmed by lee 2026-12-22: "Effects of the same type cannot stack": with several wearers, all ally memosprites ignore the 20% DEF once. Each wearer keeps their own +30% DMG and Energy.',
+    'Confirmed by lee 2026-12-22: The Energy is boosted by Energy Regeneration Rate, and comes however the memosprite disappears (its own ability or enemy hits).',
+  ]),
+  baseStats: { hp: 1164.24, atk: 529.2, def: 463.05 },
+  passive: {
+    name: 'Sleepless',
+    text:
+      'Increases the wearer\'s Max HP by 30%. When the wearer\'s memosprite uses an ability, the wearer gains "Noctis." While the wearer has "Noctis," the DMG dealt by all ally memosprites ignores 20% of the ' +
+      "targets' DEF, the DMG dealt by the wearer and their memosprite increases by 30%, and when the wearer's memosprite disappears, the wearer recovers 8 Energy. Effects of the same type cannot stack.",
+    params: { hp: [0.3, 0.375, 0.45, 0.525, 0.6], def: [0.2, 0.225, 0.25, 0.275, 0.3], dmg: [0.3, 0.375, 0.45, 0.525, 0.6], energy: [8, 10, 12, 14, 16] },
+    stats: (lc) => [{ stat: 'hpPct', value: lc('hp') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const active = () => !!api.getBuff(self, NOCTIS);
+      ctx.on('beforeAction', ({ unit, slot }) => {
+        if (slot === 'memoSkill' && isMemospriteOf(unit, self) && !active()) {
+          api.addBuff(self, { id: NOCTIS, name: 'Noctis', kind: 'buff', dispellable: false }, { source: self, data: { def: ctx.lc('def') } });
+        }
+      });
+      // Only the wearer with the highest value gives the team its DEF ignore (the first one on a tie).
+      const leads = () => {
+        const wearers = api.allies(self, { includeDeparted: true }).filter((u) => api.getBuff(u, NOCTIS));
+        const best = Math.max(...wearers.map((u) => api.getBuff(u, NOCTIS)!.data.def!));
+        return wearers.find((u) => api.getBuff(u, NOCTIS)!.data.def === best) === self;
+      };
+      api.addAura(self, `${NOCTIS}.def`, (u) => u.side === self.side && u.kind === 'memosprite' && active() && leads(), [{ stat: 'defIgnore', value: ctx.lc('def') }]);
+      api.addAura(self, `${NOCTIS}.dmg`, (u) => (u.id === self.id || isMemospriteOf(u, self)) && active(), [{ stat: 'dmgBoost', value: ctx.lc('dmg') }]);
+      ctx.on('memospriteRemoved', ({ owner }) => {
+        if (owner.id === self.id && active()) api.gainEnergy(self, ctx.lc('energy'));
+      });
+    },
+  },
+};
+
+export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold, memorysCurtainNeverFalls, makeFarewellsMoreBeautiful, longMayRainbowsAdornTheSky, theStorysNextPage, theFlowerRemembers, toEvernightsStars];

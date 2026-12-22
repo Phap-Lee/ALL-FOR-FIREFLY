@@ -690,8 +690,6 @@ Engine side: ENGINE.md 5u. Kit side, with Hyacine (`hyacine.ts`) and Cipher (`ci
   and let an aura's `healBoost` value read it.
 - **Stats that follow SPD** (Tempestuous Halt, Empyrean Strides): aura values are functions, so
   `value: () => ... api.total(self, 'spd')` is always up to date. Never do this for `spdPct` / `spdFlat` itself.
-- **A memosprite's Max HP read from its memomaster when both get the same bonus** (Tempestuous Halt): leave the
-  shared bonus out while reading it (the `SNAPSHOT` flag in hyacine.ts), or it counts twice.
 - **One mark that moves** (Patron): one `setPatron` function that removes it from the living enemies and adds it to
   the new one; call it from abilities, and an `ensurePatron` from `battleStart`, `unitDefeated` and `unitSpawned`.
   The dead enemy keeps its mark, so the killing blow still counts as damage to the Patron.
@@ -765,6 +763,32 @@ Engine side: ENGINE.md 5w. Kit side, with Cerydra (`cerydra.ts`) and Hysilens (`
   `buffRemoved` of the Zone buff.
 - **"Prefers a state the target does not have"**: filter the list first, then `pickRandom` (`inflict` in `hysilens.ts`).
 - `primaryTarget(ctx, attack)` in `helpers.ts`: the main enemy of someone else's attack (Archer, Cerydra).
+
+## 3w. A summon that belongs to a teammate, a memosprite that ends itself (added with the 3.6 batch)
+
+Engine side: ENGINE.md 5x. Kit side, with Evernight (`evernight.ts`) and Dan Heng • Permansor Terrae (`permansorterrae.ts`):
+
+- **A summon for an ally**: `api.addSummon(bondmate, { ..., actor: self })`. The first argument is who HAS the summon (for
+  BananAmusement Park, Sunday, Though Worlds Apart); `actor` is whose action it is. Damage the summon deals gets
+  `source: self` as usual. `isAttack` says whether this turn attacks; leave it out for a summon that always does.
+- **Damage an ally deals because of your kit** (the Bondmate's Additional DMG): `source: bondmate`, their `element`, tag
+  `'additional'` and `ownRecord: true`, so it shows as the ally's own damage. See `bondmateHit`.
+- **A counter with a bonus per gain and a threshold** (Memoria): send every gain through one function (`gainMemoria`).
+  E2's +2 and "at 16 Evey acts" are then written once. To change the threshold, edit `need` in her `talent.params`.
+- **A memosprite that uses itself up** (Dew): give it `diesAtZeroHp: true` and end the attack with
+  `api.consumeHp(evey, evey.hp, label, evey, { canDeplete: true })`. The HP loss counts for everything that watches HP, the
+  engine takes it off the field, and `memospriteRemoved` fires. Put what the handler needs on `evey.data` first.
+- **"Once per target for each received attack"**: remember the last `packet` of `hpReduced` per unit.
+- **A buff on the caster that strengthens the team with a share of a stat**: the caster holds the buff (`startSkillBuff`), and an
+  aura gives the share while it is there. Read the stat inside the aura's `value` function and it follows the caster live. Mark
+  the modifier `conversion: true` and read with `excludeConversion: true`, so a share is never shared again. Units that arrive
+  later get it too, and one buff counts down for everyone. (For a snapshot, put the number in the buff's `data` instead.)
+- **"When an ally memosprite uses an ability", with no limit per turn**: listen to `memospriteSkill`. If your own memosprite uses
+  several Memosprite Skills in one action, call `api.anotherMemospriteSkill(memo)` before each one after the first (`castorice.ts`).
+- **"The ally with the lowest Shield"**: compare `biggestShield(unit)` from `helpers.ts`. Shields do not add up.
+- **Memosprite Max HP as a share of the memomaster's**: `maxHp: share * api.sheetTotal(self, 'hp')`, never `api.maxHp(self)`. It is the
+  Max HP before the battle. In-battle buffs reach the memosprite itself, so they count once.
+- **"If the target has summons"**: `hasSummon(api, unit)` in `helpers.ts`.
 
 ## 4. Stats and buffs
 
@@ -846,6 +870,8 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    (several Skills in one turn, Skill Point maximum, Follow-Up ATK on teammates' attacks).
    From the 3.5 batch: `hysilens.ts` (a DoT on every ally attack, a Zone that answers DoTs), `cerydra.ts` (one backed
    ally, Charge, that ally's Skill played twice).
+   From the 3.6 batch: `evernight.ts` (a counter filled by HP losses, a memosprite that ends itself), `permansorterrae.ts`
+   (stacking team Shields, a summon that belongs to a teammate).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

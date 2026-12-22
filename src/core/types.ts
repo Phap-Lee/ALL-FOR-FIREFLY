@@ -672,6 +672,12 @@ export interface BattleEvents {
    * (Trailblazer (Remembrance)'s Mem's Support). `afterHit` stays the event for attack hits only.
    */
   damageDealt: { result: DamageResult };
+  /**
+   * 3.6: a memosprite uses a Memosprite Skill, right before what it does. Once per action, right after `beforeAction`, plus once for
+   * every further one in the same action (api.anotherMemospriteSkill). For "when an ally memosprite uses an ability" with no
+   * limit per turn (Evernight's A4, lee 2026-12-22).
+   */
+  memospriteSkill: { unit: UnitState };
   /** A memosprite came onto the field (3.0, see MemospriteDef). Not fired when it was already there. */
   memospriteSummoned: { unit: UnitState; owner: UnitState };
   /**
@@ -775,6 +781,14 @@ export interface SummonDef {
    * look for "a target summoned by the wearer" (The Wondrous BananAmusement Park) leave it out.
    */
   countdown?: boolean;
+  /**
+   * 3.6 (Dan Heng - Permansor Terrae's Souldragon: "summons Souldragon FOR the Bondmate"): who acts on the summon's turn, when
+   * that is not its owner. The summon belongs to `owner` ("has a summon", Sunday's advance, a Territory that keeps the
+   * owner on the field), but its action is logged and evented as this character's.
+   */
+  actor?: UnitState;
+  /** 3.6: is this turn an attack (`beforeAttack`)? Default yes. Souldragon only attacks while it is enhanced. */
+  isAttack?: (summon: UnitState) => boolean;
 }
 
 /**
@@ -852,6 +866,10 @@ export interface MemospriteDef {
   /** SPD when summoned. SPD buffs on the memosprite change it like any unit. */
   spd: number;
   /** Max HP when summoned (e.g. 66% of Aglaea's Max HP + 720). */
+  /**
+   * Base Max HP. "X% of the memomaster's Max HP" = X% of `api.sheetTotal(owner, 'hp')`, the Max HP before the battle, never
+   * `api.maxHp`: buffs reach the memosprite itself and must not count twice (lee 2026-12-22).
+   */
   maxHp: number;
   /** "A set Max HP" (Netherwing's 34,000): no Max HP buff changes it (lee 2026-12-22). Their other stats still count. */
   fixedMaxHp?: boolean;
@@ -1101,6 +1119,11 @@ export interface BattleApi {
    * For joint attacks use memospriteHalf.
    */
   memospriteAct(memo: UnitState, action: MemospriteAction): void;
+  /**
+   * 3.6: `memo` uses one more Memosprite Skill inside the action it is taking (each of Netherwing's Breaths after the first one,
+   * and its Claw). Only fires `memospriteSkill`; the action itself already fired it for the first one.
+   */
+  anotherMemospriteSkill(memo: UnitState): void;
   /**
    * The memosprite's half of a joint attack, called from the memomaster's ability after the memomaster's own hits. A
    * joint attack is two attacks inside ONE action (lee 2026-12-22): this ends the memomaster's attack (afterAttack),

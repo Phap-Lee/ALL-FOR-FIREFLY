@@ -5,8 +5,8 @@
  * conditions here all work. Shields are buffs flagged 'shield' with the amount in data.shield;
  * the engine drains them before HP.
  */
-import type { LightConeDef, UnitState } from '../../core/types';
-import { hpPct, tryDebuff, isTeamUnit } from '../helpers';
+import type { LightConeDef, StatModifier, UnitState } from '../../core/types';
+import { hasSummon, hpPct, tryDebuff, isTeamUnit } from '../helpers';
 import { buffSelf, lcMeta, onAttacked } from './common';
 
 const hasShield = (u: { buffs: { def: { flags?: string[] } }[] }) => u.buffs.some((b) => b.def.flags?.includes('shield'));
@@ -419,6 +419,45 @@ export const journeyForeverPeaceful: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.6 ─────────────
+
+export const REDOUBT = 'lc.thoughWorldsApart';
+
+export const thoughWorldsApart: LightConeDef = {
+  id: 'though-worlds-apart',
+  name: 'Though Worlds Apart',
+  rarity: 5,
+  path: 'preservation',
+  meta: lcMeta(23051, '3.6', [], [
+    'Confirmed by lee 2026-12-22: The heals and Redoubt come before the Ultimate\'s damage, so that Ultimate already profits. Heals and Redoubt reach memosprites too; the extra heal goes to a character only, the one with the lowest HP % after the team heal.',
+    'Confirmed by lee 2026-12-22: "Has summons" is checked live on every hit: a memosprite or a real summon (Souldragon, Lightning-Lord, Numby, ...) of its own, not countdowns. A memosprite itself has no summons, so it gets only the +24%.',
+    'Confirmed by lee 2026-12-22: Redoubt from a second wearer refreshes the first one instead of adding up, and counts down on each holder\'s own turns.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
+  passive: {
+    name: 'New Scale',
+    text:
+      "Increases the wearer's ATK by 64%. When the wearer uses Ultimate, restores HP equal to 10% of the wearer's ATK for all allies, and additionally 10% of the wearer's ATK for the character with the lowest " +
+      'current HP, and grants "Redoubt" to all allies for 3 turn(s). Targets with "Redoubt" deal 24% increased DMG, which further increases by 12% if the targets have summons.',
+    params: { atk: [0.64, 0.8, 0.96, 1.12, 1.28], dmg: [0.24, 0.3, 0.36, 0.42, 0.48], summonDmg: [0.12, 0.15, 0.18, 0.21, 0.24], turns: [3, 3, 3, 3, 3], heal: [0.1, 0.125, 0.15, 0.175, 0.2] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        const team = api.allies(self).filter(isTeamUnit);
+        const amount = ctx.lc('heal') * api.total(self, 'atk');
+        for (const u of team) api.heal(self, u, amount, 'Though Worlds Apart');
+        const lowest = team.filter((u) => u.kind === 'character').reduce((low, u) => (hpPct(api, u) < hpPct(api, low) ? u : low), self);
+        api.heal(self, lowest, amount, 'Though Worlds Apart');
+        const [dmg, summonDmg] = [ctx.lc('dmg'), ctx.lc('summonDmg')];
+        const modifiers: StatModifier[] = [{ stat: 'dmgBoost', value: (q) => dmg + (hasSummon(q.api, q.holder) ? summonDmg : 0) }];
+        for (const u of team) api.addBuff(u, { id: REDOUBT, name: 'Redoubt', kind: 'buff', duration: ctx.lc('turns') }, { source: self, modifiers });
+      });
+    },
+  },
+};
+
 export const PRESERVATION_LIGHT_CONES: LightConeDef[] = [
   amber,
   defense,
@@ -435,4 +474,5 @@ export const PRESERVATION_LIGHT_CONES: LightConeDef[] = [
   inherentlyUnjustDestiny,
   concertForTwo,
   journeyForeverPeaceful,
+  thoughWorldsApart,
 ];

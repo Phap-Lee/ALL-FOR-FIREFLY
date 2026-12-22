@@ -660,6 +660,63 @@ export const wavestriderCaptain: RelicSetDef = {
   },
 };
 
+// ───────────── Version 3.6 ─────────────
+
+export const DELIVERER = 'relic.worldRemakingDeliverer';
+
+export const worldRemakingDeliverer: RelicSetDef = {
+  id: 'world-remaking-deliverer',
+  name: 'World-Remaking Deliverer',
+  kind: 'relic',
+  meta: relicMeta(127, '3.6', [], [
+    'Confirmed by lee 2026-12-22: Checked after every Basic ATK or Skill of the wearer (enhanced ones and extra turns included): memosprite on the field = the effect starts or stays, not on the field = it ends. If the memosprite leaves in between, the effect goes on until that next check, and a newly summoned memosprite gets it at once.',
+    'Confirmed by lee 2026-12-22: The +15% DMG reaches every character and memosprite. The text has no "cannot stack", so two wearers give +30%.',
+    'Confirmed by lee 2026-12-22: When Max HP goes up current HP stays the same number (a memosprite summoned while the effect is on starts at full HP); when it ends, current HP is cut to the new maximum (your After Rain rule).',
+    'Confirmed by lee 2026-12-22: The memosprite gets the +24% on its own base Max HP. That base comes from the wearer\'s Max HP before the battle, so the +24% never counts twice. Netherwing\'s fixed 34,000 does not change.',
+  ]),
+  bonuses: {
+    2: { text: 'Increases CRIT Rate by 8%.', modifiers: [{ stat: 'critRate', value: 0.08 }] },
+    4: {
+      text:
+        "After the wearer uses Basic ATK or Skill, if the wearer's memosprite is on the field, increases Max HP of the wearer and their memosprite by 24%, and increases all allies' DMG dealt by 15%, " +
+        "lasting until after the wearer's next use of Basic ATK or Skill.",
+      setup(ctx) {
+        const { api, self } = ctx;
+        const active = () => !!api.getBuff(self, DELIVERER);
+        ctx.on('afterAction', ({ unit, slot }) => {
+          if (unit.id !== self.id || !(isSkill(slot) || slot === 'basic' || slot === 'enhancedBasic')) return;
+          const memo = api.memospriteOf(self);
+          if (memo) return void buffSelf(ctx, { id: DELIVERER, name: 'World-Remaking Deliverer', kind: 'buff', dispellable: false });
+          api.removeBuff(self, DELIVERER);
+        });
+        api.addAura(self, `${DELIVERER}.hp`, (u) => (u.id === self.id || isMemospriteOf(u, self)) && active(), [{ stat: 'hpPct', value: 0.24 }]);
+        api.addAura(self, `${DELIVERER}.dmg`, (u) => u.side === self.side && isTeamUnit(u) && active(), [{ stat: 'dmgBoost', value: 0.15 }]);
+      },
+    },
+  },
+};
+
+export const selfEnshroudedRecluse: RelicSetDef = {
+  id: 'self-enshrouded-recluse',
+  name: 'Self-Enshrouded Recluse',
+  kind: 'relic',
+  meta: relicMeta(128, '3.6', [], [
+    'Confirmed by lee 2026-12-22: CRIT DMG +15% is checked live on every hit: the ally (character or memosprite, the wearer too) holds a Shield from the wearer that still has something left. Two wearers whose Shields are both up add up to +30% (no "cannot stack" in the text).',
+  ]),
+  bonuses: {
+    2: { text: 'The provided Shield Effect increases by 10%.', modifiers: [{ stat: 'shieldBoost', value: 0.1 }] },
+    4: {
+      text: "Increases the Shield Effect provided by the wearer by 12%. When an ally target holds a Shield provided by the wearer, the ally target's CRIT DMG increases by 15%.",
+      modifiers: [{ stat: 'shieldBoost', value: 0.12 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        const shielded = (u: UnitState) => u.buffs.some((b) => b.sourceId === self.id && b.def.flags?.includes('shield') && (b.data.shield ?? 0) > 0);
+        api.addAura(self, 'relic.selfEnshroudedRecluse', (u) => u.side === self.side && isTeamUnit(u) && shielded(u), [{ stat: 'critDmg', value: 0.15 }]);
+      },
+    },
+  },
+};
+
 export const CAVERN_RELICS: RelicSetDef[] = [
   passerbyOfWanderingCloud,
   musketeerOfWildWheat,
@@ -687,4 +744,6 @@ export const CAVERN_RELICS: RelicSetDef[] = [
   poetOfMourningCollapse,
   warriorGoddessOfSunAndThunder,
   wavestriderCaptain,
+  worldRemakingDeliverer,
+  selfEnshroudedRecluse,
 ];
