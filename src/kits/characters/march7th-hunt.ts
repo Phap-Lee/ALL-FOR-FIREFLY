@@ -16,7 +16,8 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageRequest, KitContext, Path, RotationPolicy, StatModifier, UnitState } from '../../core/types';
-import { additionalDamage, oncePerTurn, randomEnemy } from '../runtime';
+import { isDeparted } from '../../core/types';
+import { additionalDamage, oncePerTurn, randomEnemy, splitHits } from '../runtime';
 
 const SHIFU = 'march7thHunt.shifu';
 const A6 = 'march7thHunt.a6';
@@ -34,13 +35,19 @@ const DPS_PATHS: Path[] = ['erudition', 'destruction', 'hunt', 'remembrance', 'e
 export const m7hCharge = (self: UnitState): number => Number(self.data[CHARGE] ?? 0);
 export const m7hEnhanced = (self: UnitState): boolean => !!self.data[ENHANCED];
 
-/** March's current Shifu (the ally holding her Shifu buff), if alive. */
+/** March's current Shifu (the ally holding her Shifu buff), if alive. A Departed Moze keeps the buff, so he stays the Shifu. */
 export function shifuOf(api: KitContext['api'], self: UnitState): UnitState | undefined {
-  for (const u of api.allies(self)) if (u.buffs.some((b) => b.def.id === SHIFU && b.sourceId === self.id)) return u;
+  for (const u of api.allies(self, { includeDeparted: true })) if (u.buffs.some((b) => b.def.id === SHIFU && b.sourceId === self.id)) return u;
   return undefined;
 }
 
-/** Who to make Shifu: the ally picked in the UI (data.skillTargetId), else the other character with the highest ATK. */
+/** The Shifu if he is on the field: E1 asks for that, and A6's one-time buff misses a Departed ally (lee 2026-12-22). */
+function shifuOnField(ctx: KitContext): UnitState | undefined {
+  const shifu = shifuOf(ctx.api, ctx.self);
+  return shifu && !isDeparted(shifu) ? shifu : undefined;
+}
+
+/** Who to make Shifu: the ally in data.skillTargetId (picked in the team planner), else the other character with the highest ATK. */
 function pickShifu(ctx: KitContext): UnitState | undefined {
   const { api, self } = ctx;
   const others = api.allies(self).filter((u) => u.id !== self.id && u.kind === 'character');
@@ -48,14 +55,18 @@ function pickShifu(ctx: KitContext): UnitState | undefined {
   return others.find((u) => u.id === preferred) ?? others.reduce<UnitState | undefined>((b, u) => (!b || api.total(u, 'atk') > api.total(b, 'atk') ? u : b), undefined);
 }
 
-/** Enhanced Basic ATK once she has 7 Charge; Skill when there is no Shifu (and a Skill Point); else Basic ATK. */
+/**
+ * Enhanced Basic ATK once she has 7 Charge; Skill when there is no Shifu (and a Skill Point); else Basic ATK. The Shifu buff
+ * never runs out, so when the picked buff target could not be targeted at first (a Departed Moze), she re-casts on it later.
+ */
 const marchHuntPolicy: RotationPolicy = {
   chooseAction(ctx) {
     const { api, self } = ctx;
     if (m7hEnhanced(self)) return { slot: 'enhancedBasic' };
-    if (api.sp > 0 && !shifuOf(api, self)) {
+    if (api.sp > 0) {
       const target = pickShifu(ctx);
-      if (target) return { slot: 'skill', target };
+      const shifu = shifuOf(api, self);
+      if (target && (!shifu || (shifu !== target && target.id === self.data.skillTargetId))) return { slot: 'skill', target };
     }
     return { slot: 'basic' };
   },
@@ -77,16 +88,19 @@ function addCharge(ctx: KitContext, n: number): void {
 /**
  * One hit of March's Basic ATK / Enhanced Basic ATK / E2 Follow-up with the Shifu effect:
  * Additional DMG after the hit (DPS-Path Shifu) or double Toughness on the hit (support-Path Shifu).
+ * `split`: a multi-hit Basic ATK or E2 triggers the Shifu effect once per attack; the Enhanced Basic ATK calls this
+ * once per hit, so every one of its hits triggers it (lee 2026-12-22).
  * A4 Filigree: she also reduces Toughness of enemies weak to the Shifu's element.
  */
-function shifuHit(ctx: KitContext, req: Omit<DamageRequest, 'source' | 'element' | 'scaling'>): void {
+function shifuHit(ctx: KitContext, req: Omit<DamageRequest, 'source' | 'element' | 'scaling'>, split: readonly number[] = [1]): void {
   const { api, self } = ctx;
   const shifu = shifuOf(api, self);
   const dps = !!shifu && !!shifu.path && DPS_PATHS.includes(shifu.path);
   const support = !!shifu && !dps;
   const toughness = (req.toughness ?? 0) * (support ? 1 + ctx.param('skill', 'toughness') : 1);
   const filigree = ctx.traces.a4 && !!shifu?.element && req.target.weaknesses.includes(shifu.element);
-  api.dealDamage({ ...req, source: self, element: 'imaginary', scaling: 'atk', toughness, ...(filigree ? { ignoreWeakness: true } : {}) });
+  splitHits([{ target: req.target, multiplier: req.multiplier, toughness, split }], (target, multiplier, opts) =>
+    api.dealDamage({ ...req, source: self, target, element: 'imaginary', scaling: 'atk', multiplier, ...(filigree ? { ignoreWeakness: true } : {}), ...opts }));
   if (dps && shifu && req.target.alive) {
     additionalDamage(ctx, req.target, ctx.param('skill', 'additional'), 'March 7th (The Hunt) Shifu Additional DMG', { element: shifu.element ?? 'imaginary' });
   }
@@ -119,11 +133,15 @@ export const march7thHunt: CharacterKit = {
       'Confirmed by lee 2026-12-19: If the Enhanced Basic ATK\'s target dies, the remaining hits are lost (no new target).',
       'Confirmed by lee 2026-12-19: E2: "once per turn" resets at the start of March\'s own turns (lee\'s rule for "once per turn"). 5 Toughness and 5 Energy (nanoka hidden values 15 / 5).',
       'Confirmed by lee 2026-12-19: Technique Energy (30) is boosted by Energy Regeneration Rate (like lee\'s light cone ruling).',
+      'Confirmed by lee 2026-12-22: a Departed Shifu (Moze) stays the Shifu. His Follow-ups and his Ultimate give 1 Charge each; the Additional DMG on Prey is not an attack and gives none. E2 does not react to them (neither is a Basic ATK or Skill).',
+      'Confirmed by lee 2026-12-22: E1 (Shifu "on the field"): no SPD while he is Departed. A6 is applied once, so an Enhanced Basic ATK used while he is Departed misses him; it is not kept for his return. An A6 he already had stays and does not count down.',
+      'Confirmed by lee 2026-12-22: when the picked buff target could not be targeted at first (Departed), she casts her Skill on it as soon as she can.',
       'Confirmed by lee 2026-12-19: Default policy: Enhanced Basic ATK when ready; Skill on the highest-ATK teammate (or self.data.skillTargetId) when there is no Shifu and a Skill Point; else Basic ATK. Ultimate whenever ready.',
     ],
   },
   baseStats: { hp: 1058.4, atk: 564.48, def: 441, spd: 102 },
   ultResource: { key: 'energy', label: 'Energy', cost: 110, max: 110 },
+  buffTarget: { uses: 'Skill', auto: 'highest ATK' },
 
   abilities: {
     basic: {
@@ -135,7 +153,7 @@ export const march7thHunt: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0), charge: flat(1) },
       run(a) {
-        shifuHit(a, { target: a.target, label: 'March 7th (The Hunt) My Sword Zaps Demons', slot: 'basic', tags: ['basic'], multiplier: a.param('basic', 'dmg'), toughness: 10 });
+        shifuHit(a, { target: a.target, label: 'March 7th (The Hunt) My Sword Zaps Demons', slot: 'basic', tags: ['basic'], multiplier: a.param('basic', 'dmg'), toughness: 10 }, [0.4, 0.6]);
         addCharge(a, a.param('basic', 'charge'));
       },
     },
@@ -172,7 +190,7 @@ export const march7thHunt: CharacterKit = {
         self.data[ENHANCED] = false;
         self.data[ULT_BONUS] = false;
         self.data[E6_PENDING] = false;
-        const shifu = shifuOf(api, self);
+        const shifu = shifuOnField(a);
         if (a.traces.a6 && shifu) {
           api.addBuff(shifu, {
             id: A6, name: 'Tide Tamer', kind: 'buff', duration: 2,
@@ -276,7 +294,7 @@ export const march7thHunt: CharacterKit = {
     const isShifu = (u: UnitState) => shifuOf(api, self)?.id === u.id;
 
     api.addAura(self, 'march7thHunt.talent', me, [{ stat: 'dmgBoost', value: () => (m7hEnhanced(self) ? ctx.param('talent', 'dmg') : 0) }]);
-    if (ctx.eidolon >= 1) api.addAura(self, 'march7thHunt.e1', me, [{ stat: 'spdPct', value: () => (shifuOf(api, self) ? 0.1 : 0) }]);
+    if (ctx.eidolon >= 1) api.addAura(self, 'march7thHunt.e1', me, [{ stat: 'spdPct', value: () => (shifuOnField(ctx) ? 0.1 : 0) }]);
 
     ctx.on('battleStart', () => {
       self.data[CHARGE] = 0;
@@ -313,7 +331,7 @@ export const march7thHunt: CharacterKit = {
           run: () => {
             const t = primary?.alive ? primary : randomEnemy(ctx);
             if (!t) return;
-            shifuHit(ctx, { target: t, label: "March 7th (The Hunt) Blade Dances on Waves' Fight", slot: 'eidolon', tags: ['followUp'], multiplier: 0.6, toughness: 5 });
+            shifuHit(ctx, { target: t, label: "March 7th (The Hunt) Blade Dances on Waves' Fight", slot: 'eidolon', tags: ['followUp'], multiplier: 0.6, toughness: 5 }, [0.4, 0.6]);
             api.gainEnergy(self, 5);
             addCharge(ctx, 1);
           },

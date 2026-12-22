@@ -196,6 +196,8 @@ export interface SlotConfig {
   substatRolls: Partial<Record<SubstatKey, number>>;
   /** Id of the build preset this slot was loaded from (see presets.ts). Missing = none. */
   presetId?: string;
+  /** Slot number (0 to 3) of the teammate this support buffs (see teamPlan.ts). Missing = automatic. Not part of presets. */
+  buffTarget?: number;
 }
 
 export function emptySlot(): SlotConfig {

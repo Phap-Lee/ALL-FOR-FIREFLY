@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { rolls } from '../runtime';
+import { multiHit, openingHit, rolls } from '../runtime';
 
 const MARK = 'clara.markOfCounter';
 const isMarked = (u: UnitState) => u.buffs.some((b) => b.def.id === MARK);
@@ -70,8 +70,10 @@ export const clara: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1107', 'https://honkai-star-rail.fandom.com/wiki/Clara'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
+      'Skill on a marked enemy (wiki): 4 extra hits of 25% each land before the base hit and reduce no Toughness.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version, same numbers in both. Every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Her damage depends on being hit, so put enemies that attack in the enemy line (the training dummy never attacks).',
+      'Her damage depends on being hit, so put enemies that attack in the enemy line (the Training Dummy, Boss Dummy and Fodder Mob all do).',
       'A4 (resist Crowd Control) does nothing here: enemies do not use crowd control.',
       'Confirmed by lee 2026-12-19: An Enhanced Counter is used up when it is queued. When Clara herself is hit with Enhanced Counters left, the Counter is Enhanced (it replaces the normal one).',
       'Confirmed by lee 2026-12-19: Enemies hit by an Enhanced Counter because they attacked ANOTHER ally are not marked (only attackers of Clara get the Mark, and E6 Counters).',
@@ -80,8 +82,6 @@ export const clara: CharacterKit = {
       'Confirmed by lee 2026-12-19: Skill: the extra 120% on Marked enemies is a second hit with no Toughness.',
       'Confirmed by lee 2026-12-19: Ultimate and Technique taunt: +500% aggro (tauntPct +5, hidden value 5 on nanoka), like March 7th\'s Skill.',
       'Confirmed by lee 2026-12-19: E4 "-30% DMG taken after being hit, until her next turn" is refreshed by every hit and removed at the start of her turn.',
-    ],
-    guesses: [
       'Confirmed by lee 2026-12-17: one Counter per enemy attack: an AoE that hits Clara and her team gives one Counter, not one per ally hit.',
     ],
   },
@@ -111,9 +111,9 @@ export const clara: CharacterKit = {
       params: { dmg: skill(1.2), marked: skill(1.2) },
       run(a) {
         for (const e of a.api.enemies(a.self)) {
-          const marked = isMarked(e);
-          a.hit(e, a.param('skill', 'dmg'), { toughness: 10 });
-          if (marked && e.alive) a.hit(e, a.param('skill', 'marked'), { toughness: 0 });
+          // Marked: 4 extra hits of 25% come BEFORE the base hit and reduce no Toughness (wiki).
+          if (isMarked(e)) multiHit(a, e, a.param('skill', 'marked'), [0.25, 0.25, 0.25, 0.25], { toughness: 0 });
+          if (e.alive) a.hit(e, a.param('skill', 'dmg'), { toughness: 10 });
         }
         if (a.eidolon < 1) for (const e of a.api.enemies(a.self)) a.api.removeBuff(e, MARK);
       },
@@ -157,6 +157,8 @@ export const clara: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { atkPct: 0.28, physicalDmgBoost: 0.144, hpPct: 0.1 },
     a2: { name: 'Kinship', text: 'When attacked, 35% fixed chance to dispel 1 debuff on Clara.' },
@@ -182,6 +184,7 @@ export const clara: CharacterKit = {
         modifiers: [{ stat: 'dmgReduction', value: ctx.param('talent', 'reduction') }],
       }, { source: self });
       if (ctx.techniqueUsed) {
+        openingHit(ctx);
         api.addBuff(self, {
           id: 'clara.technique', name: 'A Small Price for Victory', kind: 'buff', duration: ctx.param('technique', 'turns'),
           modifiers: [{ stat: 'tauntPct', value: ctx.param('technique', 'aggro') }],

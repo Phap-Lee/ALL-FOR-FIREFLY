@@ -46,11 +46,11 @@ function giveFw(ctx: KitContext, u: UnitState, amount: number): void {
   ctx.api.addBuff(u, FW_DEF, { source: ctx.self, duration: ctx.param('skill', 'turns'), data: { shield: next } });
 }
 
-const teamChars = (ctx: KitContext) => ctx.api.allies(ctx.self).filter((u) => u.kind === 'character');
+/** Characters and memosprites (lee 2026-12-22). */
+const team = (ctx: KitContext) => ctx.api.allies(ctx.self).filter(isTeamUnit);
 
 function fwTeam(ctx: KitContext, amount: number): void {
-  // Shields reach memosprites too (lee 2026-12-20).
-  for (const u of ctx.api.allies(ctx.self).filter(isTeamUnit)) giveFw(ctx, u, amount);
+  for (const u of team(ctx)) giveFw(ctx, u, amount);
 }
 
 /** Blind Bet: kept in self.data, mirrored on a neutral buff for the UI. 7 or more launches the Follow-Up ATK. */
@@ -101,7 +101,7 @@ function talentFollowUp(ctx: KitContext): void {
   if (ctx.traces.a6) {
     const amount = shieldValue(ctx, 0.072, 96);
     fwTeam(ctx, amount);
-    const lowest = teamChars(ctx).reduce<UnitState | undefined>((lo, u) => (!lo || shieldTotal(u) < shieldTotal(lo) ? u : lo), undefined);
+    const lowest = team(ctx).reduce<UnitState | undefined>((lo, u) => (!lo || shieldTotal(u) < shieldTotal(lo) ? u : lo), undefined);
     if (lowest) giveFw(ctx, lowest, amount);
   }
   queueTalentIfReady(ctx);
@@ -126,6 +126,7 @@ export const aventurine: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/The_Red_or_the_Black',
     ],
     notes: [
+      'Confirmed by lee 2026-12-22: Auto-play: the Skill is cast again when a character\'s Fortified Wager runs low, not when a memosprite\'s does.',
       'No rework ("enhanced") kit on nanoka; same numbers in 4.7 live and the 4.7.55 beta. No EX Eidolon.',
       'Fortified Wager from every source (Skill, A4, A6, E1) is one Shield per ally: a new one adds to it, up to 200% of the Skill\'s current Shield, and resets the duration to 3 turns.',
       'Talent Follow-Up ATK: 10/3 Toughness per hit (wiki: the menu shows 3), 1 Energy per hit.',
@@ -136,6 +137,7 @@ export const aventurine: CharacterKit = {
       'Confirmed by lee 2026-12-19: A2 Bingo! counts any attack with Follow-Up ATK DMG by a Fortified Wager teammate (3 per Aventurine turn).',
       'Confirmed by lee 2026-12-19: Unnerved and E2\'s RES reduction always land (no base chance in the text).',
       'Confirmed by lee 2026-12-19: Default policy: Skill when an ally has no Fortified Wager or less than one Skill\'s worth, else Basic ATK. Ultimate whenever it is ready.',
+      'Confirmed by lee 2026-12-22: memosprites are allies for all of his kit: they can get the extra A6 Shield (also one just summoned with no Shield), they count for E6 (still +150% at most), and a hit on a memosprite with Fortified Wager gives 1 Blind Bet even when that hit breaks the Shield.',
     ],
   },
   baseStats: { hp: 1203.048, atk: 446.292, def: 654.885, spd: 106 },
@@ -253,7 +255,7 @@ export const aventurine: CharacterKit = {
     // E6: DMG +50% per teammate with any Shield.
     if (ctx.eidolon >= 6) {
       api.addAura(self, 'aventurine.e6', (u) => u.id === self.id, [
-        { stat: 'dmgBoost', value: () => Math.min(1.5, 0.5 * teamChars(ctx).filter((u) => u.id !== self.id && shieldTotal(u) > 0).length) },
+        { stat: 'dmgBoost', value: () => Math.min(1.5, 0.5 * team(ctx).filter((u) => u.id !== self.id && shieldTotal(u) > 0).length) },
       ]);
     }
     // Unnerved: allies hitting it deal more CRIT DMG.
@@ -265,7 +267,7 @@ export const aventurine: CharacterKit = {
 
     ctx.on('battleStart', () => {
       if (ctx.techniqueUsed) {
-        for (const u of teamChars(ctx)) {
+        for (const u of team(ctx)) {
           api.addBuff(u, { id: 'aventurine.technique', name: 'The Red or the Black', kind: 'buff', duration: ctx.param('technique', 'turns'), modifiers: [{ stat: 'defPct', value: ctx.param('technique', 'def') }] }, { source: self });
         }
       }
@@ -278,7 +280,7 @@ export const aventurine: CharacterKit = {
     // Who had Fortified Wager when each enemy attack began (lee 2026-12-19): a Shield the attack breaks
     // still counts for it, but a second action in the same turn sees the ally unshielded.
     ctx.on('enemyAction', () => {
-      self.data.aventurineFwAtEnemyTurn = teamChars(ctx).filter(hasFw).map((u) => u.id);
+      self.data.aventurineFwAtEnemyTurn = team(ctx).filter(hasFw).map((u) => u.id);
     });
     ctx.on('attacked', ({ target }) => {
       if (!isAlly(target)) return;
@@ -302,7 +304,7 @@ export const aventurine: CharacterKit = {
 
   policy: {
     chooseAction(ctx) {
-      const low = teamChars(ctx).some((u) => (ctx.api.getBuff(u, FW)?.data.shield ?? 0) < skillShield(ctx));
+      const low = team(ctx).some((u) => u.kind === 'character' && (ctx.api.getBuff(u, FW)?.data.shield ?? 0) < skillShield(ctx));
       if (ctx.api.sp > 0 && low) return { slot: 'skill' };
       return { slot: 'basic', target: autoTargetEnemy(ctx) };
     },

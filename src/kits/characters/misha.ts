@@ -61,9 +61,7 @@ export const misha: CharacterKit = {
       'Confirmed by lee 2026-12-19: The Freeze roll and E2\'s DEF reduction roll come just before each hit; a hit on an enemy that is already Frozen rolls again and refreshes it.',
       'Confirmed by lee 2026-12-19: The Talent Energy (2 per Skill Point) is boosted by Energy Regeneration Rate.',
       'Confirmed by lee 2026-12-19: Default policy: Skill when there is a Skill Point, else Basic ATK. Ultimate whenever it is ready (it does not wait for more hits).',
-    ],
-    guesses: [
-      'E6 in this simulator: Ultimates are pressed between turns, so one played right before his turn starts counts as off-turn (the +30% ends with the Ultimate). The in-turn case only happens if he gets his Ultimate during his own turn.',
+      'Confirmed by lee 2026-12-22: E6 in this simulator: Ultimates are pressed between turns, so one played right before his turn starts counts as off-turn (the +30% ends with the Ultimate). The in-turn case only happens if he gets his Ultimate during his own turn.',
     ],
   },
   baseStats: { hp: 1270.08, atk: 599.76, def: 396.9, spd: 96 },

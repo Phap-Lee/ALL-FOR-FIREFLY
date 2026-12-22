@@ -13,7 +13,7 @@ export { Timeline } from './timeline';
 
 export function simulate(input: SimInput): SimResult {
   const maxAv = cycleEndAv(Math.max(1, input.cycles) - 1);
-  const battle = new Battle({ maxAv, critMode: input.critMode, seed: input.seed, targeting: input.targeting });
+  const battle = new Battle({ maxAv, critMode: input.critMode, seed: input.seed, targeting: input.targeting, ultOrder: input.ultOrder });
   for (const m of input.team) battle.addCharacter(m);
   for (const e of input.enemies) battle.addEnemy(e);
   battle.start(input.team);

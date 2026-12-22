@@ -300,7 +300,8 @@ export const nightOfFright: LightConeDef = {
   name: 'Night of Fright',
   rarity: 5,
   path: 'abundance',
-  meta: lcMeta(23017, '1.5', [
+  meta: lcMeta(23017, '1.5', [], [
+    'Confirmed by lee 2026-12-22: memosprites are ally targets: the heal can pick one (10% of its own Max HP), and a heal from the wearer gives it the ATK stacks.',
     'Confirmed by lee 2026-12-19: the heal comes AFTER the ally\'s Ultimate resolves, so it picks the lowest-HP % character after any heals or HP changes from that Ultimate. 10% of THAT ally\'s Max HP, boosted by the wearer\'s Outgoing Healing and the target\'s Incoming Healing; ties go to the earlier lineup slot.',
     'Confirmed by lee 2026-12-19: ATK stacks are tracked on each healed ally: +1 for each heal the wearer gives that ally (any heal, this cone\'s included), max 5, and each new stack refreshes that ally\'s 2 turns.',
   ]),
@@ -317,7 +318,7 @@ export const nightOfFright: LightConeDef = {
       // After the Ultimate resolves (lee 2026-12-19), so the lowest-HP ally is picked after its effects.
       ctx.on('afterAction', ({ unit, kind }) => {
         if (kind !== 'ult' || unit.side !== self.side || !self.alive) return;
-        const team = api.allies(self).filter((u) => u.kind === 'character');
+        const team = api.allies(self).filter(isTeamUnit);
         const low = team.reduce((b, u) => (u.hp / api.maxHp(u) < b.hp / api.maxHp(b) ? u : b), team[0] ?? self);
         api.heal(self, low, ctx.lc('heal') * api.maxHp(low), 'Night of Fright');
       });
@@ -434,7 +435,7 @@ export const untoTomorrowsMorrow: LightConeDef = {
   name: "Unto Tomorrow's Morrow",
   rarity: 4,
   path: 'abundance',
-  meta: lcMeta(21055, '3.4', [
+  meta: lcMeta(21055, '3.4', [], [
     'Confirmed by lee 2026-12-22: The 50% HP check is live on every hit, for characters and memosprites. Two wearers add up (the text does not say it cannot stack).',
   ]),
   baseStats: { hp: 1058.4, atk: 476.28, def: 396.9 },

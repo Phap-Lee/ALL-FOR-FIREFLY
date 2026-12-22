@@ -8,7 +8,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { autoTargetEnemy, oncePerTurn, randomEnemy } from '../runtime';
+import { autoTargetEnemy, oncePerTurn, openingHit, randomEnemy } from '../runtime';
 
 const BURDEN = 'hanya.burden';
 const SANCTION = 'hanya.sanction';
@@ -19,7 +19,7 @@ const E2 = 'hanya.e2';
 /** Abilities that count for Burden and the Talent. */
 const COUNTED = ['basic', 'enhancedBasic', 'skill', 'enhancedSkill', 'ult'];
 
-/** The ally Hanya buffs: the one picked in data.skillTargetId, else the other character with the highest ATK. */
+/** The ally Hanya buffs: the one in data.skillTargetId (picked in the team planner), else the other character with the highest ATK. */
 function supportTarget(ctx: KitContext): UnitState | undefined {
   const others = ctx.api.allies(ctx.self).filter((u) => u.id !== ctx.self.id && u.kind === 'character');
   const preferred = ctx.self.data.skillTargetId as string | undefined;
@@ -85,12 +85,13 @@ export const hanya: CharacterKit = {
       'Toughness: Basic 10, Skill 20. Single hits (no split on the wiki).',
       'Confirmed by lee 2026-12-19: An attack "on" the Burden enemy = any Basic ATK, Skill or Ultimate that hits it, Blast and AoE included. Each attack counts once.',
       'Confirmed by lee 2026-12-19: E1 "once per turn" = once per Hanya turn. Kills by any attack of the buffed ally count, follow-ups included.',
-      'Confirmed by lee 2026-12-19: Technique: Burden on a random enemy at the start, with 0 uses counted (no Skill was used). The technique hit itself is not simulated.',
+      'Confirmed by lee 2026-12-19: Technique: Burden on a random enemy at the start, with 0 uses counted (no Skill was used). The technique hit\'s DMG is not simulated; if she starts the fight it reduces 20 Toughness (lee 2026-12-22).',
       'Confirmed by lee 2026-12-19: Default policy: Skill when there is a Skill Point (on the Burden enemy if any), else Basic ATK; Ultimate on the highest-ATK teammate (or self.data.skillTargetId) when it does not already have it.',
     ],
   },
   baseStats: { hp: 917.28, atk: 564.48, def: 352.8, spd: 110 },
   ultResource: { key: 'energy', label: 'Energy', cost: 140, max: 140 },
+  buffTarget: { uses: 'Ultimate', auto: 'highest ATK' },
 
   abilities: {
     basic: {
@@ -163,6 +164,8 @@ export const hanya: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { atkPct: 0.28, spdFlat: 9, hpPct: 0.1 },
     a2: { name: 'Scrivener', text: 'The ally who triggers Burden\'s Skill Point gets ATK +10% for 1 turn.' },
@@ -219,6 +222,7 @@ export const hanya: CharacterKit = {
 
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;
+      openingHit(ctx);
       const t = randomEnemy(ctx);
       if (t) applyBurden(ctx, t, 0);
     });

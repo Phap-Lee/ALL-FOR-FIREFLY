@@ -9,7 +9,7 @@
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, BuffInstance, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { hasStatus } from '../helpers';
-import { applyDebuff, randomEnemy } from '../runtime';
+import { applyDebuff, openingHit, randomEnemy } from '../runtime';
 
 const BURN = 'guinaifen.burn';
 const FIREKISS = 'guinaifen.firekiss';
@@ -57,6 +57,7 @@ export const guinaifen: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Guinaifen',
     ],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'No rework and no EX Eidolon (nanoka 4.7 live = 4.7.55 beta).',
       'Burn and Ultimate detonation multipliers use their own level tables from nanoka (Burn 218.208% at Lv10, 240.0324% at Lv12; detonation 92% / 96%).',
       'The Ultimate detonates every Burn on each enemy (Break Burn and other allies\' Burns too), each with its owner\'s stats; other DoT types are left alone.',
@@ -65,7 +66,7 @@ export const guinaifen: CharacterKit = {
       'Confirmed by lee 2026-12-17: Burns are applied after the hits of the Skill / Basic ATK, so A6 (+20% DMG vs Burned) only helps that hit if the enemy was already Burned.',
       'Confirmed by lee 2026-12-19: E2: "while the enemy is Burned" is checked when the new Burn is applied (any Burn counts, hers included), and gives the new Burn +40% multiplier.',
       'Confirmed by lee 2026-12-19: E4: +2 Energy each time one of HER Burns deals damage, detonations included.',
-      'Confirmed by lee 2026-12-19: Technique: 4 hits of 50% ATK on random enemies (no Toughness), each with a 100% base chance of Firekiss.',
+      'Confirmed by lee 2026-12-19: Technique: 4 hits of 50% ATK on random enemies (the hits themselves reduce no Toughness; starting the fight with it reduces 20 on every enemy, lee 2026-12-22), each with a 100% base chance of Firekiss.',
       'Confirmed by lee 2026-12-19: Single-hit Skill, Basic ATK and Ultimate (the wiki lists no hit split for them).',
     ],
   },
@@ -153,6 +154,8 @@ export const guinaifen: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { fireDmgBoost: 0.224, breakEffect: 0.24, effectHitRate: 0.1 },
     a2: { name: 'High Poles', text: 'Basic ATK has an 80% base chance to Burn the enemy, like her Skill.' },
@@ -189,6 +192,7 @@ export const guinaifen: CharacterKit = {
     ctx.on('battleStart', () => {
       if (ctx.traces.a4) api.advanceAction(self, 0.25, self);
       if (!ctx.techniqueUsed) return;
+      openingHit(ctx);
       for (let i = 0; i < ctx.param('technique', 'hits'); i++) {
         const t = randomEnemy(ctx);
         if (!t) break;

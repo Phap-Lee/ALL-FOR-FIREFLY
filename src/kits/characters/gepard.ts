@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { applyDebuff, autoTargetEnemy } from '../runtime';
+import { applyDebuff, autoTargetEnemy, multiHit } from '../runtime';
 
 const FREEZE = 'gepard.freeze';
 const SHIELD = 'gepard.shield';
@@ -67,7 +67,7 @@ export const gepard: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.5, 0.5], { toughness: 10 });
       },
     },
     skill: {
@@ -79,7 +79,7 @@ export const gepard: CharacterKit = {
       toughness: { main: 20 },
       params: { dmg: skill(2.0), chance: flat(0.65), turns: flat(1), freezeDmg: skill(0.6) },
       run(a) {
-        a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
+        multiHit(a, a.target, a.param('skill', 'dmg'), [0.15, 0.35, 0.5], { toughness: 20 });
         if (!a.target.alive) return;
         const chance = a.param('skill', 'chance') + (a.eidolon >= 1 ? 0.35 : 0);
         applyDebuff(a, a.target, {

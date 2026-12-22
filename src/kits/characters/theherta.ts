@@ -131,7 +131,6 @@ export const theHerta: CharacterKit = {
       'Wiki: A4 stacks skip an enemy already at 42 and go to the next highest. E1: 28 stacks on the main target count as the full 42.',
       'Technique True DMG only works in Simulated / Divergent Universe: not simulated.',
     ],
-    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1164.24, atk: 679.14, def: 485.1, spd: 99 },

@@ -197,9 +197,8 @@ export const carveTheMoonWeaveTheClouds: LightConeDef = {
   name: 'Carve the Moon, Weave the Clouds',
   rarity: 4,
   path: 'harmony',
-  meta: lcMeta(21032, '1.0', [
-    'Two wearers rolling the same stat with the same value: the copy from the wearer first by unit id counts (the game does not say which).',
-  ], [
+  meta: lcMeta(21032, '1.0', [], [
+    'Confirmed by lee 2026-12-22: Two wearers rolling the same stat with the same value: the copy from the wearer first by unit id counts (the game does not say which).',
     'Confirmed by lee 2026-12-19: each wearer has their own effect and their own "not the same as last time" rule; a wearer\'s new pick replaces only their own. "Effects of the same type cannot be stacked" is per stat: two wearers on ATK give ATK once (the stronger), while ATK from one and CRIT DMG from the other are both active. If one wearer is knocked down, the other\'s effect stays.',
     'Confirmed by lee 2026-12-19: The effect is picked with the battle\'s seeded random numbers, so a given seed always plays the same way.',
   ]),
@@ -368,9 +367,8 @@ export const dreamvilleAdventure: LightConeDef = {
   name: 'Dreamville Adventure',
   rarity: 4,
   path: 'harmony',
-  meta: lcMeta(21036, '2.0', [
+  meta: lcMeta(21036, '2.0', [], [
     'Confirmed by lee 2026-12-19: "cannot be stacked" = one shared team Childishness. With two wearers, whoever acted most recently overwrites it with their ability type (and their superimposition\'s value).',
-  ], [
     'Confirmed by lee 2026-12-19: Childishness switches to the new type right after the wearer\'s ability ends, so the ability itself is boosted only if it matches the previous type.',
     'Confirmed by lee 2026-12-19: A hit counts as that type by its tags (Basic ATK, Skill or Ultimate DMG), so a Skill that also counts as a Follow-Up ATK (Topaz) is still boosted by "Skill".',
   ]),
@@ -674,7 +672,7 @@ export const inPursuitOfTheWind: LightConeDef = {
   name: 'In Pursuit of the Wind',
   rarity: 4,
   path: 'harmony',
-  meta: lcMeta(21056, '3.4', [
+  meta: lcMeta(21056, '3.4', [], [
     'Confirmed by lee 2026-12-22: A team aura for the whole battle on characters and memosprites, also ones summoned later. "Cannot stack": with two wearers only the bigger value counts.',
     'Confirmed by lee 2026-12-22: Break DMG includes Super Break DMG and kit Break DMG, but not Break DoTs (the DMG tag table).',
   ]),

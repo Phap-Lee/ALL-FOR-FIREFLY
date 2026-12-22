@@ -6,16 +6,14 @@
  * enemies, a "next attack" buff with a cooldown, and an extra turn on an Ultimate kill (E4).
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
-import type { CharacterKit, DamageResult, KitContext, UnitState } from '../../core/types';
-import { applyDebuff, autoTargetEnemy, hpPct, isSlowed, lowHpAggroCut, rolls } from '../runtime';
+import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
+import { applyDebuff, autoTargetEnemy, hpPct, isSlowed, lowHpAggroCut, multiHit, rolls, splitHits } from '../runtime';
 
 const TALENT = 'danheng.superiorityOfReach';
 
-/** Chance this hit CRIT: 1 or 0 with rolled crits; its CRIT Rate (max 100%) with averaged crits. */
-function critChance(ctx: KitContext, r: DamageResult): number {
-  if (r.isCrit !== 'expected') return r.isCrit ? 1 : 0;
-  const q = r.request;
-  const cr = ctx.api.getStat(ctx.self, 'critRate', { attacker: q.source, target: q.target, tags: q.tags, element: q.element, slot: q.slot });
+/** CRIT Rate (0 to 100%) of his next Skill hit on this enemy. */
+function skillCritRate(ctx: KitContext, target: UnitState): number {
+  const cr = ctx.api.getStat(ctx.self, 'critRate', { attacker: ctx.self, target, tags: ['skill'], element: 'wind', slot: 'skill' });
   return Math.min(1, Math.max(0, cr));
 }
 
@@ -30,8 +28,10 @@ export const danHeng: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1002', 'https://honkai-star-rail.fandom.com/wiki/Dan_Heng'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'All chances are rolled with the battle\'s seeded RNG (lee, 2026-12-17); base chances use Effect Hit Rate vs Effect RES. With averaged crits, the Skill\'s CRIT is rolled from its CRIT Rate before the Slow\'s own roll.',
+      'All chances are rolled with the battle\'s seeded RNG (lee, 2026-12-17); base chances use Effect Hit Rate vs Effect RES. With averaged crits, each Skill hit\'s CRIT is rolled from its CRIT Rate before the Slow\'s own roll.',
+      'Confirmed by lee 2026-12-22: every Skill hit that CRITs tries the Slow on its own (up to 4 tries per Skill).',
       'Confirmed by lee 2026-12-19: Talent triggers when an ally\'s ability targets him, including all-ally abilities (Asta\'s Ultimate). Its cooldown counts 2 of his real turns from the turn after it triggers.',
       'Confirmed by lee 2026-12-19: The Talent RES PEN is used up by his next attack (any attack, including the Ultimate).',
       'Confirmed by lee 2026-12-19: E4 "takes action again" after an Ultimate kill is an extra turn (not a real turn, so no buff countdowns).',
@@ -52,7 +52,7 @@ export const danHeng: CharacterKit = {
       params: { dmg: basic(1.0) },
       run(a) {
         const slowBonus = a.traces.a6 && isSlowed(a.target) ? [{ stat: 'dmgBoost' as const, value: 0.4 }] : [];
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10, extraModifiers: slowBonus });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.45, 0.55], { toughness: 10, extraModifiers: slowBonus });
       },
     },
     skill: {
@@ -64,16 +64,20 @@ export const danHeng: CharacterKit = {
       toughness: { main: 20 },
       params: { dmg: skill(2.6), slow: flat(0.12), turns: flat(2), chance: flat(1) },
       run(a) {
-        const r = a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
-        // "When DMG dealt by Skill triggers CRIT Hit": with averaged crits, roll the CRIT here.
-        if (!a.target.alive || !rolls(a, critChance(a, r))) return;
         const slow = a.param('skill', 'slow') + (a.eidolon >= 6 ? 0.08 : 0);
-        applyDebuff(
-          a,
-          a.target,
-          { id: 'danheng.slow', name: 'Slow (Dan Heng)', kind: 'debuff', duration: a.param('skill', 'turns'), flags: ['slow'], modifiers: [{ stat: 'spdPct', value: -slow }] },
-          a.param('skill', 'chance'),
-        );
+        const slowDef: BuffDef = {
+          id: 'danheng.slow', name: 'Slow (Dan Heng)', kind: 'debuff', duration: a.param('skill', 'turns'), flags: ['slow'], modifiers: [{ stat: 'spdPct', value: -slow }],
+        };
+        // "When DMG dealt by Skill triggers CRIT Hit": every one of the 4 hits that CRITs tries the Slow on its own
+        // (lee 2026-12-22). With averaged crits, each hit's CRIT is rolled here.
+        splitHits([{ target: a.target, multiplier: a.param('skill', 'dmg'), toughness: 20, split: [0.3, 0.15, 0.15, 0.4] }], (target, multiplier, opts) => {
+          // Read before the hit lands, like the hit's own CRIT: E1 looks at the enemy's HP at that moment.
+          const rate = skillCritRate(a, target);
+          const r = a.hit(target, multiplier, opts);
+          const crit = r.isCrit === 'expected' ? rolls(a, rate) : r.isCrit;
+          if (target.alive && crit) applyDebuff(a, target, slowDef, a.param('skill', 'chance'));
+          return r;
+        });
       },
     },
     ult: {

@@ -13,7 +13,7 @@ import { basic, flat, skill, ult } from '../../core/scaling';
 import type { AttackInfo, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { cannotAct } from '../../core/types';
 import { attackedEnemies, isTeamUnit, pickRandom } from '../helpers';
-import { autoTargetEnemy } from '../runtime';
+import { autoTargetEnemy, openingToughness } from '../runtime';
 import { implantWeakness, trackImplants } from '../weakness';
 
 const NAME = 'Archer';
@@ -81,13 +81,12 @@ export const archer: CharacterKit = {
       "https://honkai-star-rail.fandom.com/wiki/Mind's_Eye_(True)",
     ],
     notes: [
+      'Confirmed by lee 2026-12-22: Two separate actions each queue their own Follow-Up, e.g. a teammate\'s Ultimate that cuts in before the first copy plays: they then play back to back and spend a second Charge. The cap of 1 is per action only.',
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',
       'Energy (nanoka sp_base): Basic 20, each Skill 30, Ultimate 5, Follow-Up ATK 5.',
       'Toughness (nanoka show_stance_list / 3, wiki): Basic 10, each Skill 20, Ultimate 30, Follow-Up ATK 10, Technique 20 to all.',
       'Hit splits (wiki): Basic 30% + 35% + 35%; Ultimate 14 x 4% + 44%. Skill and Follow-Up ATK are one hit.',
       'His extra Skill "End" (leave Circuit Connection by hand) is not simulated: the policy never stops a chain early.',
-    ],
-    guesses: [
       'Confirmed by lee 2026-12-22: Policy: he starts a Skill chain at 4 or more Skill Points and then keeps going until it ends (5 Skills or fewer than 2 Skill Points), so he takes every Skill Point the team has. Below 4 he uses Basic ATK. Ultimate as soon as it is ready.',
       'Confirmed by lee 2026-12-22: Circuit Connection: all the Skills are ONE turn ("the current turn does not end"): turn-end effects and buff countdowns come once, after the last Skill. The wiki instead calls each further Skill an Extra Turn, which is how Boothill\'s Skill works here; then 1-turn buffs such as Guardian would already run out after the first Skill.',
       'Confirmed by lee 2026-12-22: Between two Skills of a chain, Ultimates (his own and teammates\') and waiting follow-ups play first, then the chain goes on. If they leave fewer than 2 Skill Points or no enemy, the chain ends.',
@@ -95,6 +94,7 @@ export const archer: CharacterKit = {
       'Confirmed by lee 2026-12-22: All enemies defeated by a Skill ends the chain, also when reinforcements arrive right after it.',
       'Confirmed by lee 2026-12-22: Guardian (A6): checks the Skill Points after every gain by any ally, also when the gain was lost to the maximum (7 of 7). CRIT DMG +120% for 1 turn on his own turns, so gained before his turn it covers the whole chain; it refreshes and never stacks.',
       'Confirmed by lee 2026-12-22: Mind\'s Eye (True): a teammate\'s attack = any attack by another character or a memosprite, their Ultimates and follow-ups and summons\' attacks included. One Charge and one Follow-Up ATK per attack; the Charge is spent when it is queued.',
+      'Confirmed by lee 2026-12-22: A joint attack (Aglaea + Garmentmaker) queues only 1: both halves end before the first copy can play, and a follow-up holds one place in the queue per action. The unused Charge stays.',
       'Confirmed by lee 2026-12-22: Its target: the main target of a single-target or Blast attack; for AoE and random-hit attacks the enemy auto-battle aims at. If that enemy is gone when he shoots, a random enemy.',
       'Confirmed by lee 2026-12-22: While he is off the field (Phainon\'s Territory) he does not react and spends no Charge.',
       'Confirmed by lee 2026-12-22: Projection Magecraft (A2) raises the limit to 7 from the start of the fight; the starting Skill Points stay 3. It adds up with Sparkle (9, with her E4 10).',
@@ -188,6 +188,8 @@ export const archer: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { quantumDmgBoost: 0.224, atkPct: 0.18, critRate: 0.067 },
     a2: { name: 'Projection Magecraft', text: 'While Archer is on the field, the maximum number of Skill Points is increased by 2.' },
@@ -221,7 +223,7 @@ export const archer: CharacterKit = {
       if (ctx.traces.a4) gainCharge(ctx, 1);
       if (!ctx.techniqueUsed) return;
       for (const t of api.enemies(self)) {
-        api.dealDamage({ source: self, target: t, label: `${NAME} Clairvoyance`, tags: ['technique'], element: 'quantum', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: 20 });
+        api.dealDamage({ source: self, target: t, label: `${NAME} Clairvoyance`, tags: ['technique'], element: 'quantum', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx) });
       }
       gainCharge(ctx, ctx.param('technique', 'charge'));
     });
@@ -250,8 +252,7 @@ export const archer: CharacterKit = {
       if (me(info.unit) || info.unit.side !== self.side || !isTeamUnit(info.unit) || !self.alive || cannotAct(self) || chargeOf(self) < 1) return;
       const primary = primaryTarget(ctx, info);
       if (!primary) return;
-      self.resources[CHARGE] = chargeOf(self) - 1;
-      api.queueFollowUp(self, {
+      const queued = api.queueFollowUp(self, {
         label: FOLLOW_UP, tags: ['followUp'],
         run: () => {
           const target = primary.alive ? primary : pickRandom(api, api.enemies(self));
@@ -260,7 +261,8 @@ export const archer: CharacterKit = {
           api.gainEnergy(self, 5);
           api.gainSP(ctx.param('talent', 'sp'), self);
         },
-      });
+      }, { oncePerAction: true });
+      if (queued) self.resources[CHARGE] = chargeOf(self) - 1;
     });
   },
 

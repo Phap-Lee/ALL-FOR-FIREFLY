@@ -10,7 +10,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { AbilityContext, BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { additionalDamage, applyDebuff, randomEnemy } from '../runtime';
+import { additionalDamage, applyDebuff, multiHit, randomEnemy } from '../runtime';
 import { attackedEnemies, hasStatus } from '../helpers';
 
 const WEIGHTLESS = 'welt.weightless';
@@ -47,11 +47,11 @@ function weightlessDef(ctx: KitContext): BuffDef {
  */
 function weltHit(
   a: AbilityContext,
-  t: UnitState, mult: number, toughness: number, slot: 'basic' | 'skill' | 'ult', e1Done: Set<string>,
+  t: UnitState, mult: number, toughness: number, slot: 'basic' | 'skill' | 'ult', e1Done: Set<string>, split: readonly number[] = [1],
 ): void {
   const slowed = hasStatus(t, 'slow');
   const e6 = a.eidolon >= 6 && slowed && slot !== 'basic' ? [{ stat: 'critRate' as const, value: 0.3 }, { stat: 'critDmg' as const, value: 0.6 }] : [];
-  a.hit(t, mult, { toughness, extraModifiers: e6 });
+  multiHit(a, t, mult, split, { toughness, extraModifiers: e6 });
   if (!t.alive) return;
   if (slowed) {
     additionalDamage(a, t, a.param('talent', 'dmg'), 'Welt Time Distortion', { element: 'imaginary' });
@@ -76,6 +76,7 @@ export const welt: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1004', 'https://honkai-star-rail.fandom.com/wiki/Welt'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Confirmed by lee 2026-12-19: A2 Retribution triggers when an ally attacks a Weightless enemy, so the stack lands as the attack starts and that attack already gets it (+10% DMG, max 10). Each new stack refreshes the 2 turns. Each ally (Welt included) has their own stacks. A2 also gives 30 Energy at battle start, boosted by Energy Regeneration Rate.',
       'Uses the reworked kit (nanoka character 1004, enhanced["1"], same in 4.7 live and 4.7.55 beta). Minor traces changed with the rework: Effect Hit Rate 28%, Imaginary DMG 14.4%, Effect RES 10%.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
@@ -86,9 +87,7 @@ export const welt: CharacterKit = {
       'Confirmed by lee 2026-12-19: Skill Slow: each hit rolls its own 75% base chance; a new Slow refreshes the old one (no stacking).',
       'Confirmed by lee 2026-12-19: Ult and Technique Imprison: Action Delay applied once when it lands, SPD -10% while it lasts (1 turn). It does not skip the turn.',
       'Confirmed by lee 2026-12-19: E2 (3 Energy) triggers on every Talent trigger.',
-    ],
-    guesses: [
-      'Confirmed by lee 2026-12-17: Talent Additional DMG (100% ATK) triggers on EVERY hit on a Slowed enemy (5 times on a Skill if all land on Slowed enemies), like the pre-rework kit.',
+      'Confirmed by lee 2026-12-17: Talent Additional DMG (100% ATK) triggers on EVERY hit on a Slowed enemy (5 times on a Skill if all land on Slowed enemies), like the pre-rework kit. The Ultimate\'s 2 hits trigger it once per enemy; E1 is once per enemy per attack (2026-12-22).',
     ],
   },
   baseStats: { hp: 1125.432, atk: 620.928, def: 509.355, spd: 102 },
@@ -152,7 +151,8 @@ export const welt: CharacterKit = {
       run(a) {
         const e1Done = new Set<string>();
         for (const e of a.api.enemies(a.self)) {
-          weltHit(a, e, a.param('ult', 'dmg'), 20, 'ult', e1Done);
+          // 2 hits (wiki); the Talent and E1 react once per enemy, not to each of the two.
+          weltHit(a, e, a.param('ult', 'dmg'), 20, 'ult', e1Done, [0.1, 0.9]);
           if (e.alive) imprison(a, e, a.param('ult', 'chance'), a.param('ult', 'delay'), a.param('ult', 'spd'));
         }
         // Weightless lands on every enemy (no chance in the text).

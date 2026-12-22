@@ -205,13 +205,37 @@ export function isMemospriteOf(u: UnitState, owner: UnitState): boolean {
 }
 
 /**
- * `owner`'s memosprite took part in this attack: the memosprite's own action, or its hits inside the
- * memomaster's action (a joint attack like Aglaea's Enhanced Basic ATK, or Mem's hits in the Remembrance
- * Trailblazer's Ultimate). Used by "after the wearer's memosprite attacks" light cones and relics.
+ * `owner`'s memosprite took part in this attack: its own action, its half of a joint attack, or its hits inside
+ * the memomaster's action (Mem's in the Remembrance Trailblazer's Ultimate). Used by "after the wearer's memosprite
+ * attacks" light cones and relics.
  */
 export function memospriteAttacked(owner: UnitState, info: AttackInfo): boolean {
   if (isMemospriteOf(info.unit, owner)) return true;
   return info.hits.some((h) => isMemospriteOf(h.request.source, owner));
+}
+
+/**
+ * Who made this attack: `unit`, or its memosprite when only the memosprite hits (the Remembrance Trailblazer's
+ * Ultimate, where Mem does all the hitting). For "the attacking ally ..." effects. A joint attack needs nothing
+ * special: it is two attacks, each with its own `unit` (api.memospriteHalf).
+ */
+export function attackerOf(unit: UnitState, hits: readonly DamageResult[]): UnitState {
+  if (hits.some((h) => h.request.source.id === unit.id)) return unit;
+  return hits.find((h) => isMemospriteOf(h.request.source, unit))?.request.source ?? unit;
+}
+
+/** Auto-play: a memosprite below this HP % is worth a healing Skill (lee 2026-12-22). */
+export const MEMOSPRITE_HEAL_BELOW = 0.6;
+
+/**
+ * Auto-play: the ally who most needs a healing Skill (lowest HP %), or undefined when nobody does. A character needs one
+ * at `characterLimit` HP or lower, a memosprite below 60% of its own Max HP.
+ */
+export function needsHeal(ctx: KitContext, characterLimit: number): UnitState | undefined {
+  return ctx.api
+    .allies(ctx.self)
+    .filter((u) => (u.kind === 'memosprite' ? hpPct(ctx.api, u) < MEMOSPRITE_HEAL_BELOW : u.kind === 'character' && hpPct(ctx.api, u) <= characterLimit))
+    .reduce<UnitState | undefined>((low, u) => (!low || hpPct(ctx.api, u) < hpPct(ctx.api, low) ? u : low), undefined);
 }
 
 /** Add a buff to `owner` and to their memosprite if it is on the field ("the wearer and their memosprite"). */

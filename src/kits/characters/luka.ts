@@ -9,7 +9,7 @@
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, BuffInstance, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { hasStatus } from '../helpers';
-import { applyDebuff, autoTargetEnemy, randomEnemy, rolls } from '../runtime';
+import { applyDebuff, autoTargetEnemy, openingHit, randomEnemy, rolls } from '../runtime';
 
 const FW = 'luka.fightingWill';
 const BLEED = 'luka.bleed';
@@ -197,6 +197,8 @@ export const luka: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { atkPct: 0.28, effectHitRate: 0.18, defPct: 0.125 },
     a2: { name: 'Kinetic Overload', text: 'Using his Skill dispels 1 buff from the enemy.' },
@@ -222,6 +224,7 @@ export const luka: CharacterKit = {
     ctx.on('battleStart', () => {
       gainFightingWill(ctx, 1);
       if (!ctx.techniqueUsed) return;
+      openingHit(ctx);
       const t = randomEnemy(ctx);
       if (t) {
         api.dealDamage({ source: self, target: t, label: 'Luka Anticipator', tags: ['technique'], element: 'physical', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });

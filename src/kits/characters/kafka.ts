@@ -9,7 +9,7 @@
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { attackedEnemies, hasStatus } from '../helpers';
-import { applyDebuff } from '../runtime';
+import { applyDebuff, multiHit, openingToughness, splitHits } from '../runtime';
 
 const SHOCK = 'kafka.shock';
 const FUA_LEFT = 'kafkaFuaLeft';
@@ -44,10 +44,13 @@ function talentFollowUp(ctx: KitContext, wanted: UnitState): void {
   if (!target) return;
   // Queued follow-ups do not fire beforeAttack, so E1 is applied here, before the hit.
   e1Vuln(ctx, [target]);
-  api.dealDamage({
-    source: self, target, label: 'Kafka Gentle but Cruel', slot: 'talent', tags: ['followUp'],
-    element: 'lightning', scaling: 'atk', multiplier: ctx.param('talent', 'dmg'), toughness: 10,
-  });
+  splitHits(
+    [{ target, multiplier: ctx.param('talent', 'dmg'), toughness: 10, split: [0.15, 0.15, 0.15, 0.15, 0.15, 0.25] }],
+    (t, multiplier, opts) => api.dealDamage({
+      source: self, target: t, label: 'Kafka Gentle but Cruel', slot: 'talent', tags: ['followUp'],
+      element: 'lightning', scaling: 'atk', multiplier, ...opts,
+    }),
+  );
   api.gainEnergy(self, 10);
   if (!target.alive) return;
   applyDebuff(ctx, target, shockDef(ctx), ctx.param('talent', 'chance'));
@@ -67,12 +70,14 @@ export const kafka: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1005', 'https://honkai-star-rail.fandom.com/wiki/Kafka'],
     notes: [
+      'Confirmed by lee 2026-12-22: Two separate actions each queue their own Follow-Up, e.g. a teammate\'s Ultimate that cuts in before the first copy plays: they then play back to back and spend a second use. The cap of 1 is per action only.',
       'Uses her reworked kit (nanoka enhanced["1"], the wiki\'s "Enhanced" tab): Skill detonates DoTs on all its targets, the Follow-Up ATK has 2 uses and also detonates (A6), A2 gives allies with 75%+ Effect Hit Rate +100% ATK. Same numbers in 4.7 live and 4.7.55 beta. No EX Eidolon.',
       'Confirmed by lee 2026-12-17: Ultimate = hit, then Shock, then every DoT on each enemy hit goes off at 120% (the new Shock too). E1 lands on every enemy her Skill, Ultimate and Follow-Up hit BEFORE the hits and detonations.',
       'Detonated DoT damage uses each DoT owner\'s stats and is credited to that owner (Sampo\'s Wind Shear detonated by Kafka shows as Sampo\'s DoT damage).',
       'Base-chance effects (Shock, E1) are rolled against Effect Hit Rate and Effect RES with the seeded RNG.',
       'Confirmed by lee 2026-12-17: Talent: only TEAMMATES\' attacks trigger it, not Kafka\'s own. Any attack counts (Basic, Skill, Ultimate, Follow-Up, summon attacks logged as the owner\'s). One Follow-Up per teammate attack, on that attack\'s main target (or the auto-battle target if it died).',
       'Confirmed by lee 2026-12-19: Talent uses: she starts the battle with 2. Her real turn end gives 1 back (max 2); the A6 refund after her Ultimate is also capped at 2.',
+      'Confirmed by lee 2026-12-22: A joint attack (Aglaea + Garmentmaker) queues only 1: both halves end before the first copy can play, and a follow-up holds one place in the queue per action. The unused charge stays for the next action. The same goes for a trigger lost while Kafka is off the field (Phainon\'s Territory).',
       'Confirmed by lee 2026-12-19: If an enemy resists the Ultimate\'s Shock, its other DoTs still go off at 120%.',
       'Confirmed by lee 2026-12-19: Skill: the DoTs go off after the Skill\'s hits (main target 75%, adjacent 50%).',
       'Confirmed by lee 2026-12-19: A4 counts any Shock (Kafka\'s, Serval\'s, the Lightning Break Shock, Patience Is All You Need\'s Erode).',
@@ -92,7 +97,7 @@ export const kafka: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.5, 0.5], { toughness: 10 });
       },
     },
     skill: {
@@ -113,8 +118,11 @@ export const kafka: CharacterKit = {
       run(a) {
         const { api, self } = a;
         const adj = api.adjacent(a.target);
-        a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
-        for (const t of adj) a.hit(t, a.param('skill', 'adj'), { toughness: 10 });
+        // 3 hits; adjacent enemies are hit once, by the last one (lee 2026-12-22).
+        splitHits([
+          { target: a.target, multiplier: a.param('skill', 'dmg'), toughness: 20, split: [0.2, 0.3, 0.5] },
+          ...adj.map((target) => ({ target, multiplier: a.param('skill', 'adj'), toughness: 10, split: [0, 0, 1] })),
+        ], a.hit);
         if (a.target.alive) api.detonateDots(a.target, a.param('skill', 'detonateMain'), { by: self, label: 'Kafka Caressing Moonlight' });
         for (const t of adj) if (t.alive) api.detonateDots(t, a.param('skill', 'detonateAdj'), { by: self, label: 'Kafka Caressing Moonlight' });
       },
@@ -169,6 +177,8 @@ export const kafka: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { atkPct: 0.28, effectHitRate: 0.18, hpPct: 0.1 },
     a2: { name: 'Torture', text: 'Allies with 75% or more Effect Hit Rate get ATK +100%.' },
@@ -201,7 +211,7 @@ export const kafka: CharacterKit = {
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;
       for (const e of api.enemies(self)) {
-        api.dealDamage({ source: self, target: e, label: 'Kafka Mercy Is Not Forgiveness', tags: ['technique'], element: 'lightning', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });
+        api.dealDamage({ source: self, target: e, label: 'Kafka Mercy Is Not Forgiveness', tags: ['technique'], element: 'lightning', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx) });
       }
       for (const e of api.enemies(self)) applyDebuff(ctx, e, shockDef(ctx), ctx.param('technique', 'chance'));
     });
@@ -212,8 +222,8 @@ export const kafka: CharacterKit = {
       const hitFoes = attackedEnemies(unit, hits);
       if (hitFoes.length === 0 || fuaLeft(self) <= 0) return;
       const main = targets.find((t) => t.side !== self.side) ?? hitFoes[0]!;
-      self.data[FUA_LEFT] = fuaLeft(self) - 1;
-      api.queueFollowUp(self, { label: 'Kafka Gentle but Cruel', tags: ['followUp'], run: () => talentFollowUp(ctx, main) });
+      const queued = api.queueFollowUp(self, { label: 'Kafka Gentle but Cruel', tags: ['followUp'], run: () => talentFollowUp(ctx, main) }, { oncePerAction: true });
+      if (queued) self.data[FUA_LEFT] = fuaLeft(self) - 1;
     });
     ctx.on('turnEnd', ({ unit }) => {
       if (unit.id === self.id) self.data[FUA_LEFT] = Math.min(ctx.param('talent', 'uses'), fuaLeft(self) + ctx.param('talent', 'refill'));

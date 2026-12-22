@@ -10,11 +10,11 @@ import { basic, flat, skill, ult } from '../../core/scaling';
 import type { CharacterKit, RotationPolicy, UnitState } from '../../core/types';
 import { autoTargetEnemy, oncePerTurn } from '../runtime';
 
-/** Bronya's policy: Skill the strongest other ally (by ATK), Ult whenever ready. */
+/** Bronya's policy: Skill the picked buff target, else the strongest other ally (by ATK); Ult whenever ready. */
 const bronyaPolicy: RotationPolicy = {
   chooseAction(ctx) {
     const others = ctx.api.allies(ctx.self).filter((u) => u.id !== ctx.self.id && u.kind === 'character');
-    const preferred = ctx.self.data.skillTargetId as string | undefined; // UI can set this
+    const preferred = ctx.self.data.skillTargetId as string | undefined; // picked in the team planner
     const target =
       others.find((u) => u.id === preferred) ??
       others.reduce<UnitState | undefined>((b, u) => (!b || ctx.api.total(u, 'atk') > ctx.api.total(b, 'atk') ? u : b), undefined);
@@ -40,6 +40,7 @@ export const bronya: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Bronya',
     ],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill on the teammate with the highest ATK (or data.skillTargetId, picked in the team planner) whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Confirmed by lee: Ult CRIT DMG is a snapshot of Bronya\'s CRIT DMG when she casts, not counting other stat-conversion buffs on her (e.g. Sunday\'s Ult). It counts down on each ally\'s own turns like any buff.',
       'Confirmed by lee: the Skill DMG buff is applied before the target acts, so it lasts until the end of the target\'s next turn.',
       'Confirmed by lee: the E4 follow-up deals 10 Toughness.',
@@ -49,6 +50,7 @@ export const bronya: CharacterKit = {
   // Lv80 base stats with the game's hidden decimals (nanoka.cc).
   baseStats: { hp: 1241.856, atk: 582.12, def: 533.61, spd: 99 },
   ultResource: { key: 'energy', label: 'Energy', cost: 120, max: 120 },
+  buffTarget: { uses: 'Skill', auto: 'highest ATK' },
 
   abilities: {
     basic: {

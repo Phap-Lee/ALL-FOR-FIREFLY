@@ -21,7 +21,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { randomEnemy } from '../runtime';
+import { multiHit, randomEnemy, splitHits } from '../runtime';
 
 const LL_SPD = 'jingyuan.llSpd';
 const EX_HITS = 'jingyuan.exHits';
@@ -118,7 +118,7 @@ function lightningLordAction(ctx: KitContext): void {
     };
     const adjacent = api.adjacent(target);
     api.dealDamage({ ...req, target, multiplier: mult, toughness: 5 });
-    // "Adjacent enemies take 25% of the DMG dealt to the primary target": modelled as 25% of the multiplier (GUESS).
+    // "Adjacent enemies take 25% of the DMG dealt to the primary target": 25% of the multiplier (confirmed by lee).
     for (const a of adjacent) if (a.alive) api.dealDamage({ ...req, target: a, multiplier: mult * adjRatio, toughness: 0 });
     if (ctx.eidolon >= 4) api.gainEnergy(self, 2);
     if (ctx.eidolon >= 6 && target.alive) {
@@ -145,6 +145,7 @@ export const jingYuan: CharacterKit = {
       'https://www.prydwen.gg/star-rail/characters/jing-yuan',
     ],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): same kit in both, no rework ("enhanced") version. Every ability level 1-15, Lv80 base stats, traces, eidolons and the EX Eidolon.',
       'Lightning-Lord is a summon on the timeline. Its action is logged under Jing Yuan as "Jing Yuan Lightning-Lord (Follow-up)".',
       'Allies are never downed and never get crowd control here, so "Lightning-Lord disappears when Jing Yuan is knocked down / cannot act while he is CC\'d" never comes up.',
@@ -154,8 +155,6 @@ export const jingYuan: CharacterKit = {
       'Confirmed by lee 2026-12-19: E6 Vulnerability goes on each hit\'s main target after the hit, so it helps the next hits; it is removed when Lightning-Lord\'s turn ends.',
       'Confirmed by lee 2026-12-19: E2 "+20% DMG for 2 turns" counts down at the end of Jing Yuan\'s turns.',
       'Confirmed by lee 2026-12-19: EX Eidolon: reaching 30 hits gives Lightning-Lord 100% Action Advance, so it acts right after the current action (and any queued follow-ups).',
-    ],
-    guesses: [
       'EX Eidolon (confirmed by lee 2026-12-17): Lightning-Lord is enhanced at battle start and after every 1 action; while enhanced, Jing Yuan\'s DMG dealt +240% (DMG Boost). The enhancement is used up by each action and comes straight back, so it is on all fight. Change EX.everyActions to test a different count.',
       'EX Eidolon (confirmed by lee 2026-12-17): the extra 6 / 12 hits from each Skill / Ult are separate from the normal +2 / +3. Each grant leaves after 4 of Jing Yuan\'s turns if Lightning-Lord has not acted yet; Lightning-Lord acting uses them all.',
     ],
@@ -173,7 +172,7 @@ export const jingYuan: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.45, 0.55], { toughness: 10 });
       },
     },
     skill: {
@@ -185,7 +184,7 @@ export const jingYuan: CharacterKit = {
       toughness: { main: 10, all: 10 },
       params: { dmg: skill(1.0), hits: flat(2) },
       run(a) {
-        for (const e of a.api.enemies(a.self)) a.hit(e, a.param('skill', 'dmg'), { toughness: 10 });
+        splitHits(a.api.enemies(a.self).map((target) => ({ target, multiplier: a.param('skill', 'dmg'), toughness: 10, split: [0.4, 0.3, 0.3] })), a.hit);
         addHits(a, a.param('skill', 'hits'));
         if (a.exEidolon) addExHits(a, EX.skillHits);
         // A6 War Marshal: CRIT Rate +10% for 2 turns after using the Skill.

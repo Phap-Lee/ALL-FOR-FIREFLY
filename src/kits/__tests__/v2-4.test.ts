@@ -179,13 +179,14 @@ describe('Yunli', () => {
     for (const e of foes) expect(e.buffs.some((x) => x.def.flags?.includes('taunt'))).toBe(false);
     expect(reqs.some((r) => r.label === 'Yunli Flashforge')).toBe(false);
     const cull = reqs.filter((r) => r.label === 'Yunli Intuit: Cull');
-    // Main + 1 adjacent (left end of the line) + 6 bounces.
-    expect(cull.length).toBe(1 + 1 + 6);
+    // 8 hits on the main target + 1 on the adjacent one (left end of the line) + 6 bounces.
+    expect(cull.length).toBe(8 + 1 + 6);
     expect(cull[0]!.target.id).toBe('l');
     expect(cull[0]!.tags).toEqual(expect.arrayContaining(['ult', 'followUp', 'counter']));
-    expect(cull[0]!.multiplier).toBeCloseTo(2.2);
-    expect(cull[0]!.toughness).toBe(20);
-    expect(cull[2]!.multiplier).toBeCloseTo(0.72);
+    const main = cull.slice(0, 8);
+    expect(main.reduce((s, r) => s + r.multiplier!, 0)).toBeCloseTo(2.2);
+    expect(main.reduce((s, r) => s + r.toughness!, 0)).toBeCloseTo(20);
+    expect(cull[9]!.multiplier).toBeCloseTo(0.72);
     // The Ultimate's +100% CRIT DMG is on every hit of that Counter, and is then used up.
     expect(cull.every((r) => r.extraModifiers?.some((m) => m.stat === 'critDmg' && m.value === 1))).toBe(true);
     expect(y.data.yunliUltCritDmg).toBe(0);
@@ -247,7 +248,7 @@ describe('Yunli', () => {
     internals(b).resolveQueue();
     expect(inParry(y)).toBe(false);
     const cull = reqs.filter((r) => r.label === 'Yunli Intuit: Cull');
-    expect(cull.length).toBe(1 + 9); // E1: 3 more bounces
+    expect(cull.length).toBe(8 + 9); // E1: 3 more bounces
     expect(cull[0]!.extraModifiers).toEqual(expect.arrayContaining([{ stat: 'critRate', value: 0.15 }, { stat: 'physicalResPen', value: 0.2 }]));
   });
 
@@ -265,7 +266,7 @@ describe('Yunli', () => {
     internals(b).resolveQueue();
     expect(used).toBe(1);
     expect(inParry(y)).toBe(false);
-    expect(reqs.filter((r) => r.label === 'Yunli Intuit: Cull').length).toBe(1 + 9);
+    expect(reqs.filter((r) => r.label === 'Yunli Intuit: Cull').length).toBe(8 + 9);
     expect(reqs.some((r) => r.label === 'Yunli Intuit: Slash')).toBe(false);
 
     // Same enemy, but its turn is skipped: no Cull, Parry ends with Slash at the end of that turn.
@@ -288,7 +289,7 @@ describe('Yunli', () => {
     const reqs = recordRequests(b);
     b.start([yl({ technique: true })]);
     const cull = reqs.filter((r) => r.label === 'Yunli Intuit: Cull');
-    expect(cull.length).toBe(1 + 6);
+    expect(cull.length).toBe(8 + 6);
     expect(cull[0]!.extraModifiers).toEqual(expect.arrayContaining([{ stat: 'dmgBoost', value: 0.8 }]));
     expect(y.energy).toBe(0);
   });
@@ -303,11 +304,11 @@ describe('Yunli', () => {
     const reqs = recordRequests(b);
     b.start([yl({ technique: true, eidolon: 2 })]);
     const cull = reqs.filter((r) => r.label === 'Yunli Intuit: Cull');
-    expect(cull.length).toBe(1 + 9); // E1: 3 more bounces
+    expect(cull.length).toBe(8 + 9); // E1: 3 more bounces
     expect(cull[0]!.extraModifiers!.some((m) => m.stat === 'critDmg')).toBe(false);
     expect(cull[0]!.extraModifiers).toEqual(expect.arrayContaining([{ stat: 'defIgnore', value: 0.2 }]));
     expect(cull[0]!.tags).toEqual(expect.arrayContaining(['ult', 'followUp', 'counter']));
-    expect(cull[0]!.toughness).toBe(20);
+    expect(cull.slice(0, 8).reduce((s, r) => s + r.toughness!, 0)).toBeCloseTo(20);
     expect(y.data['yunliUltCritDmg']).toBe(1);
   });
 });
@@ -575,8 +576,7 @@ describe('March 7th (The Hunt)', () => {
     use(b, s, 'basic');
     use(b, s, 'basic');
     const fua = reqs.filter((r) => r.label === "March 7th (The Hunt) Blade Dances on Waves' Fight");
-    expect(fua.length).toBe(1);
-    expect(fua[0]!.multiplier).toBeCloseTo(0.6);
+    expect(fua.map((r) => r.multiplier)).toEqual([expect.closeTo(0.6 * 0.4), expect.closeTo(0.6 * 0.6)]); // one Follow-up, 40/60
     expect(m7hCharge(m)).toBe(3); // 2 Shifu attacks + 1 from the Follow-up
   });
 });

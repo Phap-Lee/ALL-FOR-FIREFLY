@@ -12,6 +12,7 @@
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { AbilityContext, BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
 import { applyDebuff, autoTargetEnemy } from '../runtime';
+import { isTeamUnit } from '../helpers';
 
 const SYZYGY = 'jingliu.syzygy';
 const STATE = 'jingliu.spectralTransmigration';
@@ -20,7 +21,7 @@ const E1 = 'jingliu.e1';
 const E2 = 'jingliu.e2';
 const FREEZE = 'jingliu.freeze';
 
-/** Hit splits from the wiki ability pages (hitsplit). Moon On Glacial River's adjacent hits use the same split (GUESS). */
+/** Hit splits from the wiki ability pages (hitsplit). Moon On Glacial River's adjacent hits use the same split (confirmed by lee). */
 const SPLIT = {
   basic: [0.3, 0.7],
   enhanced: [0.1, 0.1, 0.1, 0.2, 0.5],
@@ -96,14 +97,14 @@ function allyHurt(ctx: KitContext, key: string): void {
 }
 
 /**
- * In the state, each attack drains 5% Max HP from every teammate (never below 1). One drain of the whole team =
+ * In the state, each attack drains 5% Max HP from every teammate, memosprites too (never below 1). One drain of the whole team =
  * one HP-loss packet (3.2, lee 2026-12-22: "when allies lose HP" effects such as Castorice's Talent count it once).
  */
 function drainTeam(a: AbilityContext): void {
   if (!inState(a.self)) return;
   a.api.asOneHpLoss(() => {
     for (const u of a.api.allies(a.self)) {
-      if (u.id === a.self.id || u.kind !== 'character') continue;
+      if (u.id === a.self.id || !isTeamUnit(u)) continue;
       a.api.consumeHp(u, a.param('talent', 'hpCost') * a.api.maxHp(u), 'Jingliu Crescent Transmigration', a.self);
     }
   });
@@ -159,6 +160,8 @@ export const jingliu: CharacterKit = {
       'Confirmed by lee 2026-12-17: The 20-count runs all fight, in the state or not.',
       'Confirmed by lee 2026-12-17: E2 (+80% DMG to the next Enhanced Skill) is used up by that Enhanced Skill.',
       'Confirmed by lee 2026-12-17: Technique: the Freeze is tried on every enemy at battle start (100% base chance, so Effect RES can stop it); a frozen enemy takes 80% of her Max HP as Ice Additional DMG at its turn start and loses that turn.',
+      'Confirmed by lee 2026-12-22: her drain also takes 5% Max HP from every memosprite, and a memosprite\'s HP costs and enemy hits count for Moonlight and the 20-count like any ally\'s.',
+      'Confirmed by lee 2026-12-22: HP Netherwing loses in place of an ally (Mooncocoon, 500%) counts for Moonlight and the 20-count, once per attack: an enemy hit on an ally at 1 HP gives 2 (the ally and Netherwing), her own drain on one gives 1 (only Netherwing lost HP).',
     ],
   },
   baseStats: { hp: 1435.896, atk: 679.14, def: 485.1, spd: 96 },
@@ -288,22 +291,18 @@ export const jingliu: CharacterKit = {
 
   setup(ctx) {
     const { api, self } = ctx;
-    const ally = (u: UnitState) => u.side === self.side && u.kind === 'character';
+    const ally = (u: UnitState) => u.side === self.side && isTeamUnit(u);
 
     // Allies receiving DMG: an enemy hit (once per attack per ally), and Fu Xuan's distributed share.
-    ctx.on('attacked', ({ attacker, target }) => {
-      if (ally(target)) allyHurt(ctx, `hit|${api.av}|${attacker.id}|${target.id}`);
+    // One enemy attack is one HP-loss packet, so the packet number is the attack.
+    ctx.on('attacked', ({ attacker, target, packet }) => {
+      if (ally(target)) allyHurt(ctx, `${packet ?? `${api.av}|${attacker.id}`}|${target.id}`);
     });
-    ctx.on('hpReduced', ({ unit, cause, by }) => {
-      if (!ally(unit)) return;
-      if (cause === 'distributed') allyHurt(ctx, `hit|${api.av}|${by?.id ?? ''}|${unit.id}`);
-    });
-    // Allies consuming HP (her own drain included). Each drain is its own count.
-    ctx.on('hpConsumed', ({ unit, amount }) => {
-      if (!ally(unit) || amount <= 0) return;
-      const n = Number(self.data.jlCost ?? 0) + 1;
-      self.data.jlCost = n;
-      allyHurt(ctx, `cost|${n}`);
+    // Allies losing HP: the distributed share, and HP they consume (her own drain included). Each separate cost is its
+    // own packet. What Netherwing takes over from an ally at 1 HP is in the packet that caused it, so Netherwing counts
+    // once per attack however many allies it covers (lee 2026-12-22). A drain at 1 HP takes nothing and fires nothing.
+    ctx.on('hpReduced', ({ unit, cause, packet }) => {
+      if (ally(unit) && cause !== 'hit') allyHurt(ctx, `${packet}|${unit.id}`);
     });
 
     // The state ends at the end of her turn if Syzygy is 0 (wiki gameplay note).

@@ -12,8 +12,8 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { attackedEnemies, isTeamUnit } from '../helpers';
-import { autoTargetEnemy, hpPct } from '../runtime';
+import { attackedEnemies, attackerOf, isTeamUnit, needsHeal } from '../helpers';
+import { autoTargetEnemy, hpPct, openingToughness } from '../runtime';
 
 const BESOTTED = 'gallagher.besotted';
 const NECTAR = 'gallagherNectar';
@@ -66,6 +66,8 @@ export const gallagher: CharacterKit = {
       'Confirmed by lee 2026-12-19: Besotted and Nectar Blitz\'s ATK reduction always land (no base chance in the text).',
       'Confirmed by lee 2026-12-19: E1 Energy (20) is boosted by Energy Regeneration Rate, like other "regenerates Energy" effects.',
       'Confirmed by lee 2026-12-19: Default policy: Nectar Blitz whenever he has it; Skill on the lowest-HP ally when one is at 50% HP or lower and there is a Skill Point; else Basic ATK. Ultimate whenever it is ready.',
+      'Confirmed by lee 2026-12-22: a memosprite that attacks a Besotted enemy heals itself (not its memomaster). In a joint attack each half heals its own unit; the Trailblazer\'s Ultimate, where only Mem attacks, heals Mem.',
+      'Confirmed by lee 2026-12-22: Auto-play: the Skill can also go to a memosprite, once it is below 60% of its own HP.',
     ],
   },
   baseStats: { hp: 1305.36, atk: 529.2, def: 441, spd: 98 },
@@ -166,6 +168,8 @@ export const gallagher: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { effectRes: 0.28, breakEffect: 0.133, hpPct: 0.18 },
     a2: { name: 'Novel Concoction', text: 'Outgoing Healing + 50% of his Break Effect, up to +75%.' },
@@ -205,19 +209,19 @@ export const gallagher: CharacterKit = {
       if (ctx.techniqueUsed) {
         besotAll(ctx, ctx.param('technique', 'turns'));
         for (const e of api.enemies(self)) {
-          api.dealDamage({ source: self, target: e, label: 'Gallagher Artisan Elixir', tags: ['technique'], element: 'fire', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: 20 });
+          api.dealDamage({ source: self, target: e, label: 'Gallagher Artisan Elixir', tags: ['technique'], element: 'fire', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx) });
         }
       }
     });
 
     // Talent: the attacker heals for every Besotted enemy it attacked. A6: Nectar Blitz heals the teammates too.
+    // A memosprite heals itself, so in a joint attack (two attacks) each half heals its own unit (lee 2026-12-22).
     ctx.on('afterAttack', ({ unit, slot, hits }) => {
-      if (!isAlly(unit) || unit.kind !== 'character' || !self.alive) return;
-      const besotted = attackedEnemies(unit, hits).filter(isBesotted);
-      if (besotted.length === 0) return;
+      if (!isAlly(unit) || !isTeamUnit(unit) || !self.alive) return;
       const amount = ctx.param('talent', 'heal');
-      for (let i = 0; i < besotted.length; i++) {
-        api.heal(self, unit, amount, 'Gallagher Tipsy Tussle');
+      const attacker = attackerOf(unit, hits);
+      for (let i = attackedEnemies(unit, hits).filter(isBesotted).length; i > 0; i--) {
+        api.heal(self, attacker, amount, 'Gallagher Tipsy Tussle');
         if (ctx.traces.a6 && unit.id === self.id && slot === 'enhancedBasic') {
           for (const u of api.allies(self)) if (isTeamUnit(u) && u.id !== self.id) api.heal(self, u, amount, 'Gallagher Bottoms Up');
         }
@@ -228,8 +232,8 @@ export const gallagher: CharacterKit = {
   policy: {
     chooseAction(ctx) {
       if (ctx.self.data[NECTAR]) return { slot: 'enhancedBasic', target: autoTargetEnemy(ctx) };
-      const low = lowestHpAlly(ctx);
-      if (ctx.api.sp > 0 && hpPct(ctx, low) <= 0.5) return { slot: 'skill', target: low };
+      const hurt = needsHeal(ctx, 0.5);
+      if (ctx.api.sp > 0 && hurt) return { slot: 'skill', target: hurt };
       return { slot: 'basic', target: autoTargetEnemy(ctx) };
     },
     wantsUlt: () => true,

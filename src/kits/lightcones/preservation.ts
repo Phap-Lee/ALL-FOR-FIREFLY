@@ -273,9 +273,9 @@ export const sheAlreadyShutHerEyes: LightConeDef = {
   name: 'She Already Shut Her Eyes',
   rarity: 5,
   path: 'preservation',
-  meta: lcMeta(23011, '1.3', [
+  meta: lcMeta(23011, '1.3', [], [
     'Confirmed by lee 2026-12-19: the wave-start "restores HP equal to 80% of their lost HP" is an HP restoration, not a heal (like Fu Xuan\'s Talent): Outgoing/Incoming Healing do not change it and it triggers no heal effects. Only wave 1 exists in the simulator and everyone starts at full HP, so it does nothing yet.',
-  ], [
+    'Confirmed by lee 2026-12-22: that HP restoration reaches memosprites too.',
     'Confirmed by lee 2026-12-19: "The wearer\'s HP is reduced" = any HP loss (the hpReduced event): enemy hits, DMG distributed to the wearer (Fu Xuan) and paying HP. A hit fully absorbed by a Shield does not count.',
     'Confirmed by lee 2026-12-19: The DMG bonus is a buff on each ally that lasts 2 of THAT ally\'s turns, refreshed by every new HP loss.',
   ]),
@@ -309,7 +309,7 @@ export const sheAlreadyShutHerEyes: LightConeDef = {
         for (const u of api.allies(self)) {
           const lost = api.maxHp(u) - u.hp;
           // An HP restoration, not a heal (lee 2026-12-19): no Outgoing/Incoming Healing, no `healed` event.
-          if (u.kind === 'character' && lost > 0) api.setHp(u, u.hp + ctx.lc('heal') * lost, 'She Already Shut Her Eyes');
+          if (isTeamUnit(u) && lost > 0) api.setHp(u, u.hp + ctx.lc('heal') * lost, 'She Already Shut Her Eyes');
         }
       });
     },
@@ -402,7 +402,7 @@ export const journeyForeverPeaceful: LightConeDef = {
   name: 'Journey, Forever Peaceful',
   rarity: 4,
   path: 'preservation',
-  meta: lcMeta(21053, '3.4', [
+  meta: lcMeta(21053, '3.4', [], [
     'Confirmed by lee 2026-12-22: Any Shield counts, from whoever gave it, on characters and memosprites, checked live on every hit. Two wearers add up (the text does not say it cannot stack).',
   ]),
   baseStats: { hp: 1058.4, atk: 370.44, def: 529.2 },

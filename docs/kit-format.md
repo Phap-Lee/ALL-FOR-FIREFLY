@@ -49,6 +49,7 @@ From `BattleEvents` in `types.ts`: `battleStart`, `waveStart`, `turnStart`,
 `afterHit`, `unitDefeated`, `weaknessBreak`, `buffApplied`, `buffRemoved`,
 `actionAdvanced`, `actionDelayed`, `energyChanged`, `spChanged`, `ultUsed`,
 `unitSpawned` (a respawned enemy joined; `replaces` is the one it took the place of),
+`enemiesEntered` (after them: all enemies that joined together, for "once per entry" effects),
 `attacked` (an enemy attack landed on an ally: "when the wearer is hit"), `healed` (someone was
 healed; the amount already includes Outgoing Healing and overheal), `hpConsumed` (a unit paid HP
 as a cost; `by` is who made it pay, `amount` can be 0 at 1 HP), `hpReduced` (an ally's HP went down:
@@ -122,7 +123,7 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
 - `trackImplants(ctx, def.id)` in `setup` takes the weakness away when that debuff ends.
 - `isNativeWeakness(target, el)` reads `UnitState.nativeWeaknesses`, the weaknesses the enemy was made
   with. The engine gives 0% RES only to those: an implanted weakness lets the element reduce Toughness
-  but keeps the enemy's normal RES (20% for most), which is why Silver Wolf's Skill also lowers that
+  but keeps the enemy's normal RES (10% in the app unless you change it), which is why Silver Wolf's Skill also lowers that
   RES by 20%. Enemies also carry `UnitState.rank` now, for "Elite-level and above first" rules.
 
 ## 3c. DoT detonation, character Bleed and HP costs (added with the 1.2 batch)
@@ -216,6 +217,14 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
   `turnStart`, so the order (heal first, then count down) is under the kit's control.
 - **Energy as a share of each ally's own Max Energy** (Huohuo's Ultimate):
   `api.gainEnergy(u, pct * api.maxEnergy(u), { fixed: true })`.
+- **Letting the player pick who gets buffed** (Bronya, Tingyun, Sunday, ...): in the policy, read
+  `self.data.skillTargetId` first and fall back to the kit's own pick, then add
+  `buffTarget: { uses: 'Skill', auto: 'highest ATK' }` to the kit. That line makes the "Buff target" dropdown appear in
+  the team planner. A test fails if a kit has one without the other (`team-plan.test.ts`).
+- **An Ultimate that gives teammates Energy** (Tingyun, Huohuo, Sunday): `givesTeamEnergy: true` on the `ult`, so it lets
+  the allies who get the Energy use a full Ultimate first. With `target: 'singleAlly'` it waits only for the ally that
+  `policy.wantsUlt` returns, so return the target there, not just `true`. The same test file plays every kit and
+  fails when the line is missing.
 - **Picking a teammate by how they attack** (Jade's Skill policy): `api.abilityTargets(u)` lists the
   target types of that character's abilities (`'allEnemies'`, `'blast'`, ...), read from its kit.
 - **Counting DoTs on a target** (Prisoner in Deep Confinement): `countDots(u)` in `helpers.ts` counts
@@ -549,9 +558,17 @@ Engine side: ENGINE.md 5r. Kit side, with Aglaea (`aglaea.ts`) and the Remembran
   so remember anything you need (Aglaea's A4 stack count) in `buffApplied` or `unit.data`.
 - **A countdown that ends the memosprite** (Garmentmaker): an `api.addSummon` with `countdown: true`,
   `fixedSpd: true`, `canAct: () => false`, and `removeMemosprite` in `summonTurnStart` for it.
-- **Joint ATK**: in the memomaster's ability, deal the memomaster's hits with `a.hit`, then the memosprite's
-  with `api.dealDamage({ source: memo, ... })` in the same action. One `afterAttack` fires for the whole
-  action, with both sets of hits in `hits`.
+- **Joint ATK** (two attacks inside one action, lee 2026-12-22): in the memomaster's ability, deal the memomaster's
+  hits with `a.hit`, then the memosprite's inside `api.memospriteHalf`:
+
+  ```ts
+  api.memospriteHalf(memo, () => api.enemies(self), (foes) => {
+    for (const t of foes) api.dealDamage({ source: memo, target: t, ... });
+  });
+  ```
+
+  `afterAttack` then fires twice, once per attacker with its own `hits`, and `afterAction` once. The targets are a
+  function because the first half (and what it sets off) can defeat some of them.
 - **"The wearer and their memosprite"** (light cones, relics, Sunday): the memosprite does not get the
   wearer's buffs, so add a copy with `buffWithMemosprite(api, owner, def)`, or an aura
   `api.addAura(self, id, (u) => isMemospriteOf(u, self), [...])` when it must follow whichever memosprite is
@@ -559,7 +576,10 @@ Engine side: ENGINE.md 5r. Kit side, with Aglaea (`aglaea.ts`) and the Remembran
 - **"All allies"** already includes memosprites (`api.allies()`). Use `isTeamUnit(u)` (helpers.ts) for "all
   allies" heals, shields and buffs (lee 2026-12-20: heals, shields, team buffs and team Action Advances reach
   memosprites). Energy stays character-only (memosprites have no Energy bar), and "ally CHARACTERS" effects
-  (Robin's Ultimate advance) skip them: filter `u.kind === 'character'`.
+  (Robin's Ultimate advance, Lingsha's A6) skip them: filter `u.kind === 'character'`. The same goes for "an ally" in
+  triggers and lowest-HP picks: use `isTeamUnit` (lee 2026-12-22). For "the attacking ally", use `attackerOf(unit, hits)`
+  (Gallagher's Talent, Luocha's Zone): it is Mem in the Trailblazer's Ultimate. Auto-play healers pick
+  their Skill target with `needsHeal(ctx, characterLimit)`: memosprites only below 60% HP.
 - **"From the memomaster's pre-combat stats"** (Garmentmaker's SPD and HP, Poet of Mourning Collapse):
   `api.sheetTotal(self, 'spd')` reads only the stat sheet (no buffs, no auras).
 - **A memosprite gives its memomaster Energy**: `energy` on the action (before ERR).
@@ -581,7 +601,8 @@ Engine side: ENGINE.md 5s. Kit side, with Tribbie (`tribbie.ts`) and Mydei (`myd
   deal it with `source:` the attacker (`hits[0].request.source`) and no `ownRecord`, so it counts for them.
 - **"X% of the total DMG of this attack"** (Tribbie E1, lee 2026-12-20: Additional DMG counts, True DMG does not):
   keep a tally per action (push at `beforeAction`, add every `damageDealt` to the newest open one, pop at
-  `afterAction`) and deal the effect at `afterAction`, when every afterAttack handler has added its damage.
+  `afterAction`) and deal the effect at `afterAction`, when every afterAttack handler has added its damage. In a joint
+  attack, the memosprite's `beforeAttack` closes the first half (24% of each half, lee 2026-12-22).
 - **Max HP from the whole team** (Tribbie A4) or **"+50% of the current Max HP"** (Mydei's Vendetta): an `hpFlat`
   modifier whose value reads `api.maxHp(...)` behind a `reading` guard (the read inside does not count the
   bonus itself). Mark it `conversion: true`.
@@ -676,7 +697,9 @@ Engine side: ENGINE.md 5u. Kit side, with Hyacine (`hyacine.ts`) and Cipher (`ci
   The dead enemy keeps its mark, so the killing blow still counts as damage to the Patron.
 - **A follow-up after OTHER allies' attacks**: in `afterAttack`, check `unit.id !== self.id`, that a real attack hit
   (not DoT / Additional / True DMG) landed on the target, then `oncePerTurn` last, so a failed check does not use
-  up the trigger.
+  up the trigger. With charges instead of a turn limit (Kafka, Dr. Ratio, Archer), queue it with
+  `{ oncePerAction: true }` and spend the charge only if `queueFollowUp` returned `true`: a joint attack is two
+  attacks, but it may leave only one copy waiting.
 
 ## 3u. A Territory, extra turns on countdowns, banked Energy and Skill chains (added with the 3.4 batch)
 
@@ -839,7 +862,7 @@ A Break debuff counts, and so does any debuff whose `flags` include the name (`'
 Any debuff that lowers SPD also counts as Slow. A debuff flagged `'taunt'` on an enemy makes
 it attack only the ally who applied it (the buff's source). Flag a character's own DoTs this way when
 characters are added, so these light cones and relics see them. Shields are buffs flagged
-`'shield'` with the amount in `data.shield`; enemy hits drain them before HP.
+`'shield'` with the amount in `data.shield`; enemy hits drain them before HP (they do not add up, see 8a).
 
 - **Light cone**: `baseStats`, `passive.params` as `[S1, S2, S3, S4, S5]`,
   `passive.stats(lc)` for always-on stats (applied only on matching Path),
@@ -847,9 +870,10 @@ characters are added, so these light cones and relics see them. Shields are buff
   current superimposition).
 - **Relic set / planar**: `bonuses[2]` and `bonuses[4]`, each with static
   `modifiers` and/or a `setup` script.
-- **Enemy**: level, HP, ATK, SPD, Toughness, weaknesses, RES (missing = 20%,
-  weakness = 0%). DEF defaults to 200 + 10 x level. `trainingDummy` never acts,
-  so damage per AV is pure team output; `fodderMob` dies fast, for kill triggers.
+- **Enemy**: level, HP, ATK, SPD, Toughness, weaknesses, RES (missing = 20% in code; the app sends 10%,
+  weakness = 0%). DEF defaults to 200 + 10 x level. `trainingDummy` attacks the team at random
+  (HP stops at 1, so damage per AV stays comparable); `fodderMob` dies fast, for kill triggers.
+  `bossDummy` is the same dummy with 40% Effect RES and 200 Toughness, to test debuffs and Breaks.
   `rank` (`normal` = fodder, `elite`, `boss`) drives Blast targeting, Wind Shear stacks and the
   "Biggest enemy" focus. Anything added to `ENEMIES` shows up in the UI's enemy-line dropdowns.
 
@@ -880,8 +904,8 @@ characters are added, so these light cones and relics see them. Shields are buff
 
 Enemies hit allies (HP never drops below 1), so defensive kit text now does something:
 
-- **Shield**: a buff flagged `'shield'` with the amount in `data.shield`. The engine drains the
-  biggest Shield first and removes it at 0 (March 7th's Skill).
+- **Shield**: a buff flagged `'shield'` with the amount in `data.shield`. Shields do not add up: every
+  Shield loses the full hit, only the biggest one reduces it, and each is removed at 0 (March 7th's Skill).
 - **Taunt / aggro**: enemies pick a target with weight Path aggro x (1 + `tauntPct`). March 7th's
   Skill puts a live `tauntPct` +5 (+500%) on the Shielded ally while their HP is 30% or more;
   `lowHpAggroCut` in `runtime.ts` gives -50% at 50% HP or lower (Dan Heng, Sushang A2).
@@ -893,6 +917,28 @@ Enemies hit allies (HP never drops below 1), so defensive kit text now does some
 - **Heals**: `api.heal` adds the healer's Outgoing Healing itself. Only pass extra bonuses that
   depend on the target (Natasha's Talent) by scaling the amount.
 
+## 8b. Hit splits and Techniques that start the fight
+
+- **Multi-hit attacks**: the wiki's ability pages list a "Hit Split". Write it with `multiHit`:
+  `multiHit(a, a.target, a.param('basic', 'dmg'), [0.3, 0.7], { toughness: 10 })` deals 30% then 70% of the multiplier
+  (and of the 10 Toughness). For a Blast where the main and adjacent targets have different hit counts, use `splitHits`
+  with one entry per target; a 0 in the split means "not hit by this one":
+
+  ```ts
+  splitHits([
+    { target: a.target, multiplier: a.param('skill', 'dmg'), toughness: 20, split: [0.2, 0.3, 0.5] },
+    ...adj.map((target) => ({ target, multiplier: a.param('skill', 'adj'), toughness: 10, split: [0, 0, 1] })),
+  ], a.hit);
+  ```
+
+  Every hit rolls its own CRIT and adds an Entanglement stack. Put things that happen once per attack (debuffs, Energy,
+  Additional DMG) outside the split.
+- **Attack Techniques**: a Technique that can start a fight gets `attackTechnique: true` on the kit. Pass
+  `toughness: openingToughness(ctx)` to its damage, or call `openingHit(ctx)` when it deals no damage to everyone. Both
+  give 20 Toughness for the one character who starts the fight and 0 for everyone else.
+- **A stat without converted buffs** (Robin's Concerto ATK...): `totalWithoutConversions(api, unit, 'atk')`.
+- **A random pick or tie**: `pickRandom(ctx, list)` uses the battle's seeded RNG.
+
 ## 9. Rules of thumb
 
 - Never import from `src/engine` in a kit. Use only `ctx.api`.
@@ -900,7 +946,8 @@ Enemies hit allies (HP never drops below 1), so defensive kit text now does some
   so two copies of the same character in two simulations don't share state.
 - If the in-game text is ambiguous, pick one reading, write it in
   `meta.guesses`, and if it matters, expose a constant (see
-  `SEELE_AUTO_SKILL_FROM_SELF`).
+  `SEELE_AUTO_SKILL_FROM_SELF`). Once it is confirmed, move the line to `meta.notes` as "Confirmed by ... <date>: ...".
+  Light cones and relics: guesses are the 3rd argument of `lcMeta` / `relicMeta`, notes the 4th.
 
 ## 10. Getting numbers from nanoka.cc
 

@@ -19,7 +19,7 @@
 import { flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
 import { isTeamUnit, pickRandom } from '../helpers';
-import { autoTargetEnemy } from '../runtime';
+import { autoTargetEnemy, multiHit } from '../runtime';
 
 const NAME = 'Castorice';
 export const NETHERWING = 'castorice.netherwing';
@@ -149,13 +149,15 @@ function breath(ctx: KitContext, nw: UnitState): void {
   const n = Number(nw.data[NW_BREATHS] ?? 0);
   nw.data[NW_BREATHS] = n + 1;
   const mult = ctx.param('memoSkill', n === 0 ? 'breath1' : n === 1 ? 'breath2' : 'breath3');
-  for (const e of api.enemies(self)) netherwingHit(ctx, nw, e, 'Breath Scorches the Shadow', 'memoSkill', mult, 10);
+  // 10 hits of 10% (wiki). The HP cost, the A6 stack and the Talent stack above stay once per Breath (lee 2026-12-22).
+  const foes = api.enemies(self);
+  for (let i = 0; i < 10; i++) for (const e of foes) netherwingHit(ctx, nw, e, 'Breath Scorches the Shadow', 'memoSkill', mult / 10, 1);
 }
 
 const lowHp = (ctx: KitContext, nw: UnitState) => nw.hp <= ctx.param('memoSkill', 'threshold') * ctx.api.maxHp(nw) + 1e-9;
 
 /**
- * Netherwing's turn (policy, see meta.guesses): on its 1st and 2nd turns it breathes while above 25% HP, then
+ * Netherwing's turn (policy, see meta.notes): on its 1st and 2nd turns it breathes while above 25% HP, then
  * ends the turn with Claw Splits the Veil (the wiki: the turn only ends with Claw, Wings Sweep the Ruins, or when
  * Breath killed every enemy). On its 3rd turn it must breathe until Wings Sweep the Ruins (wiki).
  */
@@ -202,6 +204,7 @@ function netherwingDef(ctx: KitContext): MemospriteDef {
     spd: ctx.param('ult', 'spd'),
     // "A set Max HP equal to 100% of max Newbud."
     maxHp: ctx.param('ult', 'hpPct') * MAX_NEWBUD,
+    fixedMaxHp: true,
     taunt: 100,
     diesAtZeroHp: true,
     action: (nw): MemospriteAction => {
@@ -274,16 +277,16 @@ export const castorice: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Wings_Sweep_the_Ruins',
     ],
     notes: [
+      'Confirmed by lee 2026-12-22: a Joint ATK is 2 attacks inside 1 action, Castorice first, then Netherwing. "After an ally attacks" effects fire twice (Robin, Tribbie, The Herta, Moze, Feixiao, Super Break, ...); buffs on only one of the two, "uses a Basic ATK / Skill / Ultimate" effects and "takes action" effects count it once.',
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers. Wiki Change History: no kit changes since 3.2.',
       'Max Newbud (wiki): 5.3125 x highest ally level squared, at least 2000, 34000 at Equilibrium Level 5-6. All characters are Lv80 here, so 34000 = Netherwing\'s Max HP.',
+      'Confirmed by lee 2026-12-22: Netherwing\'s Max HP is fixed at 34,000: no Max HP buff raises it (Fu Xuan\'s Knowledge, Hyacine\'s After Rain and Technique, Lynx\'s Survival Response, Bailu\'s A2). It still gets everything else they give. Only Netherwing: Garmentmaker, Mem and Little Ica get all of these.',
       'Neither Skill costs a Skill Point (wiki gameplay notes; nanoka bp_need -1). Basic ATK recovers 1. No Energy at all: the Ultimate costs the full Newbud bar.',
       'Toughness (nanoka show_stance_list / 3, wiki): Basic 10; Skill 20 main + 10 adjacent; Enhanced Skill 10 + 10 to all (Castorice, then Netherwing, wiki); Claw 10 and each Breath 10 to all; Wings 5 per bounce.',
       'Netherwing (nanoka memosprite): SPD 165, aggro 100, Max HP 100% of max Newbud. Memosprite Skill and Talent max Lv6 (E3 Memosprite Talent +1, E5 Memosprite Skill +1).',
-      'Breath Scorches the Shadow (wiki): 10 hits of 10% each (dealt as one hit here); the multiplier goes 24% / 28% / 34% at Lv6 and stays at the top until Netherwing leaves.',
+      'Breath Scorches the Shadow (wiki): 10 hits of 10% each (DMG and Toughness split per hit; the HP cost, the A6 stack and the Talent stack once per Breath, lee 2026-12-22); the multiplier goes 24% / 28% / 34% at Lv6 and stays at the top until Netherwing leaves.',
       'Sanctuary of Mooncocoon (her exclusive effect) does nothing here: allies are never downed (HP stops at 1).',
       'Wiki: Breath "does not count as an attack" for Titankin War Armor only; it is a normal attack for everything in the sim.',
-    ],
-    guesses: [
       'Confirmed by lee 2026-12-21: Policy: always her Skill (Enhanced Skill while Netherwing is out), never Basic ATK (neither Skill costs SP); Ultimate as soon as Newbud is full.',
       'Confirmed by lee 2026-12-21: Netherwing policy: on its 1st and 2nd turns Breath Scorches the Shadow while its HP is above 25%, then Claw Splits the Veil ends the turn; on its 3rd turn it breathes until Wings Sweep the Ruins.',
       'Confirmed by lee 2026-12-21: The Ultimate cannot be used while Netherwing is on the field.',
@@ -320,7 +323,7 @@ export const castorice: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: table([0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7]) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10, scaling: 'hp' });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.2, 0.8], { toughness: 10, scaling: 'hp' });
       },
     },
     skill: {
@@ -373,7 +376,9 @@ export const castorice: CharacterKit = {
         for (const e of api.enemies(self)) a.hit(e, a.param('enhancedSkill', 'dmg'), { toughness: 10, scaling: 'hp' });
         const nw = netherwingOf(a);
         if (!nw) return;
-        for (const e of api.enemies(self)) netherwingHit(a, nw, e, "Boneclaw, Doomdrake's Embrace", 'enhancedSkill', a.param('enhancedSkill', 'memoDmg'), 10);
+        api.memospriteHalf(nw, () => api.enemies(self), (foes) => {
+          for (const e of foes) netherwingHit(a, nw, e, "Boneclaw, Doomdrake's Embrace", 'enhancedSkill', a.param('enhancedSkill', 'memoDmg'), 10);
+        });
       },
     },
     ult: {

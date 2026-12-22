@@ -16,6 +16,11 @@ export interface SimInput {
   seed?: number;
   /** How auto-battle picks single-target attacks. Default 'lowestHpPct'. */
   targeting?: TargetPriority;
+  /**
+   * Who uses their Ultimate first when several are ready: positions in `team`, highest priority first.
+   * Left out = automatic (first ready, first used; Ultimates that give Energy wait for the allies who get it).
+   */
+  ultOrder?: number[];
 }
 
 /** 'memosprite' (3.0): a memosprite's own action, logged under its memomaster (actorId = the memomaster). */
@@ -41,8 +46,9 @@ export interface SimEvent {
   /** True when the action was taken in an extra turn (e.g. Seele's Resurgence). */
   extraTurn?: boolean;
   /**
-   * Enemy attacks only: damage each ally took (after shields), by ally id. Kept apart from
-   * `damage` so it never counts toward the team's damage per AV.
+   * Enemy attacks only: HP each ally lost (the part that got past shields), by ally id. Kept apart from
+   * `damage` so it never counts toward the team's damage per AV. The survival results do not use this: they
+   * count the full hit, shields included, from `hpEvents`.
    */
   damageTaken?: Record<string, number>;
 }

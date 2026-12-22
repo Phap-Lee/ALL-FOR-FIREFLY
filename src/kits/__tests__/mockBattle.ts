@@ -213,7 +213,7 @@ export class MockBattle implements BattleApi {
   gainResource(u: UnitState, key: string, n: number) { u.resources[key] = Math.min(12, (u.resources[key] ?? 0) + n); }
   gainSP(n: number) { this.sp = Math.min(this.maxSp, this.sp + n); this.calls.push({ fn: 'gainSP', args: [n] }); }
   addMaxSp(n: number) { this.maxSp += n; this.sp = Math.min(this.sp, this.maxSp); }
-  queueFollowUp(unit: UnitState, action: QueuedAction) { this.calls.push({ fn: 'queueFollowUp', args: [unit.id, action.label] }); this.queue.push({ unit, action }); }
+  queueFollowUp(unit: UnitState, action: QueuedAction) { this.calls.push({ fn: 'queueFollowUp', args: [unit.id, action.label] }); this.queue.push({ unit, action }); return true; }
   queueExtraTurn(unit: UnitState, opts?: { label?: string }) { this.calls.push({ fn: 'queueExtraTurn', args: [unit.id, opts?.label] }); }
   addSummon(owner: UnitState, def: SummonDef): UnitState {
     const u = makeUnit({ id: `${owner.id}.${def.id}`, side: owner.side, kind: 'summon', ownerId: owner.id });
@@ -232,6 +232,8 @@ export class MockBattle implements BattleApi {
   turnOrder() { return this.units.filter((u) => u.alive && !this.offTimeline.has(u.id)); }
   techniqueUsedBy = new Set<string>();
   usedTechnique(u: UnitState) { return this.techniqueUsedBy.has(u.id); }
+  startsFight() { return true; }
+  reduceToughness(source: UnitState, target: UnitState, amount: number) { this.calls.push({ fn: 'reduceToughness', args: [source.id, target.id, amount] }); }
   rng() { return this.rngValue; }
   setExtraToughness(target: UnitState, layer: UnitState['extraToughness']) { this.calls.push({ fn: 'setExtraToughness', args: [target, layer] }); if (layer) target.extraToughness = { ...layer }; else delete target.extraToughness; }
   summonMemosprite(owner: UnitState, def: MemospriteDef): UnitState {
@@ -247,6 +249,7 @@ export class MockBattle implements BattleApi {
   memomasterOf(memo: UnitState): UnitState | undefined { return memo.ownerId ? this.unit(memo.ownerId) : undefined; }
   removeMemosprite(memo: UnitState, reason: string) { memo.alive = false; this.calls.push({ fn: 'removeMemosprite', args: [memo.id, reason] }); }
   memospriteAct(memo: UnitState, action: MemospriteAction) { this.calls.push({ fn: 'memospriteAct', args: [memo.id, action.label] }); }
+  memospriteHalf(_memo: UnitState, pickTargets: () => UnitState[], hit: (targets: UnitState[]) => void) { hit(pickTargets()); }
   note() {}
 
   called(fn: string) { return this.calls.filter((c) => c.fn === fn).map((c) => c.args); }

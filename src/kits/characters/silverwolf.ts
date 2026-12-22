@@ -9,7 +9,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, Element, KitContext, UnitState } from '../../core/types';
-import { additionalDamage, applyDebuff, debuffChance, rolls } from '../runtime';
+import { additionalDamage, applyDebuff, debuffChance, multiHit, openingToughness, rolls } from '../runtime';
 import { attackedEnemies, countDebuffs, pickRandom } from '../helpers';
 import { implantWeakness, isNativeWeakness, trackImplants } from '../weakness';
 
@@ -70,20 +70,19 @@ export const silverWolf: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1006', 'https://honkai-star-rail.fandom.com/wiki/Silver_Wolf'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Confirmed by lee 2026-12-19: a Bug is picked at random among the types the target does not have yet; only when all 3 are already on it is one of the 3 picked at random and refreshed.',
       'Confirmed by lee 2026-12-19: E2 Vulnerability +20% is a permanent, undispellable debuff put on enemies as they enter battle, so it counts for debuff counts (her E1/E4/E6, Good Night and Sleep Well, Pioneer Diver of Dead Waters, Dr. Ratio, ...).',
       'lee 2026-12-17: the implant goes to the first lineup slot (1, 2, 3, 4) whose Type the enemy is not natively weak to; if it is weak to all of them, slot 1\'s Type with no RES reduction. Implants never move to another enemy when the holder dies; a respawned enemy starts with none. Skilling the same enemy again re-applies the same Type and its RES -20% for 3 more turns.',
       'Skill and Ultimate apply their debuffs BEFORE their damage, so the hit already uses them, and a fresh implant lets the Skill hit reduce Toughness (confirmed by lee 2026-12-17).',
       'Live kit = the 3.4 Novaflare rework (nanoka enhanced["1"]); the 4.7 live and 4.7.55 beta data are the same.',
-      'An implanted Weakness lets that Type reduce Toughness but keeps the enemy\'s normal RES to it (20% for most enemies); the Skill\'s -20% RES to that Type brings it to 0%.',
+      'An implanted Weakness lets that Type reduce Toughness but keeps the enemy\'s normal RES to it (10% by default in the app, set per enemy); the Skill\'s -20% RES to that Type comes on top.',
       'No EX Eidolon on nanoka.',
       'Confirmed by lee 2026-12-19: The implant (with its Type RES -20%), the All-Type RES down, the Ultimate DEF down and each Bug type count as separate debuffs.',
       'Confirmed by lee 2026-12-19: Talent and E2 Bugs: one roll per enemy hit by the attack (the AoE Ultimate rolls for every enemy). E2 also rolls after her own attacks, on top of the Talent roll.',
       'Confirmed by lee 2026-12-19: E1: debuffs are counted on every enemy the Ultimate hit (after its DEF down and Talent Bugs), 7 Energy each, at most 5 in total per Ultimate. Energy is boosted by Energy Regeneration Rate.',
       'Confirmed by lee 2026-12-19: E4: per enemy hit by the Ultimate, one 20% ATK Additional DMG per debuff it has, at most 5 per enemy.',
-    ],
-    guesses: [
-      'E2 debuff lands on every enemy as the battle starts and on enemies that join later (always lands, no Effect Hit Rate roll). It counts as a debuff being inflicted: at battle start it joins the other battle-start debuffs for Acheron\'s Slashed Dream; on an enemy that joins mid-fight it is applied outside any ability use, so Acheron gets nothing from it.',
+      'Confirmed by lee 2026-12-22: the E2 Vulnerability always lands (no Effect Hit Rate roll), as the battle starts and on enemies that join later. For Acheron it counts as a debuff being inflicted both times: 1 Slashed Dream at battle start (with the other battle-start debuffs) and 1 per group of enemies that joins later.',
     ],
   },
   baseStats: { hp: 1047.816, atk: 640.332, def: 460.845, spd: 107 },
@@ -99,7 +98,7 @@ export const silverWolf: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.25, 0.25, 0.5], { toughness: 10 });
       },
     },
     skill: {
@@ -184,6 +183,8 @@ export const silverWolf: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { atkPct: 0.28, effectHitRate: 0.18, quantumDmgBoost: 0.08 },
     a2: { name: 'Generate', text: 'Bugs last 1 more turn. Each time an enemy is Weakness Broken, 100% base chance to implant a random Bug on it.' },
@@ -229,7 +230,7 @@ export const silverWolf: CharacterKit = {
       for (const e of api.enemies(self)) {
         api.dealDamage({
           source: self, target: e, label: 'Silver Wolf Force Quit Program', tags: ['technique'], element: 'quantum', scaling: 'atk',
-          multiplier: ctx.param('technique', 'dmg'), toughness: ctx.param('technique', 'toughness'), ignoreWeakness: true,
+          multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx, ctx.param('technique', 'toughness')), ignoreWeakness: true,
         });
       }
     });

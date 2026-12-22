@@ -18,6 +18,7 @@ npm test         # unit tests for the DPAV math and the turn loop
    │
    ├─ components/TeamSlot.tsx          one slot: character, light cone, relics, stats
    │     └─ PresetBar.tsx              save / load build presets (rules in presets.ts)
+   ├─ components/UltOrderPanel.tsx     who uses their Ultimate first (rules in teamPlan.ts)
    ├─ components/FightSettingsPanel    cycles, enemy line (type, HP, respawn, Weaknesses, RES), crit mode
    │
    ├─ adapter.ts   ── runFight() ──►  engine simulate()  ──►  SimResult (event list)
@@ -160,6 +161,32 @@ Rate rolls).
 - To try High or Low rolls everywhere, change `ROLL_QUALITY`. Mixing qualities per
   roll would need `substatRolls` to store counts per quality; `substatValue()`
   already takes the quality as its last argument.
+
+## Buff target and Ultimate order
+
+Two choices that are about the team, not about one character. Their rules are in `teamPlan.ts` (no React,
+tested in `__tests__/teamPlan.test.ts`).
+
+**Buff target** is a dropdown in the slot of every support that buffs one teammate: Bronya, Tingyun, Sunday,
+Sparkle, Hanya, Jade, March 7th (The Hunt), Fugue and Trailblazer (Remembrance). "Automatic" is the kit's own pick
+(highest ATK for most).
+
+1. The dropdown saves a **slot number** in `SlotConfig.buffTarget`. So you can swap the damage dealer in slot 2 to
+   compare two of them and Bronya keeps buffing slot 2. An empty slot means automatic. Presets do not store it.
+2. `runFight()` in `adapter.ts` turns the slot number into a position in the engine's team (`TeamMemberInput.buffTarget`).
+3. The engine writes that ally's id to `self.data.skillTargetId`, and the kit's policy reads it.
+- **Give another support the dropdown**: see "Letting the player pick who gets buffed" in `docs/kit-format.md`.
+
+**Ultimate order** is the box under the four slots. On "Automatic" the first Ultimate to fill up goes first, slot
+order decides ties, and an Ultimate that gives Energy lets whoever gets it go first: Tingyun and Sunday wait for their
+buff target, Huohuo for everyone. Without a picked buff target the kit chooses during the fight, so the list shows
+Tingyun behind everyone she could choose. Press an arrow and the list becomes a custom order (`FightSettings.ultOrder`, slot numbers), which is strict: whenever two Ultimates are
+ready, the higher one goes first. "Back to automatic" removes it. Plain slot order counts as automatic
+(`activeUltOrder()`), so the Energy rule applies then too.
+
+- Those three also buff the team, so putting them first can deal more damage. Save a baseline, move one up, compare.
+- **Change the automatic rule**: `waitsForUltOf()` in `src/engine/battle.ts` (who an Energy giver waits for), and
+  `automaticUltOrder()` in `teamPlan.ts` so the list on screen matches.
 
 ## Build presets (save a character's gear)
 

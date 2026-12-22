@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { additionalDamage, applyDebuff, randomEnemy } from '../runtime';
+import { additionalDamage, applyDebuff, openingHit, randomEnemy } from '../runtime';
 
 const SHOCK = 'serval.shock';
 
@@ -39,6 +39,7 @@ export const serval: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1103', 'https://honkai-star-rail.fandom.com/wiki/Serval'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Confirmed by lee 2026-12-19: E2 gives 4 Energy for EACH Shocked enemy that takes the Talent\'s Additional DMG (3 Shocked enemies = 12), not 4 once per attack. Energy Regeneration Rate boosts it.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
@@ -131,6 +132,8 @@ export const serval: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { critRate: 0.187, effectHitRate: 0.18, effectRes: 0.1 },
     a2: { name: 'Rock \'n\' Roll', text: 'Skill: base chance to Shock +20%.' },
@@ -159,6 +162,7 @@ export const serval: CharacterKit = {
     ctx.on('battleStart', () => {
       if (ctx.traces.a4) api.gainEnergy(self, 15);
       if (!ctx.techniqueUsed) return;
+      openingHit(ctx);
       const t = randomEnemy(ctx);
       if (t) {
         api.dealDamage({ source: self, target: t, label: 'Serval Good Night, Belobog', tags: ['technique'], element: 'lightning', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });

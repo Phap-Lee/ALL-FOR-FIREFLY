@@ -32,11 +32,12 @@ export const jadeCharge = (self: UnitState): number => Number(self.data[CHARGE] 
 export const pawnedAsset = (self: UnitState): number => self.buffs.find((b) => b.def.id === PAWNED)?.stacks ?? 0;
 /** The ally Jade made her Debt Collector (from her Skill), if one is up. */
 export function debtCollector(api: KitContext['api'], self: UnitState): UnitState | undefined {
-  for (const u of api.allies(self)) if (u.buffs.some((b) => b.def.id === COLLECTOR && b.sourceId === self.id)) return u;
+  // Moze keeps the buffs he had when he went Departed (lee 2026-12-19), so he can be the Debt Collector then too.
+  for (const u of api.allies(self, { includeDeparted: true })) if (u.buffs.some((b) => b.def.id === COLLECTOR && b.sourceId === self.id)) return u;
   return undefined;
 }
 
-/** Skill on the ally the UI picked (data.skillTargetId), else the other character with the highest ATK. */
+/** Skill on the ally in data.skillTargetId (picked in the team planner), else the other character with the highest ATK. */
 const jadePolicy: RotationPolicy = {
   chooseAction(ctx) {
     const { api, self } = ctx;
@@ -129,7 +130,7 @@ export const jade: CharacterKit = {
       'No rework and no EX Eidolon: 4.7 live and 4.7.55 beta have the same kit.',
       'Wiki: Charge is capped at 40. Follow-up hit split 15/15/15/15/40, enhanced by the Ultimate 10/10/10/10/60.',
       'The Follow-up ATK gives no Charge. The Debt Collector\'s Additional DMG is not an attack, so it gives no Charge either.',
-      'When Jade is her own Debt Collector she gets no SPD and pays no HP; her attacks still deal the Additional DMG.',
+      'Confirmed by lee 2026-12-22: When Jade is her own Debt Collector she gets no SPD and pays no HP; her attacks still deal the Additional DMG.',
       'E6: while an ally is the Debt Collector, Jade has the Debt Collector state too (Additional DMG after her own attacks, no SPD, no HP cost).',
       'Confirmed by lee 2026-12-18: Charge of 16 or more fires Follow-ups one after another (each takes 8) until less than 8 is left.',
       'Confirmed by lee 2026-12-18: Jade\'s Ultimate gives Charge like her other attacks ("after Jade attacks"); her own Follow-up gives none.',
@@ -139,6 +140,7 @@ export const jade: CharacterKit = {
   },
   baseStats: { hp: 1086.624, atk: 659.736, def: 509.355, spd: 103 },
   ultResource: { key: 'energy', label: 'Energy', cost: 140, max: 140 },
+  buffTarget: { uses: 'Skill', auto: 'AoE attacker first, then highest ATK' },
 
   abilities: {
     basic: {

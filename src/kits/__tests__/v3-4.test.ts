@@ -878,7 +878,7 @@ describe('Rulings from lee (2026-12-22)', () => {
     for (const id of ['holderTurnEnd', 'holderTurnStart', 'sourceTurnStart', 'sourceTurnEnd']) expect(b.getBuff(p, id)?.remaining, id).toBe(5);
   });
 
-  it('Boothill\'s Standoff ends without a Pocket Trickshot when its target is Broken or defeated while he is away', () => {
+  it('Boothill\'s Standoff ends with a Pocket Trickshot when its target is Broken or defeated while he is away (lee 2026-12-22)', () => {
     for (const how of ['defeat', 'break'] as const) {
       const { b, units, foes } = setup([member(phainon), member(boothill)], line(2, { toughness: 10 }));
       const [p, bh] = units as [UnitState, UnitState];
@@ -890,7 +890,7 @@ describe('Rulings from lee (2026-12-22)', () => {
       expect(how === 'defeat' ? !foes[0]!.alive : foes[0]!.broken).toBe(true);
       expect(standoffFoe(b, bh)).toBeUndefined();
       expect(bh.buffs.some((x) => x.def.id === 'boothill.standoff')).toBe(false);
-      expect(pocketTrickshot(bh)).toBe(stacks);
+      expect(pocketTrickshot(bh)).toBe(stacks + 1);
     }
   });
 
@@ -932,12 +932,12 @@ describe('Rulings from lee (2026-12-22)', () => {
     expect(gain(robin, 'ult', 0)).toBe(0);
   });
 
-  it('Phainon\'s Technique: 25 Energy raised by each ally\'s ERR, no Coreflame for himself, no Toughness', () => {
+  it('Phainon\'s Technique: 25 Energy raised by each ally\'s ERR, no Coreflame for himself, 20 Toughness because he starts the fight', () => {
     const { b, units, foes } = setup([member(phainon, { technique: true }), member(archer, { relicStats: { energyRegen: 0.2 } })], line(1, { toughness: 60, weaknesses: ['physical'] }));
     const [p, a] = units as [UnitState, UnitState];
     expect(a.energy).toBeCloseTo(110 + 25 * 1.2);
     expect(coreflameOf(p)).toBe(1);
-    expect(foes[0]!.toughness).toBe(60);
+    expect(foes[0]!.toughness).toBe(40);
   });
 
   it('Mana Burst needs at least 1 Core Resonance and comes back after the Golden Scepter', () => {

@@ -28,9 +28,28 @@ export const trainingDummy: EnemyDef = {
   hitEnergy: 10, // Every ally its attack hits gains 10 Energy.
   // Equal chances of single target, Blast and AoE (lee, 2026-12-17). Set a weight to 0 to remove one.
   attackPattern: { single: 1, blast: 1, aoe: 1 },
-  // % of its ATK per ally hit. These are placeholders (GUESS); set them to match a real enemy.
+  // % of its ATK per ally hit. Placeholders, kept as the baseline (lee 2026-12-22); set them to match a real enemy.
   attackMultiplier: { single: 2.5, blast: 1.5, blastAdjacent: 0.75, aoe: 1 },
   attackElement: 'physical',
+};
+
+/**
+ * Boss preset (lee 2026-12-22): the Training Dummy with boss defences, so the two are easy to compare. Only Effect
+ * RES (40%), Toughness and the rank differ. lee gave 160 to 240 Toughness; 200 is the middle, change it here.
+ */
+export const bossDummy: EnemyDef = {
+  ...trainingDummy,
+  id: 'boss-dummy',
+  name: 'Boss Dummy (Lv95 boss)',
+  rank: 'boss',
+  meta: {
+    gameVersion: '4.7',
+    status: 'custom',
+    sources: [],
+    notes: ['Custom target, not a real enemy. The Training Dummy with 40% Effect RES and 200 Toughness (real bosses: about 160 to 240).'],
+  },
+  toughness: 200,
+  effectRes: 0.4,
 };
 
 /** Weak adds for testing kill-based kits like Seele (Resurgence) without changing the dummy. */
@@ -50,5 +69,5 @@ export const fodderMob: EnemyDef = {
 };
 
 export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries(
-  [trainingDummy, fodderMob].map((e) => [e.id, e]),
+  [trainingDummy, bossDummy, fodderMob].map((e) => [e.id, e]),
 );

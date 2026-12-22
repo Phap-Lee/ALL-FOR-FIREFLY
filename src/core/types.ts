@@ -64,7 +64,7 @@ export interface KitMeta {
   status: DataStatus;
   /** URLs the numbers were taken from. */
   sources: string[];
-  /** Anything that is a guess or an interpretation of ambiguous text. Shown in the UI. */
+  /** Open guesses only: readings of ambiguous text nobody confirmed yet. Shown in the UI. Confirmed ones go in `notes`. */
   guesses?: string[];
   notes?: string[];
 }
@@ -333,7 +333,7 @@ export interface BuffDef {
    * Free-form labels other kits can look for: 'amplification', 'dot', 'cc', 'shield', 'slow',
    * 'frozen', ... Flags the engine reads: 'skipTurn' = the holder loses its next real turn
    * while it has this buff (March 7th's Freeze). Turn-start effects still happen first. With 'frozen' too,
-   * the holder is advanced 50% after its last lost turn, like a Break Freeze (lee 2026-12-19).
+   * the holder is advanced 50% after EVERY lost turn (lee 2026-12-22).
    * 'shield' = a Shield (amount in data.shield). 'stackingShield' (2.1, Aventurine's Fortified Wager):
    * a Shield whose kit adds to the old amount when it is given again, so the "shield given" record
    * only counts the part that was added, not the whole new total.
@@ -516,6 +516,7 @@ export type ActionKind = 'turn' | 'extraTurn' | 'followUp' | 'ult' | 'counter' |
 export interface ActionInfo {
   unit: UnitState;
   kind: ActionKind;
+  /** The ability used. Unset for follow-ups without one and for the memosprite's half of a joint attack (memospriteHalf). */
   slot?: AbilitySlot;
   label: string;
   targets: UnitState[];
@@ -561,12 +562,15 @@ export interface BattleEvents {
   /**
    * `wouldKill` (3.1): the hit would have downed the target if HP did not stop at 1 (a "killing blow"),
    * also when the target was already at 1 HP and lost nothing (Mydei's Vendetta).
+   * `packet`: the HP-loss packet of this enemy attack, the same number as its hpReduced events (see there).
    */
-  attacked: { attacker: UnitState; target: UnitState; damage: number; hpLost: number; wouldKill?: boolean };
+  attacked: { attacker: UnitState; target: UnitState; damage: number; hpLost: number; wouldKill?: boolean; packet?: number };
   /** `source` healed `target`. `amount` is the full heal after Outgoing Healing, overheal included. */
   healed: { source: UnitState; target: UnitState; amount: number; label: string };
   /** A new enemy joined mid-fight, e.g. a respawned fodder mob taking the place of `replaces`. */
   unitSpawned: { unit: UnitState; replaces?: UnitState };
+  /** After every unitSpawned of enemies that joined together (respawns of one action): all of them at once. */
+  enemiesEntered: { units: UnitState[] };
   /**
    * A summon's own turn on the timeline (Jing Yuan's Lightning-Lord) starts / ends. Summon turns
    * do NOT fire turnStart / turnEnd, so effects that count "turns" of characters never see them.
@@ -692,6 +696,8 @@ export interface QueuedAction {
    */
   slot?: AbilitySlot;
   kind?: ActionKind;
+  /** Asked when its turn in the queue comes: true = it is dropped without an action (Dr. Ratio after a Territory). */
+  cancelled?: () => boolean;
   run: () => void;
 }
 
@@ -703,6 +709,12 @@ export interface QueueFollowUpOptions {
    * Everything else already in the queue stays ahead. No waiting extra turn = back of the line.
    */
   beforeExtraTurnsOf?: UnitState;
+  /**
+   * At most one copy per action. For follow-ups that react to "an ally attacks" (Kafka, Dr. Ratio, Archer): both halves
+   * of a joint attack end before the first copy can play, so the second half queues nothing (lee 2026-12-22). Leave it
+   * out when one action really gives several (Herta: one for each enemy that drops to 50% HP).
+   */
+  oncePerAction?: boolean;
 }
 
 /**
@@ -816,6 +828,8 @@ export interface MemospriteDef {
   spd: number;
   /** Max HP when summoned (e.g. 66% of Aglaea's Max HP + 720). */
   maxHp: number;
+  /** "A set Max HP" (Netherwing's 34,000): no Max HP buff changes it (lee 2026-12-22). Their other stats still count. */
+  fixedMaxHp?: boolean;
   /** Aggro (nanoka memosprite.aggro, e.g. Garmentmaker 125; Mem 200 per lee 2026-12-20, nanoka says 100). */
   taunt: number;
   /** What it does on its turn. undefined = the turn passes with no action. */
@@ -871,6 +885,17 @@ export interface BattleApi {
    * March 7th (The Hunt): "gains 1 Charge whenever a teammate uses Technique". False for enemies.
    */
   usedTechnique(unit: UnitState): boolean;
+  /**
+   * Did this character start the fight with an attack Technique? Only one can (lee 2026-12-22): the first
+   * character in lineup order with `CharacterKit.attackTechnique` whose Technique is switched on.
+   * Use openingToughness() / openingHit() from runtime.ts instead of calling this directly.
+   */
+  startsFight(unit: UnitState): boolean;
+  /**
+   * Reduce Toughness without dealing damage (the opening hit of an attack Technique). Follows Weakness Types,
+   * Weakness Break Efficiency and can Break the enemy. Does nothing to an enemy that is already Broken.
+   */
+  reduceToughness(source: UnitState, target: UnitState, amount: number): void;
 
   /** Final resolved stat value (base + all modifiers). `hit` enables conditional modifiers. */
   getStat(unit: UnitState, stat: StatKey, hit?: HitInfo, opts?: StatReadOptions): number;
@@ -956,8 +981,10 @@ export interface BattleApi {
   /**
    * Insert a follow-up / extra attack. It joins the back of the action queue, which follow-ups,
    * extra turns and Ultimates share (first in, first out), and plays after the current action.
+   * Returns false when it was NOT queued because the same one (unit + label) is already waiting: for a unit that is off
+   * the field, or with `oncePerAction`. Spend a charge only when it returns true.
    */
-  queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): void;
+  queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): boolean;
   /**
    * Grant an extra turn (Seele Resurgence). Like queueFollowUp, it joins the back of the shared
    * action queue, so anything queued earlier (an Ult pressed before this trigger) goes first.
@@ -1026,9 +1053,18 @@ export interface BattleApi {
   removeMemosprite(memo: UnitState, reason: string): void;
   /**
    * Make a memosprite act right now, outside its own turn (3.0): logged and evented like its normal action.
-   * For joint actions the memomaster's kit deals the memosprite's hits itself instead (source = memosprite).
+   * For joint attacks use memospriteHalf.
    */
   memospriteAct(memo: UnitState, action: MemospriteAction): void;
+  /**
+   * The memosprite's half of a joint attack, called from the memomaster's ability after the memomaster's own hits. A
+   * joint attack is two attacks inside ONE action (lee 2026-12-22): this ends the memomaster's attack (afterAttack),
+   * then starts the memosprite's (beforeAttack with `unit` = the memosprite and no `slot`) and runs `hit`, which deals
+   * the damage with `source` = the memosprite. So "after an ally attacks" fires twice, while beforeAction / afterAction
+   * ("uses a Skill", "takes action") fire once. `pickTargets` is read after the first half is over; with nobody left
+   * to hit there is no second attack.
+   */
+  memospriteHalf(memo: UnitState, pickTargets: () => UnitState[], hit: (targets: UnitState[]) => void): void;
 
   /** Deterministic RNG (0..1). Use for "50% chance" effects. */
   rng(): number;
@@ -1136,6 +1172,12 @@ export interface AbilityDef {
    */
   pressedInTurn?: boolean;
   /**
+   * An Ultimate that gives teammates Energy. When theirs is ready too, auto-play lets them go first, so no Energy is lost
+   * on a full bar (lee 2026-12-22). With target 'singleAlly' (Tingyun, Sunday) it waits only for the ally it is aimed at,
+   * which `policy.wantsUlt` has to return. Otherwise (Huohuo) it waits for everyone. A custom Ultimate order overrides this.
+   */
+  givesTeamEnergy?: boolean;
+  /**
    * 3.4: a singleAlly ability that also reaches the allies next to its target (Huohuo's Skill). They are listed in
    * ActionInfo.targets after the main one, so "when targeted by an ally's ability" effects see them.
    */
@@ -1205,6 +1247,12 @@ export interface CharacterKit {
    * story, so its kits set 6.
    */
   defaultEidolon?: number;
+  /**
+   * Set this when the kit's policy lets the player pick who gets buffed: it reads `self.data.skillTargetId` first and
+   * falls back to its own pick. The team planner then shows a "Buff target" dropdown. `uses` = what goes to that ally,
+   * `auto` = how the kit picks when nothing is chosen (both are shown in the UI).
+   */
+  buffTarget?: { uses: string; auto: string };
   path: Path;
   element: Element;
   meta: KitMeta;
@@ -1216,6 +1264,12 @@ export interface CharacterKit {
   /** Max ability levels before eidolons (basic 6, others 10 in the live game). */
   maxLevels?: Partial<Record<AbilitySlot, number>>;
   abilities: Partial<Record<AbilitySlot, AbilityDef>> & { basic: AbilityDef; skill: AbilityDef; ult: AbilityDef };
+  /**
+   * The Technique attacks the enemy and so starts the fight ("Immediately attacks the enemy"). The one character
+   * who starts the fight takes 20 Toughness (Rappa 30) from every enemy, see BattleApi.startsFight.
+   * nanoka: a Technique whose show_stance_list is not 0.
+   */
+  attackTechnique?: boolean;
   traces: {
     /** Sum of all minor trace stat nodes. */
     minor: StatBlock;
@@ -1305,8 +1359,8 @@ export interface EnemyDef {
    */
   attackPattern?: { single?: number; blast?: number; aoe?: number };
   /**
-   * DMG multipliers (of the enemy's ATK) for those attacks. Defaults (GUESS, kit thread
-   * 2026-12-17): single 250%, Blast 150% main / 75% adjacent, AoE 100%.
+   * DMG multipliers (of the enemy's ATK) for those attacks. Defaults (placeholders lee
+   * keeps as the baseline, 2026-12-22): single 250%, Blast 150% main / 75% adjacent, AoE 100%.
    */
   attackMultiplier?: { single?: number; blast?: number; blastAdjacent?: number; aoe?: number };
   /** Damage type of those attacks. Default Physical. */

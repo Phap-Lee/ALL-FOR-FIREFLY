@@ -16,8 +16,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, StatQuery, UnitState } from '../../core/types';
-import { cannotAct } from '../../core/types';
-import { autoTargetEnemy, oncePerTurn } from '../runtime';
+import { autoTargetEnemy, multiHit, oncePerTurn } from '../runtime';
 import { implantWeakness, trackImplants } from '../weakness';
 
 const STANDOFF = 'boothill.standoff';
@@ -98,6 +97,7 @@ export const boothill: CharacterKit = {
       'Confirmed by lee 2026-12-18: the Talent Break DMG triggers when the Enhanced Basic ATK Breaks the target and counts the Pocket Trickshot stack that Break just gave (checked at the end of the attack).',
       'Confirmed by lee 2026-12-18: any ally Breaking or defeating the dueled enemy gives Boothill the Pocket Trickshot.',
       'Confirmed by lee 2026-12-18: E6\'s extra Break DMG hits adjacent enemies whether or not they are Broken (each with its own capped Max Toughness).',
+      'Confirmed by lee 2026-12-22: when the Enhanced Basic ATK Breaks and defeats its target, the Talent still fires: the target\'s own part is skipped (pure overkill), E6\'s 70% still hits the adjacent enemies.',
       'Confirmed by lee 2026-12-19: Talent Break DMG with 0 Pocket Trickshot stacks deals nothing.',
       'Confirmed by lee 2026-12-19: Default policy: Skill on the auto-battle target (one that is not Broken) when SP allows, Enhanced Basic ATK while in a Standoff, Ultimate on the dueled enemy whenever ready.',
     ],
@@ -115,7 +115,7 @@ export const boothill: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.3, 0.7], { toughness: 10 });
       },
     },
     enhancedBasic: {
@@ -135,11 +135,13 @@ export const boothill: CharacterKit = {
         const target = standoffFoe(api, self) ?? a.target;
         const tough = 20 * (1 + a.param('talent', 'toughPerStack') * pocketTrickshot(self));
         const dmg = a.param('enhancedBasic', 'dmg');
+        const adj = api.adjacent(target); // read now: a defeated target has no neighbours any more
         for (let i = 0; i < 6; i++) {
           if (!target.alive) break;
           a.hit(target, dmg / 6, { toughness: tough / 6 });
         }
-        if (target.alive && target.broken) talentBreak(a, target);
+        // Also when the hits Broke and defeated the target: E6 still reaches its neighbours (lee 2026-12-22).
+        if (target.broken) talentBreak(a, target, adj);
       },
     },
     skill: {
@@ -276,8 +278,8 @@ export const boothill: CharacterKit = {
     const e2Once = oncePerTurn(ctx, 'boothillE2');
     const duelOver = (enemy: UnitState) => {
       if (enemy.id !== self.data[FOE_ID] || !self.buffs.some((b) => b.def.id === STANDOFF)) return;
-      // Off the field (Phainon's Territory) he does not react: the Standoff ends without a Pocket Trickshot.
-      if (!cannotAct(self)) gainTrickshot(ctx, true, e2Once);
+      // Also while he is off the field (Phainon's Territory), confirmed by lee 2026-12-22.
+      gainTrickshot(ctx, true, e2Once);
       endStandoff(ctx);
     };
     ctx.on('weaknessBreak', ({ target }) => duelOver(target));
@@ -299,8 +301,11 @@ function gainTrickshot(ctx: KitContext, inStandoff: boolean, e2Once?: () => bool
   }
 }
 
-/** Talent: Physical Break DMG on a Broken target, in 3 parts (20/20/60). E6: +40% on it, 70% on adjacent enemies. */
-function talentBreak(ctx: KitContext, target: UnitState): void {
+/**
+ * Talent: Physical Break DMG on a Broken target, in 3 parts (20/20/60). E6: +40% on it, 70% on adjacent enemies.
+ * If the target is already defeated its own parts are skipped (they would only be overkill), the adjacent ones are not.
+ */
+function talentBreak(ctx: KitContext, target: UnitState, adjacent: UnitState[]): void {
   const { api, self } = ctx;
   const n = pocketTrickshot(self);
   if (n <= 0) return;
@@ -314,5 +319,5 @@ function talentBreak(ctx: KitContext, target: UnitState): void {
   }
   if (ctx.eidolon < 6) return;
   if (target.alive) hit(target, mult * 0.4, "Boothill Crowbar Hotel's Raccoon");
-  for (const adj of api.adjacent(target)) if (adj.alive) hit(adj, mult * 0.7, "Boothill Crowbar Hotel's Raccoon");
+  for (const adj of adjacent) if (adj.alive) hit(adj, mult * 0.7, "Boothill Crowbar Hotel's Raccoon");
 }

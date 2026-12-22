@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { additionalDamage, applyDebuff, hpPct, isFrozen, rolls } from '../runtime';
+import { additionalDamage, applyDebuff, hpPct, isFrozen, multiHit, rolls, splitHits } from '../runtime';
 import { attackedEnemies, didCrit } from '../helpers';
 
 const SYNC = 'yanqing.soulsteelSync';
@@ -16,7 +16,7 @@ const ULT_CD_BUFF = 'yanqing.ultCritDmg';
 const FREEZE = 'yanqing.freeze';
 const FUA_LABEL = 'Yanqing One With the Sword';
 
-/** Soulsteel Sync GUESS: aggro -60% (the in-game number is not shown anywhere). */
+/** Soulsteel Sync: aggro -60% (confirmed by lee 2026-12-19; the in-game number is not shown anywhere). */
 export const YANQING_SYNC_AGGRO_CUT = 0.6;
 
 function hasSync(u: UnitState): boolean {
@@ -39,10 +39,12 @@ function followUp(ctx: KitContext, target: UnitState): void {
   const { api, self } = ctx;
   // If the target died, the follow-up fizzles: no new target, no damage, no Energy (lee 2026-12-19).
   if (!target.alive) return;
-  api.dealDamage({
-    source: self, target, label: FUA_LABEL, slot: 'talent', tags: ['followUp', 'talent'],
-    element: 'ice', scaling: 'atk', multiplier: ctx.param('talent', 'dmg'), toughness: 10,
-  });
+  splitHits(
+    [{ target, multiplier: ctx.param('talent', 'dmg'), toughness: 10, split: [0.3, 0.7] }],
+    (t, multiplier, opts) => api.dealDamage({
+      source: self, target: t, label: FUA_LABEL, slot: 'talent', tags: ['followUp', 'talent'], element: 'ice', scaling: 'atk', multiplier, ...opts,
+    }),
+  );
   if (target.alive) {
     applyDebuff(ctx, target, { id: FREEZE, name: 'Frozen (Yanqing)', kind: 'debuff', duration: 1, flags: ['cc', 'frozen', 'freeze', 'skipTurn'] },
       ctx.param('talent', 'freezeChance'), { data: { dmg: ctx.param('talent', 'freezeDmg') } });
@@ -63,7 +65,8 @@ export const yanqing: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1209', 'https://honkai-star-rail.fandom.com/wiki/Yanqing'],
     notes: [
-      'Confirmed by lee 2026-12-19: E6 only counts enemies Yanqing defeats himself. Each kill adds 1 turn to Soulsteel Sync and to the Ultimate\'s +60% CRIT Rate. The Ultimate\'s CRIT DMG bonus is a separate buff that stays 1 turn (in-game behaviour, chosen over the cleaner reading).',
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
+      'Confirmed by lee 2026-12-19: E6 only counts enemies Yanqing defeats himself. Each kill adds 1 turn to Soulsteel Sync and to the Ultimate\'s +60% CRIT Rate. Since 2026-12-22 the Ultimate\'s CRIT DMG bonus gets the extra turn too (in the live game it does not, a known bug; lee left the choice open).',
       'Confirmed by lee 2026-12-19: the follow-up can come after his Basic ATK, Skill and Ultimate, never after another follow-up. It hits the attack\'s main target; if that target died, it fizzles (no retarget). The 60% trigger is a fixed chance; the 65% Freeze rolls against Effect RES and thaws with the usual 50% Action Advance.',
       'Confirmed by lee 2026-12-19: Soulsteel Sync cuts aggro by 60% (YANQING_SYNC_AGGRO_CUT). It adds to other aggro modifiers: base x (1 + sum), so with March 7th\'s +500% it is 1 + 5 - 0.6 = 5.4x.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version, same numbers in both. Every ability level 1-15, Lv80 base stats, traces and eidolons.',
@@ -88,7 +91,7 @@ export const yanqing: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.5, 0.25, 0.25], { toughness: 10 });
       },
     },
     skill: {
@@ -100,7 +103,7 @@ export const yanqing: CharacterKit = {
       toughness: { main: 20 },
       params: { dmg: skill(2.2) },
       run(a) {
-        a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
+        multiHit(a, a.target, a.param('skill', 'dmg'), [0.25, 0.25, 0.25, 0.25], { toughness: 20 });
         giveSync(a);
       },
     },
@@ -114,7 +117,7 @@ export const yanqing: CharacterKit = {
       params: { cr: flat(0.6), cd: ult(0.5), dmg: ult(3.5) },
       run(a) {
         a.api.addBuff(a.self, { id: ULT_BUFF, name: 'Amidst the Raining Bliss', kind: 'buff', duration: 1 }, { source: a.self, modifiers: [{ stat: 'critRate', value: a.param('ult', 'cr') }] });
-        // The conditional CRIT DMG is its own buff: in game E6 does not extend it (lee 2026-12-19).
+        // The conditional CRIT DMG is its own buff, only given while Soulsteel Sync is active.
         if (hasSync(a.self)) {
           a.api.addBuff(a.self, { id: ULT_CD_BUFF, name: 'Amidst the Raining Bliss (CRIT DMG)', kind: 'buff', duration: 1 }, { source: a.self, modifiers: [{ stat: 'critDmg', value: a.param('ult', 'cd') }] });
         }
@@ -162,7 +165,7 @@ export const yanqing: CharacterKit = {
     3: { name: 'Sword Savant', text: 'Skill +2, Basic ATK +1.', levelBoosts: { skill: 2, basic: 1 } },
     4: { name: 'Searing Sting', text: 'While his HP is 80% or more, Ice RES PEN +12%.' },
     5: { name: 'Surging Strife', text: 'Ultimate +2, Talent +2.', levelBoosts: { ult: 2, talent: 2 } },
-    6: { name: 'Swift Swoop', text: 'If Soulsteel Sync or the Ultimate\'s CRIT Rate buff is up when Yanqing defeats an enemy, it lasts 1 more turn (the Ultimate\'s CRIT DMG bonus does not).' },
+    6: { name: 'Swift Swoop', text: 'When Yanqing defeats an enemy, Soulsteel Sync and the Ultimate\'s CRIT Rate and CRIT DMG buffs last 1 more turn.' },
   },
 
   setup(ctx) {
@@ -228,12 +231,11 @@ export const yanqing: CharacterKit = {
       }
     });
 
-    // E6: Yanqing's kills extend Soulsteel Sync and the Ultimate's CRIT Rate buff by 1 turn. The
-    // Ultimate's CRIT DMG buff (ULT_CD_BUFF) is not extended, matching in-game testing (lee 2026-12-19).
+    // E6: Yanqing's kills extend Soulsteel Sync and both Ultimate buffs (CRIT Rate and CRIT DMG) by 1 turn.
     if (ctx.eidolon >= 6) {
       ctx.on('unitDefeated', ({ unit, killer }) => {
         if (killer?.id !== self.id || unit.side === self.side) return;
-        for (const id of [SYNC, ULT_BUFF]) {
+        for (const id of [SYNC, ULT_BUFF, ULT_CD_BUFF]) {
           const b = api.getBuff(self, id);
           if (b && b.remaining !== undefined) b.remaining += 1;
         }

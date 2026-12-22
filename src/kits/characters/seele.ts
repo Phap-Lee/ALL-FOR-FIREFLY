@@ -8,7 +8,7 @@
  */
 import { basic, skill, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { autoTargetEnemy, createAbilityContext, oncePerTurn } from '../runtime';
+import { autoTargetEnemy, createAbilityContext, multiHit, oncePerTurn } from '../runtime';
 
 /**
  * Seele's own attacks also trigger her automatic Skill (confirmed by lee, 2026-12-16).
@@ -54,6 +54,7 @@ export const seele: CharacterKit = {
       'https://esports.gg/news/honkai-star-rail/seele-novaflare-honkai-star-rail-4-2',
     ],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Confirmed by lee: Seele\'s own attacks trigger her auto-Skill.',
       'Confirmed by lee: the auto-Skill counts as Skill DMG (not Follow-up), grants the Skill SPD buff, and its kills trigger Resurgence.',
       'Confirmed by lee (2026-12-17): Resurgence uses the shared action queue. Resurgence is queued at the moment of the kill. Her auto-Skill cuts in front of any Resurgence still waiting, and its kill queues another Resurgence (Skill kill -> Ult kill -> auto-Skill kill plays as Skill, Ult, auto-Skill, then their three Resurgences in that order). An Ultimate pressed during Resurgence waits until the extra turn is over. An Ultimate kill always triggers Resurgence.',
@@ -76,7 +77,7 @@ export const seele: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.3, 0.7], { toughness: 10 });
         if (a.traces.a6) a.api.advanceAction(a.self, 0.2, a.self);
       },
     },
@@ -105,7 +106,7 @@ export const seele: CharacterKit = {
           },
           { source: a.self },
         );
-        a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
+        multiHit(a, a.target, a.param('skill', 'dmg'), [0.2, 0.1, 0.1, 0.6], { toughness: 20 });
       },
     },
     ult: {

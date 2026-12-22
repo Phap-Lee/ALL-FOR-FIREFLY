@@ -12,7 +12,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { applyDebuff, autoTargetEnemy } from '../runtime';
+import { applyDebuff, autoTargetEnemy, splitHits } from '../runtime';
 
 const NAME = 'Trailblazer (Preservation)';
 const MAGMA = 'tb-preservation.magma';
@@ -127,8 +127,11 @@ export const trailblazerPreservation: CharacterKit = {
       run(a) {
         if (a.self.data[FREE]) a.self.data[FREE] = 0;
         else setMagma(a, magmaWill(a.self) - 4);
-        a.hit(a.target, a.param('enhancedBasic', 'dmg'), { toughness: 20, flat: e1Flat(a, 0.5) });
-        for (const t of a.api.adjacent(a.target)) a.hit(t, a.param('enhancedBasic', 'adj'), { toughness: 10 });
+        // 2 hits on the main target (wiki). Adjacent enemies are hit once, by the second one (lee 2026-12-22).
+        splitHits([
+          { target: a.target, multiplier: a.param('enhancedBasic', 'dmg'), toughness: 20, split: [0.5, 0.5], opts: { flat: e1Flat(a, 0.5) } },
+          ...a.api.adjacent(a.target).map((target) => ({ target, multiplier: a.param('enhancedBasic', 'adj'), toughness: 10, split: [0, 1] })),
+        ], a.hit);
         if (a.traces.a4) a.api.heal(a.self, a.self, 0.05 * a.api.maxHp(a.self), `${NAME} Unwavering Gallantry`);
         e6Stack(a);
       },

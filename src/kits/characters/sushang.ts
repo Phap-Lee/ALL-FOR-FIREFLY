@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { lowHpAggroCut, rolls } from '../runtime';
+import { lowHpAggroCut, multiHit, openingToughness, rolls } from '../runtime';
 
 const ULT_BUFF = 'sushang.dawnHerald';
 const RIPOSTE = 'sushang.riposte';
@@ -77,6 +77,7 @@ export const sushang: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1206', 'https://honkai-star-rail.fandom.com/wiki/Sushang'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'All chances are rolled with the battle\'s seeded RNG (lee, 2026-12-17); base chances use Effect Hit Rate vs Effect RES: Sword Stance rolls 33% on an unbroken enemy and always triggers on a Broken one.',
       'Confirmed by lee 2026-12-19: Each of the Ultimate\'s 2 extra Sword Stance chances is its own 33% (guaranteed on a Broken target), at 50% DMG.',
@@ -115,7 +116,7 @@ export const sushang: CharacterKit = {
       run(a) {
         const { api, self } = a;
         const t = a.target;
-        a.hit(t, a.param('skill', 'dmg'), { toughness: 20 });
+        multiHit(a, t, a.param('skill', 'dmg'), [0.3, 0.7], { toughness: 20 });
         const chance = t.broken ? 1 : a.param('skill', 'chance');
         swordStance(a, t, 1, chance);
         // Ultimate: 2 extra chances at 50% of the original DMG.
@@ -166,6 +167,8 @@ export const sushang: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { atkPct: 0.28, hpPct: 0.18, defPct: 0.125 },
     a2: { name: 'Guileless', text: 'At 50% HP or lower, enemies are less likely to attack her.' },
@@ -192,7 +195,7 @@ export const sushang: CharacterKit = {
       if (ctx.eidolon >= 6) dancingBlade(ctx);
       if (!ctx.techniqueUsed) return;
       for (const e of api.enemies(self)) {
-        api.dealDamage({ source: self, target: e, label: 'Sushang Warcry', tags: ['technique'], element: 'physical', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });
+        api.dealDamage({ source: self, target: e, label: 'Sushang Warcry', tags: ['technique'], element: 'physical', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx) });
       }
     });
 

@@ -9,7 +9,7 @@
  * Ultimates (Divine Provision, counted down only on Huohuo's own turns, with a use limit). E2 saves an
  * ally from a killing blow through the hpReduced event's `wouldKill`.
  */
-import { isTeamUnit } from '../helpers';
+import { isTeamUnit, needsHeal } from '../helpers';
 import { basic, flat, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { applyDebuff, autoTargetEnemy, hpPct } from '../runtime';
@@ -24,8 +24,9 @@ const BASIC_SPLIT = [0.2, 0.2, 0.2, 0.4];
 
 const provision = (self: UnitState) => self.buffs.find((b) => b.def.id === PROVISION);
 
-function lowestHpAlly(ctx: KitContext): UnitState {
-  return ctx.api.allies(ctx.self).filter((u) => u.kind === 'character').reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
+/** The ally with the lowest HP %. The Talent looks at memosprites too. */
+function lowestHpAlly(ctx: KitContext, only: (u: UnitState) => boolean): UnitState {
+  return ctx.api.allies(ctx.self).filter(only).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
 }
 
 /** Gain Divine Provision for `turns` turns (stacks = turns left). Resets the 6 dispels. */
@@ -77,12 +78,12 @@ function talentCleanse(ctx: KitContext, target: UnitState): void {
 
 /**
  * Talent trigger (ally turn start or ally Ultimate while she has Divine Provision): heal that ally and
- * the lowest-HP ally, then every ally at 50% HP or lower. No limit on the heals (lee 2026-12-17);
+ * the lowest-HP ally, then every ally at 50% HP or lower, memosprites included (lee 2026-12-22). No limit on the heals (lee 2026-12-17);
  * only the dispels are limited.
  */
 function talentHeal(ctx: KitContext, ally: UnitState): void {
   const { api, self } = ctx;
-  if (!self.alive || !provision(self) || ally.side !== self.side || ally.kind !== 'character') return;
+  if (!self.alive || !provision(self) || ally.side !== self.side || !isTeamUnit(ally)) return;
   const pct = ctx.param('talent', 'heal');
   const add = ctx.param('talent', 'flat');
   const label = 'Huohuo Possession: Ethereal Metaflow';
@@ -92,7 +93,7 @@ function talentHeal(ctx: KitContext, ally: UnitState): void {
     hhHeal(ctx, u, pct, add, label, () => talentCleanse(ctx, u));
     heals += 1;
   };
-  const first = new Set([ally, lowestHpAlly(ctx)]);
+  const first = new Set([ally, lowestHpAlly(ctx, isTeamUnit)]);
   for (const u of first) healOne(u);
   for (const u of api.allies(self)) {
     if (isTeamUnit(u) && hpPct(ctx, u) <= ctx.param('talent', 'threshold') + 1e-9) healOne(u);
@@ -129,11 +130,13 @@ export const huohuo: CharacterKit = {
       'Confirmed by lee 2026-12-17: the 6-time limit is for the Talent\'s DISPELS only and goes down only when a debuff is really removed. The Talent heals on every ally turn start and Ultimate while she has Divine Provision.',
       'Confirmed by lee 2026-12-17: on her own turn start the Talent heals (and dispels) first, then Divine Provision loses 1 turn. Extra turns and summon turns do not trigger it.',
       'Confirmed by lee 2026-12-17: A2\'s 30 Energy is fixed (Energy Regeneration Rate does not boost it).',
-      'Talent heals only characters (not summons). The Ultimate\'s Energy is a share of each teammate\'s Max Energy and ignores Energy Regeneration Rate.',
+      'The Ultimate\'s Energy is a share of each teammate\'s Max Energy and ignores Energy Regeneration Rate.',
       'Confirmed by lee 2026-12-19: If the triggering ally is also the lowest-HP ally, they are healed once. Allies at 50% HP or lower are checked after those heals and get one more heal.',
       'Confirmed by lee 2026-12-19: E4: Outgoing Healing + 80% x (1 - target HP %), read before the heal.',
       'Confirmed by lee 2026-12-19: Technique: 100% base chance (Effect Hit Rate and Effect RES apply) to lower every enemy\'s ATK by 25% for 2 turns.',
       'Confirmed by lee 2026-12-19: Default policy: Skill on the lowest-HP ally when Divine Provision is down or on its last turn, or when an ally is at 50% HP or lower; else Basic ATK. Ultimate whenever ready.',
+      'Confirmed by lee 2026-12-22: memosprites are ally targets for the Talent: a memosprite\'s own real turn sets it off (heal, dispel, A6 Energy), and it can be the lowest-HP ally or one of the allies at 50% HP or lower.',
+      'Confirmed by lee 2026-12-22: Auto-play: the Skill can also go to a memosprite, once it is below 60% of its own HP.',
     ],
   },
   baseStats: { hp: 1358.28, atk: 601.524, def: 509.355, spd: 98 },
@@ -186,6 +189,7 @@ export const huohuo: CharacterKit = {
       tags: [],
       target: 'allAllies',
       energy: 5,
+      givesTeamEnergy: true,
       params: {
         energy: table([0.15, 0.155, 0.16, 0.165, 0.17, 0.175, 0.18125, 0.1875, 0.19375, 0.2, 0.205, 0.21, 0.215, 0.22, 0.225]),
         atk: ult(0.4),
@@ -298,9 +302,9 @@ export const huohuo: CharacterKit = {
 
   policy: {
     chooseAction(ctx) {
-      const low = lowestHpAlly(ctx);
+      const hurt = needsHeal(ctx, 0.5);
       const p = provision(ctx.self);
-      if (ctx.api.sp > 0 && (!p || p.stacks <= 1 || hpPct(ctx, low) <= 0.5)) return { slot: 'skill', target: low };
+      if (ctx.api.sp > 0 && (!p || p.stacks <= 1 || hurt)) return { slot: 'skill', target: hurt ?? lowestHpAlly(ctx, (u) => u.kind === 'character') };
       return { slot: 'basic', target: autoTargetEnemy(ctx) };
     },
     wantsUlt: () => true,

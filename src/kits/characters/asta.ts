@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { randomEnemy, applyDebuff } from '../runtime';
+import { applyDebuff, openingToughness, randomEnemy } from '../runtime';
 
 const CHARGING = 'asta.charging';
 
@@ -38,6 +38,7 @@ export const asta: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1009', 'https://honkai-star-rail.fandom.com/wiki/Asta'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready. Kept on purpose (saving Skill Points for the damage dealers, Skill only at 4 or more like Gepard, was offered).',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17). Skill bounce targets are picked at random (seeded).',
       'Confirmed by lee 2026-12-19: Her Technique damage counts as hitting enemies, so it gives Charging stacks at battle start.',
@@ -138,6 +139,8 @@ export const asta: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { fireDmgBoost: 0.224, defPct: 0.225, critRate: 0.067 },
     a2: { name: 'Sparks', text: 'Basic ATK has an 80% base chance to Burn for 3 turns: Fire DoT equal to 50% of the Basic ATK DMG.' },
@@ -176,7 +179,7 @@ export const asta: CharacterKit = {
       for (const e of foes) {
         api.dealDamage({
           source: self, target: e, label: 'Asta Miracle Flash', tags: ['technique'],
-          element: 'fire', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'),
+          element: 'fire', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx),
         });
       }
       gainCharging(ctx, foes);

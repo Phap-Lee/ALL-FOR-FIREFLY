@@ -9,7 +9,7 @@
  *   4. dealDamage: one hit, including Toughness, Weakness Break and kills
  *   5. triggerBreak / enemy turn start: Break effects (Bleed, Burn, Freeze, ...)
  *
- * Everything marked GUESS is an interpretation that still needs checking against the game.
+ * A new interpretation that still needs checking gets a GUESS comment (none are open now).
  */
 
 import {
@@ -110,6 +110,12 @@ export interface BattleOptions {
   maxAv: number;
   /** How auto-battle picks single-target attacks. Default 'lowestHpPct'. */
   targeting?: TargetPriority;
+  /**
+   * Who uses their Ultimate first when several are ready: positions in the team (0 = first member), highest priority
+   * first. Left out = automatic: first ready, first used (team order on a tie), and an Ultimate that gives teammates
+   * Energy waits for the ones that get it (holdEnergyUlts).
+   */
+  ultOrder?: number[];
 }
 
 export interface TeamMemberInput {
@@ -118,6 +124,11 @@ export interface TeamMemberInput {
   lightCone?: LightConeDef;
   /** Definitions of the relic sets in build.relicSets. */
   relicSets?: RelicSetDef[];
+  /**
+   * Who a kit with `buffTarget` buffs: a position in the team (0 = first member). It arrives in the kit as
+   * `self.data.skillTargetId`. Left out = the kit's automatic pick.
+   */
+  buffTarget?: number;
 }
 
 export interface EnemyInput {
@@ -153,6 +164,8 @@ interface Internal {
   taunt: number;
   kit?: CharacterKit;
   build?: CharacterBuild;
+  /** Team position of the ally picked as buff target (TeamMemberInput.buffTarget). */
+  buffTarget?: number;
   ctx?: KitContext;
   policy?: RotationPolicy;
   enemy?: EnemyDef;
@@ -184,6 +197,11 @@ interface ActionRecord {
   mainTarget?: UnitState;
   hits: DamageResult[];
   hitTargets: Set<UnitState>;
+  /**
+   * The attack going on inside an ability: what beforeAttack / afterAttack report, and its hits so far. A joint attack
+   * is two of these in one action (see memospriteHalf).
+   */
+  attack?: { info: ActionInfo; tags: readonly DamageTag[]; hits: DamageResult[] };
 }
 
 function mulberry32(seed: number): () => number {
@@ -196,6 +214,9 @@ function mulberry32(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Damage that is not a hit of an attack (it does not stack Entanglement). */
+const NOT_AN_ATTACK_HIT: ReadonlySet<DamageTag> = new Set<DamageTag>(['dot', 'break', 'superBreak', 'additional', 'trueDmg']);
 
 const BREAK_BUFF = {
   physical: 'break.bleed',
@@ -212,7 +233,8 @@ const OFF_FIELD_BUFF = 'engine.departedByTeammate';
 
 /** One entry of Battle.actionQueue. */
 type QueuedEntry =
-  | { type: 'followUp'; unit: UnitState; action: QueuedAction }
+  /** `during` = the action that was playing when it was queued (QueueFollowUpOptions.oncePerAction). */
+  | { type: 'followUp'; unit: UnitState; action: QueuedAction; during?: ActionRecord }
   | { type: 'extraTurn'; unit: UnitState; label?: string; allowUlt: boolean; sameTurn?: boolean }
   | { type: 'ult'; unit: UnitState };
 
@@ -247,6 +269,7 @@ export class Battle implements BattleApi {
   private readonly critMode: CritMode;
   private readonly maxAv: number;
   private readonly targeting: TargetPriority;
+  private readonly ultOrder: number[] | undefined;
   private started = false;
   /** Enemies that died and will come back once the current action has finished. */
   private readonly pendingRespawns: UnitState[] = [];
@@ -257,6 +280,7 @@ export class Battle implements BattleApi {
     this.critMode = opts.critMode === 'rolled' ? 'crit' : 'expected';
     this.maxAv = opts.maxAv;
     this.targeting = opts.targeting ?? 'lowestHpPct';
+    this.ultOrder = opts.ultOrder;
   }
 
   // =====================================================================
@@ -297,6 +321,7 @@ export class Battle implements BattleApi {
       taunt: m.kit.taunt ?? PATH_TAUNT[m.kit.path],
       kit: m.kit,
       build: m.build,
+      buffTarget: m.buffTarget,
       sheet: sources,
       freshBuffs: new Set(),
     });
@@ -389,6 +414,7 @@ export class Battle implements BattleApi {
    * Techniques or other battle-start effects that the first enemies got.
    */
   private flushRespawns(): void {
+    const entered: UnitState[] = [];
     while (this.pendingRespawns.length > 0) {
       const dead = this.pendingRespawns.shift()!;
       const m = this.meta(dead);
@@ -398,7 +424,9 @@ export class Battle implements BattleApi {
       if (created.enemy?.setup && this.started) created.enemy.setup(this.enemyContext(unit));
       this.log.push({ type: 'note', av: this.av, unitId: unit.id, text: `${unit.name} enters the battle (respawn ${created.spawn!.generation})` });
       this.emit('unitSpawned', { unit, replaces: dead });
+      entered.push(unit);
     }
+    if (entered.length > 0) this.emit('enemiesEntered', { units: entered });
   }
 
   private uniqueId(base: string): string {
@@ -436,6 +464,7 @@ export class Battle implements BattleApi {
   start(members: TeamMemberInput[] = []): void {
     if (this.started) return;
     this.started = true;
+    this.assignBuffTargets();
     for (const u of this.units) {
       const m = this.meta(u);
       if (m.kit && m.ctx) {
@@ -458,6 +487,16 @@ export class Battle implements BattleApi {
     this.emit('battleStart', {});
     this.emit('waveStart', { wave: 1 });
     this.resolveQueue();
+  }
+
+  /** Hand every kit the teammate picked as its buff target. A position with nobody (else) on it means the automatic pick. */
+  private assignBuffTargets(): void {
+    const team = this.units.filter((u) => u.side === 'ally' && u.kind === 'character');
+    for (const u of team) {
+      const at = this.meta(u).buffTarget;
+      const target = at === undefined ? undefined : team[at];
+      if (target && target !== u) u.data.skillTargetId = target.id;
+    }
   }
 
   /** Run until the AV limit or until every enemy is defeated. */
@@ -498,7 +537,7 @@ export class Battle implements BattleApi {
       if (at < 0) return;
       const next = this.actionQueue.splice(at, 1)[0]!;
       if (next.type === 'followUp') {
-        if (next.unit.alive) this.runFollowUp(next.unit, next.action);
+        if (next.unit.alive && !next.action.cancelled?.()) this.runFollowUp(next.unit, next.action);
       } else if (next.type === 'extraTurn') {
         if (next.unit.alive) {
           const prevLock = this.ultLockedBy;
@@ -733,7 +772,10 @@ export class Battle implements BattleApi {
 
     const isAttack = (ability.isAttack?.(m.ctx!) ?? ability.tags.length > 0) && targets.some((t) => t.side !== unit.side);
     this.emit('beforeAction', info);
-    if (isAttack) this.emit('beforeAttack', info);
+    if (isAttack) {
+      this.current.attack = { info, tags: ability.tags, hits: [] };
+      this.emit('beforeAttack', info);
+    }
 
     const actx = createAbilityContext(m.ctx!, kit, slot, target);
     if (ability.run) ability.run(actx);
@@ -741,15 +783,39 @@ export class Battle implements BattleApi {
 
     if (kind !== 'followUp') this.gainEnergy(unit, ability.energy ?? this.defaultEnergy(slot));
 
-    this.bumpEntanglement();
-    if (isAttack) {
-      // Tags of the whole attack = the ability's tags plus every tag its hits carried.
-      const tags = [...new Set([...ability.tags, ...this.current.hits.flatMap((h) => h.request.tags)])];
-      this.emit('afterAttack', { ...info, tags, hits: this.current.hits });
-    }
+    this.endAttack();
     this.emit('afterAction', info);
     this.finishRecord();
     this.current = prev;
+  }
+
+  /** The ability's attack is over: afterAttack. */
+  private endAttack(): void {
+    const attack = this.current?.attack;
+    if (!attack) return;
+    // Tags of the whole attack = the ability's tags plus every tag its hits carried.
+    const tags = [...new Set([...attack.tags, ...attack.hits.flatMap((h) => h.request.tags)])];
+    this.emit('afterAttack', { ...attack.info, tags, hits: attack.hits });
+    this.current!.attack = undefined;
+  }
+
+  /**
+   * BattleApi.memospriteHalf: a joint attack is two attacks inside one action (lee 2026-12-22). The memomaster's attack
+   * ends here (afterAttack), then the memosprite's begins (beforeAttack); its afterAttack comes at the end of the
+   * ability. beforeAction / afterAction still fire once, for the memomaster.
+   */
+  memospriteHalf(memo: UnitState, pickTargets: () => UnitState[], hit: (targets: UnitState[]) => void): void {
+    const rec = this.current;
+    const first = rec?.attack;
+    if (!rec || !first) throw new Error('memospriteHalf only works inside an ability that attacks');
+    this.endAttack();
+    const targets = memo.alive ? pickTargets() : [];
+    if (targets.length === 0) return;
+    // No slot: the memosprite uses no ability of its own, so "uses a Basic ATK / Skill" effects count the action once.
+    const { slot: _castByMemomaster, ...info } = { ...first.info, unit: memo, targets };
+    this.emit('beforeAttack', info);
+    rec.attack = { info, tags: first.tags, hits: [] };
+    hit(targets);
   }
 
   /** What an ability does when it has no script: hit using params.dmg (and params.adj for Blast). */
@@ -775,7 +841,6 @@ export class Battle implements BattleApi {
     this.logAction(unit, kind, action.slot, action.label);
     this.emit('beforeAction', info);
     action.run();
-    this.bumpEntanglement();
     // A follow-up that hit an enemy is an attack: "after the wearer attacks" / "after a
     // Follow-up ATK" effects (Wind-Soaring Valorous, Duran, Feixiao's Flying Aureus, ...) see it.
     // Added by the kit thread 2026-12-17: before this, follow-ups never fired afterAttack.
@@ -836,14 +901,67 @@ export class Battle implements BattleApi {
    * action queue, in team order. A unit never has two Ultimates waiting at once.
    * Called at the end of every action and right before a follow-up or extra turn is queued,
    * so an Ultimate that filled up before that trigger stands in front of it.
+   * Then the ones that have to wait for a teammate's Ultimate step back behind it (lee 2026-12-22).
    */
   private queueReadyUlts(): void {
-    for (const u of this.units) {
-      if (u.side !== 'ally' || cannotAct(u) || !this.ultReady(u) || this.ultLocked(u)) continue;
-      if (this.actionQueue.some((x) => x.type === 'ult' && x.unit === u)) continue;
-      if (this.wantsUlt(u) === false) continue;
-      this.actionQueue.push({ type: 'ult', unit: u });
+    const joining = this.units.filter(
+      (u) =>
+        u.side === 'ally' && !cannotAct(u) && this.ultReady(u) && !this.ultLocked(u) &&
+        !this.actionQueue.some((x) => x.type === 'ult' && x.unit === u) &&
+        this.wantsUlt(u) !== false,
+    );
+    for (const unit of joining) this.actionQueue.push({ type: 'ult', unit });
+    if (!this.ultOrder) this.holdEnergyUlts();
+    else if (joining.length > 0) this.sortUltsByOrder(this.ultOrder, joining);
+  }
+
+  /**
+   * Automatic order: an Ultimate that gives teammates Energy (AbilityDef.givesTeamEnergy) steps back to right behind the
+   * last waiting Ultimate it has to wait for, so the Energy lands on a bar that was just emptied. Nobody else moves.
+   */
+  private holdEnergyUlts(): void {
+    // Last one first, so two givers waiting for the same ally keep their order behind it.
+    const givers = this.actionQueue.filter((x) => x.type === 'ult' && this.meta(x.unit).kit?.abilities.ult.givesTeamEnergy).reverse();
+    // One round per giver: a giver may wait for another giver that steps back itself (Tingyun buffing Sunday).
+    for (let round = 0; round < givers.length; round++) {
+      for (const giver of givers) {
+        const last = Math.max(...this.actionQueue.map((x, i) => (x.type === 'ult' && this.waitsForUltOf(giver.unit, x.unit) ? i : -1)));
+        const at = this.actionQueue.indexOf(giver);
+        if (last < at) continue;
+        this.actionQueue.splice(at, 1);
+        this.actionQueue.splice(last, 0, giver); // everything moved up one place, so this is right behind it
+      }
     }
+  }
+
+  /**
+   * Who an Energy giver waits for (lee 2026-12-22):
+   *  - Energy for one ally (Tingyun, Sunday): only that ally.
+   *  - Energy for the whole team (Huohuo): everyone, except other Energy givers (those go in the order they filled up).
+   */
+  private waitsForUltOf(giver: UnitState, other: UnitState): boolean {
+    if (giver === other) return false;
+    const ultOf = (u: UnitState) => this.meta(u).kit?.abilities.ult;
+    if (ultOf(giver)?.target !== 'singleAlly') return !ultOf(other)?.givesTeamEnergy;
+    if (this.wantsUlt(giver) !== other) return false;
+    // Two givers aimed at each other would wait forever: the one that filled up first goes first.
+    return !(ultOf(other)?.givesTeamEnergy && this.wantsUlt(other) === giver);
+  }
+
+  /**
+   * Custom order (BattleOptions.ultOrder, set in the team planner). It is strict: when a higher Ultimate joins, the lower
+   * ones still waiting step back behind it. It does not pull the new one forward: that one filled up after the
+   * follow-ups and extra turns already in line, so it plays after them.
+   */
+  private sortUltsByOrder(order: number[], joined: UnitState[]): void {
+    const rank = (u: UnitState): number => {
+      const at = order.indexOf(this.meta(u).slot);
+      return at >= 0 ? at : order.length + this.meta(u).slot; // not in the list: after everyone who is
+    };
+    const best = Math.min(...joined.map(rank));
+    const moving = this.actionQueue.filter((x) => x.type === 'ult' && (joined.includes(x.unit) || rank(x.unit) > best));
+    for (const x of moving) this.actionQueue.splice(this.actionQueue.indexOf(x), 1);
+    this.actionQueue.push(...moving.sort((a, b) => rank(a.unit) - rank(b.unit)));
   }
 
   /**
@@ -911,7 +1029,7 @@ export class Battle implements BattleApi {
       } else {
         unit.broken = false;
         unit.toughness = unit.maxToughness;
-        // 2.7 (Fugue's Cloudflame Luster). GUESS: the second Toughness bar comes back full with the Toughness.
+        // 2.7 (Fugue's Cloudflame Luster). The second Toughness bar comes back full with the Toughness (confirmed by lee 2026-12-20).
         if (unit.extraToughness) unit.extraToughness.amount = unit.extraToughness.max;
         this.note(unit, 'Recovered from Weakness Break');
       }
@@ -927,13 +1045,12 @@ export class Battle implements BattleApi {
       return;
     }
     // Kit crowd control (March 7th's Freeze): a buff flagged 'skipTurn' costs the holder this turn.
-    // A kit Freeze (flag 'frozen') thaws like the Break Freeze above: when its last turn is lost, the
-    // enemy is advanced 50% (every Freeze, confirmed by lee 2026-12-19).
-    // GUESS: a Freeze that lasts more than one turn advances only after its LAST lost turn.
+    // A kit Freeze (flag 'frozen') works like the Break Freeze above: the enemy is advanced 50% after
+    // every turn it loses, also when the Freeze lasts several turns (lee 2026-12-22).
     const cc = unit.buffs.find((b) => b.def.flags?.includes('skipTurn'));
     if (cc && !extra) {
       this.note(unit, `${cc.def.name}: turn skipped`);
-      if (cc.def.flags?.includes('frozen') && (cc.remaining === undefined || cc.remaining <= 1)) this.advanceAction(unit, FREEZE_THAW_ADVANCE);
+      if (cc.def.flags?.includes('frozen')) this.advanceAction(unit, FREEZE_THAW_ADVANCE);
       return;
     }
 
@@ -957,7 +1074,7 @@ export class Battle implements BattleApi {
       const ctx = this.enemyContext(unit);
       const { slot } = m.enemy.policy.chooseAction(ctx);
       const ab = m.enemy.abilities[slot];
-      if (ab?.run) ab.run({ ...ctx, target: this.allies(unit)[0] ?? unit, hit: () => { throw new Error('Enemy hits on allies are not simulated yet'); } });
+      if (ab?.run) ab.run({ ...ctx, target: this.allies(unit)[0] ?? unit, hit: () => { throw new Error('A custom enemy ability cannot hit allies yet; give the enemy an attackPattern instead'); } });
     } else {
       this.enemyDefaultAttack(unit);
     }
@@ -998,8 +1115,9 @@ export class Battle implements BattleApi {
         const r = this.enemyHitAlly(enemy, u, m, def?.attackElement ?? 'physical');
         taken[u.id] = (taken[u.id] ?? 0) + r.hpLost;
         if (r.distributed) taken[r.distributed.to.id] = (taken[r.distributed.to.id] ?? 0) + r.distributed.hpLost;
-        this.gainEnergy(u, energy);
-        this.emit('attacked', { attacker: enemy, target: u, damage: r.damage, hpLost: r.hpLost, wouldKill: r.wouldKill });
+        // A memosprite has no Energy: its memomaster gets it, so twice when both are hit (lee 2026-12-22).
+        this.gainEnergy(this.creditOf(u), energy);
+        this.emit('attacked', { attacker: enemy, target: u, damage: r.damage, hpLost: r.hpLost, wouldKill: r.wouldKill, packet: this.hpPacketId });
       }
     });
     this.current!.event.damageTaken = taken;
@@ -1010,7 +1128,8 @@ export class Battle implements BattleApi {
    *   ATK x multiplier x (1 + DMG Boost) x DEF x RES x Vulnerability x DMG reduction
    *   DEF multiplier = 1 - DEF / (DEF + 200 + 10 x enemy level), DEF after DEF reduction
    *   RES multiplier = 1 - (All-Type RES + element RES - RES reduction), between -100% and 90%
-   * Shields (buffs flagged 'shield', amount in data.shield) absorb first, the biggest first.
+   * Shields (buffs flagged 'shield', amount in data.shield) absorb first. Several Shields do not add
+   * up: each one loses the full hit, so only the biggest one's worth is blocked (lee 2026-12-22).
    * HP never drops below 1 (rule from lee, 2026-12-17), so allies are never downed.
    *
    * Damage distribution (Fu Xuan's Matrix of Prescience, 1.3): if the target has a buff with
@@ -1050,15 +1169,15 @@ export class Battle implements BattleApi {
     const reduction = 1 - Math.min(1, this.getStat(target, 'dmgReduction', hit));
     const damage = Math.max(0, raw * defMult * (1 - res) * vuln * reduction);
 
-    let left = damage;
+    // Shields do not add up (lee 2026-12-22): every Shield takes the whole hit at the same time, so the
+    // hit is reduced by the biggest one only. That one gets the credit in the survival results.
     const shields = target.buffs.filter((b) => b.def.flags?.includes('shield') && (b.data.shield ?? 0) > 0).sort((a, b) => b.data.shield! - a.data.shield!);
+    const biggest = shields[0];
+    const absorbed = biggest ? Math.min(damage, biggest.data.shield!) : 0;
+    const left = damage - absorbed;
+    if (biggest) this.recordHp('absorb', this.unit(biggest.sourceId) ?? target, target, absorbed, absorbed, biggest.def.name);
     for (const sh of shields) {
-      if (left <= 0) break;
-      const absorbed = Math.min(left, sh.data.shield!);
-      sh.data.shield! -= absorbed;
-      left -= absorbed;
-      const shielder = this.unit(sh.sourceId) ?? target;
-      this.recordHp('absorb', shielder, target, absorbed, absorbed, sh.def.name);
+      sh.data.shield! -= damage;
       if (sh.data.shield! <= 1e-9) this.dropBuff(target, sh.def.id, 'removed');
     }
     // A memosprite that dies at 0 HP (3.2, Netherwing) really loses it all; everyone else stops at 1.
@@ -1246,6 +1365,7 @@ export class Battle implements BattleApi {
   }
 
   total(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
+    if (stat === 'hp' && this.hasFixedMaxHp(unit)) return this.meta(unit).base.hp;
     // "Base SPD +X" (3.0, Time Woven Into Gold) is added to the base, so SPD% multiplies it too.
     const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase') : 0);
     const v = base * (1 + this.getStat(unit, `${stat}Pct`)) + this.getStat(unit, `${stat}Flat`);
@@ -1254,7 +1374,13 @@ export class Battle implements BattleApi {
     return stat === 'spd' ? Math.max(1, v) : Math.max(0, v);
   }
 
+  /** "A set Max HP" (MemospriteDef.fixedMaxHp, Netherwing): every way of reading its Max HP skips the buffs. */
+  private hasFixedMaxHp(unit: UnitState): boolean {
+    return this.meta(unit).memo?.def.fixedMaxHp === true;
+  }
+
   sheetTotal(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
+    if (stat === 'hp' && this.hasFixedMaxHp(unit)) return this.meta(unit).base.hp;
     const o = { sheetOnly: true };
     const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase', undefined, o) : 0);
     const v = base * (1 + this.getStat(unit, `${stat}Pct`, undefined, o)) + this.getStat(unit, `${stat}Flat`, undefined, o);
@@ -1268,6 +1394,7 @@ export class Battle implements BattleApi {
    */
   private totalForHit(unit: UnitState, stat: 'hp' | 'atk' | 'def', hit: HitInfo): number {
     const base = this.meta(unit).base[stat];
+    if (stat === 'hp' && this.hasFixedMaxHp(unit)) return base;
     if (stat === 'def' && unit.buffs.some((b) => b.def.flags?.includes(ZERO_DEF_FLAG))) return 0;
     return Math.max(0, base * (1 + this.getStat(unit, `${stat}Pct`, hit)) + this.getStat(unit, `${stat}Flat`, hit));
   }
@@ -1497,10 +1624,11 @@ export class Battle implements BattleApi {
       breakdown: result.breakdown,
     });
 
+    if (target.alive) this.bumpEntanglement(req);
     if (!isTrue) this.emit('afterHit', { result });
     this.emit('damageDealt', { result });
-    if (result.causedBreak && target.alive) this.triggerBreak(source, target, req.element);
-    if (layerDepleted && target.alive) this.triggerBreak(source, target, req.element, layerDepleted);
+    if (result.causedBreak) this.triggerBreak(source, target, req.element);
+    if (layerDepleted) this.triggerBreak(source, target, req.element, layerDepleted);
     return result;
   }
 
@@ -1518,7 +1646,8 @@ export class Battle implements BattleApi {
         if (m.enemyInput?.respawn && m.spawn.generation < limit) this.pendingRespawns.push(target);
       }
       this.emit('unitDefeated', { unit: target, killer: source, tags, slot });
-      if (source.side === 'ally' && source.kind === 'character') this.gainEnergy(source, ENERGY_KILL);
+      // A summon's or memosprite's kill gives its owner the Energy (lee 2026-12-22).
+      if (source.side === 'ally') this.gainEnergy(this.creditOf(source), ENERGY_KILL);
     }
   }
 
@@ -1538,7 +1667,10 @@ export class Battle implements BattleApi {
     const hit: HitInfo = { attacker: breaker, target, tags: ['break'], element };
     const be = this.getStat(breaker, 'breakEffect', hit);
 
-    // 1) Break DMG, logged as its own event.
+    // 1) Break DMG, logged as its own event. The hit that emptied the Toughness may also have killed the enemy: it
+    //    is still a full Weakness Break, and its Break DMG counts as overkill (lee 2026-12-22). The unit object stays
+    //    readable after unitDefeated, so "on Weakness Break" effects still see its rank, Toughness and buffs.
+    const wasAlive = target.alive;
     const prev = this.current;
     const name = `${element.charAt(0).toUpperCase()}${element.slice(1)} Weakness Break${layer ? ` (${layer.name})` : ''}`;
     this.current = this.newRecord(breaker, 'break', name, [target], undefined, undefined, undefined);
@@ -1549,9 +1681,9 @@ export class Battle implements BattleApi {
       maxToughness: target.maxToughness,
       breakDmgBonus: this.getStat(breaker, 'breakDmgBoost', hit),
     }) * this.finalDmgFactor(breaker, hit);
-    const hpLost = Math.min(target.hp, dmg);
-    this.applyDamage(breaker, target, dmg, ['break']);
-    this.recordHit({ request: { source: breaker, target, label: 'Break', tags: ['break'], element, scaling: 'atk', multiplier: 0 }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: true, killed: !target.alive, hpLost });
+    const hpLost = wasAlive ? Math.min(target.hp, dmg) : 0;
+    if (wasAlive) this.applyDamage(breaker, target, dmg, ['break']);
+    this.recordHit({ request: { source: breaker, target, label: 'Break', tags: ['break'], element, scaling: 'atk', multiplier: 0 }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: true, killed: wasAlive && !target.alive, hpLost });
     this.current.event.brokeIds = [target.id];
     this.emit('damageDealt', { result: this.current.hits[this.current.hits.length - 1]! });
     this.finishRecord();
@@ -1660,13 +1792,15 @@ export class Battle implements BattleApi {
     return dmg;
   }
 
-  /** Entanglement gains 1 stack per action that hits the target, not per hit (confirmed by lee). */
-  private bumpEntanglement(): void {
-    if (!this.current) return;
-    for (const t of this.current.hitTargets) {
-      const b = t.buffs.find((x) => x.def.id === BREAK_BUFF.quantum);
-      if (b) b.stacks = Math.min(ENTANGLEMENT_MAX_STACKS, b.stacks + 1);
-    }
+  /**
+   * Entanglement gains 1 stack per HIT the target takes while Entangled (lee 2026-12-22, replaces "once per
+   * action"). The hit that Breaks the enemy adds nothing: it lands before Entanglement is there. Later hits of
+   * the same attack do. Only hits of attacks count, not DoTs, Break / Super Break, Additional or True DMG.
+   */
+  private bumpEntanglement(req: DamageRequest): void {
+    if (req.source.side === req.target.side || req.tags.some((t) => NOT_AN_ATTACK_HIT.has(t))) return;
+    const b = req.target.buffs.find((x) => x.def.id === BREAK_BUFF.quantum);
+    if (b) b.stacks = Math.min(ENTANGLEMENT_MAX_STACKS, b.stacks + 1);
   }
 
   // =====================================================================
@@ -1858,17 +1992,21 @@ export class Battle implements BattleApi {
     if (this._sp > this._maxSp) this.gainSP(this._maxSp - this._sp);
   }
 
-  queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): void {
+  queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): boolean {
     // An Ultimate that was already ready before this trigger goes in front of it.
     this.queueReadyUlts();
     // Confirmed by lee 2026-12-22: a follow-up triggered while the unit is off the field (Phainon's Territory) waits until it is back,
     // at most one per ability: more triggers of the same one are lost.
-    if (cannotAct(unit) && this.actionQueue.some((x) => x.type === 'followUp' && x.unit === unit && x.action.label === action.label)) return;
-    const entry: QueuedEntry = { type: 'followUp', unit, action };
+    // oncePerAction: the same limit inside one action, for the second half of a joint attack (lee 2026-12-22).
+    const waits = (x: QueuedEntry): boolean => x.type === 'followUp' && x.unit === unit && x.action.label === action.label
+      && (cannotAct(unit) || (!!opts?.oncePerAction && !!this.current && x.during === this.current));
+    if (this.actionQueue.some(waits)) return false;
+    const entry: QueuedEntry = { type: 'followUp', unit, action, during: this.current };
     const owner = opts?.beforeExtraTurnsOf;
     const at = owner ? this.actionQueue.findIndex((x) => x.type === 'extraTurn' && x.unit === owner) : -1;
     if (at >= 0) this.actionQueue.splice(at, 0, entry);
     else this.actionQueue.push(entry);
+    return true;
   }
 
   queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean; sameTurn?: boolean }): void {
@@ -2003,6 +2141,22 @@ export class Battle implements BattleApi {
     return this.internal.get(unit.id)?.ctx?.techniqueUsed ?? false;
   }
 
+  /** BattleApi.startsFight: only one attack Technique can open a fight (lee 2026-12-22): the first in lineup order. */
+  startsFight(unit: UnitState): boolean {
+    const first = this.units.find((u) => u.kind === 'character' && this.meta(u).kit?.attackTechnique && this.usedTechnique(u));
+    return first === unit;
+  }
+
+  reduceToughness(source: UnitState, target: UnitState, amount: number): void {
+    const element = source.element;
+    if (!target.alive || target.side === source.side || target.broken || !element || amount <= 0) return;
+    const hit: HitInfo = { attacker: source, target, tags: ['technique'], element };
+    const rate = target.weaknesses.includes(element) ? 1 : Math.min(1, this.getStat(source, 'weaknessIgnoreToughness', hit));
+    const eff = Math.min(1 + this.getStat(source, 'breakEfficiency', hit), BREAK_EFFICIENCY_MULT_CAP);
+    target.toughness = Math.max(0, target.toughness - amount * eff * rate);
+    if (target.toughness <= 1e-9) this.triggerBreak(source, target, element);
+  }
+
   onTimeline(unit: UnitState): boolean {
     return unit.alive && this.timeline.has(unit.id);
   }
@@ -2034,7 +2188,6 @@ export class Battle implements BattleApi {
       this.emit('beforeAction', info);
       this.emit('beforeAttack', info);
       s.def.onTurn(unit);
-      this.bumpEntanglement();
       const hits = this.current.hits;
       const hitFoes = [...this.current.hitTargets];
       if (hitFoes.length > 0) {
@@ -2196,7 +2349,6 @@ export class Battle implements BattleApi {
     if (isAttack) this.emit('beforeAttack', info);
     action.run(memo, target);
     if (action.energy) this.gainEnergy(owner, action.energy);
-    this.bumpEntanglement();
     const hits = this.current.hits;
     if (isAttack || this.current.hitTargets.size > 0) {
       const tags = [...new Set([...action.tags, ...hits.flatMap((h) => h.request.tags)])];
@@ -2281,8 +2433,6 @@ export class Battle implements BattleApi {
   heal(source: UnitState, target: UnitState, amount: number, label: string): void {
     // Departed units cannot be targeted by teammates' heals (lee 2026-12-19); their own heals still work.
     if (isDeparted(target) && source.id !== target.id) return;
-    // Incoming enemy damage is not simulated yet, so healing mostly matters for logs and for
-    // effects that count Outgoing Healing (Time Waits for No One counts overheal too).
     // Outgoing Healing of the healer x incoming healing of the target (Blade A4).
     const full = amount * (1 + this.getStat(source, 'healBoost')) * (1 + this.getStat(target, 'incomingHealBoost'));
     const before = target.hp;
@@ -2352,6 +2502,7 @@ export class Battle implements BattleApi {
     const rec = this.current;
     if (!rec) return;
     rec.hits.push(r);
+    rec.attack?.hits.push(r);
     rec.event.damage += r.damage;
     if (r.request.target.side !== r.request.source.side) rec.hitTargets.add(r.request.target);
     if (!rec.event.targetIds.includes(r.request.target.id)) rec.event.targetIds.push(r.request.target.id);

@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, BuffInstance, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { randomEnemy, applyDebuff } from '../runtime';
+import { applyDebuff, multiHit, randomEnemy, splitHits } from '../runtime';
 
 const WIND_SHEAR = 'sampo.windShear';
 
@@ -44,6 +44,7 @@ export const sampo: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1108', 'https://honkai-star-rail.fandom.com/wiki/Sampo'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Confirmed by lee 2026-12-19: E4 is a true DoT detonation (DoT bonuses and DoT Vulnerability apply, no CRIT, 0 Toughness, 0 Energy, durations untouched). It checks every Skill bounce: if the target has 5+ Wind Shear stacks in total (all Wind Shear debuffs added together), 8% of EVERY Wind Shear on it goes off, Break Wind Shear and Black Swan\'s Arcana included, each with its own scaling. A 5th stack from an early bounce lets the later bounces trigger it.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'A6: Sampo takes 15% less DMG from enemies that carry Wind Shear (a dmgReduction on Sampo that checks the attacker, from any source of Wind Shear).',
@@ -65,7 +66,7 @@ export const sampo: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.3, 0.3, 0.4], { toughness: 10 });
         rollWindShear(a, a.target);
       },
     },
@@ -107,8 +108,9 @@ export const sampo: CharacterKit = {
         chance: flat(1),
       },
       run(a) {
-        for (const e of a.api.enemies(a.self)) {
-          a.hit(e, a.param('ult', 'dmg'), { toughness: 20 });
+        const foes = a.api.enemies(a.self);
+        splitHits(foes.map((target) => ({ target, multiplier: a.param('ult', 'dmg'), toughness: 20, split: [0.25, 0.25, 0.25, 0.25] })), a.hit);
+        for (const e of foes) {
           applyDebuff(
             a, e,
             {

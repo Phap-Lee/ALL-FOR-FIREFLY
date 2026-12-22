@@ -609,7 +609,7 @@ export const liesDanceOnTheBreeze: LightConeDef = {
   name: 'Lies Dance on the Breeze',
   rarity: 5,
   path: 'nihility',
-  meta: lcMeta(23043, '3.3', [
+  meta: lcMeta(23043, '3.3', [], [
     'Confirmed by lee 2026-12-22: After every attack of the wearer (Basic ATK, Skill, Ultimate, Follow-up ATK), Bamboozle and Theft are rolled separately on every enemy on the field, also on ones the attack did not hit.',
     'Confirmed by lee 2026-12-22: The 170 SPD check reads the wearer\'s SPD in battle (buffs included) after the attack.',
     'Confirmed by lee 2026-12-22: "Only the most recently inflicted instance takes effect": one Bamboozle and one Theft per enemy, shared by all wearers; a new one replaces the old. Bamboozle and Theft add up (-24% DEF at S1).',
@@ -648,7 +648,7 @@ export const holidayThermaeEscapade: LightConeDef = {
   name: 'Holiday Thermae Escapade',
   rarity: 4,
   path: 'nihility',
-  meta: lcMeta(21061, '3.4', [
+  meta: lcMeta(21061, '3.4', [], [
     'Confirmed by lee 2026-12-22: The Vulnerability is rolled once per enemy after each of the wearer\'s own attacks (Ultimates and follow-ups included), so the attack that applies it does not use it yet.',
     'Confirmed by lee 2026-12-22: "Effects of the same type cannot stack": one copy per enemy for all wearers; the bigger value wins, and an equal one refreshes the 2 turns (the enemy\'s own turns).',
   ]),

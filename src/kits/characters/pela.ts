@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit } from '../../core/types';
-import { additionalDamage, applyDebuff, isDebuffed, randomEnemy } from '../runtime';
+import { additionalDamage, applyDebuff, isDebuffed, multiHit, openingHit, randomEnemy } from '../runtime';
 
 function exposed(defDown: number, turns: number, id = 'pela.exposed', name = 'Exposed'): BuffDef {
   return { id, name, kind: 'debuff', duration: turns, modifiers: [{ stat: 'defReduction', value: defDown }] };
@@ -23,6 +23,7 @@ export const pela: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1106', 'https://honkai-star-rail.fandom.com/wiki/Pela'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
       'Confirmed by lee 2026-12-19: Talent Energy and E6 check every enemy the attack hit: if any is debuffed, she gets the Energy once (E6 adds its hit on each debuffed target). ',
@@ -43,7 +44,7 @@ export const pela: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.5, 0.5], { toughness: 10 });
       },
     },
     skill: {
@@ -111,6 +112,8 @@ export const pela: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { iceDmgBoost: 0.224, atkPct: 0.18, effectHitRate: 0.1 },
     a2: { name: 'Bash', text: 'Deals 20% more DMG to debuffed enemies.' },
@@ -140,6 +143,7 @@ export const pela: CharacterKit = {
 
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;
+      openingHit(ctx);
       const t = randomEnemy(ctx);
       if (t) {
         api.dealDamage({ source: self, target: t, label: 'Pela Preemptive Strike', tags: ['technique'], element: 'ice', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });

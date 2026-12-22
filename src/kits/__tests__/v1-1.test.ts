@@ -428,7 +428,10 @@ describe('Yukong', () => {
     (b as unknown as { meta(u: UnitState): { policy: unknown } }).meta(yk).policy = { chooseAction: () => ({ slot: 'basic' }), wantsUlt: () => false };
     b.run();
     const hits = b.log.flatMap((l) => (l.type === 'damage' && l.sourceUnitId === 'yukong' ? [l.label] : []));
-    expect(hits.slice(0, 3)).toEqual(['Yukong Arrowslinger (Seven Layers, One Arrow)', 'Yukong Arrowslinger', 'Yukong Arrowslinger (Seven Layers, One Arrow)']);
+    const [enhanced, normal] = ['Yukong Arrowslinger (Seven Layers, One Arrow)', 'Yukong Arrowslinger'];
+    // Enhanced: 3 hits (20/20/60). Normal: its own split.
+    expect(hits.filter((l, i) => l !== hits[i - 1]).slice(0, 3)).toEqual([enhanced, normal, enhanced]);
+    expect(hits.slice(0, 4)).toEqual([enhanced, enhanced, enhanced, normal]);
   });
 });
 

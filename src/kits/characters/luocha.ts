@@ -7,7 +7,8 @@
  */
 import { basic, flat, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { autoTargetEnemy, hpPct } from '../runtime';
+import { attackedEnemies, attackerOf, needsHeal } from '../helpers';
+import { autoTargetEnemy, hpPct, multiHit } from '../runtime';
 
 const FLOWER = 'luocha.abyssFlower';
 const ZONE = 'luocha.zone';
@@ -16,8 +17,8 @@ const E4_WEAKEN = 'luocha.e4';
 
 const zoneActive = (self: UnitState) => self.alive && self.buffs.some((b) => b.def.id === ZONE);
 
-function lowestHpAlly(ctx: KitContext): UnitState {
-  return ctx.api.allies(ctx.self).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
+function lowestHpAlly(ctx: KitContext, only: (u: UnitState) => boolean = () => true): UnitState {
+  return ctx.api.allies(ctx.self).filter(only).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
 }
 
 /** E4: the Zone makes every enemy Weakened (deal 12% less DMG). A real debuff, it always lands. */
@@ -86,14 +87,14 @@ export const luocha: CharacterKit = {
       'Confirmed by lee 2026-12-19 (default policy): save the Ultimate while the Zone is up and use it when the Zone is down, so it gives an Abyss Flower.',
       'Confirmed by lee 2026-12-19: the automatic Skill fires when an enemy hit (or anything during an action) leaves an ally at 50% HP or lower, and heals that ally. Its 2-turn cooldown counts down at the START of Luocha\'s turns, so after an off-turn trigger it is ready again at the start of his 2nd turn. It counts as a Skill cast: 0 SP, but 30 Energy (boosted by Energy Regeneration Rate), 1 Abyss Flower (if the Zone is down), the A2 cleanse and the E2 effect. It cannot trigger while Luocha is Crowd Controlled, and it cannot save an ally from a lethal hit (a downed ally gets nothing).',
       'Confirmed by lee 2026-12-19: Luocha cannot gain Abyss Flower while his Zone is up (the community rule; the current text does not say it).',
-      'Confirmed by lee 2026-12-19: Zone heal: once per attack that hits an enemy, for the attacker (A4 heals everyone else). Follow-ups and summon attacks count, healing the summon\'s owner.',
+      'Confirmed by lee 2026-12-19: Zone heal: once per attack that hits an enemy, for the attacker (A4 heals everyone else; a joint attack is two attacks, see below). Follow-ups and summon attacks count, healing the summon\'s owner.',
       'Confirmed by lee 2026-12-19: E4 Weakened is a debuff on every enemy while the Zone is up (enemies that join later get it too).',
       'Confirmed by lee 2026-12-19: E2 Shield = 18% ATK + 240 for 2 turns, boosted by Shield Bonus.',
-    ],
-    guesses: [
-      'The automatic Skill cannot trigger while Luocha himself is crowd-controlled (Frozen, or any buff flagged \'skipTurn\' / \'cc\'), and never on a downed ally.',
-      'If the Technique opens the Zone at the start of battle, the start of his first turn already counts (2 -> 1), so it is gone when his 2nd turn begins. Same for a Zone opened off-turn by the automatic Skill.',
-      'Default policy: Skill the lowest-HP ally when the Zone is down (to build Abyss Flower), or when an ally is at 50% HP or lower and the automatic heal is on cooldown; otherwise Basic ATK.',
+      'Confirmed by lee 2026-12-22: The automatic Skill cannot trigger while Luocha himself is crowd-controlled (Frozen, or any buff flagged \'skipTurn\' / \'cc\'), and never on a downed ally.',
+      'Confirmed by lee 2026-12-22: If the Technique opens the Zone at the start of battle, the start of his first turn already counts (2 -> 1), so it is gone when his 2nd turn begins. Same for a Zone opened off-turn by the automatic Skill.',
+      'Confirmed by lee 2026-12-22: Default policy: Skill the lowest-HP ally when the Zone is down (to build Abyss Flower), or when an ally is at 50% HP or lower and the automatic heal is on cooldown; otherwise Basic ATK.',
+      'Confirmed by lee 2026-12-22: a joint attack (Aglaea + Garmentmaker, Castorice + Netherwing) is two attacks, memomaster first: each half gives its attacker the full Zone heal, and A4 heals everyone else both times. The rest of the team so gets A4 twice; lee flagged that the game could have a hidden once-per-action limit on A4.',
+      'Confirmed by lee 2026-12-22: Auto-play: the Skill can pick a memosprite, but only below 60% of its own HP.',
     ],
   },
   baseStats: { hp: 1280.664, atk: 756.756, def: 363.825, spd: 101 },
@@ -109,7 +110,7 @@ export const luocha: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.3, 0.3, 0.4], { toughness: 10 });
       },
     },
     skill: {
@@ -211,13 +212,14 @@ export const luocha: CharacterKit = {
     }
 
     // Talent Zone: an ally attacking an enemy heals (A4: the others heal a little too).
-    ctx.on('afterAttack', ({ unit, targets }) => {
-      if (unit.side !== self.side || !zoneActive(self)) return;
-      if (!targets.some((t) => t.side !== self.side)) return;
+    // A joint attack is two attacks (memomaster, then memosprite), so it sets this off twice (lee 2026-12-22).
+    ctx.on('afterAttack', ({ unit, hits }) => {
+      if (unit.side !== self.side || !zoneActive(self) || attackedEnemies(unit, hits).length === 0) return;
+      const attacker = attackerOf(unit, hits);
       const atk = api.total(self, 'atk');
-      api.heal(self, unit, ctx.param('talent', 'atk') * atk + ctx.param('talent', 'flat'), 'Luocha Cycle of Life');
+      api.heal(self, attacker, ctx.param('talent', 'atk') * atk + ctx.param('talent', 'flat'), 'Luocha Cycle of Life');
       if (ctx.traces.a4) {
-        for (const u of api.allies(self)) if (u.id !== unit.id) api.heal(self, u, 0.07 * atk + 93, 'Luocha Sanctified');
+        for (const u of api.allies(self)) if (u.id !== attacker.id) api.heal(self, u, 0.07 * atk + 93, 'Luocha Sanctified');
       }
     });
 
@@ -246,10 +248,10 @@ export const luocha: CharacterKit = {
   policy: {
     chooseAction(ctx) {
       const { api, self } = ctx;
-      const low = lowestHpAlly(ctx);
+      const hurt = needsHeal(ctx, 0.5);
       const autoReady = !api.getBuff(self, AUTO_CD);
-      if (api.sp > 0 && !zoneActive(self)) return { slot: 'skill', target: low };
-      if (api.sp > 0 && !autoReady && hpPct(ctx, low) <= 0.5) return { slot: 'skill', target: low };
+      if (api.sp > 0 && !zoneActive(self)) return { slot: 'skill', target: hurt ?? lowestHpAlly(ctx, (u) => u.kind === 'character') };
+      if (api.sp > 0 && !autoReady && hurt) return { slot: 'skill', target: hurt };
       return { slot: 'basic', target: autoTargetEnemy(ctx) };
     },
     // Save the Ultimate for when the Zone is down, so its Abyss Flower counts (lee 2026-12-19).

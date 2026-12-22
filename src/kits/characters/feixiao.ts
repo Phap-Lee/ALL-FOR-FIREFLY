@@ -8,7 +8,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { autoTargetEnemy, oncePerTurn } from '../runtime';
+import { autoTargetEnemy, multiHit, oncePerTurn } from '../runtime';
 
 const FA = 'flyingAureus';
 
@@ -61,6 +61,7 @@ export const feixiao: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1220', 'https://www.prydwen.gg/star-rail/characters/feixiao'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Confirmed by lee: the Talent follow-up triggers on other allies\' attacks only; her Skill adds one that does not use up the once-per-turn Talent trigger.',
       'Confirmed by lee: Ultimate Toughness is 5 per Blitz/Skyward hit (doubled to 10 by the +100% Break Efficiency while the target is not Broken), 0 on the final 160% hit.',
       'Confirmed by lee: Heavenpath, if no ally triggered her Talent follow-up since her last turn, she gets 1 of the 2 attacks needed for a Flying Aureus at the start of her turn.',
@@ -82,7 +83,7 @@ export const feixiao: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.2, 0.2, 0.6], { toughness: 10 });
       },
     },
     skill: {
@@ -94,7 +95,7 @@ export const feixiao: CharacterKit = {
       toughness: { main: 20 },
       params: { dmg: skill(2.0) },
       run(a) {
-        a.hit(a.target, a.param('skill', 'dmg'), { toughness: 20 });
+        multiHit(a, a.target, a.param('skill', 'dmg'), [0.34, 0.33, 0.33], { toughness: 20 });
         if (a.traces.a6) {
           a.api.addBuff(
             a.self,
@@ -127,7 +128,8 @@ export const feixiao: CharacterKit = {
         for (let i = 0; i < 6; i++) {
           const t = a.target.alive ? a.target : autoTargetEnemy(a);
           if (!t) return;
-          a.hit(t, a.param('ult', 'hit') + a.param('ult', 'bonus'), {
+          // Boltsunder Blitz is 2 hits (10% + 90%), Waraxe Skyward 1 (wiki).
+          multiHit(a, t, a.param('ult', 'hit') + a.param('ult', 'bonus'), t.broken ? [0.1, 0.9] : [1], {
             ...(e1(i) > 1 ? { finalMultiplier: e1(i) } : {}),
             label: t.broken ? 'Feixiao Boltsunder Blitz' : 'Feixiao Waraxe Skyward',
             tags: [...tags],

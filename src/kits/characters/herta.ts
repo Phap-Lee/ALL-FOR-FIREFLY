@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext } from '../../core/types';
-import { additionalDamage, hpPct, isFrozen } from '../runtime';
+import { additionalDamage, hpPct, isFrozen, splitHits } from '../runtime';
 
 /** Talent follow-up: 40% ATK Ice to all enemies, 5 Toughness each, +5 Energy. */
 function talentFollowUp(ctx: KitContext): void {
@@ -39,12 +39,12 @@ export const herta: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1013', 'https://honkai-star-rail.fandom.com/wiki/Herta'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Confirmed by lee 2026-12-19: The follow-up gives her 5 Energy (the Talent\'s Energy value on nanoka.cc).',
       'Confirmed by lee 2026-12-19: E2 CRIT Rate stacks last the whole battle.',
-    ],
-    guesses: [
       'Confirmed by lee: one follow-up for EACH enemy that drops from above 50% to 50% or lower, by any ally hit except DoT/Break DMG (her own follow-up counts too).',
+      'Confirmed by lee 2026-12-22: the Skill\'s "50% HP or higher" bonus (A2 included) is checked before each of its 2 hits.',
     ],
   },
   baseStats: { hp: 952.56, atk: 582.12, def: 396.9, spd: 100 },
@@ -75,10 +75,12 @@ export const herta: CharacterKit = {
       params: { dmg: skill(1.0), threshold: flat(0.5), bonus: flat(0.2) },
       run(a) {
         const bonus = a.param('skill', 'bonus') + (a.traces.a2 ? 0.25 : 0);
-        for (const e of a.api.enemies(a.self)) {
-          const high = hpPct(a, e) >= a.param('skill', 'threshold');
-          a.hit(e, a.param('skill', 'dmg'), { toughness: 10, extraModifiers: high ? [{ stat: 'dmgBoost', value: bonus }] : [] });
-        }
+        // "HP 50% or more" is checked before each of the 2 hits (lee 2026-12-22).
+        splitHits(
+          a.api.enemies(a.self).map((target) => ({ target, multiplier: a.param('skill', 'dmg'), toughness: 10, split: [0.3, 0.7] })),
+          (target, multiplier, opts) =>
+            a.hit(target, multiplier, { ...opts, extraModifiers: hpPct(a, target) >= a.param('skill', 'threshold') ? [{ stat: 'dmgBoost', value: bonus }] : [] }),
+        );
       },
     },
     ult: {

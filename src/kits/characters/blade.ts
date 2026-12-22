@@ -10,7 +10,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { autoTargetEnemy } from '../runtime';
+import { autoTargetEnemy, multiHit, openingToughness, splitHits } from '../runtime';
 
 const HELLSCAPE = 'blade.hellscape';
 const CHARGE = 'blade.charge';
@@ -54,12 +54,13 @@ function talentFollowUp(ctx: KitContext): void {
   const { api, self } = ctx;
   const mult = ctx.param('talent', 'dmg') + (ctx.eidolon >= 6 ? 0.5 : 0);
   const a6 = ctx.traces.a6 ? [{ stat: 'dmgBoost' as const, value: 0.2 }] : [];
-  for (const e of api.enemies(self)) {
-    api.dealDamage({
-      source: self, target: e, label: 'Blade Shuhu\'s Gift', slot: 'talent', tags: ['followUp'],
-      element: 'wind', scaling: 'hp', multiplier: mult, toughness: 10, extraModifiers: a6,
-    });
-  }
+  splitHits(
+    api.enemies(self).map((target) => ({ target, multiplier: mult, toughness: 10, split: [0.33, 0.33, 0.34] })),
+    (target, multiplier, opts) => api.dealDamage({
+      source: self, target, label: 'Blade Shuhu\'s Gift', slot: 'talent', tags: ['followUp'],
+      element: 'wind', scaling: 'hp', multiplier, extraModifiers: a6, ...opts,
+    }),
+  );
   api.heal(self, self, ctx.param('talent', 'heal') * api.maxHp(self), 'Blade Shuhu\'s Gift');
   api.gainEnergy(self, 10 + (ctx.traces.a6 ? 15 : 0));
   api.removeBuff(self, CHARGE);
@@ -82,7 +83,7 @@ export const blade: CharacterKit = {
       'Uses his reworked kit (nanoka enhanced["1"], the wiki\'s "Enhanced" tab): all damage scales on Max HP, the Talent Follow-Up gives 15 more Energy with A6, A2 halves the tally instead of clearing it, A4 is incoming healing +25% and turns 20% of healing received into tally. Same numbers in 4.7 live and 4.7.55 beta. No EX Eidolon.',
       'Enemy hits take HP (never below 1, lee\'s rule), so the Charge from "taking DMG" works. His HP costs stop at 1 too.',
       'Charge needs HP actually lost (lee 2026-12-17): paying HP or being hit at 1 HP gives no Charge, no tally and no E4.',
-      'When a Max HP buff (E4) lands, current HP stays the same number.',
+      'When a Max HP buff (E4) lands, current HP stays the same number (the rule lee confirmed 2026-12-22 for After Rain).',
       'Confirmed by lee 2026-12-17: Hellscape Aggro: the new param #5 = 10 read as +1000% Aggro (like March 7th\'s +500% Taunt), so enemies almost always hit Blade in Hellscape.',
       'Confirmed by lee 2026-12-17: Ultimate order: HP set to 50% first (if he was above, the HP paid counts as HP lost: Charge, tally, E4), then the hits use the tally, then the tally is cleared (A2: halved). If he was below 50%, HP is raised to 50% without counting as healing.',
       'Confirmed by lee 2026-12-17: Tally "% of the tally" is added as flat damage to each hit (before DMG Boost, CRIT, DEF, RES). E1 adds 150% of the tally to the MAIN target of Forest of Swords and of the Ultimate.',
@@ -106,7 +107,7 @@ export const blade: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(0.5) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10, scaling: 'hp' });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.5, 0.5], { toughness: 10, scaling: 'hp' });
       },
     },
     enhancedBasic: {
@@ -126,8 +127,11 @@ export const blade: CharacterKit = {
         api.consumeHp(self, a.param('enhancedBasic', 'hpCost') * api.maxHp(self), 'Blade Forest of Swords');
         const adj = api.adjacent(a.target);
         const e1 = a.eidolon >= 1 ? 1.5 * tally(self) : 0;
-        a.hit(a.target, a.param('enhancedBasic', 'dmg'), { toughness: 20, scaling: 'hp', flat: e1 });
-        for (const t of adj) a.hit(t, a.param('enhancedBasic', 'adj'), { toughness: 10, scaling: 'hp' });
+        // 2 hits; adjacent enemies are hit once, by the second one (lee 2026-12-22).
+        splitHits([
+          { target: a.target, multiplier: a.param('enhancedBasic', 'dmg'), toughness: 20, split: [0.5, 0.5], opts: { scaling: 'hp', flat: e1 } },
+          ...adj.map((t) => ({ target: t, multiplier: a.param('enhancedBasic', 'adj'), toughness: 10, split: [0, 1], opts: { scaling: 'hp' as const } })),
+        ], a.hit);
       },
     },
     skill: {
@@ -206,6 +210,8 @@ export const blade: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { hpPct: 0.28, critRate: 0.12, effectRes: 0.1 },
     a2: { name: 'Vita Infinita', text: 'His Ultimate only clears 50% of the tally of HP lost.' },
@@ -253,7 +259,7 @@ export const blade: CharacterKit = {
       if (!ctx.techniqueUsed) return;
       api.consumeHp(self, ctx.param('technique', 'hpCost') * api.maxHp(self), 'Blade Karma Wind');
       for (const e of api.enemies(self)) {
-        api.dealDamage({ source: self, target: e, label: 'Blade Karma Wind', tags: ['technique'], element: 'wind', scaling: 'hp', multiplier: ctx.param('technique', 'dmg') });
+        api.dealDamage({ source: self, target: e, label: 'Blade Karma Wind', tags: ['technique'], element: 'wind', scaling: 'hp', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx) });
       }
     });
   },

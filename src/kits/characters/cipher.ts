@@ -158,8 +158,6 @@ export const cipher: CharacterKit = {
       'Energy: Basic ATK 20, Skill 30, Ultimate 5, Follow-up ATK 5. Max Energy 130.',
       'The tally never takes True DMG or overflow damage (Talent text). With a single target the Ultimate pays out 100% of the tally on it (25% + 75%).',
       'Patron and Sleight of Sky\'s +40% DMG taken are unremovable debuffs (wiki), so they count as debuffs on the enemy.',
-    ],
-    guesses: [
       'Confirmed by lee 2026-12-22: Policy: Skill when her ATK buff is not up or the team has 4 or more Skill Points, else Basic ATK. Everything is aimed at the current Patron. Ultimate as soon as it is ready.',
       'Confirmed by lee 2026-12-22: Highest Max HP tie for Patron: the first enemy in line. A new Patron is picked right away when the old one dies and when an enemy enters while there is none.',
       'Confirmed by lee 2026-12-22: The tally counts everything all allies (Cipher and memosprites included) deal: hits, DoT, Break DMG, Super Break, Additional DMG. Only True DMG and overkill are left out. The blow that kills the Patron still counts at 12%.',
@@ -176,7 +174,7 @@ export const cipher: CharacterKit = {
       'Confirmed by lee 2026-12-22: E4: once after every attack that hit the living Patron, Cipher\'s own attacks included; it is logged as Cipher\'s damage.',
       'Confirmed by lee 2026-12-22: E6: the extra 16% is added to the 12% (28% in total) before the A2 / E1 bonuses, only for her Talent\'s Follow-up ATK, never for teammates or her Basic ATK, Skill and Ultimate. The 20% returned is 20% of the tally that was cleared.',
       'Confirmed by lee 2026-12-22: Technique on: her attack hits every enemy at battle start for 100% ATK, after the Patron is chosen (12% tally on it, 8% on the others with A4). It reduces no Toughness.',
-      'E6: "DMG dealt by this attack" is taken as the Follow-up\'s own hits and the Weakness Break they cause (28%). The E4 Additional DMG that comes after it is tallied at the normal 12%.',
+      'Confirmed by lee 2026-12-22: E6: "DMG dealt by this attack" is taken as the Follow-up\'s own hits and the Weakness Break they cause (28%). The E4 Additional DMG that comes after it is tallied at the normal 12%.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).

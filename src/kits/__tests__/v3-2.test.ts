@@ -297,11 +297,15 @@ describe('Castorice', () => {
     const nw = netherwingOf(ctxOf(b, c, castorice))!;
     // Advanced 100%: it is next. Play its first turn.
     turn(b, nw);
-    const breaths = () => hitsSince(b, 0).filter((h) => h.label === 'Netherwing Breath Scorches the Shadow' && h.targetId === foes[0]!.id);
+    // Each Breath is 10 hits of a tenth: add them up per Breath.
+    const breaths = () => {
+      const hits = hitsSince(b, 0).filter((h) => h.label === 'Netherwing Breath Scorches the Shadow' && h.targetId === foes[0]!.id).map((h) => h.breakdown!.base / b.maxHp(c));
+      return Array.from({ length: hits.length / 10 }, (_, i) => hits.slice(i * 10, i * 10 + 10).reduce((s, x) => s + x, 0));
+    };
     const claws = () => hitsSince(b, 0).filter((h) => h.label === 'Netherwing Claw Splits the Veil' && h.targetId === foes[0]!.id);
     // 34000 -> 25500 -> 17000 -> 8500 (25%: stop), then Claw.
     expect(nw.hp).toBeCloseTo(8500);
-    expect(breaths().map((h) => h.breakdown!.base / b.maxHp(c))).toEqual([expect.closeTo(0.24), expect.closeTo(0.28), expect.closeTo(0.34)]);
+    expect(breaths()).toEqual([expect.closeTo(0.24), expect.closeTo(0.28), expect.closeTo(0.34)]);
     expect(claws()).toHaveLength(1);
     expect(claws()[0]!.breakdown!.base / b.maxHp(c)).toBeCloseTo(0.4);
     // 2nd turn at 25% HP: Claw only.
@@ -315,7 +319,10 @@ describe('Castorice', () => {
     turn(b, nw);
     expect(nw.alive).toBe(false);
     const late = hitsSince(b, n);
-    expect(late.filter((h) => h.label === 'Netherwing Breath Scorches the Shadow' && h.targetId === foes[0]!.id).map((h) => h.breakdown!.base / b.maxHp(c))).toEqual([expect.closeTo(0.34), expect.closeTo(0.34)]);
+    // 2 Breaths at 34%, 10 hits each.
+    const lateBreaths = late.filter((h) => h.label === 'Netherwing Breath Scorches the Shadow' && h.targetId === foes[0]!.id).map((h) => h.breakdown!.base / b.maxHp(c));
+    expect(lateBreaths).toHaveLength(20);
+    for (const x of lateBreaths) expect(x).toBeCloseTo(0.034, 5);
     expect(late.filter((h) => h.label === 'Netherwing Wings Sweep the Ruins')).toHaveLength(6);
     expect(late.some((h) => h.label === 'Netherwing Claw Splits the Veil')).toBe(false);
     // Territory gone, team healed (6% of her Max HP + 800).

@@ -16,6 +16,7 @@
  */
 import { basic, flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
+import { attackerOf } from '../helpers';
 import { randomEnemy, autoTargetEnemy } from '../runtime';
 
 const NAME = 'Trailblazer (Remembrance)';
@@ -37,7 +38,7 @@ export const chargeOf = (mem: UnitState | undefined): number => Number(mem?.data
 const epicStacks = (u: UnitState) => u.buffs.find((b) => b.def.id === EPIC)?.stacks ?? 0;
 
 /**
- * Lemme! Help You! target: the ally picked in the UI (data.skillTargetId), else the teammate character with the
+ * Lemme! Help You! target: the ally in data.skillTargetId (picked in the team planner), else the teammate character with the
  * highest ATK, else the Trailblazer.
  */
 export function memSupportTarget(ctx: KitContext): UnitState {
@@ -178,7 +179,8 @@ export const trailblazerRemembrance: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Almighty_Companion',
     ],
     notes: [
-      'Confirmed by lee 2026-12-20: Default policy: Skill only to summon Mem (when it is absent and there is a Skill Point), Enhanced Basic ATK when he has Epic, else Basic ATK; Ultimate whenever ready. Mem\'s Support goes to the highest-ATK teammate (or the UI pick).',
+      'Confirmed by lee 2026-12-22: a Joint ATK is 2 attacks inside 1 action, the Trailblazer first, then Mem. "After an ally attacks" effects fire twice (Robin, Tribbie, The Herta, Moze, Feixiao, Super Break, ...); buffs on only one of the two, "uses a Basic ATK / Skill / Ultimate" effects and "takes action" effects count it once.',
+      'Confirmed by lee 2026-12-20: Default policy: Skill only to summon Mem (when it is absent and there is a Skill Point), Enhanced Basic ATK when he has Epic, else Basic ATK; Ultimate whenever ready. Mem\'s Support goes to the highest-ATK teammate (or data.skillTargetId, picked in the team planner).',
       'Confirmed by lee 2026-12-20: Charge from team Energy is fractional (Energy gained / 10 %), from every ally incl. the Trailblazer and fixed Energy, only while Mem is out.',
       'Confirmed by lee 2026-12-20: Mem\'s Support follows every non-True-DMG damage instance of the holder (final damage). Friends! Together! reads Mem\'s live CRIT DMG without converted CRIT DMG.',
       'Confirmed by lee 2026-12-20: E1 on a memosprite uses its memomaster\'s Max Energy for A6/E4; the E1 +10% CRIT Rate lives on each Mem\'s Support copy for its 3 turns.',
@@ -195,11 +197,11 @@ export const trailblazerRemembrance: CharacterKit = {
       'Knock-downs are not simulated (HP never drops below 1, memosprites too), so Mem never leaves and "No... Regrets" (25% advance when Mem disappears) never happens.',
       'Mem\'s Support True DMG is the HOLDER\'s damage (it is dealt by them), so it counts toward that ally in the results, inside the same action.',
     ],
-    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1047.816, atk: 543.312, def: 630.63, spd: 103 },
   ultResource: { key: 'energy', label: 'Energy', cost: 160, max: 160 },
+  buffTarget: { uses: 'Mem\'s Support', auto: 'highest ATK' },
   maxLevels: { memoSkill: 6, memoTalent: 6 },
 
   abilities: {
@@ -236,9 +238,11 @@ export const trailblazerRemembrance: CharacterKit = {
         for (const t of api.enemies(self)) a.hit(t, a.param('enhancedBasic', 'dmg'), { toughness: 5 });
         const mem = memOf(a);
         if (!mem) return;
-        for (const t of api.enemies(self)) {
-          api.dealDamage({ source: mem, target: t, label: 'Mem Together, We Script Tomorrow!', slot: 'enhancedBasic', tags: ['basic'], element: 'ice', scaling: 'atk', multiplier: a.param('enhancedBasic', 'memDmg'), toughness: 5 });
-        }
+        api.memospriteHalf(mem, () => api.enemies(self), (foes) => {
+          for (const t of foes) {
+            api.dealDamage({ source: mem, target: t, label: 'Mem Together, We Script Tomorrow!', slot: 'enhancedBasic', tags: ['basic'], element: 'ice', scaling: 'atk', multiplier: a.param('enhancedBasic', 'memDmg'), toughness: 5 });
+          }
+        });
         addCharge(a, a.param('enhancedBasic', 'charge'));
       },
     },
@@ -408,8 +412,8 @@ export const trailblazerRemembrance: CharacterKit = {
       });
       // ...or its part of a Joint ATK (Aglaea's Enhanced Basic ATK) counts too (lee 2026-12-20).
       ctx.on('afterAttack', ({ unit, hits }) => {
-        if (unit.side !== self.side || unit.kind === 'memosprite') return;
-        if (hits.some((h) => h.request.source.kind === 'memosprite' && h.request.source.side === self.side && h.request.source.defId !== MEM)) give();
+        const attacker = attackerOf(unit, hits);
+        if (attacker.side === self.side && attacker.kind === 'memosprite' && attacker.defId !== MEM) give();
       });
     }
 

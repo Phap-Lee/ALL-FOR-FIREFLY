@@ -7,6 +7,7 @@
  * starts at 3 debuffs (Deduction).
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
+import { cannotAct } from '../../core/types';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { attackedEnemies, countDebuffs } from '../helpers';
 import { additionalDamage, applyDebuff, autoTargetEnemy, randomEnemy, rolls } from '../runtime';
@@ -74,6 +75,7 @@ export const drratio: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Intellectual_Midwifery',
     ],
     notes: [
+      'Confirmed by lee 2026-12-22: Two separate actions each queue their own Follow-Up, e.g. a teammate\'s Ultimate that cuts in before the first copy plays: they then play back to back and spend a second trigger. The cap of 1 is per action only.',
       'No rework and no EX Eidolon (nanoka 4.7 live = 4.7.55 beta). "Dr. Ratio (Zero-Sum Game)" on the wiki is a separate, later character, not this kit.',
       'The Follow-Up chance is a FIXED chance (Effect Hit Rate does not change it): 40% + 20% per debuff, so 3 debuffs = 100%.',
       'Wiseman\'s Folly is not a buff or a debuff (wiki: "Others"), so it does not count as a debuff.',
@@ -81,6 +83,8 @@ export const drratio: CharacterKit = {
       'Confirmed by lee 2026-12-17: Summation stays for the whole fight; each Skill ADDS one stack per debuff on the target (counted when he uses it, before the hit), up to 6.',
       'Confirmed by lee 2026-12-17: the Follow-Up chance counts the debuffs after the Skill hit, so his own A4 Effect RES debuff counts.',
       'Confirmed by lee 2026-12-19: Wiseman\'s Folly: any teammate attack that hits the Folly enemy (follow-ups and Blast/AoE included) triggers 1 Follow-Up on it; each attack counts once. These Follow-Ups also give E4 Energy.',
+      'Confirmed by lee 2026-12-22: A joint attack (Aglaea + Garmentmaker) queues only 1: both halves end before the first copy can play, and a follow-up holds one place in the queue per action. Wiseman\'s Folly keeps the unused trigger. The same goes for a trigger lost while he is off the field (Phainon\'s Territory).',
+      'Confirmed by lee 2026-12-22: if the Folly enemy is defeated while he is off the field, the Follow-Up waiting for him is cancelled (no attack, no Energy). Otherwise a target that is defeated first still sends it to a random enemy, as the Talent says.',
       'Confirmed by lee 2026-12-19: E2 Additional DMG counts the debuffs on the target right after the Follow-Up hit.',
       'Confirmed by lee 2026-12-19: Technique: 100% base chance SPD -15% for 2 turns on every enemy (rolled vs Effect RES).',
       'Confirmed by lee 2026-12-19: Default policy: Skill when there is a Skill Point (on the auto-battle target), else Basic ATK; Ultimate as soon as it is ready.',
@@ -190,15 +194,27 @@ export const drratio: CharacterKit = {
       ]);
     }
 
+    // Enemies that were defeated while he was off the field (Phainon's Territory).
+    const diedWhileAway = new WeakSet<UnitState>();
+    ctx.on('unitDefeated', ({ unit }) => {
+      if (cannotAct(self)) diedWhileAway.add(unit);
+    });
+
     // Wiseman's Folly: a teammate's attack on the Folly enemy -> 1 Follow-Up on it.
     ctx.on('afterAttack', ({ unit, hits }) => {
       if (unit.id === self.id || unit.side !== self.side || !self.alive) return;
       const holder = follyHolder(ctx);
       if (!holder || !attackedEnemies(unit, hits).some((e) => e.id === holder.id)) return;
+      const queued = api.queueFollowUp(self, {
+        label: FUA_LABEL, tags: ['followUp'],
+        // Defeated during a Territory: the waiting Follow-Up is dropped, not sent to another enemy (lee 2026-12-22).
+        cancelled: () => diedWhileAway.has(holder),
+        run: () => talentFollowUp(ctx, holder),
+      }, { oncePerAction: true });
+      if (!queued) return;
       const b = api.getBuff(holder, FOLLY)!;
       b.data.left = (b.data.left ?? 0) - 1;
       if (b.data.left <= 0) api.removeBuff(holder, FOLLY);
-      api.queueFollowUp(self, { label: FUA_LABEL, tags: ['followUp'], run: () => talentFollowUp(ctx, holder) });
     });
 
     ctx.on('battleStart', () => {

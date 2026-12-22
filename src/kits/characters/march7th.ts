@@ -8,7 +8,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { applyDebuff, autoTargetEnemy, hpPct, randomEnemy } from '../runtime';
+import { applyDebuff, autoTargetEnemy, hpPct, openingHit, randomEnemy, splitHits } from '../runtime';
 
 const FREEZE = 'march7th.freeze';
 const SHIELD = 'march7th.shield';
@@ -73,7 +73,7 @@ export const march7th: CharacterKit = {
       'Confirmed by lee 2026-12-19: an AoE that hits more than one Shielded ally triggers only 1 Counter (one per enemy attack). The Counter limit (2, E4: 3) resets at the start of March 7th\'s own real turn.',
       'Confirmed by lee 2026-12-19: her Freeze skips the enemy\'s turn, then the enemy is advanced 50% (every Freeze thaws like a Break Freeze).',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
-      'Enemy hits drain the Shield first (engine). The Skill taunt is +500% aggro on the holder while at 30% HP or more (nanoka param 5).',
+      'Enemy hits drain her Shield before HP. Shields do not add up: each one loses the full hit and only the biggest one reduces it (lee 2026-12-22). The Skill taunt is +500% aggro on the holder while at 30% HP or more (nanoka param 5).',
       'Counter: after any Shielded ally (any Shield, not only hers) is attacked, she Counters the attacker. It is a Follow-Up ATK (game text), joins the action queue and plays right after the enemy\'s attack.',
       'Confirmed by lee 2026-12-19: Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17): a Freeze either lands (turn skipped) or it does not.',
       'Confirmed by lee 2026-12-19: The frozen enemy takes the Ice Additional DMG at the start of its turn, right before the skipped action.',
@@ -128,8 +128,9 @@ export const march7th: CharacterKit = {
       params: { dmg: ult(1.5), chance: flat(0.5), turns: flat(1), freezeDmg: skill(0.6) },
       run(a) {
         const chance = a.param('ult', 'chance') + (a.traces.a6 ? 0.15 : 0);
-        for (const e of a.api.enemies(a.self)) {
-          a.hit(e, a.param('ult', 'dmg'), { toughness: 20 });
+        const foes = a.api.enemies(a.self);
+        splitHits(foes.map((target) => ({ target, multiplier: a.param('ult', 'dmg'), toughness: 20, split: [0.25, 0.25, 0.25, 0.25] })), a.hit);
+        for (const e of foes) {
           if (e.alive && tryFreeze(a, e, chance, a.param('ult', 'freezeDmg')) && a.eidolon >= 1) a.api.gainEnergy(a.self, 6);
         }
       },
@@ -151,6 +152,8 @@ export const march7th: CharacterKit = {
       params: { chance: flat(1), turns: flat(1), dmg: flat(0.5) },
     },
   },
+
+  attackTechnique: true,
 
   traces: {
     minor: { iceDmgBoost: 0.224, defPct: 0.225, effectRes: 0.1 },
@@ -177,6 +180,7 @@ export const march7th: CharacterKit = {
         giveShield(ctx, low, shieldAmount(ctx, 0.24, 320), 3, 'march7th.e2', 'Memory of It');
       }
       if (ctx.techniqueUsed) {
+        openingHit(ctx);
         const t = randomEnemy(ctx);
         if (t) tryFreeze(ctx, t, ctx.param('technique', 'chance'), ctx.param('technique', 'dmg'));
       }

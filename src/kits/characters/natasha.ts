@@ -7,7 +7,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { autoTargetEnemy, hpPct, randomEnemy, applyDebuff } from '../runtime';
+import { applyDebuff, autoTargetEnemy, hpPct, openingHit, randomEnemy } from '../runtime';
 
 const HOT = 'natasha.hot';
 const E2_HOT = 'natasha.e2';
@@ -48,9 +48,7 @@ export const natasha: CharacterKit = {
       'E1 and E4 react to enemy attacks (the attacked event). The Technique\'s Weaken lowers the enemy\'s DMG by 30% (the weaken stat on the debuff).',
       'Confirmed by lee 2026-12-19: Heal-over-time heals at the start of the holder\'s real turns (extra turns are not turns).',
       'Confirmed by lee 2026-12-19: E1 heal gets her Outgoing Healing and her Talent bonus (she is at 30% HP or lower when it fires).',
-    ],
-    guesses: [
-      'Two Weaken sources on one enemy (her Technique and Luocha\'s E4) add up: 30% + 12% = 42% less DMG (x 0.58).',
+      'Confirmed by lee 2026-12-22: Two Weaken sources on one enemy (her Technique and Luocha\'s E4) add up: 30% + 12% = 42% less DMG (x 0.58).',
     ],
   },
   baseStats: { hp: 1164.24, atk: 476.28, def: 507.15, spd: 98 },
@@ -130,6 +128,8 @@ export const natasha: CharacterKit = {
     },
   },
 
+  attackTechnique: true,
+
   traces: {
     minor: { hpPct: 0.28, effectRes: 0.18, defPct: 0.125 },
     a2: { name: 'Soothe', text: 'Skill dispels 1 debuff from the ally.' },
@@ -152,6 +152,7 @@ export const natasha: CharacterKit = {
 
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;
+      openingHit(ctx);
       const t = randomEnemy(ctx);
       if (t) api.dealDamage({ source: self, target: t, label: 'Natasha Hypnosis Research', tags: ['technique'], element: 'physical', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });
       for (const e of api.enemies(self)) {

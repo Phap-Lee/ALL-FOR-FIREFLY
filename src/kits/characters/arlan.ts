@@ -6,7 +6,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext } from '../../core/types';
-import { autoTargetEnemy, hpPct } from '../runtime';
+import { autoTargetEnemy, hpPct, multiHit, openingToughness, splitHits } from '../runtime';
 
 const lowHp = (ctx: KitContext, pct: number) => hpPct(ctx, ctx.self) <= pct;
 
@@ -21,6 +21,7 @@ export const arlan: CharacterKit = {
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1008', 'https://honkai-star-rail.fandom.com/wiki/Arlan'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill every turn (it costs no Skill Point), never Basic ATK; Ultimate as soon as it is ready.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Enemy hits take HP but never below 1, and his Skill cannot go below 1 either, so he soon sits at 1 HP (max Talent bonus). A6 is modelled (nullify all DMG until attacked, if he starts at 50% HP or lower: rare, fights start at full HP). A4 (DoT resist) has nothing to resist yet. E4 never triggers: allies are never knocked down.',
       'Confirmed by lee 2026-12-19: The Skill pays its HP before the hit, so the hit already gets the bigger Talent bonus.',
@@ -40,7 +41,7 @@ export const arlan: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1.0) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10 });
+        multiHit(a, a.target, a.param('basic', 'dmg'), [0.3, 0.7], { toughness: 10 });
       },
     },
     skill: {
@@ -70,10 +71,9 @@ export const arlan: CharacterKit = {
       run(a) {
         const e6 = a.eidolon >= 6 && lowHp(a, 0.5);
         const mods = e6 ? [{ stat: 'dmgBoost' as const, value: 0.2 }] : [];
-        a.hit(a.target, a.param('ult', 'dmg'), { toughness: 20, extraModifiers: mods });
-        for (const t of a.api.adjacent(a.target)) {
-          a.hit(t, a.param('ult', e6 ? 'dmg' : 'adj'), { toughness: 20, extraModifiers: mods });
-        }
+        splitHits([a.target, ...a.api.adjacent(a.target)].map((target) => ({
+          target, multiplier: a.param('ult', e6 || target === a.target ? 'dmg' : 'adj'), toughness: 20, split: [0.3, 0.1, 0.6], opts: { extraModifiers: mods },
+        })), a.hit);
         if (a.eidolon >= 2) a.api.dispel(a.self, 'debuff', 1);
       },
     },
@@ -92,6 +92,8 @@ export const arlan: CharacterKit = {
       params: { dmg: flat(0.8) },
     },
   },
+
+  attackTechnique: true,
 
   traces: {
     minor: { atkPct: 0.28, effectRes: 0.18, hpPct: 0.1 },
@@ -129,7 +131,7 @@ export const arlan: CharacterKit = {
     ctx.on('battleStart', () => {
       if (!ctx.techniqueUsed) return;
       for (const e of api.enemies(self)) {
-        api.dealDamage({ source: self, target: e, label: 'Arlan Swift Harvest', tags: ['technique'], element: 'lightning', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });
+        api.dealDamage({ source: self, target: e, label: 'Arlan Swift Harvest', tags: ['technique'], element: 'lightning', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx) });
       }
     });
 

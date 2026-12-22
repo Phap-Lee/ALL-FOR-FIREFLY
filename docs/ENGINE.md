@@ -62,7 +62,7 @@ DMG = Base x CRIT x DMG% x Weaken x DEF x RES x Vulnerability x Mitigation x Bro
 | DMG% | `1 + dmgBoost + <element>DmgBoost` (tag bonuses via HitFilter) | attacker stats |
 | Weaken | `1 - weaken` (its own multiplier, not part of DMG%; lee 2026-12-19) | attacker `weaken` stat (Natasha's Technique, Luocha E4 on enemies) |
 | DEF | `1 - DEF / (DEF + 200 + 10 x attacker level)`, enemy DEF = `(200 + 10 x level) x (1 + DEF% - reduction - ignore)` | `defReduction` on enemy, `defIgnore` on attacker |
-| RES | `1 - clamp(RES - PEN, -100%, 90%)` | enemy RES (0 if natively weak, 20% default; an implanted weakness keeps the default, see kit-format.md 3b), `resReduction`, `resPen` |
+| RES | `1 - clamp(RES - PEN, -100%, 90%)` | enemy RES (0 if natively weak, 20% if the definition gives none, the app sends 10%; an implanted weakness keeps the default, see kit-format.md 3b), `resReduction`, `resPen` |
 | Vulnerability | `1 + vulnerability` | enemy `vulnerability` stat |
 | Mitigation | product of `(1 - dmgReduction)` | enemy `dmgReduction` |
 | Broken | 0.9 with Toughness up, 1.0 when Broken | `target.broken` |
@@ -98,7 +98,7 @@ comparisons stable. Use `'rolled'` with a `seed` for single runs.
 | Shock (Lightning, 2 turns) | `2 x LvMult` |
 | Wind Shear (2 turns) | `1 x LvMult x stacks` (1 stack, 3 for elite/boss, max 5) |
 | Freeze (Ice, 1 turn) | `1 x LvMult`, turn skipped, then advanced 50% |
-| Entanglement (Quantum, 1 turn) | `0.6 x stacks x LvMult x ToughMult`, +1 stack per action that hits it, max 5 |
+| Entanglement (Quantum, 1 turn) | `0.6 x stacks x LvMult x ToughMult`, starts at 1, +1 stack per later attack HIT, max 5 (lee 2026-12-22) |
 | Imprisonment (Imaginary, 1 turn) | no damage, SPD -10% |
 
 **Super Break** is not automatic: kits that grant it (Harmony Trailblazer, Firefly, ...)
@@ -126,9 +126,11 @@ complete working example in `battle.test.ts` ("a kit can add Super Break").
   3. Every ally hit takes damage, gains the enemy's `hitEnergy` (default 10) and fires the
      `attacked` event (with `damage` and `hpLost`), which "when hit" gear listens to.
   Damage (`Battle.enemyHitAlly`): enemy ATK x `attackMultiplier` (defaults 250% single, 150% / 75%
-  Blast, 100% AoE, a GUESS) x (1 + enemy DMG Boost) x DEF x RES x Vulnerability x (1 - DMG reduction).
+  Blast, 100% AoE, a baseline lee keeps) x (1 + enemy DMG Boost) x DEF x RES x Vulnerability x (1 - DMG reduction).
   DEF multiplier = 1 - DEF / (DEF + 200 + 10 x enemy level). Enemies never crit. Shields (buffs
-  flagged `'shield'`, amount in `data.shield`) absorb first. **HP never drops below 1** (lee,
+  flagged `'shield'`, amount in `data.shield`) absorb first and do NOT add up: every Shield on the ally loses the full hit at the same time, and the hit is
+  reduced only by the biggest one (lee 2026-12-22: two 500 Shields against 1,106 = 606 HP lost). Only a Shield whose
+  own text stacks (Aventurine's Fortified Wager) grows, by adding to its one buff. **HP never drops below 1** (lee,
   2026-12-17), so nobody is downed and damage per AV stays comparable. Each enemy action records
   `damageTaken` per ally on its SimEvent, separate from `damage`, so it never counts as team damage.
 - `heal()` multiplies the amount by the healer's Outgoing Healing (`healBoost`) and fires `healed`.
@@ -155,6 +157,21 @@ A follow-up counts as an automatic attack in an extra turn.
 - A unit has at most one Ult waiting. A queued Ult is checked again when its turn comes
   (alive, still full, not locked, policy still wants it); if not, it is dropped and pressed again
   later, at the back of the line.
+- **Several Ultimates ready together** (lee 2026-12-22, `queueReadyUlts`). Automatic: first ready, first used, and team
+  order when they fill up together. An Ultimate that gives teammates Energy (`AbilityDef.givesTeamEnergy`) then steps back
+  right behind the ones it waits for (`holdEnergyUlts`), so the Energy lands on a bar that was just emptied: Tingyun and
+  Sunday wait only for the ally they aim at, Huohuo for everyone (not for other Energy givers). They do not wait for an
+  Ultimate that is not ready, however close it is, or that auto-play is holding (`wantsUlt` says no: Firefly in Complete Combustion, a
+  healer saving hers).
+- `BattleOptions.ultOrder` / `SimInput.ultOrder` (team positions, highest priority first) replaces the automatic rule: whenever
+  two Ultimates are ready, the higher one goes first, Energy givers included. The team planner sets it, and leaves it out
+  when the list is in plain slot order (lee 2026-12-22: that counts as no order).
+- `queueFollowUp(unit, action, { oncePerAction: true })` is for follow-ups that react to "an ally attacks" (Kafka, Dr.
+  Ratio, Archer). One action queues at most one copy, so a joint attack (two attacks, one action) gives one, not two
+  (lee 2026-12-22). It returns `false` when nothing was queued: spend the charge only on `true`, and the unused one stays
+  for the next action. Herta leaves it out, because one action gives her a follow-up per enemy that drops to 50% HP.
+- `QueuedAction.cancelled` is asked when the follow-up's turn in the queue comes; `true` drops it with no action at all.
+  Dr. Ratio uses it when the Folly enemy was defeated while he was off the field (lee 2026-12-22).
 - One exception to "back of the line": `queueFollowUp(unit, action, { beforeExtraTurnsOf: X })`
   puts the follow-up in front of X's first extra turn that is still waiting (everything else
   stays ahead). Seele's auto-Skill uses it to cut in front of any waiting Resurgence.
@@ -176,7 +193,7 @@ ability (guard: 20 actions). Ultimates are still pressed only after the whole tu
 **Kit crowd control.** A buff with the flag `'skipTurn'` (March 7th's Freeze) makes its holder
 lose its next real turn, after its turn-start effects; the buff's own duration (1 turn) ends it at
 that turn's end. If it is a Freeze (flag `'frozen'`), the enemy thaws like a Break Freeze: it is
-advanced 50% after its last lost turn (every Freeze does this, lee 2026-12-19).
+advanced 50% after every turn it loses (lee 2026-12-22).
 
 **Paying HP.** `api.consumeHp(unit, amount, label)` lowers HP without counting as damage and
 never below 1 (Arlan's Skill).
@@ -407,16 +424,40 @@ The Path of Remembrance brings memosprites (Aglaea's Garmentmaker, the Trailblaz
   in-combat conditional passives are not inherited unless the set names memosprites, like Hero / Poet 4pc). Buffs on the
   memomaster are NOT copied: effects that say "the wearer and their memosprite" put their own copy on it.
 - It is in `api.allies()` and `api.adjacent()`, so "all allies" buffs and auras reach it, and enemies can
-  attack it by aggro. Its HP never drops below 1 (no downs in the sim) and hits on it stay out of the
-  survival results (`hpEvents`).
+  attack it by aggro. Its HP stops at 1, unless its MemospriteDef has `diesAtZeroHp` (Netherwing, Little Ica), and hits on it stay out of the
+  survival results (`hpEvents`). With `fixedMaxHp` (Netherwing's 34,000) Max HP buffs do nothing to it; the other stats of
+  the same buff still count. Only Netherwing has it; other memosprites get every Max HP buff (lee 2026-12-22).
 - Its turns are REAL turns (`memospriteTurn`): `turnStart` / `turnEnd`, buff countdowns, turn-start DoTs. On its
   turn it calls `def.action(memo)` and acts through `api.memospriteAct(memo, action)`: target choice
   (`action.wanted` first), `beforeAction` / `beforeAttack`, `run`, Energy (`action.energy`, 10 for Memosprite
   Skills) to the MEMOMASTER, `afterAttack`, `afterAction`. The action is logged as kind `'memosprite'` under the
   memomaster (`actorId`), and all its damage counts for the memomaster in the results (`creditOf`).
-- Joint attacks (Aglaea's Enhanced Basic ATK, Mem's hits in the Trailblazer's Ultimate) are dealt by the
-  memomaster's kit inside its own action with `source: memo`, so the memosprite's stats and buffs apply. Use
-  `memospriteAttacked(owner, info)` (kits/helpers.ts) for "after the memosprite attacks".
+- A joint attack (Aglaea's Enhanced Basic ATK, Castorice's Enhanced Skill, the Trailblazer's Enhanced Basic ATK) is
+  TWO attacks inside ONE action (lee 2026-12-22). The memomaster's kit deals its own hits, then calls
+  `api.memospriteHalf(memo, pickTargets, hit)`, which ends the first attack and starts the memosprite's. The events are:
+
+  ```
+  beforeAction (memomaster)
+    beforeAttack (memomaster) -> hits -> afterAttack (memomaster, its hits)
+    beforeAttack (memosprite) -> hits -> afterAttack (memosprite, its hits)
+  afterAction (memomaster)
+  ```
+
+  That order is the whole rule, no kit needs an exception:
+  - `afterAttack` with any ally = twice (Robin, Tribbie, The Herta, Feixiao, Luocha, Super Break, ...). Only a follow-up
+    it queues comes once (`oncePerAction`, section 5a).
+  - The memosprite's half hits what is still alive among the ability's targets, and never picks new ones. With none left
+    there is no second attack (lee 2026-12-22). Known difference: in the live game defeated enemies stay until the action
+    ends, so the second half still fires its on-attack effects (Energy, stacks) on them. To copy that,
+    `memospriteHalf` would have to report hits of 0 DMG on the defeated targets.
+  - `afterAttack` with one unit's id = once (Jade's Debt Collector, Tingyun's Benediction, March 7th's Shifu).
+  - `slot` in an attack event = once: the memosprite's half has no `slot`, because only the memomaster used an ability
+    (Hanya's Burden).
+  - `beforeAction` / `afterAction` = once (Yukong A6, Castorice A2, The Hell Where Ideals Burn), and only the
+    memomaster's turn ticks buffs.
+
+  Mem's hits in the Trailblazer's Ultimate are not a joint attack: Mem is the only attacker (`attackerOf(unit, hits)`).
+  Use `memospriteAttacked(owner, info)` (kits/helpers.ts) for "after the memosprite attacks".
 - `api.removeMemosprite(memo, reason)`: off the field and timeline, its buffs dropped, `memospriteRemoved`
   fires (Garmentmaker's countdown, "When Mem disappears"). `memospriteOf(owner)` / `memomasterOf(memo)`.
 - `simulate()` leaves memosprites out of the unit list (like summons); the UI shows their actions as
@@ -424,7 +465,7 @@ The Path of Remembrance brings memosprites (Aglaea's Garmentmaker, the Trailblaz
 - `api.sheetTotal(unit, stat)` / `getStat(..., { sheetOnly: true })`: the pre-combat stat sheet only (no buffs,
   no auras), for "from Aglaea's pre-combat SPD" and "before entering battle".
 - lee 2026-12-20: heals, shields, team buffs and team Action Advances reach memosprites; Energy and "ally
-  characters" effects (Robin's Ultimate advance) do not. Memosprite HP never drops below 1 (no downs), but kit
+  characters" effects (Robin's Ultimate advance) do not. Garmentmaker and Mem stop at 1 HP (no downs), but kit
   self-destructs (Garmentmaker's countdown) still remove them.
 - Stat `spdBase` (Time Woven Into Gold "base SPD +12"): SPD = (base + spdBase) x (1 + SPD%) + flat SPD.
 - `damageDealt { result }`: fires for EVERY damage instance (hits, Additional DMG, Break and Super Break, DoTs,
@@ -526,14 +567,41 @@ Phainon, Saber and Archer (3.4) needed these additions:
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Still open:
+Nothing is open right now.
 
-- Enemy attacks pick one ally for "when hit" effects by taunt-weighted chance even in 'expected'
-  mode (asked lee 2026-12-17).
-- A kit Freeze that lasts more than one turn gives its 50% Action Advance only after its last
-  lost turn.
+Confirmed by lee on 2026-12-22 (the last pass):
 
-- Relic main stat values in `src/ui/gear.ts` (not on nanoka.cc; the wiki page would not load here).
+- The auto-play rule of 20 older kits (Seele, Bronya, Feixiao, most of the 1.0 roster, Silver Wolf, Guinaifen) stays as it is. Most
+  have no `policy` of their own and use `defaultPolicy` (runtime.ts): Skill whenever there is a Skill Point, Ultimate as
+  soon as it is ready.
+- Several Ultimates ready together: the ones that give Energy wait for the allies who get it, and a custom order beats that (section 5a).
+- Survival results: "support" = healing without overheal + damage absorbed by Shields; "damage taken" = the full hit,
+  including the part Shields absorb.
+- A newly picked limited 5-star starts at E0 and its light cone at S1 (src/ui/rarityDefaults.ts).
+
+Confirmed by lee on 2026-12-22 (the open-guesses list):
+
+- Shields do not add up (section 5). The biggest one gets the credit in the survival results.
+- A memosprite that is hit gives its memomaster the hit Energy (twice if both are hit), and its kills give the
+  memomaster the 10 kill Energy. Energy Regeneration Rate applies to both.
+- Attack Techniques (`CharacterKit.attackTechnique`) reduce 20 Toughness (Rappa 30), only for the one character who
+  starts the fight (`api.startsFight`).
+- A hit that empties the Toughness bar and also kills is still a Weakness Break: it deals its Break DMG (overkill: it
+  counts as damage, `hpLost` is 0) and fires `weaknessBreak`. `unitDefeated` comes first, but the dead unit keeps its
+  rank, Toughness and buffs, so "on Break" effects can still read them. No delay and no Break debuff.
+- A kit Freeze gives its 50% Action Advance after EVERY lost turn.
+- Multi-hit attacks follow the wiki's hit splits for DMG and Toughness (`multiHit` / `splitHits`). Per-attack effects
+  (Energy, Additional DMG, "after attacking") still happen once.
+- When several attack Techniques are on, the first in lineup order starts the fight; the others still deal their DMG with
+  0 Toughness (a sandbox compromise: in the game only one attack Technique can open a fight). With none on, enemies keep
+  all their Toughness (the game's plain overworld attack would take 10).
+- Entanglement counts only the hits of attacks, not DoTs, Break / Super Break, Additional or True DMG.
+- Memosprites are "ally targets": every "an ally" / "all allies" effect counts them (Huohuo, Night of Fright, Gallagher,
+  Aventurine, Jingliu, Yukong, Fu Xuan). Only text that says "ally character" leaves them out (Robin's advance, Tribbie's
+  Talent, Lingsha's A6).
+- Enemies that join together emit one `enemiesEntered { units }` after their `unitSpawned` events.
+- The Training Dummy and Fodder Mob numbers stay as the baseline; Boss Dummy is the same dummy with 40% Effect RES and
+  200 Toughness.
 
 Confirmed by lee on 2026-12-19 (from the guesses review doc):
 
@@ -555,7 +623,8 @@ Confirmed by lee on 2026-12-16 (no longer guesses):
 - Break DoTs use the breaker's current Break Effect, not a snapshot.
 - DoTs tick before Toughness comes back, so they still get the Broken multiplier.
 - General Break DMG bonuses also boost Super Break.
-- Entanglement stacks per action, not per hit.
+- (2026-12-22, replaces "per action") Entanglement starts at 1 stack, the breaking hit adds none, and every later hit
+  adds 1, later hits of the same attack included.
 - A buff applied during its holder's own turn skips that turn's countdown.
 - Enemy hit energy is set per enemy (5-25); the training dummy gives 10.
 - (2026-12-17) Respawned enemies enter with a full Action Gauge and are not affected by
