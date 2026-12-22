@@ -333,4 +333,53 @@ export const longMayRainbowsAdornTheSky: LightConeDef = {
   },
 };
 
-export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold, memorysCurtainNeverFalls, makeFarewellsMoreBeautiful, longMayRainbowsAdornTheSky];
+// ───────────── Version 3.4 ─────────────
+
+export const WRITTEN_DOWN = 'lc.theStorysNextPage';
+
+export const theStorysNextPage: LightConeDef = {
+  id: 'the-storys-next-page',
+  name: "The Story's Next Page",
+  rarity: 4,
+  path: 'remembrance',
+  meta: lcMeta(21054, '3.4', [
+    'A memosprite attack = the memosprite\'s own attack, or its hits in a joint attack with the wearer (the same rule as the other memosprite light cones). Refreshes, does not stack.',
+    'The 1 turn counts on each holder\'s own turns: the wearer and the memosprite count it down separately. Little Ica takes no turns of its own, so on it each Rainclouds uses the turn up.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 370.44, def: 396.9 },
+  passive: {
+    name: 'Written Down',
+    text: "Increases the wearer's Max HP by 16%. After the wearer's memosprite attacks, the Outgoing Healing of the wearer and their memosprite increases by 12%, lasting for 1 turn(s).",
+    params: { hp: [0.16, 0.2, 0.24, 0.28, 0.32], heal: [0.12, 0.15, 0.18, 0.21, 0.24], turns: [1, 1, 1, 1, 1] },
+    stats: (lc) => [{ stat: 'hpPct', value: lc('hp') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAttack', (info) => {
+        if (memospriteAttacked(self, info)) buffWithMemosprite(api, self, { id: WRITTEN_DOWN, name: 'Written Down', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'healBoost', value: ctx.lc('heal') }] });
+      });
+    },
+  },
+};
+
+export const theFlowerRemembers: LightConeDef = {
+  id: 'the-flower-remembers',
+  name: 'The Flower Remembers',
+  rarity: 4,
+  path: 'remembrance',
+  meta: lcMeta(21057, '3.4', [
+    'The memosprite inherits the wearer\'s CRIT DMG (24%) like every always-on light cone stat, and gets its own 24% on top (48% at S1).',
+    'The memosprite value at S2 to S5 is 30 / 36 / 42 / 48% (nanoka); the wiki page shows the wearer\'s 28 / 32 / 36 / 40% there.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 529.2, def: 330.75 },
+  passive: {
+    name: 'Interdependence',
+    text: "Increases the wearer's CRIT DMG by 24%. The CRIT DMG dealt by the wearer's memosprite increases by 24%.",
+    params: { cd: [0.24, 0.28, 0.32, 0.36, 0.4], memo: [0.24, 0.3, 0.36, 0.42, 0.48] },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }],
+    setup(ctx) {
+      ctx.api.addAura(ctx.self, 'lc.theFlowerRemembers', (u) => isMemospriteOf(u, ctx.self), [{ stat: 'critDmg', value: ctx.lc('memo') }]);
+    },
+  },
+};
+
+export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold, memorysCurtainNeverFalls, makeFarewellsMoreBeautiful, longMayRainbowsAdornTheSky, theStorysNextPage, theFlowerRemembers];

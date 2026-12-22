@@ -4,7 +4,7 @@
  * as SPD buffs come and go during the fight.
  */
 import type { RelicSetDef, StatQuery } from '../../core/types';
-import { isMemospriteOf } from '../helpers';
+import { isMemospriteOf, isTeamUnit } from '../helpers';
 import { relicMeta } from './common';
 
 const spdAtLeast = (q: StatQuery, n: number) => q.api.total(q.holder, 'spd') >= n - 1e-9;
@@ -441,6 +441,62 @@ export const giantTreeOfRaptBrooding: RelicSetDef = {
   },
 };
 
+// ───────────── Version 3.4 ─────────────
+
+export const arcadiaOfWovenDreams: RelicSetDef = {
+  id: 'arcadia-of-woven-dreams',
+  name: 'Arcadia of Woven Dreams',
+  kind: 'planar',
+  meta: relicMeta(321, '3.4', [
+    '"Ally targets on the field" = characters and memosprites, the wearer included; not summons or countdowns, and not Departed units. So Khaslana fighting alone gets +36% (3 missing), and a team of 4 with one memosprite +9%.',
+    'The number is read live on every hit.',
+  ]),
+  bonuses: {
+    2: {
+      text:
+        'When the number of ally targets on the field is not equal to 4, for every 1 additional/missing ally target, increases the DMG dealt by the wearer and their memosprite by 9%/12%, stacking up to 4/3 time(s).',
+      setup(ctx) {
+        const { api, self } = ctx;
+        api.addAura(self, `planar.arcadia.${self.id}`, (u) => u.id === self.id || isMemospriteOf(u, self), [
+          {
+            stat: 'dmgBoost',
+            value: () => {
+              const diff = api.allies(self).filter(isTeamUnit).length - 4;
+              return diff > 0 ? 0.09 * Math.min(4, diff) : 0.12 * Math.min(3, -diff);
+            },
+          },
+        ]);
+      },
+    },
+  },
+};
+
+export const revelryByTheSea: RelicSetDef = {
+  id: 'revelry-by-the-sea',
+  name: 'Revelry by the Sea',
+  kind: 'planar',
+  meta: relicMeta(322, '3.4', [
+    'The ATK check is live, and the two tiers do not add up: 2400 ATK gives +12% DoT DMG, 3600 gives +24% (not +36%).',
+    'It is a DMG bonus, so it boosts kit DoTs (Kafka, Black Swan ...) but not Break DoTs, whose formula has no DMG bonus.',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's ATK by 12%. When the wearer's ATK is higher than or equal to 2400/3600, increases the DoT DMG dealt by 12%/24% respectively.",
+      modifiers: [
+        { stat: 'atkPct', value: 0.12 },
+        {
+          stat: 'dmgBoost',
+          value: (q) => {
+            const atk = q.api.total(q.holder, 'atk');
+            return atk >= 3600 - 1e-9 ? 0.24 : atk >= 2400 - 1e-9 ? 0.12 : 0;
+          },
+          when: { tags: ['dot'] },
+        },
+      ],
+    },
+  },
+};
+
 export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   spaceSealingStation,
   fleetOfTheAgeless,
@@ -462,4 +518,6 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   wondrousBananAmusementPark,
   boneCollectionsSereneDemesne,
   giantTreeOfRaptBrooding,
+  arcadiaOfWovenDreams,
+  revelryByTheSea,
 ];

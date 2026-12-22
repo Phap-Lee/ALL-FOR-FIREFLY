@@ -639,6 +639,43 @@ export const liesDanceOnTheBreeze: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.4 ─────────────
+
+export const CHILL_OUT = 'lc.holidayThermaeEscapade';
+
+export const holidayThermaeEscapade: LightConeDef = {
+  id: 'holiday-thermae-escapade',
+  name: 'Holiday Thermae Escapade',
+  rarity: 4,
+  path: 'nihility',
+  meta: lcMeta(21061, '3.4', [
+    'The Vulnerability is rolled once per enemy after each of the wearer\'s own attacks (Ultimates and follow-ups included), so the attack that applies it does not use it yet.',
+    '"Effects of the same type cannot stack": one copy per enemy for all wearers; the bigger value wins, and an equal one refreshes the 2 turns (the enemy\'s own turns).',
+  ]),
+  baseStats: { hp: 1058.4, atk: 529.2, def: 330.75 },
+  passive: {
+    name: 'Chill Out',
+    text:
+      "Increases the wearer's DMG dealt by 16%. After the wearer attacks, there is a 100% base chance to inflict the attacked target with Vulnerability, " +
+      'increasing the DMG they receive by 10% for 2 turn(s). Effects of the same type cannot stack.',
+    params: { dmg: [0.16, 0.2, 0.24, 0.28, 0.32], chance: [1, 1, 1, 1, 1], vuln: [0.1, 0.115, 0.13, 0.145, 0.16], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'dmgBoost', value: lc('dmg') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAttack', ({ unit, hits }) => {
+        if (unit.id !== self.id) return;
+        const value = ctx.lc('vuln');
+        for (const e of attackedEnemies(self, hits)) {
+          const old = api.getBuff(e, CHILL_OUT)?.data.value ?? 0;
+          if (!e.alive || old > value) continue;
+          // applyDebuff replaces an older copy, so a bigger value takes over.
+          applyDebuff(ctx, e, { id: CHILL_OUT, name: 'Chill Out', kind: 'debuff', duration: ctx.lc('turns'), modifiers: [{ stat: 'vulnerability', value }] }, ctx.lc('chance'), { data: { value } });
+        }
+      });
+    },
+  },
+};
+
 export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   voidLightCone,
   loop,
@@ -660,4 +697,5 @@ export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   thoseManySprings,
   longRoadLeadsHome,
   liesDanceOnTheBreeze,
+  holidayThermaeEscapade,
 ];

@@ -395,6 +395,30 @@ export const concertForTwo: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.4 ─────────────
+
+export const journeyForeverPeaceful: LightConeDef = {
+  id: 'journey-forever-peaceful',
+  name: 'Journey, Forever Peaceful',
+  rarity: 4,
+  path: 'preservation',
+  meta: lcMeta(21053, '3.4', [
+    'Any Shield counts, from whoever gave it, on characters and memosprites, checked live on every hit. Two wearers add up (the text does not say it cannot stack).',
+  ]),
+  baseStats: { hp: 1058.4, atk: 370.44, def: 529.2 },
+  passive: {
+    name: 'Sweet Dream',
+    text: "Increases the wearer's provided Shield Effect by 12%. While an ally target has a Shield, their DMG dealt increases by 12%.",
+    params: { shield: [0.12, 0.15, 0.18, 0.21, 0.24], dmg: [0.12, 0.14, 0.16, 0.18, 0.2] },
+    stats: (lc) => [{ stat: 'shieldBoost', value: lc('shield') }],
+    setup(ctx) {
+      ctx.api.addAura(ctx.self, 'lc.journeyForeverPeaceful', (u) => u.side === ctx.self.side && isTeamUnit(u), [
+        { stat: 'dmgBoost', value: (q) => (hasShield(q.holder) ? ctx.lc('dmg') : 0) },
+      ]);
+    },
+  },
+};
+
 export const PRESERVATION_LIGHT_CONES: LightConeDef[] = [
   amber,
   defense,
@@ -410,4 +434,5 @@ export const PRESERVATION_LIGHT_CONES: LightConeDef[] = [
   destinysThreadsForewoven,
   inherentlyUnjustDestiny,
   concertForTwo,
+  journeyForeverPeaceful,
 ];

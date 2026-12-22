@@ -86,7 +86,7 @@ import type {
   UnitState,
   SummonDef,
 } from '../core/types';
-import { isDeparted, PATH_TAUNT, ZERO_DEF_FLAG } from '../core/types';
+import { CANNOT_ACT_FLAG, cannotAct, DEPARTED_FLAG, isDeparted, PATH_TAUNT, ZERO_DEF_FLAG } from '../core/types';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
 import type { HpEvent, SimAction, SimEvent } from './sim-types';
@@ -207,6 +207,9 @@ const BREAK_BUFF = {
   imaginary: 'break.imprisonment',
 } as const satisfies Record<Element, string>;
 
+/** The buff BattleApi.departTeammates puts on every teammate (3.4). */
+const OFF_FIELD_BUFF = 'engine.departedByTeammate';
+
 /** One entry of Battle.actionQueue. */
 type QueuedEntry =
   | { type: 'followUp'; unit: UnitState; action: QueuedAction }
@@ -231,6 +234,8 @@ export class Battle implements BattleApi {
    * follow-ups, extra turns and Ultimates share ONE first-in, first-out line.
    */
   private readonly actionQueue: QueuedEntry[] = [];
+  /** Gauges frozen by departTeammates (3.4): unit id -> distance it still had to cover. */
+  private readonly frozenGauges = new Map<string, number>();
   /** Unit whose extra turn (granted with allowUlt: false) is being played right now. */
   private ultLockedBy: UnitState | undefined;
   private current: ActionRecord | undefined;
@@ -486,8 +491,10 @@ export class Battle implements BattleApi {
       if (this.enemiesOf('ally').length === 0) return;
       // Ultimates that became ready during the action that just ended join the line now.
       this.queueReadyUlts();
-      const next = this.actionQueue.shift();
-      if (!next) return;
+      // Teammates a Territory sent away (3.4, Phainon) cannot act: their entries stay in line until they are back.
+      const at = this.actionQueue.findIndex((x) => !cannotAct(x.unit));
+      if (at < 0) return;
+      const next = this.actionQueue.splice(at, 1)[0]!;
       if (next.type === 'followUp') {
         if (next.unit.alive) this.runFollowUp(next.unit, next.action);
       } else if (next.type === 'extraTurn') {
@@ -567,8 +574,20 @@ export class Battle implements BattleApi {
       }
       this.performAbility(unit, choice.slot, choice.target, extra ? 'extraTurn' : 'turn');
       const used = m.kit!.abilities[choice.slot]!;
-      if (used.endsTurn !== false || !unit.alive || this.enemiesOf('ally').length === 0) return;
+      if (this.turnIsOver(unit, used, ctx)) return;
+      if (used.queueBetween) {
+        // 3.4 (Archer): Ultimates and follow-ups that became ready play between two Skills of the same turn.
+        // They may end the chain: no Skill Points left, no enemies left, or a Territory took the unit off the field.
+        this.resolveQueue();
+        if (cannotAct(unit) || this.turnIsOver(unit, used, ctx)) return;
+      }
     }
+  }
+
+  /** After an action: does the unit's turn end here? (AbilityDef.endsTurn, a downed unit, no enemies left.) */
+  private turnIsOver(unit: UnitState, used: AbilityDef, ctx: KitContext): boolean {
+    const ends = typeof used.endsTurn === 'function' ? used.endsTurn(ctx) : used.endsTurn !== false;
+    return ends || !unit.alive || this.enemiesOf('ally').length === 0;
   }
 
   /** Default SP change: Basic +1, Skill -1, everything else 0, unless the ability says otherwise. */
@@ -703,7 +722,7 @@ export class Battle implements BattleApi {
       if (d !== 0) this.gainSP(d, unit);
     }
 
-    const isAttack = ability.tags.length > 0 && targets.some((t) => t.side !== unit.side);
+    const isAttack = (ability.isAttack?.(m.ctx!) ?? ability.tags.length > 0) && targets.some((t) => t.side !== unit.side);
     this.emit('beforeAction', info);
     if (isAttack) this.emit('beforeAttack', info);
 
@@ -741,10 +760,10 @@ export class Battle implements BattleApi {
   private runFollowUp(unit: UnitState, action: QueuedAction): void {
     const prev = this.current;
     const foes = this.enemies(unit);
-    const kind: ActionKind = 'followUp';
+    const kind: ActionKind = action.kind ?? 'followUp';
     const info: ActionInfo = { unit, kind, label: action.label, targets: foes };
-    this.current = this.newRecord(unit, 'followup', action.label, [], this.meta(unit).kit, undefined, undefined, { tags: action.tags });
-    this.logAction(unit, kind, undefined, action.label);
+    this.current = this.newRecord(unit, action.slot ? this.simActionFor(action.slot, kind) : 'followup', action.label, [], this.meta(unit).kit, action.slot, undefined, { tags: action.tags });
+    this.logAction(unit, kind, action.slot, action.label);
     this.emit('beforeAction', info);
     action.run();
     this.bumpEntanglement();
@@ -800,7 +819,7 @@ export class Battle implements BattleApi {
    */
   private queueReadyUlts(): void {
     for (const u of this.units) {
-      if (u.side !== 'ally' || !this.ultReady(u) || this.ultLocked(u)) continue;
+      if (u.side !== 'ally' || cannotAct(u) || !this.ultReady(u) || this.ultLocked(u)) continue;
       if (this.actionQueue.some((x) => x.type === 'ult' && x.unit === u)) continue;
       if (this.wantsUlt(u) === false) continue;
       this.actionQueue.push({ type: 'ult', unit: u });
@@ -1738,7 +1757,12 @@ export class Battle implements BattleApi {
   private refreshSpeeds(): void {
     for (const u of this.units) {
       if (!u.alive || !this.timeline.has(u.id)) continue;
-      if (this.internal.get(u.id)?.summon?.def.fixedSpd) continue;
+      const summon = this.internal.get(u.id)?.summon?.def;
+      if (summon?.liveSpd) {
+        this.timeline.setSpeed(u.id, summon.liveSpd());
+        continue;
+      }
+      if (summon?.fixedSpd) continue;
       this.timeline.setSpeed(u.id, this.total(u, 'spd'));
     }
   }
@@ -1747,21 +1771,35 @@ export class Battle implements BattleApi {
   // BattleApi: timeline, energy, SP, queue
   // =====================================================================
 
+  /** What Action Advance / Delay on `unit` moves: its own gauge, or its next countdown (SummonDef.takesOwnerAdvance, 3.4). */
+  private gaugeOf(unit: UnitState): string | undefined {
+    if (!unit.alive) return undefined;
+    if (this.timeline.has(unit.id)) return unit.id;
+    return this.timeline.order().find((id) => {
+      const s = this.internal.get(id)?.summon;
+      return s?.owner === unit && s.def.takesOwnerAdvance;
+    });
+  }
+
   advanceAction(unit: UnitState, pct: number, source?: UnitState): void {
-    if (!unit.alive || !this.timeline.has(unit.id)) return;
-    this.timeline.advance(unit.id, pct);
+    const id = this.gaugeOf(unit);
+    if (!id) return;
+    this.timeline.advance(id, pct);
     this.emit('actionAdvanced', { unit, pct, source });
   }
 
   delayAction(unit: UnitState, pct: number, source?: UnitState): void {
-    if (!unit.alive || !this.timeline.has(unit.id)) return;
-    this.timeline.delay(unit.id, pct);
+    const id = this.gaugeOf(unit);
+    if (!id) return;
+    this.timeline.delay(id, pct);
     this.emit('actionDelayed', { unit, pct, source });
   }
 
-  gainEnergy(unit: UnitState, amount: number, opts?: { fixed?: boolean; by?: UnitState }): void {
+  gainEnergy(unit: UnitState, amount: number, opts?: { fixed?: boolean; by?: UnitState; evenDeparted?: boolean }): void {
+    const giver = opts?.by && opts.by.id !== unit.id ? opts.by : undefined;
     // Energy given by a teammate (opts.by) does not reach a Departed unit (lee 2026-12-19).
-    if (opts?.by && opts.by.id !== unit.id && isDeparted(unit)) return;
+    if (giver && isDeparted(unit) && !opts?.evenDeparted) return;
+    if (giver && amount > 0) this.emit('energyReceived', { unit, amount, by: giver });
     const r = this.meta(unit).kit?.ultResource;
     // Units without an Energy bar (enemies, Feixiao-style custom resources) ignore Energy.
     if (!r || r.key !== 'energy') return;
@@ -1771,6 +1809,7 @@ export class Battle implements BattleApi {
     unit.energy = Math.min(max, Math.max(0, unit.energy + gain));
     const delta = unit.energy - before;
     if (delta !== 0) this.emit('energyChanged', { unit, delta });
+    if (before + gain - max > 1e-9) this.emit('energyOverflow', { unit, amount: before + gain - max });
   }
 
   gainResource(unit: UnitState, key: string, amount: number): void {
@@ -1801,6 +1840,9 @@ export class Battle implements BattleApi {
   queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): void {
     // An Ultimate that was already ready before this trigger goes in front of it.
     this.queueReadyUlts();
+    // GUESS (3.4): a follow-up triggered while the unit is off the field (Phainon's Territory) waits until it is back,
+    // at most one per ability: more triggers of the same one are lost.
+    if (cannotAct(unit) && this.actionQueue.some((x) => x.type === 'followUp' && x.unit === unit && x.action.label === action.label)) return;
     const entry: QueuedEntry = { type: 'followUp', unit, action };
     const owner = opts?.beforeExtraTurnsOf;
     const at = owner ? this.actionQueue.findIndex((x) => x.type === 'extraTurn' && x.unit === owner) : -1;
@@ -1851,7 +1893,7 @@ export class Battle implements BattleApi {
     });
     this.units.push(unit);
     // Ties with its owner: the summon goes right after the owner (confirmed by lee 2026-12-19).
-    this.timeline.add(id, def.fixedSpd ? def.spd : this.total(unit, 'spd'), ownerMeta.slot + 0.5);
+    this.timeline.add(id, def.liveSpd ? def.liveSpd() : def.fixedSpd ? def.spd : this.total(unit, 'spd'), ownerMeta.slot + 0.5);
     this.note(owner, `${def.name} is summoned (SPD ${def.spd})`);
     return unit;
   }
@@ -1863,6 +1905,7 @@ export class Battle implements BattleApi {
   }
 
   leaveTimeline(unit: UnitState): void {
+    this.frozenGauges.delete(unit.id);
     if (!unit.alive || !this.timeline.has(unit.id)) return;
     this.timeline.remove(unit.id);
     this.note(unit, `${unit.name} leaves the Action Order`);
@@ -1870,9 +1913,56 @@ export class Battle implements BattleApi {
 
   rejoinTimeline(unit: UnitState, gauge = 0): void {
     if (!unit.alive || this.timeline.has(unit.id)) return;
+    if (cannotAct(unit)) {
+      // Sent off the field by a Territory (3.4): it gets this gauge when the teammates come back.
+      this.frozenGauges.set(unit.id, Math.max(0, gauge) * ACTION_GAUGE);
+      return;
+    }
     // Same tie-break order as when the unit was first put on the timeline (lineup slot).
     this.timeline.add(unit.id, this.total(unit, 'spd'), this.meta(unit).slot, Math.max(0, gauge) * ACTION_GAUGE);
     this.note(unit, `${unit.name} returns to the Action Order`);
+  }
+
+  /** Take a unit off the timeline but remember the distance it had left (departTeammates). */
+  private freezeGauge(u: UnitState): void {
+    if (!this.timeline.has(u.id)) return; // already off it on its own (Robin's Concerto, Moze): stays that way
+    this.frozenGauges.set(u.id, this.timeline.distanceOf(u.id));
+    this.timeline.remove(u.id);
+  }
+
+  private thawGauge(u: UnitState): void {
+    const distance = this.frozenGauges.get(u.id);
+    this.frozenGauges.delete(u.id);
+    if (distance === undefined || !u.alive || this.timeline.has(u.id)) return;
+    const m = this.meta(u);
+    const def = m.summon?.def;
+    const speed = def?.liveSpd ? def.liveSpd() : def?.fixedSpd ? def.spd : this.total(u, 'spd');
+    this.timeline.add(u.id, speed, m.slot + (u.kind === 'character' ? 0 : 0.5), distance);
+  }
+
+  /** BattleApi.departTeammates (3.4, Phainon's Territory): see types.ts. */
+  departTeammates(by: UnitState): void {
+    const team = this.units.filter((u) => u.alive && u.side === by.side && u !== by && u.ownerId !== by.id);
+    // "If this happens during an ally target's turn, then the duration of all buffs on that target is extended by
+    // 1 turn and the current turn ends": characterTurn stops as soon as the unit cannot act.
+    const acting = this.actingUnit;
+    if (acting && team.includes(acting)) {
+      for (const b of acting.buffs) if (b.def.kind === 'buff' && b.remaining !== undefined) b.remaining += 1;
+    }
+    for (const u of team) {
+      this.freezeGauge(u);
+      if (u.kind === 'summon') continue;
+      this.addBuff(u, { id: OFF_FIELD_BUFF, name: `Departed (${by.name})`, kind: 'neutral', dispellable: false, flags: [DEPARTED_FLAG, CANNOT_ACT_FLAG] }, { source: by, field: true });
+    }
+    this.freezeGauge(by);
+    this.note(by, 'All teammates depart');
+  }
+
+  returnTeammates(by: UnitState): void {
+    const back = this.units.filter((u) => u.alive && u.side === by.side && u !== by && u.ownerId !== by.id);
+    for (const u of back) if (u.kind !== 'summon') this.removeBuff(u, OFF_FIELD_BUFF);
+    for (const u of [by, ...back]) this.thawGauge(u);
+    this.note(by, 'All teammates are back');
   }
 
   turnOrder(): UnitState[] {

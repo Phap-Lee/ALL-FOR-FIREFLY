@@ -604,6 +604,59 @@ export const shadowedByNight: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.4 ─────────────
+
+export const HRUNTING_LIMIT = 'lc.theHellWhereIdealsBurn.limit';
+export const HRUNTING_SKILL = 'lc.theHellWhereIdealsBurn.skill';
+
+export const theHellWhereIdealsBurn: LightConeDef = {
+  id: 'the-hell-where-ideals-burn',
+  name: 'The Hell Where Ideals Burn',
+  rarity: 5,
+  path: 'hunt',
+  meta: lcMeta(23046, '3.4', [
+    'The Skill Point limit is checked once, when the battle starts, after limit bonuses such as Archer\'s (+2) and Sparkle\'s. The ATK bonus then stays for the whole battle.',
+    'The +10% ATK comes after each Skill (it does not boost the Skill that gives it) and never expires. Every Skill of Archer\'s chain counts.',
+  ]),
+  baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
+  passive: {
+    name: 'Hrunting',
+    text:
+      "Increases the wearer's CRIT Rate by 16%. When entering combat, if the allies' Skill Points limit is 6 or higher, increases the wearer's ATK by 40%. " +
+      "After each use of the wearer's Skill, increases the wearer's ATK by 10%, stacking up to 4 time(s).",
+    params: { cr: [0.16, 0.2, 0.24, 0.28, 0.32], limit: [6, 6, 6, 6, 6], atk: [0.4, 0.5, 0.6, 0.7, 0.8], perSkill: [0.1, 0.125, 0.15, 0.175, 0.2], stacks: [4, 4, 4, 4, 4] },
+    stats: (lc) => [{ stat: 'critRate', value: lc('cr') }],
+    setup(ctx) {
+      ctx.on('battleStart', () => {
+        if (ctx.api.maxSp < ctx.lc('limit')) return;
+        buffSelf(ctx, { id: HRUNTING_LIMIT, name: 'Hrunting', kind: 'buff', dispellable: false, modifiers: [{ stat: 'atkPct', value: ctx.lc('atk') }] });
+      });
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== ctx.self.id || !slot || !SKILL_SLOTS.includes(slot)) return;
+        buffSelf(ctx, { id: HRUNTING_SKILL, name: 'Hrunting (Skill)', kind: 'buff', dispellable: false, maxStacks: ctx.lc('stacks'), modifiers: [{ stat: 'atkPct', value: ctx.lc('perSkill') }] });
+      });
+    },
+  },
+};
+
+export const seeYouAtTheEnd: LightConeDef = {
+  id: 'see-you-at-the-end',
+  name: 'See You at the End',
+  rarity: 4,
+  path: 'hunt',
+  meta: lcMeta(21062, '3.4'),
+  baseStats: { hp: 952.56, atk: 529.2, def: 396.9 },
+  passive: {
+    name: 'Persistence',
+    text: "Increases the wearer's CRIT DMG by 24%. The Skill DMG and Follow-Up ATK DMG dealt by the wearer increase by 24%.",
+    params: { cd: [0.24, 0.28, 0.32, 0.36, 0.4], dmg: [0.24, 0.28, 0.32, 0.36, 0.4] },
+    stats: (lc) => [
+      { stat: 'critDmg', value: lc('cd') },
+      { stat: 'dmgBoost', value: lc('dmg'), when: { tags: ['skill', 'followUp'] } },
+    ],
+  },
+};
+
 export const HUNT_LIGHT_CONES: LightConeDef[] = [
   arrows,
   dartingArrow,
@@ -622,4 +675,6 @@ export const HUNT_LIGHT_CONES: LightConeDef[] = [
   finalVictor,
   sailingTowardsASecondLife,
   shadowedByNight,
+  theHellWhereIdealsBurn,
+  seeYouAtTheEnd,
 ];

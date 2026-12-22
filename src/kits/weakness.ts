@@ -73,6 +73,13 @@ function dropWeakness(u: UnitState, element: Element): void {
 }
 
 /**
+ * A Weakness from a field effect (3.4, Phainon's Territory: "all enemies have Physical Weakness"): no debuff on the
+ * enemy, the kit takes it away itself with dropFieldWeakness when the field ends. RES does not change.
+ */
+export const addFieldWeakness = addWeakness;
+export const dropFieldWeakness = dropWeakness;
+
+/**
  * Call once in setup() for each implant debuff id the kit uses. Takes the weakness away again when
  * the debuff ends, however it ends.
  */
