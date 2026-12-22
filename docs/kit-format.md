@@ -694,8 +694,13 @@ Engine side: ENGINE.md 5v. Kit side, with Phainon (`phainon.ts`), Saber (`saber.
   `enemyActionEnd` and `unitDefeated` crosses one off, and the last one queues the Counter.
 - **DMG reduction that does not grow with stacks**: an aura that is only on while the stacking buff is there. A
   modifier on the buff itself would be multiplied by its stacks.
-- **"When an ally uses an ability on me"**: in `afterAction`, look at `info.targets`, and skip enemies' targets,
-  the character itself and abilities the caster aims at itself.
+- **"When an ally uses an ability on me"**: in `afterAction`, look at `targets` and at `targetType` (`singleAlly` or
+  `allAllies`). So the `target` of a support ability matters: `self` for a field effect that aims at nobody (Robin, Ruan
+  Mei, Fu Xuan's Skill), and `adjacentAllies: true` for one that splashes (Huohuo's Skill).
+- **An Ultimate that interrupts the turn it is used in**: `pressedInTurn: true`. Remove that line in `phainon.ts` to have
+  him wait for the end of the turn like everyone else.
+- **A buff given "after the memosprite attacks" on a memosprite with no turns** (Little Ica): Hyacine counts Ica's buffs
+  down in `afterAttack`. Kit scripts run before light cone scripts, so the light cone's buff lands after the countdown.
 - **An empowered Skill that depends on what it will give** (Saber): one function `resonanceFills(ctx)` answers "would
   it fill the Energy bar?", used by the Skill, the policy and Mana Burst, so the three can never disagree.
 - **Banked overflow Energy**: add `energyOverflow.amount` to a resource with a cap, and pay it back with

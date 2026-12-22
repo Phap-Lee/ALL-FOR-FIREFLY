@@ -264,42 +264,44 @@ export const phainon: CharacterKit = {
     notes: [
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',
       'He has no Energy at all: the Ultimate costs 12 Coreflame, and none of his abilities regenerates Energy (nanoka lists none).',
-      'Toughness (nanoka show_stance_list / 3, wiki): Basic 10; Skill 20 + 10 adjacent; Enhanced Basic 30 + 20 adjacent; Counter 5 to all + 10 per bounce; Foundation 3.33 per bounce + 20 to all; final hit and Technique 20 to all.',
+      'Toughness (nanoka show_stance_list / 3, wiki): Basic 10; Skill 20 + 10 adjacent; Enhanced Basic 30 + 20 adjacent; Counter 5 to all + 10 per bounce; Foundation 3.33 per bounce + 20 to all; final hit 20 to all. The Technique\'s 20 belongs to the hit that starts the fight, so its wave-start DMG reduces none.',
       'Hit split (wiki): Enhanced Basic ATK 30% + 70%. The wiki gives no split for the Skill, so it is one hit.',
       "Khaslana's three abilities neither use nor recover Skill Points (wiki).",
       'Territory rule (nanoka): only one Territory at a time, so he cannot use his Ultimate while Castorice\'s Netherwing (Lost Netherland) is on the field.',
       'Crowd Control immunity does nothing here: enemies in the sim do not use Crowd Control.',
     ],
     guesses: [
-      'Policy: Phainon uses his Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as he has 12 Coreflame. Khaslana uses Foundation at 4 or more Scourge; below that Calamity with 3 or more enemies (E4: 2 or more), else the Enhanced Basic ATK.',
-      '"Khaslana\'s extra turns, with a SPD set at 60% of his base SPD": the 8 countdowns are spread evenly over ONE full gauge at that SPD (10000 / (0.6 x 94) = 177 AV without a light cone, 157 AV with Thus Burns the Dawn S1), at 1/8, 2/8 ... 8/8. So the first extra turn comes 22 AV after the Ultimate, not right away.',
-      'The 8th countdown is only the final hit: 7 extra turns with an action, then the final hit ends the transformation. The final hit is Ultimate DMG but does not count as using an Ultimate again.',
-      'Base SPD for the countdowns = 94 + "base SPD +X" effects (Thus Burns the Dawn). His +5 SPD trace, relic SPD and SPD buffs do not count.',
-      'Action Advance or Delay on Khaslana moves only the next countdown; the ones behind it keep their place.',
-      'While he is Khaslana his own Action Gauge is frozen; when he turns back he continues from where it was (no free turn, no full reset).',
-      'Teammates\' gauges are frozen too, and so are their summons and countdowns (Lightning-Lord, Numby, Fuyuan, Robin\'s Concerto, Complete Combustion). Their buffs do not count down, because they take no turns.',
-      'A follow-up or Ultimate of a teammate that was already waiting in line, or that is triggered while they are away, plays when they are back (at most one waiting follow-up per ability).',
-      'Departed teammates still do everything that is not an action: team auras, buffs he already has, heals when he attacks (Gallagher\'s Besotted), Additional DMG when an ally attacks (Tribbie\'s Zone, Robin\'s Concerto), Cipher\'s tally.',
-      'He loses no buff duration as Khaslana: extra turns are not real turns (the standing rule), so buffs that count on his turns last through the whole transformation.',
-      '"If this happens during an ally target\'s turn, that target\'s buffs last 1 turn longer and the turn ends": Ultimates are only pressed between turns here, so this can only happen between two Skills of Archer\'s chain.',
-      'Physical Weakness inside the Territory is a field effect, not a debuff (it does not count for "debuffed enemy" effects), it does not lower Physical RES, and enemies that arrive late get it too.',
-      '"Targeted by an ability from any other target" = every enemy attack that hits him (AoE too, 1 per attack), and every teammate or memosprite ability aimed at one ally (him) or at all allies, whatever it does. Passive Talent heals, follow-ups and light cone or relic effects do not count, and neither do abilities the data marks as self / field only (Ruan Mei\'s Skill and Ultimate, Fu Xuan\'s Skill).',
-      'Coreflame: 1 per ability, however many effects it has. Khaslana gains none (the Talent belongs to Phainon), so the 3 overflow points and the +3 from March to Oblivion are what he starts over with.',
-      'Bide in Flames (A4), Energy: +1 Coreflame each time a teammate\'s effect would give him Energy, even though he has no Energy bar. Light cones and Techniques count as well. So Tingyun\'s Ultimate gives 2 (targeted + Energy).',
-      'Bide in Flames (A4), healing or Shield: any teammate\'s heal or Shield, passive ones included, also at full HP. "Not repeatedly within one turn" = once per turn of any unit; it refreshes the 4 turns and never stacks.',
-      'Shine with Valor (A6): 1 stack when the battle starts, the 2nd when the first transformation ends; both stay for the whole battle.',
-      'Max HP +270% is a normal Max HP % bonus on his base HP. Current HP stays the same number when he transforms, and is cut to the new Max HP when he turns back.',
-      'Heal "after using an attack" (20% Max HP): after each Enhanced Basic ATK, Foundation, Counter and also the final hit, before he turns back. Calamity itself is not an attack; its Counter is.',
-      'Killing blow (HP stops at 1 in the sim): he heals 25% of his Max HP and queues the final hit at once, at -12.5% of its multiplier for each extra turn that had not started yet (the final one included), so 0% if it happens before the first one.',
-      'Calamity: every enemy goes to the front (also one that a Weakness Break delay had pushed back more than a full turn) and takes a REAL turn, one after the other (their debuffs, DoTs and Break recovery tick, and their gauge restarts). Soulscorch +1 after each enemy action, so 1 + number of enemies at the Counter. A frozen enemy that loses its turn gives no stack but does not hold up the Counter.',
-      'The Counter\'s +20% per Soulscorch stack counts every stack, the first one included (3 enemies: 4 stacks = +80%), on the main part and the 4 bounces.',
-      'DMG taken -75% during Soulscorch is one value, not per stack.',
-      'Foundation: the bounces come first, then the split hit. 450% and the 960% of the final hit are divided by the number of enemies alive at that moment; the 20 Toughness is not divided. With fewer than 4 Scourge there is no split hit.',
-      'Scourge is kept between transformations and counts the 2 points of the Technique.',
-      'E1: every enemy defeated in the battle by anyone counts for the +1.5%; the running countdowns speed up at once. CRIT DMG +50% for 3 of his own turns, so it lasts through the transformation.',
-      'E2: the extra turn comes right after the Foundation, does not use up one of the 8, and can chain into another one. The +20% Physical RES PEN only while he is Khaslana.',
-      'E6: the True DMG is 36% of all the damage that Foundation dealt (whatever Scourge it used), on the enemy with the most HP left.',
-      'Technique on: 25 Energy (fixed) for every ally, +2 Scourge, +1 Skill Point, and 200% to all enemies at the start of the wave.',
+      'Confirmed by lee 2026-12-22: Policy: Phainon uses his Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as he has 12 Coreflame. Khaslana uses Foundation at 4 or more Scourge; below that Calamity with 3 or more enemies (E4: 2 or more), else the Enhanced Basic ATK.',
+      'Confirmed by lee 2026-12-22: "Khaslana\'s extra turns, with a SPD set at 60% of his base SPD": the 8 countdowns are spread evenly over ONE full gauge at that SPD (10000 / (0.6 x 94) = 177 AV without a light cone, 157 AV with Thus Burns the Dawn S1), at 1/8, 2/8 ... 8/8. So the first extra turn comes 22 AV after the Ultimate, not right away.',
+      'Confirmed by lee 2026-12-22: The 8th countdown is only the final hit: 7 extra turns with an action, then the final hit ends the transformation. The final hit is Ultimate DMG but does not count as using an Ultimate again.',
+      'Confirmed by lee 2026-12-22: Base SPD for the countdowns = 94 + "base SPD +X" effects (Thus Burns the Dawn). His +5 SPD trace, relic SPD and SPD buffs do not count.',
+      'Confirmed by lee 2026-12-22: Action Advance or Delay on Khaslana moves only the next countdown; the ones behind it keep their place.',
+      'Confirmed by lee 2026-12-22: While he is Khaslana his own Action Gauge is frozen; when he turns back he continues from where it was (no free turn, no full reset).',
+      'Confirmed by lee 2026-12-22: Teammates\' gauges are frozen too, and so are their summons and countdowns (Lightning-Lord, Numby, Fuyuan, Robin\'s Concerto, Complete Combustion). Their buffs do not count down, because they take no turns.',
+      'Confirmed by lee 2026-12-22: A follow-up or Ultimate of a teammate that was already waiting in line, or that is triggered while they are away, plays when they are back (at most one waiting follow-up per ability).',
+      'Confirmed by lee 2026-12-22: Departed teammates still do everything that is not an action: team auras, buffs he already has, heals when he attacks (Gallagher\'s Besotted), Additional DMG when an ally attacks (Tribbie\'s Zone, Robin\'s Concerto), Cipher\'s tally.',
+      'Confirmed by lee 2026-12-22: He loses no buff duration as Khaslana: extra turns are not real turns (the standing rule), so buffs that count on his turns last through the whole transformation.',
+      'Confirmed by lee 2026-12-22: "If this happens during an ally target\'s turn, that target\'s buffs last 1 turn longer and the turn ends": his Ultimate is pressed as soon as it is ready in an ally\'s real turn, before the turn-end countdowns (AbilityDef.pressedInTurn). That includes his own turn (his Skill reaches 12 Coreflame), a teammate\'s or memosprite\'s turn, the middle of Archer\'s chain, and Boothill between Skill and Enhanced Basic ATK.',
+      'When the Ultimate ends a turn like that: Ultimates and follow-ups already waiting in front of it play first, still inside that turn. All buffs of that ally get the extra turn, also ones gained during the turn itself. Boothill loses the Enhanced Basic ATK of that turn but keeps his Standoff, so he uses it on his next turn.',
+      'Heals that bounce to random allies (Bailu\'s Skill) only count as targeting him when he is the chosen target.',
+      'Confirmed by lee 2026-12-22: Physical Weakness inside the Territory is a field effect, not a debuff (it does not count for "debuffed enemy" effects), it does not lower Physical RES, and enemies that arrive late get it too.',
+      'Confirmed by lee 2026-12-22: "Targeted by an ability from any other target" = every enemy attack that hits him (AoE too, 1 per attack), and every teammate or memosprite ability aimed at one ally (him) or at all allies, whatever it does. An ability that splashes onto him counts too (Huohuo\'s Skill on the ally next to him). Passive Talent heals, follow-ups and light cone or relic effects do not count, and neither do abilities the data marks as self / field only (Skill and Ultimate of Ruan Mei and Robin, Fu Xuan\'s Skill).',
+      'Confirmed by lee 2026-12-22: Coreflame: 1 per ability, however many effects it has. Khaslana gains none (the Talent belongs to Phainon), so the 3 overflow points and the +3 from March to Oblivion are what he starts over with. March to Oblivion also gives 1 when the battle starts.',
+      'Confirmed by lee 2026-12-22: Bide in Flames (A4), Energy: +1 Coreflame each time a teammate\'s effect would give him Energy, even though he has no Energy bar. Light cones and Techniques count as well. So the Ultimates of Tingyun, Huohuo and Sunday give 2 (targeted + Energy). His own Technique does not count.',
+      'Confirmed by lee 2026-12-22: Bide in Flames (A4), healing or Shield: any teammate\'s heal or Shield, passive ones included, also at full HP. "Not repeatedly within one turn" = once per turn of any unit; it refreshes the 4 turns and never stacks.',
+      'Confirmed by lee 2026-12-22: Shine with Valor (A6): 1 stack when the battle starts, the 2nd when the first transformation ends; both stay for the whole battle.',
+      'Confirmed by lee 2026-12-22: Max HP +270% is a normal Max HP % bonus on his base HP. Current HP stays the same number when he transforms, and is cut to the new Max HP when he turns back, which is not an HP loss.',
+      'Confirmed by lee 2026-12-22: Heal "after using an attack" (20% Max HP): after each Enhanced Basic ATK, Foundation, Counter and also the final hit, before he turns back. Calamity itself is not an attack; its Counter is.',
+      'Confirmed by lee 2026-12-22: Killing blow (HP stops at 1 in the sim): he heals 25% of his Max HP and queues the final hit at once, at -12.5% of its multiplier for each extra turn that had not started yet (the final one included), so 0% if it happens before the first one.',
+      'Confirmed by lee 2026-12-22: Calamity: every enemy goes to the front (also one that a Weakness Break delay had pushed back more than a full turn) and takes a REAL turn, one after the other (their debuffs, DoTs and Break recovery tick, and their gauge restarts). Soulscorch +1 after each enemy action, so 1 + number of enemies at the Counter. A frozen enemy that loses its turn gives no stack but does not hold up the Counter.',
+      'Confirmed by lee 2026-12-22: The Counter\'s +20% per Soulscorch stack counts every stack, the first one included (3 enemies: 4 stacks = +80%), on the main part and the 4 bounces.',
+      'Confirmed by lee 2026-12-22: DMG taken -75% during Soulscorch is one value, not per stack.',
+      'Confirmed by lee 2026-12-22: Foundation: the bounces come first, then the split hit. 450% and the 960% of the final hit are divided by the number of enemies alive at that moment; the 20 Toughness is not divided. With fewer than 4 Scourge there is no split hit.',
+      'Confirmed by lee 2026-12-22: Scourge is kept between transformations and counts the 2 points of the Technique.',
+      'Confirmed by lee 2026-12-22: E1: the countdowns run at 66% of his base SPD instead of 60%, +1.5% for every enemy defeated in the battle by anyone, 84% at most (12 enemies); the running countdowns speed up at once. CRIT DMG +50% for 3 of his own turns, so it lasts through the transformation.',
+      'Confirmed by lee 2026-12-22: E2: the extra turn comes right after the Foundation, does not use up one of the 8, and can chain into another one. The +20% Physical RES PEN only while he is Khaslana.',
+      'Confirmed by lee 2026-12-22: E6: the True DMG is 36% of all the damage that Foundation dealt (whatever Scourge it used), on the enemy with the most HP left.',
+      'Confirmed by lee 2026-12-22: Technique on: 25 Energy for every ally, raised by their Energy Regeneration Rate, +2 Scourge, +1 Skill Point, and 200% to all enemies at the start of the wave, which reduces no Toughness and gives no Energy.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -389,6 +391,7 @@ export const phainon: CharacterKit = {
       toughness: { main: 20, all: 20 },
       params: { finalHit: skill(9.6), spdRatio: flat(0.6), turns: flat(8) },
       canUse: (ctx) => !isKhaslana(ctx.self) && !otherTerritory(ctx),
+      pressedInTurn: true,
       run(a) {
         transform(a);
         // E1: "When using Ultimate, CRIT DMG +50% for 3 turns".
@@ -413,7 +416,6 @@ export const phainon: CharacterKit = {
       text: "All allies regenerate 25 Energy; gains 2 Scourge and 1 Skill Point. Deals Physical DMG equal to 200% of Phainon's ATK to all enemies at the start of each wave.",
       tags: ['technique'],
       target: 'allEnemies',
-      toughness: { main: 20, all: 20 },
       params: { dmg: flat(2), energy: flat(25), scourge: flat(2), sp: flat(1) },
     },
   },
@@ -459,12 +461,12 @@ export const phainon: CharacterKit = {
       if (!ctx.techniqueUsed) return;
       gainScourge(ctx, ctx.param('technique', 'scourge'));
       api.gainSP(ctx.param('technique', 'sp'), self);
-      for (const u of api.allies(self)) if (u.kind === 'character') api.gainEnergy(u, ctx.param('technique', 'energy'), { fixed: true, by: self });
+      for (const u of api.allies(self)) if (u.kind === 'character') api.gainEnergy(u, ctx.param('technique', 'energy'), { by: self });
     });
     ctx.on('waveStart', () => {
       if (!ctx.techniqueUsed) return;
       for (const t of api.enemies(self)) {
-        api.dealDamage({ source: self, target: t, label: `${NAME} Beginning of the End`, tags: ['technique'], element: 'physical', scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: 20 });
+        api.dealDamage({ source: self, target: t, label: `${NAME} Beginning of the End`, tags: ['technique'], element: 'physical', scaling: 'atk', multiplier: ctx.param('technique', 'dmg') });
       }
     });
 

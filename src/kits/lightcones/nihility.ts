@@ -649,8 +649,8 @@ export const holidayThermaeEscapade: LightConeDef = {
   rarity: 4,
   path: 'nihility',
   meta: lcMeta(21061, '3.4', [
-    'The Vulnerability is rolled once per enemy after each of the wearer\'s own attacks (Ultimates and follow-ups included), so the attack that applies it does not use it yet.',
-    '"Effects of the same type cannot stack": one copy per enemy for all wearers; the bigger value wins, and an equal one refreshes the 2 turns (the enemy\'s own turns).',
+    'Confirmed by lee 2026-12-22: The Vulnerability is rolled once per enemy after each of the wearer\'s own attacks (Ultimates and follow-ups included), so the attack that applies it does not use it yet.',
+    'Confirmed by lee 2026-12-22: "Effects of the same type cannot stack": one copy per enemy for all wearers; the bigger value wins, and an equal one refreshes the 2 turns (the enemy\'s own turns).',
   ]),
   baseStats: { hp: 1058.4, atk: 529.2, def: 330.75 },
   passive: {

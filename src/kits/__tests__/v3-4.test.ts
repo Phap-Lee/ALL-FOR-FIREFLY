@@ -12,7 +12,12 @@ import type { TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { aglaea } from '../characters/aglaea';
 import { CHARGE, CIRCUIT, E2_WEAKNESS, FOLLOW_UP, GUARDIAN, archer, chargeOf } from '../characters/archer';
+import { boothill } from '../characters/boothill';
 import { castorice } from '../characters/castorice';
+import { huohuo } from '../characters/huohuo';
+import { hyacine } from '../characters/hyacine';
+import { sparkle } from '../characters/sparkle';
+import { sunday } from '../characters/sunday';
 import { jingYuan } from '../characters/jingyuan';
 import { moze } from '../characters/moze';
 import { A4_DMG, A6_ATK, COREFLAME, COUNTER, FINAL_HIT, KHASLANA, RETURN_SPD, SCOURGE, SOULSCORCH, TALENT_CD, countdownSpd, coreflameOf, isKhaslana, phainon, scourgeOf } from '../characters/phainon';
@@ -798,6 +803,126 @@ describe('3.4 planar sets', () => {
       expect(b.getStat(w, 'dmgBoost', { attacker: w, target: foes[0]!, tags: ['dot'], element: 'fire' })).toBeCloseTo(want);
       expect(b.getStat(w, 'dmgBoost', { attacker: w, target: foes[0]!, tags: ['skill'], element: 'fire' })).toBe(0);
     }
+  });
+});
+
+describe('Rulings from lee (2026-12-22)', () => {
+  it('his Ultimate is pressed inside the turn that fills it: his own buffs and a teammate\'s keep that turn', () => {
+    const { b, units } = setup([member(phainon)], line(1));
+    const p = units[0]!;
+    const mark = (u: UnitState) => b.addBuff(u, { id: 'x', name: 'x', kind: 'buff', duration: 1 }, { source: b.unit('e0')! });
+    // Below 12 Coreflame: an ordinary turn, the buff runs out.
+    p.resources[COREFLAME] = 5;
+    mark(p);
+    turn(b, p);
+    expect(b.getBuff(p, 'x')).toBeUndefined();
+    // His Skill reaches 12: Khaslana before the turn-end countdowns.
+    p.resources[COREFLAME] = 10;
+    mark(p);
+    turn(b, p);
+    expect(isKhaslana(p)).toBe(true);
+    expect(b.getBuff(p, 'x')?.remaining).toBe(1);
+    expect(b.timeline.has(p.id)).toBe(false);
+    expect(coreflameOf(p)).toBe(0);
+  });
+
+  it('the same inside a teammate\'s turn (its ability on him gives the 12th Coreflame) and a memosprite\'s', () => {
+    const giver = fillerKit('giver', { skillTarget: 'allAllies' });
+    giver.policy = { chooseAction: () => ({ slot: 'skill' }), wantsUlt: () => false };
+    const { b, units } = setup([member(phainon), { kit: giver, build: build('giver') }], line(1));
+    const [p, g] = units as [UnitState, UnitState];
+    p.resources[COREFLAME] = 11;
+    b.addBuff(g, { id: 'x', name: 'x', kind: 'buff', duration: 1 }, { source: p });
+    turn(b, g);
+    expect(isKhaslana(p)).toBe(true);
+    expect(b.getBuff(g, 'x')?.remaining).toBe(1);
+    const t = setup([member(phainon), member(aglaea, { traces: NO_TRACES })], line(1));
+    const [q, ag] = t.units as [UnitState, UnitState];
+    use(t.b, ag, 'skill');
+    const gm = t.b.memospriteOf(ag)!;
+    t.b.addBuff(gm, { id: 'x', name: 'x', kind: 'buff', duration: 1 }, { source: q });
+    t.b.on('afterAction', ({ unit }) => { if (unit === gm) q.resources[COREFLAME] = 12; });
+    turn(t.b, gm);
+    expect(isKhaslana(q)).toBe(true);
+    expect(t.b.getBuff(gm, 'x')?.remaining).toBe(1);
+  });
+
+  it('Boothill between Skill and Enhanced Basic ATK: the turn ends, he plays the Enhanced Basic ATK on his next turn', () => {
+    const { b, units } = setup([member(phainon), member(boothill)], line(1));
+    const [p, bh] = units as [UnitState, UnitState];
+    let off = false;
+    // Coreflame fills while the Skill is being used, so his Ultimate stands in front of the rest of the turn.
+    b.on('beforeAction', ({ unit, slot }) => { if (unit === bh && slot === 'skill' && !off) { off = true; p.resources[COREFLAME] = 12; } });
+    let n = b.events.length;
+    turn(b, bh);
+    expect(isKhaslana(p)).toBe(true);
+    const mine = () => b.events.slice(n).filter((e) => e.actorId === bh.id && (e.action === 'basic' || e.action === 'skill')).map((e) => e.slot);
+    expect(mine()).toEqual(['skill']);
+    playUntil(b, 180);
+    expect(isKhaslana(p)).toBe(false);
+    expect(mine()).toEqual(['skill']);
+    n = b.events.length;
+    turn(b, bh);
+    expect(mine()).toEqual(['enhancedBasic']);
+  });
+
+  it('Coreflame: Huohuo\'s Skill splashes, her and Sunday\'s Ultimate give 2, Robin\'s Skill and Ultimate none', () => {
+    const gain = (kit: CharacterKit, slot: string, target: 0 | 1 | 2) => {
+      const { b, units } = setup([member(phainon), member(kit, { traces: { a2: true, a4: true, a6: true } }), filler('far')], line(1));
+      const p = units[0]!;
+      const c = coreflameOf(p);
+      internals(b).performAbility(units[1]!, slot, units[target], slot === 'ult' ? 'ult' : 'turn');
+      return coreflameOf(p) - c;
+    };
+    expect(gain(huohuo, 'skill', 0)).toBe(1);
+    expect(gain(huohuo, 'skill', 1)).toBe(1);
+    expect(gain(huohuo, 'skill', 2)).toBe(0);
+    expect(gain(huohuo, 'ult', 0)).toBe(2);
+    expect(gain(sunday, 'ult', 0)).toBe(2);
+    expect(gain(tingyun, 'ult', 0)).toBe(2);
+    expect(gain(robin, 'skill', 0)).toBe(0);
+    expect(gain(robin, 'ult', 0)).toBe(0);
+  });
+
+  it('Phainon\'s Technique: 25 Energy raised by each ally\'s ERR, no Coreflame for himself, no Toughness', () => {
+    const { b, units, foes } = setup([member(phainon, { technique: true }), member(archer, { relicStats: { energyRegen: 0.2 } })], line(1, { toughness: 60, weaknesses: ['physical'] }));
+    const [p, a] = units as [UnitState, UnitState];
+    expect(a.energy).toBeCloseTo(110 + 25 * 1.2);
+    expect(coreflameOf(p)).toBe(1);
+    expect(foes[0]!.toughness).toBe(60);
+  });
+
+  it('Mana Burst needs at least 1 Core Resonance and comes back after the Golden Scepter', () => {
+    const { b, units } = setup([member(saber, { traces: only('a2') }), filler('x')], line(1));
+    const [s, x] = units as [UnitState, UnitState];
+    s.energy = 340;
+    s.resources[CORE_RESONANCE] = 0;
+    use(b, x, 'basic');
+    expect(b.getBuff(s, MANA_BURST)).toBeDefined();
+    b.removeBuff(s, MANA_BURST);
+    castUlt(b, s);
+    s.resources[CORE_RESONANCE] = 0;
+    s.energy = 0;
+    turn(b, s);
+    expect(b.getBuff(s, MANA_BURST)).toBeDefined();
+  });
+
+  it('Archer\'s A2 adds up with Sparkle: 9 Skill Points, 10 with her E4', () => {
+    for (const [eidolon, max] of [[0, 9], [4, 10]] as const) expect(setup([member(archer), member(sparkle, { eidolon })], line(1)).b.maxSp).toBe(max);
+  });
+
+  it('Little Ica keeps The Story\'s Next Page after its own countdown', () => {
+    const { b, units } = setup([withLc(member(hyacine), theStorysNextPage)], line(1));
+    const h = units[0]!;
+    use(b, h, 'skill');
+    castUlt(b, h);
+    const ica = b.memospriteOf(h)!;
+    use(b, h, 'skill');
+    expect(b.getBuff(ica, WRITTEN_DOWN)?.remaining).toBe(1);
+    b.addBuff(ica, { id: 'x', name: 'x', kind: 'buff', duration: 1 }, { source: h });
+    use(b, h, 'skill');
+    expect(b.getBuff(ica, 'x')).toBeUndefined();
+    expect(b.getBuff(ica, WRITTEN_DOWN)?.remaining).toBe(1);
   });
 });
 

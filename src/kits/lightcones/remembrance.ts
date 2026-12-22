@@ -343,8 +343,8 @@ export const theStorysNextPage: LightConeDef = {
   rarity: 4,
   path: 'remembrance',
   meta: lcMeta(21054, '3.4', [
-    'A memosprite attack = the memosprite\'s own attack, or its hits in a joint attack with the wearer (the same rule as the other memosprite light cones). Refreshes, does not stack.',
-    'The 1 turn counts on each holder\'s own turns: the wearer and the memosprite count it down separately. Little Ica takes no turns of its own, so on it each Rainclouds uses the turn up.',
+    'Confirmed by lee 2026-12-22: A memosprite attack = the memosprite\'s own attack, or its hits in a joint attack with the wearer (the same rule as the other memosprite light cones). Refreshes, does not stack.',
+    'Confirmed by lee 2026-12-22: The 1 turn counts on each holder\'s own turns: the wearer and the memosprite count it down separately. Little Ica takes no turns of its own: each Rainclouds first uses up the old turn, then the buff comes back for 1 turn.',
   ]),
   baseStats: { hp: 1058.4, atk: 370.44, def: 396.9 },
   passive: {
@@ -367,8 +367,8 @@ export const theFlowerRemembers: LightConeDef = {
   rarity: 4,
   path: 'remembrance',
   meta: lcMeta(21057, '3.4', [
-    'The memosprite inherits the wearer\'s CRIT DMG (24%) like every always-on light cone stat, and gets its own 24% on top (48% at S1).',
-    'The memosprite value at S2 to S5 is 30 / 36 / 42 / 48% (nanoka); the wiki page shows the wearer\'s 28 / 32 / 36 / 40% there.',
+    'Confirmed by lee 2026-12-22: The memosprite inherits the wearer\'s CRIT DMG (24%) like every always-on light cone stat, and gets its own 24% on top (48% at S1).',
+    'Confirmed by lee 2026-12-22: The memosprite value at S2 to S5 is 30 / 36 / 42 / 48% (nanoka); the wiki page shows the wearer\'s 28 / 32 / 36 / 40% there.',
   ]),
   baseStats: { hp: 1058.4, atk: 529.2, def: 330.75 },
   passive: {

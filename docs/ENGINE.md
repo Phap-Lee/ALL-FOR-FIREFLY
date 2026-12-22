@@ -500,12 +500,17 @@ Phainon, Saber and Archer (3.4) needed these additions:
   2. gives characters and memosprites a buff with the flags `departed` (enemies and abilities cannot reach them, see
      5o) and `cannotAct` (the queue skips their Ultimates, follow-ups and extra turns; the entries stay in line);
   3. takes `by` off the timeline too, because Khaslana "does not enter his own turn";
-  4. if it happened in the middle of a teammate's turn, makes that teammate's buffs last 1 turn longer and ends the turn.
+  4. if it happened during an ally's turn (`by`'s own turn included), makes that ally's buffs last 1 turn longer and ends
+     the turn. An extra turn queued with `sameTurn: true` (Boothill's Enhanced Basic ATK) is dropped with it.
 
   `returnTeammates` undoes it: everyone gets the remembered distance back. A unit that wanted to rejoin in between
   (Moze when his Prey dies) keeps its new gauge for that moment.
-- While a unit cannot act, the same follow-up (same `label`) waits in the queue at most once (`GUESS (3.4)` in
-  `queueFollowUp`).
+- While a unit cannot act, the same follow-up (same `label`) waits in the queue at most once (in
+  `queueFollowUp`, confirmed by lee 2026-12-22).
+- `AbilityDef.pressedInTurn` (Phainon's Ultimate): when it is ready after an ability in an ally's real turn,
+  `playUltsPressedInTurn` plays the line up to and including it **before** the turn-end countdowns. All other Ultimates
+  still wait for the end of the turn, so nothing changes for teams without him.
+- `AbilityDef.adjacentAllies` (Huohuo's Skill): the allies next to the target are in `ActionInfo.targets` too.
 - `SummonDef.liveSpd`: a countdown whose SPD the kit computes and the engine reads again after every buff change.
   `SummonDef.takesOwnerAdvance`: while the owner is off the timeline, Action Advance / Delay on the owner moves the
   owner's next countdown instead. Khaslana's extra turns are 8 countdowns with both.
@@ -516,7 +521,7 @@ Phainon, Saber and Archer (3.4) needed these additions:
 - `QueuedAction.slot` and `kind`: a queued action that is really part of an ability (Khaslana's final hit) shows up as
   that ability in the timeline and results, without counting as a newly used Ultimate.
 - Events `energyOverflow` (Energy lost to the maximum; Saber stores it) and `energyReceived` (a teammate gave Energy,
-  also to a unit with no Energy bar; Phainon turns it into Coreflame). `gainEnergy` got `evenDeparted` for Energy that
+  also to a unit with no Energy bar, even when "20% of Max Energy" is 0 for it; Phainon turns it into Coreflame). `gainEnergy` got `evenDeparted` for Energy that
   comes from a buff the unit already holds (Tingyun E2, Bailu E1).
 
 ## 6. Things to verify (search the code for `GUESS`)
@@ -527,7 +532,6 @@ Still open:
   mode (asked lee 2026-12-17).
 - A kit Freeze that lasts more than one turn gives its 50% Action Advance only after its last
   lost turn.
-- 3.4: while a unit is off the field (Phainon's Territory), the same follow-up waits for its return at most once.
 
 - Relic main stat values in `src/ui/gear.ts` (not on nanoka.cc; the wiki page would not load here).
 

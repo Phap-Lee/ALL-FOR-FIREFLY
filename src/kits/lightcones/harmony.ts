@@ -675,8 +675,8 @@ export const inPursuitOfTheWind: LightConeDef = {
   rarity: 4,
   path: 'harmony',
   meta: lcMeta(21056, '3.4', [
-    'A team aura for the whole battle on characters and memosprites, also ones summoned later. "Cannot stack": with two wearers only the bigger value counts.',
-    'Break DMG includes Super Break DMG and kit Break DMG, but not Break DoTs (the DMG tag table).',
+    'Confirmed by lee 2026-12-22: A team aura for the whole battle on characters and memosprites, also ones summoned later. "Cannot stack": with two wearers only the bigger value counts.',
+    'Confirmed by lee 2026-12-22: Break DMG includes Super Break DMG and kit Break DMG, but not Break DoTs (the DMG tag table).',
   ]),
   baseStats: { hp: 1058.4, atk: 476.28, def: 396.9 },
   passive: {

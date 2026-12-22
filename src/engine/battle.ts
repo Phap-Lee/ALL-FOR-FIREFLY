@@ -213,7 +213,7 @@ const OFF_FIELD_BUFF = 'engine.departedByTeammate';
 /** One entry of Battle.actionQueue. */
 type QueuedEntry =
   | { type: 'followUp'; unit: UnitState; action: QueuedAction }
-  | { type: 'extraTurn'; unit: UnitState; label?: string; allowUlt: boolean }
+  | { type: 'extraTurn'; unit: UnitState; label?: string; allowUlt: boolean; sameTurn?: boolean }
   | { type: 'ult'; unit: UnitState };
 
 export class Battle implements BattleApi {
@@ -484,9 +484,11 @@ export class Battle implements BattleApi {
    *  - Two extra turns triggered with an Ultimate pressed in between play as
    *    extra turn 1 -> Ultimate -> extra turn 2.
    * Anything triggered while an entry plays joins the back of the line.
+   * `goOn` (3.4): stop as soon as it answers false; the rest of the line waits.
    */
-  private resolveQueue(): void {
+  private resolveQueue(goOn?: () => boolean): void {
     for (let guard = 0; guard < 1000; guard++) {
+      if (goOn && !goOn()) return;
       this.flushRespawns();
       if (this.enemiesOf('ally').length === 0) return;
       // Ultimates that became ready during the action that just ended join the line now.
@@ -544,7 +546,10 @@ export class Battle implements BattleApi {
     this.tickBuffs('sourceTurnStart', unit);
 
     if (unit.side === 'enemy') this.enemyTurn(unit, false);
-    else this.characterTurn(unit, false);
+    else {
+      this.characterTurn(unit, false);
+      this.playUltsPressedInTurn();
+    }
 
     if (unit.alive) {
       this.emit('turnEnd', { unit });
@@ -575,6 +580,8 @@ export class Battle implements BattleApi {
       this.performAbility(unit, choice.slot, choice.target, extra ? 'extraTurn' : 'turn');
       const used = m.kit!.abilities[choice.slot]!;
       if (this.turnIsOver(unit, used, ctx)) return;
+      if (!extra) this.playUltsPressedInTurn();
+      if (cannotAct(unit)) return;
       if (used.queueBetween) {
         // 3.4 (Archer): Ultimates and follow-ups that became ready play between two Skills of the same turn.
         // They may end the chain: no Skill Points left, no enemies left, or a Territory took the unit off the field.
@@ -687,6 +694,8 @@ export class Battle implements BattleApi {
         return this.allies(unit);
       case 'none':
         return [];
+      case 'singleAlly':
+        return ability.adjacentAllies ? [main, ...this.adjacent(main).filter((u) => u.kind !== 'summon')] : [main];
       default:
         return [main];
     }
@@ -803,6 +812,17 @@ export class Battle implements BattleApi {
   private ultLocked(u: UnitState): boolean {
     if (this.ultLockedBy === u) return true;
     return this.actionQueue.some((x) => x.type === 'extraTurn' && x.unit === u && !x.allowUlt);
+  }
+
+  /**
+   * 3.4 (AbilityDef.pressedInTurn, Phainon): the acting ally has used an ability but its turn has not ended. If such an
+   * Ultimate is ready, play the line up to and including it now. Without one nothing changes: the line waits for the
+   * end of the turn, as for everyone else.
+   */
+  private playUltsPressedInTurn(): void {
+    const waiting = () =>
+      this.units.some((u) => u.side === 'ally' && u.alive && !cannotAct(u) && this.meta(u).kit?.abilities.ult?.pressedInTurn && this.ultReady(u) && !this.ultLocked(u) && this.wantsUlt(u) !== false);
+    if (waiting()) this.resolveQueue(waiting);
   }
 
   /** The policy's answer: false = hold it, true = auto target, a unit = aim at that unit. */
@@ -1799,8 +1819,9 @@ export class Battle implements BattleApi {
     const giver = opts?.by && opts.by.id !== unit.id ? opts.by : undefined;
     // Energy given by a teammate (opts.by) does not reach a Departed unit (lee 2026-12-19).
     if (giver && isDeparted(unit) && !opts?.evenDeparted) return;
-    if (giver && amount > 0) this.emit('energyReceived', { unit, amount, by: giver });
     const r = this.meta(unit).kit?.ultResource;
+    // "20% of Max Energy" (Huohuo's, Sunday's Ultimate) is 0 for a unit with no Energy bar, but it was still given.
+    if (giver && (amount > 0 || (r && r.key !== 'energy'))) this.emit('energyReceived', { unit, amount, by: giver });
     // Units without an Energy bar (enemies, Feixiao-style custom resources) ignore Energy.
     if (!r || r.key !== 'energy') return;
     const max = r.max;
@@ -1840,7 +1861,7 @@ export class Battle implements BattleApi {
   queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): void {
     // An Ultimate that was already ready before this trigger goes in front of it.
     this.queueReadyUlts();
-    // GUESS (3.4): a follow-up triggered while the unit is off the field (Phainon's Territory) waits until it is back,
+    // Confirmed by lee 2026-12-22: a follow-up triggered while the unit is off the field (Phainon's Territory) waits until it is back,
     // at most one per ability: more triggers of the same one are lost.
     if (cannotAct(unit) && this.actionQueue.some((x) => x.type === 'followUp' && x.unit === unit && x.action.label === action.label)) return;
     const entry: QueuedEntry = { type: 'followUp', unit, action };
@@ -1850,9 +1871,9 @@ export class Battle implements BattleApi {
     else this.actionQueue.push(entry);
   }
 
-  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean }): void {
+  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean; sameTurn?: boolean }): void {
     this.queueReadyUlts();
-    const entry: QueuedEntry = { type: 'extraTurn', unit, label: opts?.label, allowUlt: opts?.allowUlt ?? true };
+    const entry: QueuedEntry = { type: 'extraTurn', unit, label: opts?.label, allowUlt: opts?.allowUlt ?? true, sameTurn: opts?.sameTurn };
     // front (2.6, Rappa): plays right after the current action, ahead of everything already waiting.
     if (opts?.front) this.actionQueue.unshift(entry);
     else this.actionQueue.push(entry);
@@ -1944,9 +1965,12 @@ export class Battle implements BattleApi {
   departTeammates(by: UnitState): void {
     const team = this.units.filter((u) => u.alive && u.side === by.side && u !== by && u.ownerId !== by.id);
     // "If this happens during an ally target's turn, then the duration of all buffs on that target is extended by
-    // 1 turn and the current turn ends": characterTurn stops as soon as the unit cannot act.
+    // 1 turn and the current turn ends": characterTurn stops as soon as the unit cannot act. `by`'s own turn counts
+    // too (lee 2026-12-22), and the rest of a turn that "does not end" (Boothill) is lost.
     const acting = this.actingUnit;
-    if (acting && team.includes(acting)) {
+    if (acting && (acting === by || team.includes(acting))) {
+      const rest = this.actionQueue.findIndex((x) => x.type === 'extraTurn' && x.sameTurn && x.unit === acting);
+      if (rest >= 0) this.actionQueue.splice(rest, 1);
       for (const b of acting.buffs) if (b.def.kind === 'buff' && b.remaining !== undefined) b.remaining += 1;
     }
     for (const u of team) {
@@ -2129,6 +2153,7 @@ export class Battle implements BattleApi {
     if (unit.alive && m.memo.owner.alive && this.enemiesOf(unit.side).length > 0) {
       const action = m.memo.def.action(unit);
       if (action) this.memospriteAct(unit, action, extra ? 'extraTurn' : 'turn');
+      if (!extra) this.playUltsPressedInTurn();
     }
     if (unit.alive) {
       if (extra) {

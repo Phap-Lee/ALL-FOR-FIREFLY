@@ -95,7 +95,8 @@ export const robin: CharacterKit = {
       name: "Pinion's Aria",
       text: "Increases DMG dealt by all allies by 50% for 3 turns. This duration decreases by 1 at the start of Robin's every turn.",
       tags: [],
-      target: 'allAllies',
+      // Self in the game's data: a field effect that aims at nobody (lee 2026-12-22).
+      target: 'self',
       energy: 30,
       params: { dmg: skill(0.5), turns: flat(3) },
       run(a) {
@@ -116,7 +117,8 @@ export const robin: CharacterKit = {
         "ally attack Robin deals Physical Additional DMG equal to 120% of her ATK (fixed CRIT Rate 100%, CRIT DMG 150%). She cannot act until Concerto ends; the countdown has a fixed SPD of 90. " +
         'When it ends she acts right away.',
       tags: [],
-      target: 'allAllies',
+      // Self in the game's data: a field effect that aims at nobody (lee 2026-12-22).
+      target: 'self',
       energy: 5,
       params: {
         atkPct: table([0.152, 0.1596, 0.1672, 0.1748, 0.1824, 0.19, 0.1995, 0.209, 0.2185, 0.228, 0.2356, 0.2432, 0.2508, 0.2584, 0.266]),

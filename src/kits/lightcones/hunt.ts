@@ -615,8 +615,8 @@ export const theHellWhereIdealsBurn: LightConeDef = {
   rarity: 5,
   path: 'hunt',
   meta: lcMeta(23046, '3.4', [
-    'The Skill Point limit is checked once, when the battle starts, after limit bonuses such as Archer\'s (+2) and Sparkle\'s. The ATK bonus then stays for the whole battle.',
-    'The +10% ATK comes after each Skill (it does not boost the Skill that gives it) and never expires. Every Skill of Archer\'s chain counts.',
+    'Confirmed by lee 2026-12-22: The Skill Point limit is checked once, when the battle starts, after limit bonuses such as Archer\'s (+2) and Sparkle\'s. The ATK bonus then stays for the whole battle.',
+    'Confirmed by lee 2026-12-22: The +10% ATK comes after each Skill (it does not boost the Skill that gives it) and never expires. Every Skill of Archer\'s chain counts.',
   ]),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
   passive: {

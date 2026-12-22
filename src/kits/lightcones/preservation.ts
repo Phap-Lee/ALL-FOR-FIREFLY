@@ -403,7 +403,7 @@ export const journeyForeverPeaceful: LightConeDef = {
   rarity: 4,
   path: 'preservation',
   meta: lcMeta(21053, '3.4', [
-    'Any Shield counts, from whoever gave it, on characters and memosprites, checked live on every hit. Two wearers add up (the text does not say it cannot stack).',
+    'Confirmed by lee 2026-12-22: Any Shield counts, from whoever gave it, on characters and memosprites, checked live on every hit. Two wearers add up (the text does not say it cannot stack).',
   ]),
   baseStats: { hp: 1058.4, atk: 370.44, def: 529.2 },
   passive: {

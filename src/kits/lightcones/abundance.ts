@@ -435,7 +435,7 @@ export const untoTomorrowsMorrow: LightConeDef = {
   rarity: 4,
   path: 'abundance',
   meta: lcMeta(21055, '3.4', [
-    'The 50% HP check is live on every hit, for characters and memosprites. Two wearers add up (the text does not say it cannot stack).',
+    'Confirmed by lee 2026-12-22: The 50% HP check is live on every hit, for characters and memosprites. Two wearers add up (the text does not say it cannot stack).',
   ]),
   baseStats: { hp: 1058.4, atk: 476.28, def: 396.9 },
   passive: {

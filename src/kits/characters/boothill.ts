@@ -180,7 +180,7 @@ export const boothill: CharacterKit = {
           implantPhysical(a, foe, a.param('technique', 'turns'));
         }
         // "The current turn does not end": an extra turn for the Enhanced Basic ATK. A ready Ultimate goes first.
-        api.queueExtraTurn(self, { label: "Boothill Sizzlin' Tango" });
+        api.queueExtraTurn(self, { label: "Boothill Sizzlin' Tango", sameTurn: true });
       },
     },
     ult: {

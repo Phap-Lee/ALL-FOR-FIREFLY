@@ -622,8 +622,8 @@ export const thusBurnsTheDawn: LightConeDef = {
   rarity: 5,
   path: 'destruction',
   meta: lcMeta(23044, '3.4', [
-    'Blazing Sun "is removed at the start of the turn" = the start of the wearer\'s own next REAL turn. Khaslana\'s extra turns are not real turns, so Phainon keeps it through the whole transformation.',
-    'Blazing Sun comes the moment the Ultimate is used, so an Ultimate that deals DMG itself already gets it.',
+    'Confirmed by lee 2026-12-22: Blazing Sun "is removed at the start of the turn" = the start of the wearer\'s own next REAL turn. Khaslana\'s extra turns are not real turns, so Phainon keeps it through the whole transformation.',
+    'Confirmed by lee 2026-12-22: Blazing Sun comes the moment the Ultimate is used, so an Ultimate that deals DMG itself already gets it.',
   ], [
     'The base SPD is real base SPD: SPD % bonuses and the countdowns of Khaslana (60% of base SPD) count it.',
   ]),
@@ -657,8 +657,8 @@ export const aThanklessCoronation: LightConeDef = {
   rarity: 5,
   path: 'destruction',
   meta: lcMeta(23045, '3.4', [
-    'Both ATK bonuses last 2 of the wearer\'s turns and come the moment the Ultimate is used, so that Ultimate already gets them. A new Ultimate refreshes them; they do not stack.',
-    'The Energy (10% of Max Energy, fixed) comes right after the Ultimate\'s cost is paid, before its hits.',
+    'Confirmed by lee 2026-12-22: Both ATK bonuses last 2 of the wearer\'s turns and come the moment the Ultimate is used, so that Ultimate already gets them. A new Ultimate refreshes them; they do not stack.',
+    'Confirmed by lee 2026-12-22: The Energy (10% of Max Energy, fixed) comes right after the Ultimate\'s cost is paid, before its hits.',
   ]),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
   passive: {

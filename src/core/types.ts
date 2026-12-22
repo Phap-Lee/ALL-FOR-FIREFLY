@@ -968,7 +968,11 @@ export interface BattleApi {
    * after this Ultimate, even if there are other actions in the queue"). Ultimates pressed during it
    * still join the back of the queue.
    */
-  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean }): void;
+  /**
+   * sameTurn: true (3.4) = this extra turn stands for "the current turn does not end" (Boothill's Skill). If a teammate's
+   * Territory ends the unit's turn first (departTeammates), it is lost instead of waiting for the unit's return.
+   */
+  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean; sameTurn?: boolean }): void;
 
   /**
    * Put a summon on the timeline with a full Action Gauge (see SummonDef). Returns its unit;
@@ -994,7 +998,7 @@ export interface BattleApi {
    * returnTeammates, and `by` leaves the Action Order too. Gauges are FROZEN, not forgotten: everyone comes back with
    * the distance they had left. Summons and countdowns of those teammates freeze with them (Lightning-Lord, Robin's
    * Concerto). Departed rules apply (see DEPARTED_FLAG): enemies and abilities cannot reach them, auras still work.
-   * If it happens in the middle of a teammate's turn, that teammate's buffs last 1 turn longer and the turn ends.
+   * If it happens during an ally's turn (`by`'s own turn included), that ally's buffs last 1 turn longer and the turn ends.
    */
   departTeammates(by: UnitState): void;
   /** Undo departTeammates: everyone (and `by`) is back on the Action Order where they were. */
@@ -1125,6 +1129,17 @@ export interface AbilityDef {
    * aimed at enemies. For one slot that plays an attack and a non-attack (Khaslana's Foundation and Calamity).
    */
   isAttack?: (ctx: KitContext) => boolean;
+  /**
+   * 3.4 (Phainon's Ultimate): when it becomes ready during an ally's real turn, it is pressed BEFORE that turn ends, so
+   * before the turn-end countdowns. Every other Ultimate is pressed right after the turn. Only matters for an Ultimate
+   * that does something to the turn it interrupts ("the duration of all buffs is extended by 1 turn and the turn ends").
+   */
+  pressedInTurn?: boolean;
+  /**
+   * 3.4: a singleAlly ability that also reaches the allies next to its target (Huohuo's Skill). They are listed in
+   * ActionInfo.targets after the main one, so "when targeted by an ally's ability" effects see them.
+   */
+  adjacentAllies?: boolean;
   /** Extra usability check (e.g. Feixiao's ult needs 6 Flying Aureus). */
   canUse?: (ctx: KitContext) => boolean;
   /**
