@@ -696,6 +696,8 @@ export interface QueuedAction {
    */
   slot?: AbilitySlot;
   kind?: ActionKind;
+  /** Asked when its turn in the queue comes: true = it is dropped without an action (Dr. Ratio after a Territory). */
+  cancelled?: () => boolean;
   run: () => void;
 }
 
@@ -826,6 +828,8 @@ export interface MemospriteDef {
   spd: number;
   /** Max HP when summoned (e.g. 66% of Aglaea's Max HP + 720). */
   maxHp: number;
+  /** "A set Max HP" (Netherwing's 34,000): no Max HP buff changes it (lee 2026-12-22). Their other stats still count. */
+  fixedMaxHp?: boolean;
   /** Aggro (nanoka memosprite.aggro, e.g. Garmentmaker 125; Mem 200 per lee 2026-12-20, nanoka says 100). */
   taunt: number;
   /** What it does on its turn. undefined = the turn passes with no action. */

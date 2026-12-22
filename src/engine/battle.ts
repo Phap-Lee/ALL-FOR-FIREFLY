@@ -510,7 +510,7 @@ export class Battle implements BattleApi {
       if (at < 0) return;
       const next = this.actionQueue.splice(at, 1)[0]!;
       if (next.type === 'followUp') {
-        if (next.unit.alive) this.runFollowUp(next.unit, next.action);
+        if (next.unit.alive && !next.action.cancelled?.()) this.runFollowUp(next.unit, next.action);
       } else if (next.type === 'extraTurn') {
         if (next.unit.alive) {
           const prevLock = this.ultLockedBy;
@@ -1285,6 +1285,7 @@ export class Battle implements BattleApi {
   }
 
   total(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
+    if (stat === 'hp' && this.meta(unit).memo?.def.fixedMaxHp) return this.meta(unit).base.hp;
     // "Base SPD +X" (3.0, Time Woven Into Gold) is added to the base, so SPD% multiplies it too.
     const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase') : 0);
     const v = base * (1 + this.getStat(unit, `${stat}Pct`)) + this.getStat(unit, `${stat}Flat`);

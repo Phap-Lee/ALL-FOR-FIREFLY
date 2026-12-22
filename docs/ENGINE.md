@@ -161,6 +161,8 @@ A follow-up counts as an automatic attack in an extra turn.
   Ratio, Archer). One action queues at most one copy, so a joint attack (two attacks, one action) gives one, not two
   (lee 2026-12-22). It returns `false` when nothing was queued: spend the charge only on `true`, and the unused one stays
   for the next action. Herta leaves it out, because one action gives her a follow-up per enemy that drops to 50% HP.
+- `QueuedAction.cancelled` is asked when the follow-up's turn in the queue comes; `true` drops it with no action at all.
+  Dr. Ratio uses it when the Folly enemy was defeated while he was off the field (lee 2026-12-22).
 - One exception to "back of the line": `queueFollowUp(unit, action, { beforeExtraTurnsOf: X })`
   puts the follow-up in front of X's first extra turn that is still waiting (everything else
   stays ahead). Seele's auto-Skill uses it to cut in front of any waiting Resurgence.
@@ -414,7 +416,8 @@ The Path of Remembrance brings memosprites (Aglaea's Garmentmaker, the Trailblaz
   memomaster are NOT copied: effects that say "the wearer and their memosprite" put their own copy on it.
 - It is in `api.allies()` and `api.adjacent()`, so "all allies" buffs and auras reach it, and enemies can
   attack it by aggro. Its HP stops at 1, unless its MemospriteDef has `diesAtZeroHp` (Netherwing, Little Ica), and hits on it stay out of the
-  survival results (`hpEvents`).
+  survival results (`hpEvents`). With `fixedMaxHp` (Netherwing's 34,000) Max HP buffs do nothing to it; the other stats of
+  the same buff still count (lee 2026-12-22).
 - Its turns are REAL turns (`memospriteTurn`): `turnStart` / `turnEnd`, buff countdowns, turn-start DoTs. On its
   turn it calls `def.action(memo)` and acts through `api.memospriteAct(memo, action)`: target choice
   (`action.wanted` first), `beforeAction` / `beforeAttack`, `run`, Energy (`action.energy`, 10 for Memosprite

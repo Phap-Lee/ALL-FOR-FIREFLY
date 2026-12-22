@@ -204,6 +204,7 @@ function netherwingDef(ctx: KitContext): MemospriteDef {
     spd: ctx.param('ult', 'spd'),
     // "A set Max HP equal to 100% of max Newbud."
     maxHp: ctx.param('ult', 'hpPct') * MAX_NEWBUD,
+    fixedMaxHp: true,
     taunt: 100,
     diesAtZeroHp: true,
     action: (nw): MemospriteAction => {
@@ -279,6 +280,7 @@ export const castorice: CharacterKit = {
       'Confirmed by lee 2026-12-22: a Joint ATK is 2 attacks inside 1 action, Castorice first, then Netherwing. "After an ally attacks" effects fire twice (Robin, Tribbie, The Herta, Moze, Feixiao, Super Break, ...); buffs on only one of the two, "uses a Basic ATK / Skill / Ultimate" effects and "takes action" effects count it once.',
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers. Wiki Change History: no kit changes since 3.2.',
       'Max Newbud (wiki): 5.3125 x highest ally level squared, at least 2000, 34000 at Equilibrium Level 5-6. All characters are Lv80 here, so 34000 = Netherwing\'s Max HP.',
+      'Confirmed by lee 2026-12-22: Netherwing\'s Max HP is fixed at 34,000: Max HP buffs (Fu Xuan\'s Knowledge, and by the same rule After Rain, Survival Response and Bailu\'s A2) do not raise it. It still gets everything else they give.',
       'Neither Skill costs a Skill Point (wiki gameplay notes; nanoka bp_need -1). Basic ATK recovers 1. No Energy at all: the Ultimate costs the full Newbud bar.',
       'Toughness (nanoka show_stance_list / 3, wiki): Basic 10; Skill 20 main + 10 adjacent; Enhanced Skill 10 + 10 to all (Castorice, then Netherwing, wiki); Claw 10 and each Breath 10 to all; Wings 5 per bounce.',
       'Netherwing (nanoka memosprite): SPD 165, aggro 100, Max HP 100% of max Newbud. Memosprite Skill and Talent max Lv6 (E3 Memosprite Talent +1, E5 Memosprite Skill +1).',

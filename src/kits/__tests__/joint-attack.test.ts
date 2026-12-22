@@ -310,6 +310,26 @@ describe('Joint attack: one waiting copy of a reactive Follow-up', () => {
     expect(change(() => played(b, 'Kafka Gentle but Cruel'), () => internals(b).resolveQueue())).toBe(1);
   });
 
+  it('Dr. Ratio: the Folly enemy dies while he is off the field, so his waiting Follow-up is cancelled', () => {
+    for (const away of [true, false]) {
+      const { b, me, ag, foes } = stance(drratio, { enemies: 2 });
+      use(b, me, 'ult', foes[0]);
+      const actions = () => b.events.filter((e) => e.actorId === me.id && e.action === 'followup').length;
+      const before = actions();
+      me.energy = 0;
+      if (away) b.addBuff(me, { id: 'away', name: 'away', kind: 'neutral', flags: ['cannotAct'] }, { source: me });
+      internals(b).performAbility(ag, 'enhancedBasic', foes[0], 'turn'); // queues the Follow-up
+      foes[0]!.hp = 1;
+      b.dealDamage({ source: ag, target: foes[0]!, label: 'kill', tags: ['basic'], element: 'lightning', scaling: 'atk', multiplier: 1 });
+      expect(foes[0]!.alive).toBe(false);
+      internals(b).resolveQueue();
+      if (away) b.removeBuff(me, 'away');
+      internals(b).resolveQueue();
+      expect(actions() - before).toBe(away ? 0 : 1); // on the field: a random enemy instead
+      expect(me.energy).toBeCloseTo(away ? 0 : 5);
+    }
+  });
+
   it("two separate actions still queue two copies: a teammate's Ultimate cuts in front of the waiting one", () => {
     const presser = member(silverWolf);
     presser.kit = { ...presser.kit, policy: { chooseAction: () => ({ slot: 'basic' }), wantsUlt: () => true } };

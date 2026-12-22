@@ -496,6 +496,57 @@ describe('Kit rulings (2026-12-22)', () => {
     expect(knowledge(gm)).toBeUndefined();
   });
 
+  it("Fu Xuan's Matrix: a memosprite summoned into it gets CRIT Rate, E1 CRIT DMG and gives her E4 Energy", () => {
+    const { b, units, foes } = setup([member(fuxuan, { eidolon: 4 }), member(aglaea)], line(1));
+    const [fx, ag] = units as [UnitState, UnitState];
+    use(b, fx, 'skill');
+    use(b, ag, 'skill');
+    const gm = b.memospriteOf(ag)!;
+    const stats = () => [b.maxHp(gm), b.getStat(gm, 'critRate'), b.getStat(gm, 'critDmg')] as [number, number, number];
+    const [hp, cr, cd] = stats();
+    fx.energy = 0;
+    internals(b).emit('attacked', { attacker: foes[0]!, target: gm, damage: 1, hpLost: 1, wouldKill: false });
+    expect(fx.energy).toBeCloseTo(5);
+    b.removeBuff(fx, 'fuxuan.matrix');
+    const [hp0, cr0, cd0] = stats();
+    expect(hp).toBeGreaterThan(hp0);
+    expect(cr - cr0).toBeCloseTo(0.132); // Skill Lv12 with E3
+    expect(cd - cd0).toBeCloseTo(0.3);
+  });
+
+  it("Fu Xuan's Matrix and Netherwing: enemy DMG is shared, HP costs and Mooncocoon are not, Max HP stays 34,000", () => {
+    const { b, units, foes } = setup([member(fuxuan, { eidolon: 1 }), member(castorice), filler('x')], line(1));
+    const [fx, ca, x] = units as [UnitState, UnitState, UnitState];
+    use(b, fx, 'skill');
+    use(b, ca, 'ult');
+    const nw = b.memospriteOf(ca)!;
+    expect(nw.buffs.some((u) => u.def.id === 'fuxuan.knowledge')).toBe(true);
+    expect([b.maxHp(nw), nw.hp]).toEqual([34000, 34000]);
+    const critDmg = b.getStat(nw, 'critDmg');
+    // A hit: 65% to Fu Xuan.
+    expect(internals(b).enemyHitAlly(foes[0]!, nw, 1, 'physical').distributed?.to.id).toBe(fx.id);
+    // Its own cost, and what it takes over for an ally at 1 HP: all of it stays on Netherwing.
+    nw.hp = 34000;
+    const hp = fx.hp;
+    b.consumeHp(nw, 8500, 'Breath', nw, { canDeplete: true });
+    expect([nw.hp, fx.hp]).toEqual([25500, hp]);
+    x.hp = 1;
+    b.consumeHp(x, 101, 'cost');
+    expect([nw.hp, fx.hp]).toEqual([25500 - 5 * 101, hp]);
+    b.removeBuff(fx, 'fuxuan.matrix');
+    expect(critDmg - b.getStat(nw, 'critDmg')).toBeCloseTo(0.3);
+  });
+
+  it("After Rain does not raise Netherwing's fixed Max HP either, Castorice's it does", () => {
+    const { b, units } = setup([member(hyacine), member(castorice)], line(1));
+    const [hy, ca] = units as [UnitState, UnitState];
+    use(b, ca, 'ult');
+    const before = b.maxHp(ca);
+    use(b, hy, 'ult');
+    expect(b.maxHp(ca)).toBeGreaterThan(before);
+    expect(b.maxHp(b.memospriteOf(ca)!)).toBe(34000);
+  });
+
   it('She Already Shut Her Eyes gives memosprites their lost HP back at the start of a wave too', () => {
     const kit = member(fuxuan, { lightCone: { id: 'she-already-shut-her-eyes', superimposition: 1 } });
     const { b, units } = setup([{ ...kit, lightCone: LIGHT_CONES['she-already-shut-her-eyes'] }, member(aglaea)], line(1));
