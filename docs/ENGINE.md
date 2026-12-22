@@ -558,7 +558,17 @@ Phainon, Saber and Archer (3.4) needed these additions:
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-No guess is open in any kit's `meta.guesses` (2026-12-22).
+Still open (found on 2026-12-22, waiting for lee):
+
+- The auto-play rule of 20 older kits (Seele, Bronya, Feixiao, most of the 1.0 roster, Silver Wolf, Guinaifen). It is in each
+  kit's `meta.guesses`. Most have no `policy` of their own and use `defaultPolicy` (runtime.ts): Skill whenever there is a
+  Skill Point, Ultimate as soon as it is ready. Asta is the one that looks wrong: she takes Skill Points from the damage
+  dealers.
+- Support target: Bronya, Tingyun, Sunday, Sparkle, Hanya, Jade, March 7th (The Hunt), Fugue and Trailblazer (Remembrance)
+  read `self.data.skillTargetId` first, but nothing in the app sets it, so their automatic pick (highest ATK for most) always decides.
+- Several Ultimates ready at the same moment are used in team order (`queueReadyUlts` in battle.ts).
+- Survival results: "support" = healing without overheal + damage absorbed by Shields; "damage taken" = before Shields.
+- A newly picked limited 5-star starts at E0 and its light cone at S1 (src/ui/rarityDefaults.ts).
 
 Confirmed by lee on 2026-12-22 (the open-guesses list):
 

@@ -60,6 +60,7 @@ export const feixiao: CharacterKit = {
     releasedIn: '2.5',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1220', 'https://www.prydwen.gg/star-rail/characters/feixiao'],
+    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
       'Confirmed by lee: the Talent follow-up triggers on other allies\' attacks only; her Skill adds one that does not use up the once-per-turn Talent trigger.',
       'Confirmed by lee: Ultimate Toughness is 5 per Blitz/Skyward hit (doubled to 10 by the +100% Break Efficiency while the target is not Broken), 0 on the final 160% hit.',

@@ -10,7 +10,7 @@ import { additionalDamage, autoTargetEnemy, multiHit, totalWithoutConversions } 
 
 const BENEDICTION = 'tingyun.benediction';
 
-/** The ally Tingyun supports: the one the UI picked (data.skillTargetId), else the highest-ATK other character. */
+/** The ally Tingyun supports: the one in data.skillTargetId (the app cannot set it yet), else the highest-ATK other character. */
 function supportTarget(ctx: KitContext): UnitState | undefined {
   const others = ctx.api.allies(ctx.self).filter((u) => u.id !== ctx.self.id && u.kind === 'character');
   const preferred = ctx.self.data.skillTargetId as string | undefined;
@@ -53,7 +53,7 @@ export const tingyun: CharacterKit = {
       'Confirmed by lee (2026-12-17): Benediction counts down on the turns of the ally who has it; once it is gone, Tingyun re-casts her Skill on that ally if there is a Skill Point.',
       'Confirmed by lee 2026-12-19: Benediction\'s Additional DMG on the holder\'s attack hits the attack\'s main target; Follow-ups count as attacks.',
       'Confirmed by lee 2026-12-19: Technique Energy (50) and Ultimate Energy (50) are fixed amounts, not raised by Energy Regeneration Rate. A6 (+5 at turn start) is raised by it.',
-      'Confirmed by lee 2026-12-19: The Ultimate goes to the same ally as the Skill (the UI pick, else the highest ATK teammate).',
+      'Confirmed by lee 2026-12-19: The Ultimate goes to the same ally as the Skill (data.skillTargetId, which the app cannot set yet, else the highest ATK teammate).',
     ],
   },
   baseStats: { hp: 846.72, atk: 529.2, def: 396.9, spd: 112 },

@@ -14,7 +14,7 @@ import { autoTargetEnemy, oncePerTurn } from '../runtime';
 const bronyaPolicy: RotationPolicy = {
   chooseAction(ctx) {
     const others = ctx.api.allies(ctx.self).filter((u) => u.id !== ctx.self.id && u.kind === 'character');
-    const preferred = ctx.self.data.skillTargetId as string | undefined; // UI can set this
+    const preferred = ctx.self.data.skillTargetId as string | undefined; // the app cannot set this yet
     const target =
       others.find((u) => u.id === preferred) ??
       others.reduce<UnitState | undefined>((b, u) => (!b || ctx.api.total(u, 'atk') > ctx.api.total(b, 'atk') ? u : b), undefined);
@@ -39,6 +39,7 @@ export const bronya: CharacterKit = {
       'https://www.prydwen.gg/star-rail/characters/bronya',
       'https://honkai-star-rail.fandom.com/wiki/Bronya',
     ],
+    guesses: ['Default policy: Skill on the teammate with the highest ATK whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
       'Confirmed by lee: Ult CRIT DMG is a snapshot of Bronya\'s CRIT DMG when she casts, not counting other stat-conversion buffs on her (e.g. Sunday\'s Ult). It counts down on each ally\'s own turns like any buff.',
       'Confirmed by lee: the Skill DMG buff is applied before the target acts, so it lasts until the end of the target\'s next turn.',

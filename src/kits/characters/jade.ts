@@ -36,7 +36,7 @@ export function debtCollector(api: KitContext['api'], self: UnitState): UnitStat
   return undefined;
 }
 
-/** Skill on the ally the UI picked (data.skillTargetId), else the other character with the highest ATK. */
+/** Skill on the ally in data.skillTargetId (the app cannot set it yet), else the other character with the highest ATK. */
 const jadePolicy: RotationPolicy = {
   chooseAction(ctx) {
     const { api, self } = ctx;

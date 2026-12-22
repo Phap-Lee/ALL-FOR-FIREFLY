@@ -38,6 +38,7 @@ export const herta: CharacterKit = {
     gameVersion: '4.7',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1013', 'https://honkai-star-rail.fandom.com/wiki/Herta'],
+    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Confirmed by lee 2026-12-19: The follow-up gives her 5 Energy (the Talent\'s Energy value on nanoka.cc).',

@@ -607,6 +607,10 @@ describe('Kit rulings (2026-12-22)', () => {
     expect(before - e.toughness).toBeCloseTo(10);
   });
 
+  it('every character says how auto-play uses it, in meta.notes or (unconfirmed) in meta.guesses', () => {
+    for (const k of Object.values(CHARACTERS)) expect([...(k.meta.notes ?? []), ...(k.meta.guesses ?? [])].some((n) => /polic|auto-?play|re-casts/i.test(n)), k.id).toBe(true);
+  });
+
   it('every "Confirmed by lee" line sits in meta.notes, not in meta.guesses', () => {
     for (const k of [CHARACTERS, LIGHT_CONES, RELIC_SETS, PLANAR_SETS, ENEMIES].flatMap((r): { id: string; meta: KitMeta }[] => Object.values(r))) expect((k.meta.guesses ?? []).filter((g) => /confirmed by lee/i.test(g)), k.id).toEqual([]);
   });

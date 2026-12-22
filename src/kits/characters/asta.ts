@@ -37,6 +37,7 @@ export const asta: CharacterKit = {
     gameVersion: '4.7',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1009', 'https://honkai-star-rail.fandom.com/wiki/Asta'],
+    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready. She takes Skill Points from the damage dealers this way; saving them (Skill only at 4 or more, like Gepard) did better in quick tests.'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17). Skill bounce targets are picked at random (seeded).',

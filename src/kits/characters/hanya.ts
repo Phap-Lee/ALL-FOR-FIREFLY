@@ -19,7 +19,7 @@ const E2 = 'hanya.e2';
 /** Abilities that count for Burden and the Talent. */
 const COUNTED = ['basic', 'enhancedBasic', 'skill', 'enhancedSkill', 'ult'];
 
-/** The ally Hanya buffs: the one picked in data.skillTargetId, else the other character with the highest ATK. */
+/** The ally Hanya buffs: the one in data.skillTargetId (the app cannot set it yet), else the other character with the highest ATK. */
 function supportTarget(ctx: KitContext): UnitState | undefined {
   const others = ctx.api.allies(ctx.self).filter((u) => u.id !== ctx.self.id && u.kind === 'character');
   const preferred = ctx.self.data.skillTargetId as string | undefined;

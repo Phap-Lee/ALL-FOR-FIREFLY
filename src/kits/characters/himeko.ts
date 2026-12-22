@@ -55,6 +55,7 @@ export const himeko: CharacterKit = {
     releasedIn: '1.0',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1003', 'https://honkai-star-rail.fandom.com/wiki/Himeko'],
+    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version, same numbers in both. Every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Himeko \u2022 Nova (id 1510, 4.x) is a separate character and is not part of this batch.',

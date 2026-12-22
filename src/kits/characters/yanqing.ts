@@ -64,6 +64,7 @@ export const yanqing: CharacterKit = {
     releasedIn: '1.0',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1209', 'https://honkai-star-rail.fandom.com/wiki/Yanqing'],
+    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
       'Confirmed by lee 2026-12-19: E6 only counts enemies Yanqing defeats himself. Each kill adds 1 turn to Soulsteel Sync and to the Ultimate\'s +60% CRIT Rate. Since 2026-12-22 the Ultimate\'s CRIT DMG bonus gets the extra turn too (in the live game it does not, a known bug; lee left the choice open).',
       'Confirmed by lee 2026-12-19: the follow-up can come after his Basic ATK, Skill and Ultimate, never after another follow-up. It hits the attack\'s main target; if that target died, it fizzles (no retarget). The 60% trigger is a fixed chance; the 65% Freeze rolls against Effect RES and thaws with the usual 50% Action Advance.',

@@ -40,7 +40,7 @@ export function shifuOf(api: KitContext['api'], self: UnitState): UnitState | un
   return undefined;
 }
 
-/** Who to make Shifu: the ally picked in the UI (data.skillTargetId), else the other character with the highest ATK. */
+/** Who to make Shifu: the ally in data.skillTargetId (the app cannot set it yet), else the other character with the highest ATK. */
 function pickShifu(ctx: KitContext): UnitState | undefined {
   const { api, self } = ctx;
   const others = api.allies(self).filter((u) => u.id !== self.id && u.kind === 'character');

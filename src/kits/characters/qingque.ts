@@ -70,10 +70,10 @@ export const qingque: CharacterKit = {
     gameVersion: '4.7',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1201', 'https://www.prydwen.gg/star-rail/characters/qingque'],
+    guesses: ['Default policy: Cherry on Top! when in Hidden Hand, otherwise Skill while there is a Skill Point (data.keepSp keeps some for teammates), otherwise Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Extra turns are not turns (lee\'s rule), so allies\' extra turns do not draw tiles.',
-      'Default policy: Cherry on Top! when in Hidden Hand, otherwise Skill while there is SP, otherwise Basic. Set data.keepSp to keep some SP for teammates.',
       'Confirmed by lee 2026-12-19: All chances are rolled with the battle\'s seeded RNG (lee, 2026-12-17): E4\'s 24% and every tile draw.',
       'Confirmed by lee 2026-12-19: The Ultimate\'s 4 tiles make Hidden Hand start at her next turn start (or her next Skill).',
       'Confirmed by lee 2026-12-19: Skill DMG stacks and E4 Self-Sufficer end with her turn. The Self-Sufficer follow-up (tagged Follow-up only) is dealt inside the same action, right after the Basic, so it keeps Hidden Hand and the Skill stacks.',

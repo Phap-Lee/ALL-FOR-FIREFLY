@@ -75,6 +75,7 @@ export const welt: CharacterKit = {
     releasedIn: '1.0',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1004', 'https://honkai-star-rail.fandom.com/wiki/Welt'],
+    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
       'Confirmed by lee 2026-12-19: A2 Retribution triggers when an ally attacks a Weightless enemy, so the stack lands as the attack starts and that attack already gets it (+10% DMG, max 10). Each new stack refreshes the 2 turns. Each ally (Welt included) has their own stacks. A2 also gives 30 Energy at battle start, boosted by Energy Regeneration Rate.',
       'Uses the reworked kit (nanoka character 1004, enhanced["1"], same in 4.7 live and 4.7.55 beta). Minor traces changed with the rework: Effect Hit Rate 28%, Imaginary DMG 14.4%, Effect RES 10%.',

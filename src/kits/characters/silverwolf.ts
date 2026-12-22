@@ -69,6 +69,7 @@ export const silverWolf: CharacterKit = {
     releasedIn: '1.1',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1006', 'https://honkai-star-rail.fandom.com/wiki/Silver_Wolf'],
+    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
       'Confirmed by lee 2026-12-19: a Bug is picked at random among the types the target does not have yet; only when all 3 are already on it is one of the 3 picked at random and refreshed.',
       'Confirmed by lee 2026-12-19: E2 Vulnerability +20% is a permanent, undispellable debuff put on enemies as they enter battle, so it counts for debuff counts (her E1/E4/E6, Good Night and Sleep Well, Pioneer Diver of Dead Waters, Dr. Ratio, ...).',

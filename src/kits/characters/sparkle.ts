@@ -41,7 +41,7 @@ function giveDreamdiver(ctx: KitContext, ally: UnitState, critDmg: number, durat
   return ctx.api.addBuff(ally, def, { source: ctx.self, modifiers, duration, data: { critDmg } });
 }
 
-/** Skill: the strongest other ally by ATK (or the one the UI picked); Basic ATK when she cannot pay. */
+/** Skill: the strongest other ally by ATK (or the one in data.skillTargetId, which the app cannot set yet); Basic ATK when she cannot pay. */
 const sparklePolicy: RotationPolicy = {
   chooseAction(ctx) {
     const others = ctx.api.allies(ctx.self).filter((u) => u.id !== ctx.self.id && u.kind === 'character');

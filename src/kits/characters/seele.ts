@@ -53,6 +53,7 @@ export const seele: CharacterKit = {
       'https://www.icy-veins.com/honkai-star-rail/seele-profile',
       'https://esports.gg/news/honkai-star-rail/seele-novaflare-honkai-star-rail-4-2',
     ],
+    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
       'Confirmed by lee: Seele\'s own attacks trigger her auto-Skill.',
       'Confirmed by lee: the auto-Skill counts as Skill DMG (not Follow-up), grants the Skill SPD buff, and its kills trigger Resurgence.',

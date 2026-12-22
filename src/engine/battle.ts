@@ -9,7 +9,8 @@
  *   4. dealDamage: one hit, including Toughness, Weakness Break and kills
  *   5. triggerBreak / enemy turn start: Break effects (Bleed, Burn, Freeze, ...)
  *
- * A new interpretation that still needs checking gets a GUESS comment (none is open as of 2026-12-22).
+ * A new interpretation that still needs checking gets a GUESS comment (open now: the order of
+ * several ready Ultimates, queueReadyUlts).
  */
 
 import {
@@ -872,6 +873,7 @@ export class Battle implements BattleApi {
   /**
    * "Press" every Ultimate that is ready and wanted right now: each one joins the back of the
    * action queue, in team order. A unit never has two Ultimates waiting at once.
+   * GUESS: team order (slot 1 first) when several are ready at the same moment. A player picks the order by hand.
    * Called at the end of every action and right before a follow-up or extra turn is queued,
    * so an Ultimate that filled up before that trigger stands in front of it.
    */

@@ -1,7 +1,7 @@
 /**
  * Game constants shared by the damage formulas and the engine.
  *
- * A new number that is not confirmed yet gets a GUESS comment (none is open as of 2026-12-22).
+ * A new number that is not confirmed yet gets a GUESS comment.
  */
 
 import type { Element } from './types';
