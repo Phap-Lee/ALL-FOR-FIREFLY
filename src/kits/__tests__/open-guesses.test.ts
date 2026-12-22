@@ -3,7 +3,7 @@
  * hit, lethal Breaks, Technique Toughness, hit splits with once-per-attack effects, and the kit rulings.
  */
 import { describe, expect, it } from 'vitest';
-import type { CharacterBuild, CharacterKit, DamageLogEntry, DamageResult, EnemyDef, KitMeta, UnitState } from '../../core/types';
+import type { CharacterBuild, CharacterKit, DamageLogEntry, DamageResult, EnemyDef, KitContext, KitMeta, UnitState } from '../../core/types';
 import { Battle } from '../../engine/battle';
 import type { TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
@@ -30,6 +30,8 @@ import { huohuo } from '../characters/huohuo';
 import { jingliu } from '../characters/jingliu';
 import { lingsha } from '../characters/lingsha';
 import { trailblazerRemembrance } from '../characters/trailblazer-remembrance';
+import { luocha } from '../characters/luocha';
+import { lynx } from '../characters/lynx';
 import { kafka } from '../characters/kafka';
 import { moze } from '../characters/moze';
 import { rappa } from '../characters/rappa';
@@ -52,6 +54,8 @@ type Internals = {
   takeEnemyDamage(e: UnitState, t: UnitState, raw: number, el: string, cause: string): { damage: number; hpLost: number };
   enemyHitAlly(e: UnitState, t: UnitState, mult: number, el: string): { distributed?: { to: UnitState } };
   emit(event: string, payload: unknown): void;
+  enemyAct(e: UnitState, extra: boolean): void;
+  meta(u: UnitState): { ctx: KitContext };
 };
 const internals = (b: Battle) => b as unknown as Internals;
 const use = (b: Battle, u: UnitState, slot: string, target?: UnitState, kind = slot === 'ult' ? 'ult' : 'turn') => {
@@ -669,5 +673,82 @@ describe('Memosprites are ally targets (lee 2026-12-22)', () => {
     expect(stacks()).toBe(2);
     internals(b).takeTurn(gm, false);
     expect(stacks()).toBe(1);
+  });
+
+  it("Luocha: a joint attack sets off the Zone twice, the full heal for each attacker and A4 for everyone else", () => {
+    const { b, me, ag, gm, foes, heals } = withGm(member(luocha));
+    use(b, me, 'skill', ag);
+    use(b, me, 'skill', ag); // 2 Abyss Flower: the Zone opens
+    use(b, ag, 'ult');
+    heals.length = 0;
+    use(b, ag, 'enhancedBasic', foes[0]!);
+    expect(healedBy(heals, 'Cycle of Life')).toEqual([ag.id, gm.id]);
+    expect(healedBy(heals, 'Sanctified')).toEqual([me.id, gm.id, me.id, ag.id]);
+  });
+
+  it('Jingliu: HP Netherwing loses for allies at 1 HP counts once per attack, next to the allies that were hit', () => {
+    const foe = { hp: 1e9, atk: 1000, spd: 1 };
+    const { b, units, foes } = setup([member(jingliu), member(castorice), filler('x')], [
+      { def: sleepy({ attackPattern: { aoe: 1 }, baseStats: foe }), id: 'aoe' },
+      { def: sleepy({ attackPattern: { single: 1 }, baseStats: foe }), id: 'single' },
+    ]);
+    const [jl, ca, x] = units as [UnitState, UnitState, UnitState];
+    use(b, ca, 'ult');
+    const nw = b.memospriteOf(ca)!;
+    const count = () => Number(jl.data.jlCount ?? 0);
+    /** How much the 20-count moved, and the HP Netherwing lost, while `fn` ran with both allies at 1 HP. */
+    const during = (fn: () => void) => {
+      for (const u of [ca, x]) u.hp = 1;
+      nw.hp = b.maxHp(nw);
+      const [n, hp] = [count(), nw.hp];
+      fn();
+      return { counts: count() - n, lost: hp - nw.hp };
+    };
+    // An AoE hits all 4 units; Netherwing also covers two allies at 1 HP, which adds nothing more in the same attack.
+    expect(during(() => internals(b).enemyAct(foes[0]!, false)).counts).toBe(4);
+    // One ally at 1 HP is hit: that ally and Netherwing.
+    b.addBuff(foes[1]!, { id: 'taunt', name: 'Taunt', kind: 'debuff', flags: ['taunt'] }, { source: x });
+    const single = during(() => internals(b).enemyAct(foes[1]!, false));
+    expect(single.counts).toBe(2);
+    expect(single.lost).toBeGreaterThan(0);
+    // Her own drain: the two allies at 1 HP lose nothing; Netherwing (its own 5% and what it covers) counts once.
+    use(b, jl, 'skill', foes[0]!);
+    use(b, jl, 'skill', foes[0]!);
+    jl.energy = 0;
+    const drain = during(() => use(b, jl, 'enhancedSkill', foes[0]!));
+    expect(drain.lost).toBeGreaterThan(0.05 * b.maxHp(nw));
+    expect(drain.counts).toBe(1);
+  });
+
+  it("Yukong: Netherwing leaving during its own turn uses up no Bowstrings stack, a finished turn does", () => {
+    const { b, units } = setup([member(yukong), member(castorice)], line(1));
+    const [yk, ca] = units as [UnitState, UnitState];
+    use(b, ca, 'ult');
+    const nw = b.memospriteOf(ca)!;
+    use(b, yk, 'skill');
+    const stacks = () => yk.buffs.find((x) => x.def.id === 'yukong.roaringBowstrings')?.stacks ?? 0;
+    internals(b).takeTurn(nw, false);
+    expect([nw.alive, stacks()]).toEqual([true, 1]);
+    use(b, yk, 'skill');
+    internals(b).takeTurn(nw, false);
+    use(b, yk, 'skill');
+    internals(b).takeTurn(nw, false); // its 3rd turn ends in Wings Sweep the Ruins
+    expect([nw.alive, stacks()]).toEqual([false, 2]);
+  });
+
+  it.each([huohuo, gallagher, lynx, luocha])('auto-play: $name heals a memosprite only below 60% HP', (kit) => {
+    const { b, me, ag, gm } = withGm(member(kit));
+    use(b, me, 'skill', ag);
+    if (kit === luocha) use(b, me, 'skill', ag); // Zone up, automatic heal used
+    if (kit === luocha) b.addBuff(me, { id: 'luocha.autoCooldown', name: 'cd', kind: 'neutral', duration: 2 }, { source: me });
+    b.gainSP(5, me);
+    const choose = () => kit.policy!.chooseAction(internals(b).meta(me).ctx);
+    gm.hp = b.maxHp(gm) * 0.61;
+    expect(choose().slot).toBe('basic');
+    gm.hp = b.maxHp(gm) * 0.59;
+    expect(choose()).toMatchObject({ slot: 'skill', target: { id: gm.id } });
+    // A character at 50% or lower that is worse off goes first.
+    ag.hp = b.maxHp(ag) * 0.4;
+    expect(choose()).toMatchObject({ slot: 'skill', target: { id: ag.id } });
   });
 });

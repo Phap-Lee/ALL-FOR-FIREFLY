@@ -275,6 +275,9 @@ export const castorice: CharacterKit = {
       "https://honkai-star-rail.fandom.com/wiki/Boneclaw,_Doomdrake's_Embrace",
       'https://honkai-star-rail.fandom.com/wiki/Wings_Sweep_the_Ruins',
     ],
+    guesses: [
+      'For teammates\' "after an ally attacks" effects this kit\'s joint attack still counts as ONE attack (Robin, Tribbie, The Herta, Moze, Topaz, Feixiao, Cipher, Super Break, ...). Gallagher and Luocha already count each half (asked lee 2026-12-22).',
+    ],
     notes: [
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers. Wiki Change History: no kit changes since 3.2.',
       'Max Newbud (wiki): 5.3125 x highest ally level squared, at least 2000, 34000 at Equilibrium Level 5-6. All characters are Lv80 here, so 34000 = Netherwing\'s Max HP.',

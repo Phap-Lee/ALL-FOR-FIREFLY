@@ -1003,7 +1003,7 @@ export class Battle implements BattleApi {
         if (r.distributed) taken[r.distributed.to.id] = (taken[r.distributed.to.id] ?? 0) + r.distributed.hpLost;
         // A memosprite has no Energy: its memomaster gets it, so twice when both are hit (lee 2026-12-22).
         this.gainEnergy(this.creditOf(u), energy);
-        this.emit('attacked', { attacker: enemy, target: u, damage: r.damage, hpLost: r.hpLost, wouldKill: r.wouldKill });
+        this.emit('attacked', { attacker: enemy, target: u, damage: r.damage, hpLost: r.hpLost, wouldKill: r.wouldKill, packet: this.hpPacketId });
       }
     });
     this.current!.event.damageTaken = taken;

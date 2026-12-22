@@ -9,7 +9,7 @@
  */
 import { basic, flat, table } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
-import { snapshotMaxHp, isTeamUnit } from '../helpers';
+import { snapshotMaxHp, isTeamUnit, needsHeal } from '../helpers';
 import { autoTargetEnemy, hpPct } from '../runtime';
 
 const RESPONSE = 'lynx.survivalResponse';
@@ -60,11 +60,10 @@ function giveResponse(ctx: KitContext, target: UnitState): void {
   }
 }
 
-/** Skill target: an ally at 50% HP or lower first, then a Destruction/Preservation ally, then the lowest HP %. */
-function skillTarget(ctx: KitContext): UnitState {
+/** Skill target when nobody needs a heal: a Destruction/Preservation character, else the one with the lowest HP %. */
+function responseTarget(ctx: KitContext): UnitState {
   const team = ctx.api.allies(ctx.self).filter((u) => u.kind === 'character');
   const lowest = team.reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
-  if (hpPct(ctx, lowest) <= 0.5) return lowest;
   return team.find((u) => u.path === 'destruction' || u.path === 'preservation') ?? lowest;
 }
 
@@ -79,9 +78,6 @@ export const lynx: CharacterKit = {
     releasedIn: '1.3',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1110', 'https://honkai-star-rail.fandom.com/wiki/Lynx'],
-    guesses: [
-      'Auto-play only: the Skill picks its target among characters, never a memosprite (asked lee 2026-12-22).',
-    ],
     notes: [
       'Confirmed by lee 2026-12-19 (default policy): Ultimate only when at least one ally is below 60% HP, same as Bailu and Natasha.',
       'No rework and no EX Eidolon (same numbers in 4.7 live and 4.7.55 beta).',
@@ -92,6 +88,7 @@ export const lynx: CharacterKit = {
       'Confirmed by lee 2026-12-19: E4: the ATK bonus lasts 1 of the holder\'s turns and is a snapshot of 3% of Lynx\'s Max HP.',
       'Confirmed by lee 2026-12-19: A2: +2 Energy for every enemy attack that lands on an ally who has Survival Response (AoE = 1 per ally hit).',
       'Confirmed by lee 2026-12-22: Default policy: Skill (when there is a Skill Point) on an ally at 50% HP or lower, or to put Survival Response on a Destruction/Preservation ally (else the lowest HP % ally) when nobody has it. Otherwise Basic ATK.',
+      'Confirmed by lee 2026-12-22: Auto-play: the Skill can also go to a memosprite, once it is below 60% of its own HP. That does not count as keeping Survival Response up on a character.',
     ],
   },
   baseStats: { hp: 1058.4, atk: 493.92, def: 551.25, spd: 100 },
@@ -225,9 +222,9 @@ export const lynx: CharacterKit = {
     chooseAction(ctx) {
       const { api, self } = ctx;
       if (api.sp > 0) {
-        const t = skillTarget(ctx);
-        const nobodyHasIt = !api.allies(self).some(hasResponse);
-        if (hpPct(ctx, t) <= 0.5 || nobodyHasIt) return { slot: 'skill', target: t };
+        const hurt = needsHeal(ctx, 0.5);
+        const nobodyHasIt = !api.allies(self).some((u) => u.kind === 'character' && hasResponse(u));
+        if (hurt || nobodyHasIt) return { slot: 'skill', target: hurt ?? responseTarget(ctx) };
       }
       return { slot: 'basic', target: autoTargetEnemy(ctx) };
     },

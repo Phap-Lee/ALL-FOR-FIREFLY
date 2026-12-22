@@ -146,9 +146,6 @@ export const jingliu: CharacterKit = {
       'https://static.nanoka.cc/hsr/4.7/en/character/1212.json',
       'https://honkai-star-rail.fandom.com/wiki/Jingliu',
     ],
-    guesses: [
-      'HP Netherwing loses in place of an ally (Mooncocoon, 500%) counts once more for Moonlight, next to the hit or cost that caused it (asked lee 2026-12-22).',
-    ],
     notes: [
       'Reworked kit (nanoka enhanced["1"], wiki "Enhanced" tab): Max HP scaling, Moonlight from HP lost by the team, Syzygy limit 4, +1 extra Syzygy on entering Spectral Transmigration. Base stats and minor traces did not change.',
       'Ultimate and Moonlight CRIT DMG grow on the Skill curve (Ult 90% at Lv1, 180% at Lv10, 198% at Lv12); the state\'s CRIT Rate has its own table (40% .. 50% .. 55%). Checked level by level against nanoka.',
@@ -164,6 +161,7 @@ export const jingliu: CharacterKit = {
       'Confirmed by lee 2026-12-17: E2 (+80% DMG to the next Enhanced Skill) is used up by that Enhanced Skill.',
       'Confirmed by lee 2026-12-17: Technique: the Freeze is tried on every enemy at battle start (100% base chance, so Effect RES can stop it); a frozen enemy takes 80% of her Max HP as Ice Additional DMG at its turn start and loses that turn.',
       'Confirmed by lee 2026-12-22: her drain also takes 5% Max HP from every memosprite, and a memosprite\'s HP costs and enemy hits count for Moonlight and the 20-count like any ally\'s.',
+      'Confirmed by lee 2026-12-22: HP Netherwing loses in place of an ally (Mooncocoon, 500%) counts for Moonlight and the 20-count, once per attack: an enemy hit on an ally at 1 HP gives 2 (the ally and Netherwing), her own drain on one gives 1 (only Netherwing lost HP).',
     ],
   },
   baseStats: { hp: 1435.896, atk: 679.14, def: 485.1, spd: 96 },
@@ -296,19 +294,15 @@ export const jingliu: CharacterKit = {
     const ally = (u: UnitState) => u.side === self.side && isTeamUnit(u);
 
     // Allies receiving DMG: an enemy hit (once per attack per ally), and Fu Xuan's distributed share.
-    ctx.on('attacked', ({ attacker, target }) => {
-      if (ally(target)) allyHurt(ctx, `hit|${api.av}|${attacker.id}|${target.id}`);
+    // One enemy attack is one HP-loss packet, so the packet number is the attack.
+    ctx.on('attacked', ({ attacker, target, packet }) => {
+      if (ally(target)) allyHurt(ctx, `${packet ?? `${api.av}|${attacker.id}`}|${target.id}`);
     });
-    ctx.on('hpReduced', ({ unit, cause, by }) => {
-      if (!ally(unit)) return;
-      if (cause === 'distributed') allyHurt(ctx, `hit|${api.av}|${by?.id ?? ''}|${unit.id}`);
-    });
-    // Allies consuming HP (her own drain included). Each drain is its own count.
-    ctx.on('hpConsumed', ({ unit, amount }) => {
-      if (!ally(unit) || amount <= 0) return;
-      const n = Number(self.data.jlCost ?? 0) + 1;
-      self.data.jlCost = n;
-      allyHurt(ctx, `cost|${n}`);
+    // Allies losing HP: the distributed share, and HP they consume (her own drain included). Each separate cost is its
+    // own packet. What Netherwing takes over from an ally at 1 HP is in the packet that caused it, so Netherwing counts
+    // once per attack however many allies it covers (lee 2026-12-22). A drain at 1 HP takes nothing and fires nothing.
+    ctx.on('hpReduced', ({ unit, cause, packet }) => {
+      if (ally(unit) && cause !== 'hit') allyHurt(ctx, `${packet}|${unit.id}`);
     });
 
     // The state ends at the end of her turn if Syzygy is 0 (wiki gameplay note).

@@ -229,6 +229,20 @@ export function attackHalves(unit: UnitState, hits: readonly DamageResult[]): { 
     .filter((half) => half.enemies.length > 0);
 }
 
+/** Auto-play: a memosprite below this HP % is worth a healing Skill (lee 2026-12-22). */
+export const MEMOSPRITE_HEAL_BELOW = 0.6;
+
+/**
+ * Auto-play: the ally who most needs a healing Skill (lowest HP %), or undefined when nobody does. A character needs one
+ * at `characterLimit` HP or lower, a memosprite below 60% of its own Max HP.
+ */
+export function needsHeal(ctx: KitContext, characterLimit: number): UnitState | undefined {
+  return ctx.api
+    .allies(ctx.self)
+    .filter((u) => (u.kind === 'memosprite' ? hpPct(ctx.api, u) < MEMOSPRITE_HEAL_BELOW : u.kind === 'character' && hpPct(ctx.api, u) <= characterLimit))
+    .reduce<UnitState | undefined>((low, u) => (!low || hpPct(ctx.api, u) < hpPct(ctx.api, low) ? u : low), undefined);
+}
+
 /** Add a buff to `owner` and to their memosprite if it is on the field ("the wearer and their memosprite"). */
 export function buffWithMemosprite(api: BattleApi, owner: UnitState, def: BuffDef, stacks?: number): void {
   api.addBuff(owner, def, { source: owner, stacks });

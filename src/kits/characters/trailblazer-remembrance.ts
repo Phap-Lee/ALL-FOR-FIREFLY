@@ -177,6 +177,9 @@ export const trailblazerRemembrance: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Together,_Mem!',
       'https://honkai-star-rail.fandom.com/wiki/Almighty_Companion',
     ],
+    guesses: [
+      'For teammates\' "after an ally attacks" effects this kit\'s joint attack still counts as ONE attack (Robin, Tribbie, The Herta, Moze, Topaz, Feixiao, Cipher, Super Break, ...). Gallagher and Luocha already count each half (asked lee 2026-12-22).',
+    ],
     notes: [
       'Confirmed by lee 2026-12-20: Default policy: Skill only to summon Mem (when it is absent and there is a Skill Point), Enhanced Basic ATK when he has Epic, else Basic ATK; Ultimate whenever ready. Mem\'s Support goes to the highest-ATK teammate (or the UI pick).',
       'Confirmed by lee 2026-12-20: Charge from team Energy is fractional (Energy gained / 10 %), from every ally incl. the Trailblazer and fixed Energy, only while Mem is out.',

@@ -528,8 +528,10 @@ Phainon, Saber and Archer (3.4) needed these additions:
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Nothing in the engine is open right now; a few kit details are, listed in `meta.guesses` (Luocha, Yukong, Jingliu, and
-which ally auto-play picks for Huohuo, Gallagher, Lynx and Aventurine).
+One question is open: a joint attack (Aglaea, Castorice, the Remembrance Trailblazer) emits ONE `afterAttack`, so "after an
+ally attacks" effects (Robin, Tribbie, The Herta, Super Break, ...) fire once for it. lee 2026-12-22 calls it one action
+made of two attacks; Gallagher and Luocha already count each half through `attackHalves`. Aventurine's auto-play (recast
+only for a character's Shield) is listed in his `meta.guesses`.
 
 Confirmed by lee on 2026-12-22 (the open-guesses list):
 

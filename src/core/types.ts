@@ -561,8 +561,9 @@ export interface BattleEvents {
   /**
    * `wouldKill` (3.1): the hit would have downed the target if HP did not stop at 1 (a "killing blow"),
    * also when the target was already at 1 HP and lost nothing (Mydei's Vendetta).
+   * `packet`: the HP-loss packet of this enemy attack, the same number as its hpReduced events (see there).
    */
-  attacked: { attacker: UnitState; target: UnitState; damage: number; hpLost: number; wouldKill?: boolean };
+  attacked: { attacker: UnitState; target: UnitState; damage: number; hpLost: number; wouldKill?: boolean; packet?: number };
   /** `source` healed `target`. `amount` is the full heal after Outgoing Healing, overheal included. */
   healed: { source: UnitState; target: UnitState; amount: number; label: string };
   /** A new enemy joined mid-fight, e.g. a respawned fodder mob taking the place of `replaces`. */

@@ -12,7 +12,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { attackHalves, isTeamUnit } from '../helpers';
+import { attackHalves, isTeamUnit, needsHeal } from '../helpers';
 import { autoTargetEnemy, hpPct, openingToughness } from '../runtime';
 
 const BESOTTED = 'gallagher.besotted';
@@ -58,9 +58,6 @@ export const gallagher: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Gallagher',
       'https://honkai-star-rail.fandom.com/wiki/Nectar_Blitz',
     ],
-    guesses: [
-      'Auto-play only: the Skill picks its target among characters, never a memosprite (asked lee 2026-12-22).',
-    ],
     notes: [
       'No rework ("enhanced") kit on nanoka; same numbers in 4.7 live and the 4.7.55 beta. No EX Eidolon.',
       'Hit splits from the wiki: Basic ATK 50% + 50% (5 + 5 Toughness), Nectar Blitz 25% + 15% + 60% (30 Toughness split the same way).',
@@ -70,6 +67,7 @@ export const gallagher: CharacterKit = {
       'Confirmed by lee 2026-12-19: E1 Energy (20) is boosted by Energy Regeneration Rate, like other "regenerates Energy" effects.',
       'Confirmed by lee 2026-12-19: Default policy: Nectar Blitz whenever he has it; Skill on the lowest-HP ally when one is at 50% HP or lower and there is a Skill Point; else Basic ATK. Ultimate whenever it is ready.',
       'Confirmed by lee 2026-12-22: a memosprite that attacks a Besotted enemy heals itself (not its memomaster). In a joint attack each half heals its own unit; the Trailblazer\'s Ultimate, where only Mem attacks, heals Mem.',
+      'Confirmed by lee 2026-12-22: Auto-play: the Skill can also go to a memosprite, once it is below 60% of its own HP.',
     ],
   },
   baseStats: { hp: 1305.36, atk: 529.2, def: 441, spd: 98 },
@@ -235,8 +233,8 @@ export const gallagher: CharacterKit = {
   policy: {
     chooseAction(ctx) {
       if (ctx.self.data[NECTAR]) return { slot: 'enhancedBasic', target: autoTargetEnemy(ctx) };
-      const low = lowestHpAlly(ctx);
-      if (ctx.api.sp > 0 && hpPct(ctx, low) <= 0.5) return { slot: 'skill', target: low };
+      const hurt = needsHeal(ctx, 0.5);
+      if (ctx.api.sp > 0 && hurt) return { slot: 'skill', target: hurt };
       return { slot: 'basic', target: autoTargetEnemy(ctx) };
     },
     wantsUlt: () => true,

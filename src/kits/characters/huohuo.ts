@@ -9,7 +9,7 @@
  * Ultimates (Divine Provision, counted down only on Huohuo's own turns, with a use limit). E2 saves an
  * ally from a killing blow through the hpReduced event's `wouldKill`.
  */
-import { isTeamUnit } from '../helpers';
+import { isTeamUnit, needsHeal } from '../helpers';
 import { basic, flat, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { applyDebuff, autoTargetEnemy, hpPct } from '../runtime';
@@ -24,7 +24,7 @@ const BASIC_SPLIT = [0.2, 0.2, 0.2, 0.4];
 
 const provision = (self: UnitState) => self.buffs.find((b) => b.def.id === PROVISION);
 
-/** The ally with the lowest HP %. The Talent looks at memosprites too; the auto-play Skill only at characters. */
+/** The ally with the lowest HP %. The Talent looks at memosprites too. */
 function lowestHpAlly(ctx: KitContext, only: (u: UnitState) => boolean): UnitState {
   return ctx.api.allies(ctx.self).filter(only).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
 }
@@ -120,9 +120,6 @@ export const huohuo: CharacterKit = {
       'https://static.nanoka.cc/hsr/4.7/en/character/1217.json',
       'https://honkai-star-rail.fandom.com/wiki/Huohuo',
     ],
-    guesses: [
-      'Auto-play only: the Skill picks its target among characters, never a memosprite (asked lee 2026-12-22).',
-    ],
     notes: [
       'Live kit is her rework (nanoka enhanced["1"], same in 4.7 live and 4.7.55 beta). No EX Eidolon.',
       'Wiki: Basic ATK in 4 hits, 20% + 20% + 20% + 40%. Allies next to the Skill target are not "targeted" by it.',
@@ -139,6 +136,7 @@ export const huohuo: CharacterKit = {
       'Confirmed by lee 2026-12-19: Technique: 100% base chance (Effect Hit Rate and Effect RES apply) to lower every enemy\'s ATK by 25% for 2 turns.',
       'Confirmed by lee 2026-12-19: Default policy: Skill on the lowest-HP ally when Divine Provision is down or on its last turn, or when an ally is at 50% HP or lower; else Basic ATK. Ultimate whenever ready.',
       'Confirmed by lee 2026-12-22: memosprites are ally targets for the Talent: a memosprite\'s own real turn sets it off (heal, dispel, A6 Energy), and it can be the lowest-HP ally or one of the allies at 50% HP or lower.',
+      'Confirmed by lee 2026-12-22: Auto-play: the Skill can also go to a memosprite, once it is below 60% of its own HP.',
     ],
   },
   baseStats: { hp: 1358.28, atk: 601.524, def: 509.355, spd: 98 },
@@ -303,9 +301,9 @@ export const huohuo: CharacterKit = {
 
   policy: {
     chooseAction(ctx) {
-      const low = lowestHpAlly(ctx, (u) => u.kind === 'character');
+      const hurt = needsHeal(ctx, 0.5);
       const p = provision(ctx.self);
-      if (ctx.api.sp > 0 && (!p || p.stacks <= 1 || hpPct(ctx, low) <= 0.5)) return { slot: 'skill', target: low };
+      if (ctx.api.sp > 0 && (!p || p.stacks <= 1 || hurt)) return { slot: 'skill', target: hurt ?? lowestHpAlly(ctx, (u) => u.kind === 'character') };
       return { slot: 'basic', target: autoTargetEnemy(ctx) };
     },
     wantsUlt: () => true,
