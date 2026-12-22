@@ -194,7 +194,7 @@ export const bailu: CharacterKit = {
       ctx.on('buffRemoved', ({ buff, reason }) => {
         if (buff.def.id !== INVIGORATION || reason !== 'expired') return;
         const u = api.unit(buff.holderId);
-        if (u?.alive && hpPct(ctx, u) >= 1 - 1e-9) api.gainEnergy(u, 8);
+        if (u?.alive && hpPct(ctx, u) >= 1 - 1e-9) api.gainEnergy(u, 8, { by: self, evenDeparted: true });
       });
     }
   },

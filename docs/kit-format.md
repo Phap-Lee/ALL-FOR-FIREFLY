@@ -95,7 +95,8 @@ Helpers in `runtime.ts` added with the 1.0 4-star batch:
 - `randomEnemy`, `hpPct`.
 
 Two ability/buff switches the engine reads:
-- `AbilityDef.endsTurn: false`: using it does not end the turn (Qingque's Skill).
+- `AbilityDef.endsTurn: false`: using it does not end the turn (Qingque's Skill). It can also be a function that is asked
+  after every use (Archer's Skill, see 3u).
 - `BuffDef.flags: ['skipTurn']`: the holder loses its next real turn (March 7th's Freeze). Add `'frozen'` for a
   Freeze: the engine then advances the enemy 50% after the lost turn, like a Break Freeze.
 
@@ -677,6 +678,43 @@ Engine side: ENGINE.md 5u. Kit side, with Hyacine (`hyacine.ts`) and Cipher (`ci
   (not DoT / Additional / True DMG) landed on the target, then `oncePerTurn` last, so a failed check does not use
   up the trigger.
 
+## 3u. A Territory, extra turns on countdowns, banked Energy and Skill chains (added with the 3.4 batch)
+
+Engine side: ENGINE.md 5v. Kit side, with Phainon (`phainon.ts`), Saber (`saber.ts`) and Archer (`archer.ts`):
+
+- **A character who plays alone for a while** (Khaslana). The Ultimate does four things in this order: put on the
+  transformation buff (its flags and stats), `api.departTeammates(self)`, add the Physical Weakness to every enemy,
+  place the countdowns. The end does the reverse and calls `api.returnTeammates(self)`.
+- **N extra turns at a fixed pace**: N summons with `countdown: true`, each placed at `i / N` of a gauge. When one
+  comes up, its `action` removes it and calls `api.queueExtraTurn(self)`. To try another rhythm (for example each
+  countdown a full gauge apart), change only the line in `phainon.ts` that advances each marker by `1 - i / turns`.
+- **Two abilities in one button** (Foundation / Calamity): one `enhancedSkill` with `displayName` and `isAttack` as
+  functions of the state, and one helper (`wantsFoundation`) that both read.
+- **A Counter that waits for a group**: Calamity stores the ids of all enemies in `self.data`; every
+  `enemyActionEnd` and `unitDefeated` crosses one off, and the last one queues the Counter.
+- **DMG reduction that does not grow with stacks**: an aura that is only on while the stacking buff is there. A
+  modifier on the buff itself would be multiplied by its stacks.
+- **"When an ally uses an ability on me"**: in `afterAction`, look at `targets` and at `targetType` (`singleAlly` or
+  `allAllies`). So the `target` of a support ability matters: `self` for a field effect that aims at nobody (Robin, Ruan
+  Mei, Fu Xuan's Skill), and `adjacentAllies: true` for one that splashes (Huohuo's Skill).
+- **An Ultimate that interrupts the turn it is used in**: `pressedInTurn: true`. Remove that line in `phainon.ts` to have
+  him wait for the end of the turn like everyone else.
+- **A buff given "after the memosprite attacks" on a memosprite with no turns** (Little Ica): Hyacine counts Ica's buffs
+  down in `afterAttack`. Kit scripts run before light cone scripts, so the light cone's buff lands after the countdown.
+- **An empowered Skill that depends on what it will give** (Saber): one function `resonanceFills(ctx)` answers "would
+  it fill the Energy bar?", used by the Skill, the policy and Mana Burst, so the three can never disagree.
+- **Banked overflow Energy**: add `energyOverflow.amount` to a resource with a cap, and pay it back with
+  `api.gainEnergy(self, amount, { fixed: true })` after the Ultimate (fixed: ERR was already applied once).
+- **A locked next action** (Release, the Golden Scepter): a flag in `self.data`; the policy returns `enhancedBasic`
+  while it is set.
+- **Several Skills in one turn** (Circuit Connection): count uses in `self.data`, `endsTurn: circuitOver`,
+  `queueBetween: true`, and clear the count and the stacks at `turnEnd`. To make each further Skill an Extra Turn like
+  Boothill's, remove `endsTurn` / `queueBetween` and call `api.queueExtraTurn(self, { front: true })` in `run`.
+- **How greedy Archer is**: `archerPolicy` starts a chain at 4 Skill Points. Change that number to try a team where he
+  waits for 6 or 7.
+- **Light cones that read a maximum** (`aThanklessCoronation`: Max Energy, `theHellWhereIdealsBurn`: Max Skill Points):
+  aura values are functions, so they also notice a maximum that changes later in the fight.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -752,6 +790,9 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    memosprite skill), `anaxa.ts` (Weakness implants per hit, state tied to the Weakness count, free extra Skill).
    From the 3.3 batch: `hyacine.ts` (healing tally turned into damage, memosprite outside the Action Order),
    `cipher.ts` (damage tally paid out as True DMG, a mark that moves, once-per-turn follow-up).
+   From the 3.4 batch: `phainon.ts` (transformation without teammates, extra turns on countdowns, a Counter that waits
+   for all enemies), `saber.ts` (stacks turned into Energy, banked overflow, a locked next action), `archer.ts`
+   (several Skills in one turn, Skill Point maximum, Follow-Up ATK on teammates' attacks).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

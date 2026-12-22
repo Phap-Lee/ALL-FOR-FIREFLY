@@ -612,6 +612,93 @@ export const flameOfBloodBlazeMyPath: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.4 ─────────────
+
+export const BLAZING_SUN = 'lc.thusBurnsTheDawn';
+
+export const thusBurnsTheDawn: LightConeDef = {
+  id: 'thus-burns-the-dawn',
+  name: 'Thus Burns the Dawn',
+  rarity: 5,
+  path: 'destruction',
+  meta: lcMeta(23044, '3.4', [
+    'Confirmed by lee 2026-12-22: Blazing Sun "is removed at the start of the turn" = the start of the wearer\'s own next REAL turn. Khaslana\'s extra turns are not real turns, so Phainon keeps it through the whole transformation.',
+    'Confirmed by lee 2026-12-22: Blazing Sun comes the moment the Ultimate is used, so an Ultimate that deals DMG itself already gets it.',
+  ], [
+    'The base SPD is real base SPD: SPD % bonuses and the countdowns of Khaslana (60% of base SPD) count it.',
+  ]),
+  baseStats: { hp: 952.56, atk: 687.96, def: 396.9 },
+  passive: {
+    name: 'Dispossession',
+    text:
+      "The wearer's base SPD increases by 12. When dealing DMG, ignores 18% of the target's DEF. After the wearer uses Ultimate, gains \"Blazing Sun,\" which is removed at the start of the turn. " +
+      "While holding \"Blazing Sun,\" increases the wearer's DMG dealt by 60%.",
+    params: { spd: [12, 14, 16, 18, 20], def: [0.18, 0.225, 0.27, 0.315, 0.36], dmg: [0.6, 0.78, 0.96, 1.14, 1.32] },
+    stats: (lc) => [
+      { stat: 'spdBase', value: lc('spd') },
+      { stat: 'defIgnore', value: lc('def') },
+    ],
+    setup(ctx) {
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id === ctx.self.id) buffSelf(ctx, { id: BLAZING_SUN, name: 'Blazing Sun', kind: 'buff', modifiers: [{ stat: 'dmgBoost', value: ctx.lc('dmg') }] });
+      });
+      ctx.on('turnStart', ({ unit }) => {
+        if (unit.id === ctx.self.id) ctx.api.removeBuff(ctx.self, BLAZING_SUN);
+      });
+    },
+  },
+};
+
+export const CORONATION_ATK = 'lc.aThanklessCoronation';
+
+export const aThanklessCoronation: LightConeDef = {
+  id: 'a-thankless-coronation',
+  name: 'A Thankless Coronation',
+  rarity: 5,
+  path: 'destruction',
+  meta: lcMeta(23045, '3.4', [
+    'Confirmed by lee 2026-12-22: Both ATK bonuses last 2 of the wearer\'s turns and come the moment the Ultimate is used, so that Ultimate already gets them. A new Ultimate refreshes them; they do not stack.',
+    'Confirmed by lee 2026-12-22: The Energy (10% of Max Energy, fixed) comes right after the Ultimate\'s cost is paid, before its hits.',
+  ]),
+  baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
+  passive: {
+    name: 'King of Knights',
+    text:
+      "Increases the wearer's CRIT DMG by 36%. When using Ultimate, increases the wearer's ATK by 40%, and if the wearer's Max Energy is greater than or equal to 300, " +
+      "regenerates a fixed amount of Energy equal to 10% of the wearer's Max Energy and once again increases the wearer's ATK by 40%, lasting for 2 turns.",
+    params: { cd: [0.36, 0.45, 0.54, 0.63, 0.72], atk: [0.4, 0.5, 0.6, 0.7, 0.8], atk2: [0.4, 0.5, 0.6, 0.7, 0.8], threshold: [300, 300, 300, 300, 300], energy: [0.1, 0.1, 0.1, 0.1, 0.1], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        const big = api.maxEnergy(self) >= ctx.lc('threshold');
+        const value = ctx.lc('atk') + (big ? ctx.lc('atk2') : 0);
+        buffSelf(ctx, { id: CORONATION_ATK, name: 'King of Knights', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'atkPct', value }] });
+        if (big) api.gainEnergy(self, ctx.lc('energy') * api.maxEnergy(self), { fixed: true });
+      });
+    },
+  },
+};
+
+export const aTrailOfBygoneBlood: LightConeDef = {
+  id: 'a-trail-of-bygone-blood',
+  name: 'A Trail of Bygone Blood',
+  rarity: 4,
+  path: 'destruction',
+  meta: lcMeta(21058, '3.4', undefined, ['Skill DMG and Ultimate DMG are read from the hit\'s DMG type, so Khaslana\'s Counter (Skill DMG) and final hit (Ultimate DMG) count.']),
+  baseStats: { hp: 1058.4, atk: 529.2, def: 330.75 },
+  passive: {
+    name: 'Massacre',
+    text: "Increases the wearer's CRIT Rate by 12%. The Skill DMG and Ultimate DMG dealt by the wearer increase by 24%.",
+    params: { cr: [0.12, 0.14, 0.16, 0.18, 0.2], dmg: [0.24, 0.28, 0.32, 0.36, 0.4] },
+    stats: (lc) => [
+      { stat: 'critRate', value: lc('cr') },
+      { stat: 'dmgBoost', value: lc('dmg'), when: { tags: ['skill', 'ult'] } },
+    ],
+  },
+};
+
 export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   collapsingSky,
   shatteredHome,
@@ -632,4 +719,7 @@ export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   danceAtSunset,
   ninjaRecordSoundHunt,
   flameOfBloodBlazeMyPath,
+  thusBurnsTheDawn,
+  aThanklessCoronation,
+  aTrailOfBygoneBlood,
 ];

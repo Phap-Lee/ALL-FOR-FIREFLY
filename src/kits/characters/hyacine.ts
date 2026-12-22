@@ -180,7 +180,7 @@ export const hyacine: CharacterKit = {
       'Confirmed by lee 2026-12-22: Little Ica cannot be downed (HP stops at 1, the sim\'s rule for everyone but Netherwing), so "Fall, Then Take Wing" (Hyacine advances 30% when it disappears) is in the kit but never happens for now.',
       'Confirmed by lee 2026-12-22: Little Ica\'s Max HP is 50% of Hyacine\'s Max HP at the moment of the summon (in-battle bonuses included, like Mem), but without Tempestuous Halt\'s +20%, because Little Ica gets that +20% itself. Later changes only reach it through effects that name it or all allies (After Rain, Tempestuous Halt).',
       'Confirmed by lee 2026-12-22: Little Ica\'s extra turn goes to the front of the queue: it attacks right after Hyacine\'s ability, before waiting Ultimates and follow-ups. The Take Sky in Hand heal of that ability lands first, so it is in the tally.',
-      'Confirmed by lee 2026-12-22: "After Little Ica uses an ability, the duration of all their Continuous Effects decreases by 1 turn": every buff on it that counts on its own turns loses 1 turn after each Rainclouds, also one gained during that attack. Effects that count on their caster\'s turns do not.',
+      'Confirmed by lee 2026-12-22: "After Little Ica uses an ability, the duration of all their Continuous Effects decreases by 1 turn": every buff on it that counts on its own turns loses 1 turn after each Rainclouds, also one gained during that attack; a light cone buff given "after the memosprite attacks" comes after that countdown. Effects that count on their caster\'s turns do not.',
       'Confirmed by lee 2026-12-22: After Rain: a normal Max HP % buff, +30% of each ally\'s BASE HP + 600 (E1: +80% + 600), on characters and memosprites. The Ultimate heals before After Rain starts. When Max HP goes up current HP stays the same number; when the bonus ends current HP is cut to the new Max HP, which is not an HP loss.',
       'Confirmed by lee 2026-12-22: Gloomy Grin (A2): the +25% Outgoing Healing is checked for each healed ally on its own, only for that heal.',
       'Confirmed by lee 2026-12-22: Tempestuous Halt (A6) and E4 read her live SPD: strictly above 200 for the +20% Max HP, whole points of excess only, at most 200. Little Ica uses Hyacine\'s SPD.',
@@ -374,9 +374,13 @@ export const hyacine: CharacterKit = {
     };
     ctx.on('turnStart', takeSkyInHand);
     ctx.on('enemyActionEnd', takeSkyInHand);
-    ctx.on('afterAction', ({ unit, slot }) => {
-      // After Little Ica uses an ability, its buffs and debuffs lose 1 turn (it has no real turns).
+    // After Little Ica uses an ability (its only one is the attack Rainclouds), its buffs and debuffs lose 1 turn (it has
+    // no real turns). In afterAttack, before the light cone's: an "after the memosprite attacks" buff (The Story's Next
+    // Page) then lands after the countdown and keeps its full turn (lee 2026-12-22).
+    ctx.on('afterAttack', ({ unit }) => {
       if (isIca(unit, self)) api.countDownBuffs(unit);
+    });
+    ctx.on('afterAction', ({ unit, slot }) => {
       takeSkyInHand();
       // After Rain: Little Ica attacks right after Hyacine's Basic ATK, Skill or Ultimate.
       if (unit.id !== self.id || (slot !== 'basic' && slot !== 'skill' && slot !== 'ult') || !inAfterRain(ctx)) return;

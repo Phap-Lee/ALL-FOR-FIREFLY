@@ -218,7 +218,7 @@ export const tingyun: CharacterKit = {
         const holder = benedictionHolder(ctx);
         if (!killer || !holder || killer.id !== holder.id || self.data.e2UsedThisTurn) return;
         self.data.e2UsedThisTurn = true;
-        api.gainEnergy(holder, 5);
+        api.gainEnergy(holder, 5, { by: self, evenDeparted: true });
       });
     }
   },

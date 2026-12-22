@@ -1,5 +1,6 @@
 /** Harmony light cones. Layout explained at the top of hunt.ts. */
 import type { BattleApi, DamageTag, LightConeContext, LightConeDef, StatKey, StatModifier, UnitState } from '../../core/types';
+import { isTeamUnit } from '../helpers';
 import { SKILL_SLOTS, buffSelf, lcMeta, onAttacked } from './common';
 import { oncePerTurn } from '../runtime';
 
@@ -663,6 +664,35 @@ export const ifTimeWereAFlower: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.4 ─────────────
+
+/** self.data key: the Break DMG bonus a wearer of In Pursuit of the Wind gives (to let only the biggest one count). */
+const FLUSTERED = 'lc.inPursuitOfTheWind';
+
+export const inPursuitOfTheWind: LightConeDef = {
+  id: 'in-pursuit-of-the-wind',
+  name: 'In Pursuit of the Wind',
+  rarity: 4,
+  path: 'harmony',
+  meta: lcMeta(21056, '3.4', [
+    'Confirmed by lee 2026-12-22: A team aura for the whole battle on characters and memosprites, also ones summoned later. "Cannot stack": with two wearers only the bigger value counts.',
+    'Confirmed by lee 2026-12-22: Break DMG includes Super Break DMG and kit Break DMG, but not Break DoTs (the DMG tag table).',
+  ]),
+  baseStats: { hp: 1058.4, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Flustered',
+    text: "After entering combat, increases all allies' Break DMG dealt by 16%. Abilities of the same type cannot stack.",
+    params: { dmg: [0.16, 0.18, 0.2, 0.22, 0.24] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      self.data[FLUSTERED] = ctx.lc('dmg');
+      const strongest = () =>
+        api.allies(self, { includeDeparted: true }).reduce((best, u) => (Number(u.data[FLUSTERED] ?? 0) > Number(best.data[FLUSTERED] ?? 0) ? u : best)).id === self.id;
+      api.addAura(self, FLUSTERED, (u) => u.side === self.side && isTeamUnit(u), [{ stat: 'breakDmgBoost', value: () => (strongest() ? ctx.lc('dmg') : 0) }]);
+    },
+  },
+};
+
 export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   chorus,
   meshingCogs,
@@ -681,4 +711,5 @@ export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   poisedToBloom,
   aGroundedAscent,
   ifTimeWereAFlower,
+  inPursuitOfTheWind,
 ];

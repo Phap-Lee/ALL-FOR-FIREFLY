@@ -580,6 +580,16 @@ export interface BattleEvents {
   actionDelayed: { unit: UnitState; pct: number; source?: UnitState };
   energyChanged: { unit: UnitState; delta: number };
   /**
+   * 3.4: Energy that did not fit under the maximum and was lost, after ERR (Saber's "Blessing of the Lake" stores it).
+   * Fires after energyChanged, also when the bar was already full.
+   */
+  energyOverflow: { unit: UnitState; amount: number };
+  /**
+   * 3.4: a teammate's effect (`by`) gave `unit` Energy. Fires even for a unit with no Energy bar, which gets nothing
+   * from it (Phainon's "Bide in Flames": "when receiving an Energy Regeneration effect from a teammate's ability").
+   */
+  energyReceived: { unit: UnitState; amount: number; by: UnitState };
+  /**
    * Skill Points went up or down. `overflow` (2.0): Skill Points that were recovered past the
    * maximum and lost, for "including Skill Points that exceed the limit" (Earthly Escapade) and
    * Sparkle's overflow record. The event also fires when ALL of a recovery overflowed (delta 0).
@@ -674,6 +684,14 @@ export interface QueuedAction {
   label: string;
   /** Tags used for the attack (e.g. ['followUp']). */
   tags?: DamageTag[];
+  /**
+   * 3.4: the queued action is not a follow-up but part of one of the unit's own abilities (Khaslana's final hit is
+   * Ultimate DMG at the start of his last extra turn): `slot` is what the timeline shows it as, `kind` is the
+   * ActionInfo.kind that events carry (default 'followUp'). `ActionInfo.slot` stays empty, so "after using an
+   * Ultimate" effects do not count it as a new Ultimate.
+   */
+  slot?: AbilitySlot;
+  kind?: ActionKind;
   run: () => void;
 }
 
@@ -715,6 +733,16 @@ export interface SummonDef {
    */
   fixedSpd?: boolean;
   /**
+   * 3.4: like fixedSpd (no buff changes it), but the kit computes the SPD itself and the engine reads it again whenever
+   * speeds are refreshed (any buff change): Khaslana's countdown runs at 60% of his base SPD, more with E1 kills.
+   */
+  liveSpd?: () => number;
+  /**
+   * 3.4 ("When Khaslana is under the effect of action advance, the first countdown's action is advanced instead"):
+   * while the owner is off the timeline, Action Advance / Delay on the owner moves the owner's next summon with this flag.
+   */
+  takesOwnerAdvance?: boolean;
+  /**
    * A countdown rather than a summoned target (2.5): copied to UnitState.countdown so effects that
    * look for "a target summoned by the wearer" (The Wondrous BananAmusement Park) leave it out.
    */
@@ -732,6 +760,15 @@ export const DEPARTED_FLAG = 'departed';
 // heals (api.heal), buffs/shields (api.addBuff unless opts.field) and Energy (api.gainEnergy with opts.by),
 // and re-aims single-ally abilities. Buffs it already had, auras and its own effects keep working.
 export const isDeparted = (u: UnitState): boolean => u.buffs.some((b) => b.def.flags?.includes(DEPARTED_FLAG));
+
+/**
+ * Buff flag (3.4, Phainon's Territory "Ruinous Irontomb": "other teammates depart and cannot take action"): the unit
+ * cannot do anything at all, unlike Moze, who can still use his Ultimate while Departed. The engine plays none of its
+ * Ultimates, follow-ups or extra turns until the flag is gone; what was already waiting stays in the queue. Set by
+ * BattleApi.departTeammates, together with DEPARTED_FLAG.
+ */
+export const CANNOT_ACT_FLAG = 'cannotAct';
+export const cannotAct = (u: UnitState): boolean => u.buffs.some((b) => b.def.flags?.includes(CANNOT_ACT_FLAG));
 
 /** Buff flag (3.1, Mydei's Vendetta "DEF remains at 0"): the holder's DEF is 0 while it has the buff. */
 export const ZERO_DEF_FLAG = 'zeroDef';
@@ -902,9 +939,11 @@ export interface BattleApi {
   /** Energy gain. Non-fixed amounts are multiplied by Energy Regeneration Rate. */
   /**
    * `by`: the teammate whose effect gives the Energy (2.5). Energy from a teammate does not reach a
-   * Departed unit (lee 2026-12-19); pass it whenever one character gives Energy to another.
+   * Departed unit (lee 2026-12-19); pass it whenever one character gives Energy to another. It also fires
+   * `energyReceived` (3.4). `evenDeparted`: the Energy comes from a buff the unit already holds (Tingyun's E2,
+   * Bailu's E1), so it still reaches a Departed unit (lee 2026-12-19).
    */
-  gainEnergy(unit: UnitState, amount: number, opts?: { fixed?: boolean; by?: UnitState }): void;
+  gainEnergy(unit: UnitState, amount: number, opts?: { fixed?: boolean; by?: UnitState; evenDeparted?: boolean }): void;
   /** Custom resource (CharacterKit.ultResource). Clamped to its max. */
   gainResource(unit: UnitState, key: string, amount: number): void;
   gainSP(amount: number, by?: UnitState): void;
@@ -929,7 +968,11 @@ export interface BattleApi {
    * after this Ultimate, even if there are other actions in the queue"). Ultimates pressed during it
    * still join the back of the queue.
    */
-  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean }): void;
+  /**
+   * sameTurn: true (3.4) = this extra turn stands for "the current turn does not end" (Boothill's Skill). If a teammate's
+   * Territory ends the unit's turn first (departTeammates), it is lost instead of waiting for the unit's return.
+   */
+  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean; sameTurn?: boolean }): void;
 
   /**
    * Put a summon on the timeline with a full Action Gauge (see SummonDef). Returns its unit;
@@ -950,6 +993,16 @@ export interface BattleApi {
    * still cover: 0 (default) = it acts next ("exits Concerto and immediately takes action"), 1 = a full turn.
    */
   rejoinTimeline(unit: UnitState, gauge?: number): void;
+  /**
+   * 3.4 (Phainon's Territory): every teammate of `by` (characters and memosprites) departs and cannot act until
+   * returnTeammates, and `by` leaves the Action Order too. Gauges are FROZEN, not forgotten: everyone comes back with
+   * the distance they had left. Summons and countdowns of those teammates freeze with them (Lightning-Lord, Robin's
+   * Concerto). Departed rules apply (see DEPARTED_FLAG): enemies and abilities cannot reach them, auras still work.
+   * If it happens during an ally's turn (`by`'s own turn included), that ally's buffs last 1 turn longer and the turn ends.
+   */
+  departTeammates(by: UnitState): void;
+  /** Undo departTeammates: everyone (and `by`) is back on the Action Order where they were. */
+  returnTeammates(by: UnitState): void;
   /** Is the unit on the timeline right now? False while taken off with leaveTimeline, or when dead. */
   onTimeline(unit: UnitState): boolean;
 
@@ -1063,9 +1116,30 @@ export interface AbilityDef {
   run?: (ctx: AbilityContext) => void;
   /**
    * false = using this does not end the turn: the unit picks another action right away, in the
-   * same turn (Qingque's Skill). Default true.
+   * same turn (Qingque's Skill). Default true. A function (3.4, Archer's Circuit Connection) is asked after every use.
    */
-  endsTurn?: boolean;
+  endsTurn?: boolean | ((ctx: KitContext) => boolean);
+  /**
+   * 3.4: between two uses in the same turn the action queue plays first, so Ultimates and follow-ups that became ready
+   * can cut in (Archer's Circuit Connection). Without it (Qingque, Blade) they wait for the end of the turn.
+   */
+  queueBetween?: boolean;
+  /**
+   * 3.4: is this use of the ability an attack (beforeAttack / afterAttack events)? Default: it has damage tags and is
+   * aimed at enemies. For one slot that plays an attack and a non-attack (Khaslana's Foundation and Calamity).
+   */
+  isAttack?: (ctx: KitContext) => boolean;
+  /**
+   * 3.4 (Phainon's Ultimate): when it becomes ready during an ally's real turn, it is pressed BEFORE that turn ends, so
+   * before the turn-end countdowns. Every other Ultimate is pressed right after the turn. Only matters for an Ultimate
+   * that does something to the turn it interrupts ("the duration of all buffs is extended by 1 turn and the turn ends").
+   */
+  pressedInTurn?: boolean;
+  /**
+   * 3.4: a singleAlly ability that also reaches the allies next to its target (Huohuo's Skill). They are listed in
+   * ActionInfo.targets after the main one, so "when targeted by an ally's ability" effects see them.
+   */
+  adjacentAllies?: boolean;
   /** Extra usability check (e.g. Feixiao's ult needs 6 Flying Aureus). */
   canUse?: (ctx: KitContext) => boolean;
   /**

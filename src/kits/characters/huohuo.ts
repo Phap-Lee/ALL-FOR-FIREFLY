@@ -162,6 +162,7 @@ export const huohuo: CharacterKit = {
         'Huohuo then gains Divine Provision.',
       tags: [],
       target: 'singleAlly',
+      adjacentAllies: true,
       energy: 30,
       params: {
         heal: table([0.16, 0.17, 0.18, 0.19, 0.2, 0.208, 0.216, 0.224, 0.232, 0.24, 0.248, 0.256, 0.264, 0.272, 0.28]),

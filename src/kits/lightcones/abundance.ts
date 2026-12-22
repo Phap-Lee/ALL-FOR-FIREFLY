@@ -5,7 +5,7 @@
  * emits a `healed` event. Time Waits for No One counts the full heal, overheal included.
  */
 import type { LightConeDef } from '../../core/types';
-import { attackedEnemies, duringOwnAction, pickRandom } from '../helpers';
+import { attackedEnemies, duringOwnAction, hpPct, isTeamUnit, pickRandom } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, lcMeta } from './common';
 import { oncePerTurn } from '../runtime';
 
@@ -427,6 +427,30 @@ export const dreamsMontage: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.4 ─────────────
+
+export const untoTomorrowsMorrow: LightConeDef = {
+  id: 'unto-tomorrows-morrow',
+  name: "Unto Tomorrow's Morrow",
+  rarity: 4,
+  path: 'abundance',
+  meta: lcMeta(21055, '3.4', [
+    'Confirmed by lee 2026-12-22: The 50% HP check is live on every hit, for characters and memosprites. Two wearers add up (the text does not say it cannot stack).',
+  ]),
+  baseStats: { hp: 1058.4, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Farewell',
+    text: "Increases the wearer's Outgoing Healing by 12%. When an ally target's current HP percentage is greater than or equal to 50%, increases the DMG dealt by 12%.",
+    params: { heal: [0.12, 0.15, 0.18, 0.21, 0.24], hp: [0.5, 0.5, 0.5, 0.5, 0.5], dmg: [0.12, 0.14, 0.16, 0.18, 0.2] },
+    stats: (lc) => [{ stat: 'healBoost', value: lc('heal') }],
+    setup(ctx) {
+      ctx.api.addAura(ctx.self, 'lc.untoTomorrowsMorrow', (u) => u.side === ctx.self.side && isTeamUnit(u), [
+        { stat: 'dmgBoost', value: (q) => (hpPct(q.api, q.holder) >= ctx.lc('hp') - 1e-9 ? ctx.lc('dmg') : 0) },
+      ]);
+    },
+  },
+};
+
 export const ABUNDANCE_LIGHT_CONES: LightConeDef[] = [
   cornucopia,
   fineFruit,
@@ -443,4 +467,5 @@ export const ABUNDANCE_LIGHT_CONES: LightConeDef[] = [
   whatIsReal,
   scentAloneStaysTrue,
   dreamsMontage,
+  untoTomorrowsMorrow,
 ];

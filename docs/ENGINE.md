@@ -169,7 +169,7 @@ A follow-up counts as an automatic attack in an extra turn.
 
 Examples live in `src/engine/queue.test.ts`.
 
-**Turns with more than one action.** An ability with `endsTurn: false` (Qingque's Skill) does not
+**Turns with more than one action.** An ability with `endsTurn: false` (Qingque's Skill; a function for Archer's Skill, see 5v) does not
 end the turn: `characterTurn` asks the policy again, in the same turn, until it picks a normal
 ability (guard: 20 actions). Ultimates are still pressed only after the whole turn.
 
@@ -489,6 +489,40 @@ Hyacine (3.3), her memosprite Little Ica, and Cipher needed these additions:
 - `MemospriteAction.slot`: `'memoSkill'` (default) or `'memoTalent'`. It becomes the action's slot in
   `beforeAction` / `afterAction` and in the results, so "when the memosprite uses Memosprite Skill" effects skip a
   Memosprite Talent attack (Castorice's Wings Sweep the Ruins).
+
+## 5v. Leaving the field with frozen gauges, turns with a chain of Skills (3.4 batch)
+
+Phainon, Saber and Archer (3.4) needed these additions:
+
+- `api.departTeammates(by)` / `api.returnTeammates(by)` (Phainon's Territory). Step by step, `departTeammates`:
+  1. takes every teammate, their memosprites, summons and countdowns off the timeline and **remembers the distance**
+     each one still had to cover (`frozenGauges`); a unit that was already off it (Robin in Concerto) stays off;
+  2. gives characters and memosprites a buff with the flags `departed` (enemies and abilities cannot reach them, see
+     5o) and `cannotAct` (the queue skips their Ultimates, follow-ups and extra turns; the entries stay in line);
+  3. takes `by` off the timeline too, because Khaslana "does not enter his own turn";
+  4. if it happened during an ally's turn (`by`'s own turn included), makes that ally's buffs last 1 turn longer (only
+     buffs that count the ally's own turns) and ends the turn. An extra turn queued with `sameTurn: true` (Boothill's Enhanced Basic ATK) is dropped with it.
+
+  `returnTeammates` undoes it: everyone gets the remembered distance back. A unit that wanted to rejoin in between
+  (Moze when his Prey dies) keeps its new gauge for that moment.
+- While a unit cannot act, the same follow-up (same `label`) waits in the queue at most once (in
+  `queueFollowUp`, confirmed by lee 2026-12-22).
+- `AbilityDef.pressedInTurn` (Phainon's Ultimate): when it is ready after an ability in an ally's real turn,
+  `playUltsPressedInTurn` plays the line up to and including it **before** the turn-end countdowns. All other Ultimates
+  still wait for the end of the turn, so nothing changes for teams without him.
+- `AbilityDef.adjacentAllies` (Huohuo's Skill): the allies next to the target are in `ActionInfo.targets` too.
+- `SummonDef.liveSpd`: a countdown whose SPD the kit computes and the engine reads again after every buff change.
+  `SummonDef.takesOwnerAdvance`: while the owner is off the timeline, Action Advance / Delay on the owner moves the
+  owner's next countdown instead. Khaslana's extra turns are 8 countdowns with both.
+- `AbilityDef.endsTurn` can be a function, asked after every use, and `AbilityDef.queueBetween: true` lets the action
+  queue play between two uses in one turn. Archer's Skill has both: Skill, waiting Ultimates and follow-ups, Skill, ...
+- `AbilityDef.isAttack`: for one ability slot that is sometimes an attack and sometimes not (Foundation / Calamity).
+  When it returns false there is no `beforeAttack` / `afterAttack`, so "after attacking" effects stay quiet.
+- `QueuedAction.slot` and `kind`: a queued action that is really part of an ability (Khaslana's final hit) shows up as
+  that ability in the timeline and results, without counting as a newly used Ultimate.
+- Events `energyOverflow` (Energy lost to the maximum; Saber stores it) and `energyReceived` (a teammate gave Energy,
+  also to a unit with no Energy bar, even when "20% of Max Energy" is 0 for it; Phainon turns it into Coreflame). `gainEnergy` got `evenDeparted` for Energy that
+  comes from a buff the unit already holds (Tingyun E2, Bailu E1).
 
 ## 6. Things to verify (search the code for `GUESS`)
 

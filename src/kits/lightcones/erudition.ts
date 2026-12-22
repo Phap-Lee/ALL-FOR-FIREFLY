@@ -528,6 +528,26 @@ export const lifeShouldBeCastToFlames: LightConeDef = {
   },
 };
 
+// ───────────── Version 3.4 ─────────────
+
+export const aDreamScentedInWheat: LightConeDef = {
+  id: 'a-dream-scented-in-wheat',
+  name: 'A Dream Scented in Wheat',
+  rarity: 4,
+  path: 'erudition',
+  meta: lcMeta(21060, '3.4'),
+  baseStats: { hp: 952.56, atk: 529.2, def: 396.9 },
+  passive: {
+    name: 'Longing',
+    text: "Increases the wearer's CRIT Rate by 12%. The Ultimate DMG and Follow-Up ATK DMG dealt by the wearer increase by 24%.",
+    params: { cr: [0.12, 0.14, 0.16, 0.18, 0.2], dmg: [0.24, 0.28, 0.32, 0.36, 0.4] },
+    stats: (lc) => [
+      { stat: 'critRate', value: lc('cr') },
+      { stat: 'dmgBoost', value: lc('dmg'), when: { tags: ['ult', 'followUp'] } },
+    ],
+  },
+};
+
 export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   dataBank,
   passkey,
@@ -548,4 +568,5 @@ export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   intoTheUnreachableVeil,
   theGreatCosmicEnterprise,
   lifeShouldBeCastToFlames,
+  aDreamScentedInWheat,
 ];
