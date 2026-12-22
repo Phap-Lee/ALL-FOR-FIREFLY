@@ -127,7 +127,7 @@ export const trailblazerPreservation: CharacterKit = {
       run(a) {
         if (a.self.data[FREE]) a.self.data[FREE] = 0;
         else setMagma(a, magmaWill(a.self) - 4);
-        // 2 hits on the main target (wiki). GUESS: adjacent enemies are hit once, by the second one.
+        // 2 hits on the main target (wiki). Adjacent enemies are hit once, by the second one (lee 2026-12-22).
         splitHits([
           { target: a.target, multiplier: a.param('enhancedBasic', 'dmg'), toughness: 20, split: [0.5, 0.5], opts: { flat: e1Flat(a, 0.5) } },
           ...a.api.adjacent(a.target).map((target) => ({ target, multiplier: a.param('enhancedBasic', 'adj'), toughness: 10, split: [0, 1] })),

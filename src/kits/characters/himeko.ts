@@ -92,7 +92,7 @@ export const himeko: CharacterKit = {
       params: { dmg: skill(2.0), adj: skill(0.8) },
       run(a) {
         const targets = [a.target, ...a.api.adjacent(a.target)];
-        // 7 hits on the main target, 3 on adjacent ones. GUESS: the adjacent hits land with hits 1, 2 and 7.
+        // 7 hits on the main target, 3 on adjacent ones. The adjacent hits land with hits 1, 2 and 7 (lee 2026-12-22).
         const hits = splitHits(targets.map((t) => {
           const main = t === a.target;
           const bonus = a.traces.a4 && isBurned(t) ? [{ stat: 'dmgBoost' as const, value: 0.2 }] : [];

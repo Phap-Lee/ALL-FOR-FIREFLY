@@ -111,7 +111,8 @@ function intuit(ctx: KitContext, kind: 'slash' | 'cull', target: UnitState | und
   const label = kind === 'cull' ? 'Yunli Intuit: Cull' : 'Yunli Intuit: Slash';
   const req = { source: self, label, slot: 'ult' as const, tags: INTUIT_TAGS, element: 'physical' as const, scaling: 'atk' as const, extraModifiers };
   const adj = api.adjacent(main);
-  // Cull's Blast is 8 hits (wiki), Slash 1. GUESS: adjacent enemies are hit once, by the last one.
+  // Cull's Blast is 8 hits (wiki), Slash 1. Adjacent enemies are hit once, by the last hit of the Blast,
+  // before the bounces start (lee 2026-12-22).
   const split = kind === 'cull' ? [0.12, 0.12, 0.12, 0.12, 0.12, 0.12, 0.12, 0.16] : [1];
   splitHits([
     { target: main, multiplier: ctx.param('ult', 'dmg'), toughness: 20, split },

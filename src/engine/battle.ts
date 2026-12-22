@@ -1542,18 +1542,13 @@ export class Battle implements BattleApi {
   private triggerBreak(breaker: UnitState, target: UnitState, element: Element, layer?: ExtraToughness): void {
     target.broken = true;
     target.toughness = 0;
-    if (!target.alive) {
-      // The hit that emptied the Toughness also killed the enemy: still a Weakness Break for every "on Weakness
-      // Break" effect (lee 2026-12-22). There is nothing left to take Break DMG, a delay or a debuff.
-      if (this.current) (this.current.event.brokeIds ??= []).push(target.id);
-      this.emit('weaknessBreak', { target, breaker });
-      if (layer) this.emit('extraToughnessDepleted', { target, breaker, layer });
-      return;
-    }
     const hit: HitInfo = { attacker: breaker, target, tags: ['break'], element };
     const be = this.getStat(breaker, 'breakEffect', hit);
 
-    // 1) Break DMG, logged as its own event.
+    // 1) Break DMG, logged as its own event. The hit that emptied the Toughness may also have killed the enemy: it
+    //    is still a full Weakness Break, and its Break DMG counts as overkill (lee 2026-12-22). The unit object stays
+    //    readable after unitDefeated, so "on Weakness Break" effects still see its rank, Toughness and buffs.
+    const wasAlive = target.alive;
     const prev = this.current;
     const name = `${element.charAt(0).toUpperCase()}${element.slice(1)} Weakness Break${layer ? ` (${layer.name})` : ''}`;
     this.current = this.newRecord(breaker, 'break', name, [target], undefined, undefined, undefined);
@@ -1564,9 +1559,9 @@ export class Battle implements BattleApi {
       maxToughness: target.maxToughness,
       breakDmgBonus: this.getStat(breaker, 'breakDmgBoost', hit),
     }) * this.finalDmgFactor(breaker, hit);
-    const hpLost = Math.min(target.hp, dmg);
-    this.applyDamage(breaker, target, dmg, ['break']);
-    this.recordHit({ request: { source: breaker, target, label: 'Break', tags: ['break'], element, scaling: 'atk', multiplier: 0 }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: true, killed: !target.alive, hpLost });
+    const hpLost = wasAlive ? Math.min(target.hp, dmg) : 0;
+    if (wasAlive) this.applyDamage(breaker, target, dmg, ['break']);
+    this.recordHit({ request: { source: breaker, target, label: 'Break', tags: ['break'], element, scaling: 'atk', multiplier: 0 }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: true, killed: wasAlive && !target.alive, hpLost });
     this.current.event.brokeIds = [target.id];
     this.emit('damageDealt', { result: this.current.hits[this.current.hits.length - 1]! });
     this.finishRecord();
@@ -1678,7 +1673,7 @@ export class Battle implements BattleApi {
   /**
    * Entanglement gains 1 stack per HIT the target takes while Entangled (lee 2026-12-22, replaces "once per
    * action"). The hit that Breaks the enemy adds nothing: it lands before Entanglement is there. Later hits of
-   * the same attack do. GUESS: only hits of attacks count, not DoTs, Break / Super Break, Additional or True DMG.
+   * the same attack do. Only hits of attacks count, not DoTs, Break / Super Break, Additional or True DMG.
    */
   private bumpEntanglement(req: DamageRequest): void {
     if (req.source.side === req.target.side || req.tags.some((t) => NOT_AN_ATTACK_HIT.has(t))) return;
@@ -2020,7 +2015,7 @@ export class Battle implements BattleApi {
     return this.internal.get(unit.id)?.ctx?.techniqueUsed ?? false;
   }
 
-  /** BattleApi.startsFight: only one attack Technique can open a fight (lee 2026-12-22). GUESS: the first in lineup order. */
+  /** BattleApi.startsFight: only one attack Technique can open a fight (lee 2026-12-22): the first in lineup order. */
   startsFight(unit: UnitState): boolean {
     const first = this.units.find((u) => u.kind === 'character' && this.meta(u).kit?.attackTechnique && this.usedTechnique(u));
     return first === unit;

@@ -43,6 +43,7 @@ export const herta: CharacterKit = {
       'Confirmed by lee 2026-12-19: The follow-up gives her 5 Energy (the Talent\'s Energy value on nanoka.cc).',
       'Confirmed by lee 2026-12-19: E2 CRIT Rate stacks last the whole battle.',
       'Confirmed by lee: one follow-up for EACH enemy that drops from above 50% to 50% or lower, by any ally hit except DoT/Break DMG (her own follow-up counts too).',
+      'Confirmed by lee 2026-12-22: the Skill\'s "50% HP or higher" bonus (A2 included) is checked before each of its 2 hits.',
     ],
   },
   baseStats: { hp: 952.56, atk: 582.12, def: 396.9, spd: 100 },
@@ -73,11 +74,12 @@ export const herta: CharacterKit = {
       params: { dmg: skill(1.0), threshold: flat(0.5), bonus: flat(0.2) },
       run(a) {
         const bonus = a.param('skill', 'bonus') + (a.traces.a2 ? 0.25 : 0);
-        // GUESS: "HP 50% or more" is checked once, before the first hit.
-        splitHits(a.api.enemies(a.self).map((target) => ({
-          target, multiplier: a.param('skill', 'dmg'), toughness: 10, split: [0.3, 0.7],
-          opts: { extraModifiers: hpPct(a, target) >= a.param('skill', 'threshold') ? [{ stat: 'dmgBoost' as const, value: bonus }] : [] },
-        })), a.hit);
+        // "HP 50% or more" is checked before each of the 2 hits (lee 2026-12-22).
+        splitHits(
+          a.api.enemies(a.self).map((target) => ({ target, multiplier: a.param('skill', 'dmg'), toughness: 10, split: [0.3, 0.7] })),
+          (target, multiplier, opts) =>
+            a.hit(target, multiplier, { ...opts, extraModifiers: hpPct(a, target) >= a.param('skill', 'threshold') ? [{ stat: 'dmgBoost', value: bonus }] : [] }),
+        );
       },
     },
     ult: {

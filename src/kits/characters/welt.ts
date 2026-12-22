@@ -86,7 +86,7 @@ export const welt: CharacterKit = {
       'Confirmed by lee 2026-12-19: Skill Slow: each hit rolls its own 75% base chance; a new Slow refreshes the old one (no stacking).',
       'Confirmed by lee 2026-12-19: Ult and Technique Imprison: Action Delay applied once when it lands, SPD -10% while it lasts (1 turn). It does not skip the turn.',
       'Confirmed by lee 2026-12-19: E2 (3 Energy) triggers on every Talent trigger.',
-      'Confirmed by lee 2026-12-17: Talent Additional DMG (100% ATK) triggers on EVERY hit on a Slowed enemy (5 times on a Skill if all land on Slowed enemies), like the pre-rework kit.',
+      'Confirmed by lee 2026-12-17: Talent Additional DMG (100% ATK) triggers on EVERY hit on a Slowed enemy (5 times on a Skill if all land on Slowed enemies), like the pre-rework kit. The Ultimate\'s 2 hits trigger it once per enemy; E1 is once per enemy per attack (2026-12-22).',
     ],
   },
   baseStats: { hp: 1125.432, atk: 620.928, def: 509.355, spd: 102 },

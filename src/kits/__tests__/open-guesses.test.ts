@@ -3,12 +3,20 @@
  * hit, lethal Breaks, Technique Toughness, hit splits with once-per-attack effects, and the kit rulings.
  */
 import { describe, expect, it } from 'vitest';
-import type { CharacterBuild, CharacterKit, DamageLogEntry, EnemyDef, UnitState } from '../../core/types';
+import type { CharacterBuild, CharacterKit, DamageLogEntry, DamageResult, EnemyDef, UnitState } from '../../core/types';
 import { Battle } from '../../engine/battle';
 import type { TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { acheron, knots } from '../characters/acheron';
 import { aglaea } from '../characters/aglaea';
+import { boothill, pocketTrickshot } from '../characters/boothill';
+import { danHeng } from '../characters/danheng';
+import { herta } from '../characters/herta';
+import { ashenRoast, jiaoqiu } from '../characters/jiaoqiu';
+import { march7thHunt } from '../characters/march7th-hunt';
+import { tribbie } from '../characters/tribbie';
+import { welt } from '../characters/welt';
+import { yunli } from '../characters/yunli';
 import { bailu } from '../characters/bailu';
 import { blade } from '../characters/blade';
 import { castorice } from '../characters/castorice';
@@ -121,14 +129,23 @@ describe('Engine rulings (2026-12-22)', () => {
     expect(stacks()).toBe(5);
   });
 
-  it('a hit that empties the Toughness bar and kills is still a Weakness Break, without Break DMG', () => {
+  it('a hit that empties the Toughness bar and kills is still a Weakness Break and deals its Break DMG as overkill', () => {
     const { b, units, foes } = setup([filler('q')], line(1, { toughness: 10, weaknesses: ['quantum'], baseStats: { hp: 1, atk: 1, spd: 1 } }));
     let breaks = 0;
+    let kills = 0;
+    const breakDmg: DamageResult[] = [];
     b.on('weaknessBreak', () => breaks++);
+    b.on('unitDefeated', () => kills++);
+    b.on('damageDealt', ({ result }) => result.request.tags.includes('break') && breakDmg.push(result));
     b.dealDamage({ source: units[0]!, target: foes[0]!, label: 'x', tags: ['basic'], element: 'quantum', scaling: 'atk', multiplier: 1, toughness: 10 });
     expect(foes[0]!.alive).toBe(false);
     expect(breaks).toBe(1);
-    expect(b.log.filter((l) => l.type === 'damage')).toHaveLength(1);
+    expect(breakDmg).toHaveLength(1);
+    expect(breakDmg[0]!.damage).toBeGreaterThan(0);
+    expect(breakDmg[0]!.hpLost).toBe(0);
+    expect(breakDmg[0]!.killed).toBe(false); // the hit itself made the kill
+    expect(foes[0]!.hp).toBe(0);
+    expect(kills).toBe(1);
   });
 
   it('a Freeze from a kit advances the enemy by 50% after every lost turn', () => {
@@ -212,6 +229,90 @@ describe('Hit splits (2026-12-22)', () => {
     expect(base).toHaveLength(2);
     expect(base[1]! / base[0]!).toBeCloseTo(4);
     expect(foes[0]!.toughness).toBeCloseTo(90);
+  });
+});
+
+describe('Corrections, round 2 (2026-12-22)', () => {
+  it('a lethal Break still reads the enemy: Boothill 1 Pocket Trickshot, Rappa 2 Charge from an Elite and 1 from a normal enemy', () => {
+    const charge = (u: UnitState) => u.buffs.find((x) => x.def.name.startsWith('Charge'))?.stacks ?? 0;
+    const lethal = (kit: CharacterKit, rank: EnemyDef['rank'], before?: (b: Battle, u: UnitState, e: UnitState) => void) => {
+      const { b, units, foes } = setup([member(kit), filler('q')], [...line(1, { rank, toughness: 10, weaknesses: ['quantum'] }), { def: sleepy(), id: 'other' }]);
+      const [u, q] = units as [UnitState, UnitState];
+      before?.(b, u, foes[0]!);
+      b.dealDamage({ source: q, target: foes[0]!, label: 'x', tags: ['basic'], element: 'quantum', scaling: 'atk', multiplier: 0, fixedDamage: 2e9, toughness: 10 });
+      expect(foes[0]!.alive).toBe(false);
+      return u;
+    };
+    expect(pocketTrickshot(lethal(boothill, 'elite', (b, u, e) => internals(b).performAbility(u, 'skill', e, 'turn')))).toBe(1);
+    expect(charge(lethal(rappa, 'elite'))).toBe(2);
+    expect(charge(lethal(rappa, 'normal'))).toBe(1);
+  });
+
+  it('Herta\'s Skill: the 2nd hit loses the "50% HP or higher" bonus when the 1st takes the enemy below 50%', () => {
+    const boosts = (start: number) => {
+      const { b, units, foes } = setup([member(herta, { traces: { a2: false, a4: false, a6: false } })], line(1, { baseStats: { hp: 1e6, atk: 1, spd: 1 } }));
+      b.setHp(foes[0]!, start, 'test');
+      internals(b).performAbility(units[0]!, 'skill', foes[0], 'turn');
+      const m = damage(b, 'Herta').slice(0, 2).map((h) => h.breakdown!.dmgBoostMult);
+      return m[0]! - m[1]!;
+    };
+    expect(boosts(1e6)).toBeCloseTo(0);
+    expect(boosts(5e5)).toBeCloseTo(0.2); // exactly 50% before the first hit
+  });
+
+  it('Dan Heng\'s Skill: every hit that CRITs tries the Slow', () => {
+    const { b, units, foes } = setup([member(danHeng, { relicStats: { critRate: 2 } })], line(1));
+    let tries = 0;
+    b.on('buffApplied', ({ buff }) => {
+      if (buff.def.id === 'danheng.slow') tries++;
+    });
+    internals(b).performAbility(units[0]!, 'skill', foes[0], 'turn');
+    expect(tries).toBe(4);
+    expect(b.getBuff(foes[0]!, 'danheng.slow')!.stacks).toBe(1);
+  });
+
+  it('March 7th (The Hunt): the Shifu effect is once per Basic ATK but once per hit of the Enhanced Basic ATK', () => {
+    const { b, units, foes } = setup([member(march7thHunt), member(blade)], line(1));
+    const [m, s] = units as [UnitState, UnitState];
+    use(b, m, 'skill', s);
+    const extra = () => damage(b, 'Shifu Additional DMG').length;
+    internals(b).performAbility(m, 'basic', foes[0], 'turn');
+    expect(extra()).toBe(1);
+    internals(b).performAbility(m, 'enhancedBasic', foes[0], 'turn');
+    expect(extra() - 1).toBe(damage(b, 'Brows Be Smitten').length);
+    expect(extra() - 1).toBeGreaterThanOrEqual(3);
+  });
+
+  it('Welt: the Talent answers every bounce of the Skill, E1 once per enemy', () => {
+    const { b, units, foes } = setup([member(welt, { eidolon: 1, traces: { a2: false, a4: false, a6: false } })], line(1));
+    use(b, units[0]!, 'ult', foes[0]);
+    const n = [damage(b, 'Time Distortion').length, damage(b, 'Legacy of Honor').length];
+    internals(b).performAbility(units[0]!, 'skill', foes[0], 'turn');
+    expect(damage(b, 'Time Distortion').length - n[0]!).toBe(5);
+    expect(damage(b, 'Legacy of Honor').length - n[1]!).toBe(1);
+  });
+
+  it('Yunli\'s Cull: the adjacent hit lands with the last Blast hit, before every bounce', () => {
+    const { b } = setup([member(yunli, { technique: true })], line(2));
+    internals(b).resolveQueue();
+    const cull = damage(b, 'Yunli Intuit: Cull').map((h) => h.breakdown!.base);
+    expect(cull).toHaveLength(8 + 1 + 6);
+    const atk = cull[0]! / (2.2 * 0.12);
+    expect(cull.slice(0, 9).map((x) => x / atk)).toEqual([...Array(7).fill(expect.closeTo(2.2 * 0.12)), expect.closeTo(2.2 * 0.16), expect.closeTo(1.1)]);
+    for (const x of cull.slice(9)) expect(x / atk).toBeCloseTo(0.72);
+  });
+
+  it('per-attack effects stay out of the hit loop: Tribbie\'s Zone and Jiaoqiu\'s Talent once per multi-hit attack', () => {
+    const { b, units, foes } = setup([member(tribbie), member(jiaoqiu), member(kafka)], line(1));
+    const [tr, jq, kf] = units as [UnitState, UnitState, UnitState];
+    use(b, tr, 'ult', foes[0]);
+    const zone = () => b.log.filter((e): e is DamageLogEntry => e.type === 'damage' && e.sourceUnitId === tr.id && e.tags.includes('additional')).length;
+    const n = zone();
+    internals(b).performAbility(kf, 'skill', foes[0], 'turn'); // 3 hits
+    expect(b.log.filter((e) => e.type === 'damage' && e.sourceUnitId === kf.id && e.tags.includes('skill'))).toHaveLength(3);
+    expect(zone() - n).toBe(1);
+    internals(b).performAbility(jq, 'basic', foes[0], 'turn');
+    expect(ashenRoast(foes[0]!)).toBe(1);
   });
 });
 

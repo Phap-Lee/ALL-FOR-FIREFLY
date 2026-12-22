@@ -528,12 +528,7 @@ Phainon, Saber and Archer (3.4) needed these additions:
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Still open:
-
-- Who starts the fight when several attack Techniques are on: the first in lineup order.
-- Entanglement counts only the hits of attacks, not DoTs, Break / Super Break, Additional or True DMG.
-- Where adjacent hits fall inside a multi-hit Blast when the wiki gives no order (Himeko's Skill, Garmentmaker's
-  Thorned Snare, Yunli's Cull, the Preservation Trailblazer's Enhanced Basic ATK).
+Nothing in the engine is open right now.
 
 Confirmed by lee on 2026-12-22 (the open-guesses list):
 
@@ -542,11 +537,16 @@ Confirmed by lee on 2026-12-22 (the open-guesses list):
   memomaster the 10 kill Energy. Energy Regeneration Rate applies to both.
 - Attack Techniques (`CharacterKit.attackTechnique`) reduce 20 Toughness (Rappa 30), only for the one character who
   starts the fight (`api.startsFight`).
-- A hit that empties the Toughness bar and also kills is still a Weakness Break: `weaknessBreak` fires, but there is no
-  Break DMG, delay or debuff on the dead enemy.
+- A hit that empties the Toughness bar and also kills is still a Weakness Break: it deals its Break DMG (overkill: it
+  counts as damage, `hpLost` is 0) and fires `weaknessBreak`. `unitDefeated` comes first, but the dead unit keeps its
+  rank, Toughness and buffs, so "on Break" effects can still read them. No delay and no Break debuff.
 - A kit Freeze gives its 50% Action Advance after EVERY lost turn.
 - Multi-hit attacks follow the wiki's hit splits for DMG and Toughness (`multiHit` / `splitHits`). Per-attack effects
   (Energy, Additional DMG, "after attacking") still happen once.
+- When several attack Techniques are on, the first in lineup order starts the fight; the others still deal their DMG with
+  0 Toughness (a sandbox compromise: in the game only one attack Technique can open a fight). With none on, enemies keep
+  all their Toughness (the game's plain overworld attack would take 10).
+- Entanglement counts only the hits of attacks, not DoTs, Break / Super Break, Additional or True DMG.
 - Enemies that join together emit one `enemiesEntered { units }` after their `unitSpawned` events.
 - The Training Dummy and Fodder Mob numbers stay as the baseline; Boss Dummy is the same dummy with 40% Effect RES and
   200 Toughness.

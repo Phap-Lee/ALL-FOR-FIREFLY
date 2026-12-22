@@ -77,7 +77,8 @@ function addCharge(ctx: KitContext, n: number): void {
 /**
  * One hit of March's Basic ATK / Enhanced Basic ATK / E2 Follow-up with the Shifu effect:
  * Additional DMG after the hit (DPS-Path Shifu) or double Toughness on the hit (support-Path Shifu).
- * `split`: a multi-hit attack (Basic ATK, E2) still triggers the Shifu effect once.
+ * `split`: a multi-hit Basic ATK or E2 triggers the Shifu effect once per attack; the Enhanced Basic ATK calls this
+ * once per hit, so every one of its hits triggers it (lee 2026-12-22).
  * A4 Filigree: she also reduces Toughness of enemies weak to the Shifu's element.
  */
 function shifuHit(ctx: KitContext, req: Omit<DamageRequest, 'source' | 'element' | 'scaling'>, split: readonly number[] = [1]): void {

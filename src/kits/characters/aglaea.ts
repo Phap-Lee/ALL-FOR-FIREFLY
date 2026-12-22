@@ -101,7 +101,8 @@ function memospriteDef(ctx: KitContext): MemospriteDef {
       energy: 10,
       run(memo, target) {
         const hit = [target, ...api.adjacent(target)];
-        // 5 hits on the main target, 3 on adjacent ones (wiki). GUESS: the adjacent hits land with hits 1, 2 and 5.
+        // 5 hits on the main target, 3 on adjacent ones (wiki). The adjacent hits land with hits 1, 2 and 5 (lee
+        // 2026-12-22).
         splitHits(hit.map((t) => (t === target
           ? { target: t, multiplier: ctx.param('memoSkill', 'dmg'), toughness: 10, split: [0.3, 0.3, 0.1, 0.1, 0.2] }
           : { target: t, multiplier: ctx.param('memoSkill', 'adj'), toughness: 5, split: [0.25, 0.25, 0, 0, 0.5] })),
@@ -182,7 +183,7 @@ export const aglaea: CharacterKit = {
       'Garmentmaker: aggro 125, SPD 35% of Aglaea\'s when summoned, Max HP 66% of hers + 720. Memosprite Skill and Talent max Lv6 (E3/E5 +1).',
       'Wiki: summoned by the Skill, Aglaea acts first, then Garmentmaker (its Talent advances it 100%).',
       'Knock-downs are not simulated (HP never drops below 1, memosprites too), so Garmentmaker only leaves when the countdown ends; its Skill heal and the Ultimate HP refill only show in the log.',
-      'Multi-hit splits (Basic 20/20/60, Joint ATK 4 hits, Thorned Snare 5 + 3 hits) are dealt hit by hit (lee 2026-12-22). Guess: the 3 adjacent hits of Thorned Snare land with its hits 1, 2 and 5.',
+      'Multi-hit splits (Basic 20/20/60, Joint ATK 4 hits, Thorned Snare 5 + 3 hits) are dealt hit by hit (lee 2026-12-22). The 3 adjacent hits of Thorned Snare land with its hits 1, 2 and 5.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
