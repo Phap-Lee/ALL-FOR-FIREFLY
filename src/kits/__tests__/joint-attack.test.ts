@@ -117,6 +117,17 @@ describe('Joint attack: two attacks inside one action', () => {
     expect(energy).toBeCloseTo(30);
   });
 
+  it('the first half defeats the whole Blast: no second attack, also with an enemy left outside it', () => {
+    const { b, ag, foes, joint } = stance(robin, { enemies: 3 });
+    foes[0]!.hp = 1;
+    foes[1]!.hp = 1;
+    const attackers: UnitState[] = [];
+    b.on('afterAttack', ({ unit }) => attackers.push(unit));
+    joint();
+    expect(attackers).toEqual([ag]);
+    expect(foes[2]!.hp).toBe(b.maxHp(foes[2]!));
+  });
+
   it.each([
     ['Castorice + Netherwing', castorice, 'ult', 'enhancedSkill'],
     ['Trailblazer + Mem', trailblazerRemembrance, 'skill', 'enhancedBasic'],

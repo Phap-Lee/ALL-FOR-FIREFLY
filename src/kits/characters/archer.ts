@@ -80,10 +80,8 @@ export const archer: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Unlimited_Blade_Works',
       "https://honkai-star-rail.fandom.com/wiki/Mind's_Eye_(True)",
     ],
-    guesses: [
-      'Two separate actions can still leave 2 copies waiting, e.g. a teammate\'s Ultimate that cuts in before the first copy plays (one per attack, as before). lee\'s one-place-in-the-queue rule was applied per action (asked lee 2026-12-22).',
-    ],
     notes: [
+      'Confirmed by lee 2026-12-22: Two separate actions each queue their own Follow-Up, e.g. a teammate\'s Ultimate that cuts in before the first copy plays: they then play back to back and spend a second Charge. The cap of 1 is per action only.',
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',
       'Energy (nanoka sp_base): Basic 20, each Skill 30, Ultimate 5, Follow-Up ATK 5.',
       'Toughness (nanoka show_stance_list / 3, wiki): Basic 10, each Skill 20, Ultimate 30, Follow-Up ATK 10, Technique 20 to all.',

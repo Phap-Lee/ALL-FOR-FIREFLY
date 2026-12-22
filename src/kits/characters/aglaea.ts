@@ -168,10 +168,8 @@ export const aglaea: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Rise,_Exalted_Renown',
       'https://honkai-star-rail.fandom.com/wiki/Memosprite',
     ],
-    guesses: [
-      'If Aglaea\'s half of the Joint ATK defeats all of its Blast targets while another enemy further away is alive, Garmentmaker\'s half does not pick a new target: there is no second attack (asked lee 2026-12-22).',
-    ],
     notes: [
+      'Confirmed by lee 2026-12-22: the Joint ATK locks its Blast targets when it is cast, so Garmentmaker never moves on to an enemy outside it. If Aglaea\'s half defeats all of them, there is no second attack. Known difference: in the live game defeated enemies stay until the action ends, so the second half still "hits" them for 0 and its on-attack effects fire (E1\'s second 20 Energy, a second Brocade, Robin\'s 2 Energy, Feixiao\'s half stack); the sim counts a little less there.',
       'Confirmed by lee 2026-12-22: when only the main target dies in Aglaea\'s half, Garmentmaker still hits the living neighbours. When nobody is left there is no second attack, so no second E1 Energy or Brocade.',
       'Confirmed by lee 2026-12-22: a Joint ATK is 2 attacks inside 1 action, Aglaea first, then Garmentmaker. "After an ally attacks" effects fire twice (Robin, Tribbie, The Herta, Moze, Feixiao, Super Break, ...); buffs on only one of the two, "uses a Basic ATK / Skill / Ultimate" effects and "takes action" effects count it once.',
       'Confirmed by lee 2026-12-20: Default policy: Skill only when Garmentmaker is absent (the heal is wasted otherwise), Basic ATK on the Seam Stitch target, Joint ATK in Stance, Ultimate whenever ready (also inside Stance, which resets the countdown before it runs out).',

@@ -434,7 +434,10 @@ The Path of Remembrance brings memosprites (Aglaea's Garmentmaker, the Trailblaz
   That order is the whole rule, no kit needs an exception:
   - `afterAttack` with any ally = twice (Robin, Tribbie, The Herta, Feixiao, Luocha, Super Break, ...). Only a follow-up
     it queues comes once (`oncePerAction`, section 5a).
-  - The memosprite's half hits what is still alive among the ability's targets. With none left there is no second attack.
+  - The memosprite's half hits what is still alive among the ability's targets, and never picks new ones. With none left
+    there is no second attack (lee 2026-12-22). Known difference: in the live game defeated enemies stay until the action
+    ends, so the second half still fires its on-attack effects (Energy, stacks) on them. To copy that,
+    `memospriteHalf` would have to report hits of 0 DMG on the defeated targets.
   - `afterAttack` with one unit's id = once (Jade's Debt Collector, Tingyun's Benediction, March 7th's Shifu).
   - `slot` in an attack event = once: the memosprite's half has no `slot`, because only the memomaster used an ability
     (Hanya's Burden).
@@ -552,9 +555,7 @@ Phainon, Saber and Archer (3.4) needed these additions:
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open guesses (in `meta.guesses`): Aventurine's auto-play recasts only for a character's Shield; two separate actions can
-still leave two copies of Kafka's, Dr. Ratio's or Archer's follow-up waiting; Aglaea's joint attack does not pick a new
-target when her half defeats all of its Blast targets.
+No guess is open in any kit's `meta.guesses` (2026-12-22).
 
 Confirmed by lee on 2026-12-22 (the open-guesses list):
 

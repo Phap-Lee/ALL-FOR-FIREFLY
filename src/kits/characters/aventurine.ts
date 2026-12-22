@@ -125,10 +125,8 @@ export const aventurine: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Shot_Loaded_Right',
       'https://honkai-star-rail.fandom.com/wiki/The_Red_or_the_Black',
     ],
-    guesses: [
-      'Auto-play only: the Skill is cast again when a character\'s Fortified Wager runs low, not when a memosprite\'s does (asked lee 2026-12-22).',
-    ],
     notes: [
+      'Confirmed by lee 2026-12-22: Auto-play: the Skill is cast again when a character\'s Fortified Wager runs low, not when a memosprite\'s does.',
       'No rework ("enhanced") kit on nanoka; same numbers in 4.7 live and the 4.7.55 beta. No EX Eidolon.',
       'Fortified Wager from every source (Skill, A4, A6, E1) is one Shield per ally: a new one adds to it, up to 200% of the Skill\'s current Shield, and resets the duration to 3 turns.',
       'Talent Follow-Up ATK: 10/3 Toughness per hit (wiki: the menu shows 3), 1 Energy per hit.',

@@ -73,10 +73,8 @@ export const drratio: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Dr._Ratio',
       'https://honkai-star-rail.fandom.com/wiki/Intellectual_Midwifery',
     ],
-    guesses: [
-      'Two separate actions can still leave 2 copies waiting, e.g. a teammate\'s Ultimate that cuts in before the first copy plays (one per attack, as before). lee\'s one-place-in-the-queue rule was applied per action (asked lee 2026-12-22).',
-    ],
     notes: [
+      'Confirmed by lee 2026-12-22: Two separate actions each queue their own Follow-Up, e.g. a teammate\'s Ultimate that cuts in before the first copy plays: they then play back to back and spend a second trigger. The cap of 1 is per action only.',
       'No rework and no EX Eidolon (nanoka 4.7 live = 4.7.55 beta). "Dr. Ratio (Zero-Sum Game)" on the wiki is a separate, later character, not this kit.',
       'The Follow-Up chance is a FIXED chance (Effect Hit Rate does not change it): 40% + 20% per debuff, so 3 debuffs = 100%.',
       'Wiseman\'s Folly is not a buff or a debuff (wiki: "Others"), so it does not count as a debuff.',

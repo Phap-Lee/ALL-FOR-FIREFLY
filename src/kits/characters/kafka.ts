@@ -69,10 +69,8 @@ export const kafka: CharacterKit = {
     releasedIn: '1.2',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1005', 'https://honkai-star-rail.fandom.com/wiki/Kafka'],
-    guesses: [
-      'Two separate actions can still leave 2 copies waiting, e.g. a teammate\'s Ultimate that cuts in before the first copy plays (one per attack, as before). lee\'s one-place-in-the-queue rule was applied per action (asked lee 2026-12-22).',
-    ],
     notes: [
+      'Confirmed by lee 2026-12-22: Two separate actions each queue their own Follow-Up, e.g. a teammate\'s Ultimate that cuts in before the first copy plays: they then play back to back and spend a second use. The cap of 1 is per action only.',
       'Uses her reworked kit (nanoka enhanced["1"], the wiki\'s "Enhanced" tab): Skill detonates DoTs on all its targets, the Follow-Up ATK has 2 uses and also detonates (A6), A2 gives allies with 75%+ Effect Hit Rate +100% ATK. Same numbers in 4.7 live and 4.7.55 beta. No EX Eidolon.',
       'Confirmed by lee 2026-12-17: Ultimate = hit, then Shock, then every DoT on each enemy hit goes off at 120% (the new Shock too). E1 lands on every enemy her Skill, Ultimate and Follow-Up hit BEFORE the hits and detonations.',
       'Detonated DoT damage uses each DoT owner\'s stats and is credited to that owner (Sampo\'s Wind Shear detonated by Kafka shows as Sampo\'s DoT damage).',
