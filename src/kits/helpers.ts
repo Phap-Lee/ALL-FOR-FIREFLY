@@ -205,9 +205,9 @@ export function isMemospriteOf(u: UnitState, owner: UnitState): boolean {
 }
 
 /**
- * `owner`'s memosprite took part in this attack: the memosprite's own action, or its hits inside the
- * memomaster's action (a joint attack like Aglaea's Enhanced Basic ATK, or Mem's hits in the Remembrance
- * Trailblazer's Ultimate). Used by "after the wearer's memosprite attacks" light cones and relics.
+ * `owner`'s memosprite took part in this attack: its own action, its half of a joint attack, or its hits inside
+ * the memomaster's action (Mem's in the Remembrance Trailblazer's Ultimate). Used by "after the wearer's memosprite
+ * attacks" light cones and relics.
  */
 export function memospriteAttacked(owner: UnitState, info: AttackInfo): boolean {
   if (isMemospriteOf(info.unit, owner)) return true;
@@ -215,18 +215,13 @@ export function memospriteAttacked(owner: UnitState, info: AttackInfo): boolean 
 }
 
 /**
- * Who attacked in this attack, and which enemies each of them hit: `unit` itself, plus every memosprite whose hits are
- * part of the attack (a joint attack). For "the attacking ally ..." effects that go to each half (lee 2026-12-22).
- * A unit with no hits of its own is left out (the Remembrance Trailblazer's Ultimate: only Mem attacks).
+ * Who made this attack: `unit`, or its memosprite when only the memosprite hits (the Remembrance Trailblazer's
+ * Ultimate, where Mem does all the hitting). For "the attacking ally ..." effects. A joint attack needs nothing
+ * special: it is two attacks, each with its own `unit` (api.memospriteHalf).
  */
-export function attackHalves(unit: UnitState, hits: readonly DamageResult[]): { attacker: UnitState; enemies: UnitState[] }[] {
-  const memos = hits.map((h) => h.request.source).filter((s) => s.kind === 'memosprite' && s.id !== unit.id);
-  return [unit, ...new Set(memos)]
-    .map((attacker) => ({
-      attacker,
-      enemies: attackedEnemies(attacker, hits.filter(({ request: { source } }) => source.id === attacker.id || (attacker === unit && source.kind !== 'memosprite'))),
-    }))
-    .filter((half) => half.enemies.length > 0);
+export function attackerOf(unit: UnitState, hits: readonly DamageResult[]): UnitState {
+  if (hits.some((h) => h.request.source.id === unit.id)) return unit;
+  return hits.find((h) => isMemospriteOf(h.request.source, unit))?.request.source ?? unit;
 }
 
 /** Auto-play: a memosprite below this HP % is worth a healing Skill (lee 2026-12-22). */

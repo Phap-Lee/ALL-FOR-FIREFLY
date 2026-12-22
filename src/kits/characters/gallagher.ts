@@ -12,7 +12,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { attackHalves, isTeamUnit, needsHeal } from '../helpers';
+import { attackedEnemies, attackerOf, isTeamUnit, needsHeal } from '../helpers';
 import { autoTargetEnemy, hpPct, openingToughness } from '../runtime';
 
 const BESOTTED = 'gallagher.besotted';
@@ -215,16 +215,15 @@ export const gallagher: CharacterKit = {
     });
 
     // Talent: the attacker heals for every Besotted enemy it attacked. A6: Nectar Blitz heals the teammates too.
-    // A memosprite heals itself; in a joint attack each half heals its own unit (lee 2026-12-22).
+    // A memosprite heals itself, so in a joint attack (two attacks) each half heals its own unit (lee 2026-12-22).
     ctx.on('afterAttack', ({ unit, slot, hits }) => {
       if (!isAlly(unit) || !isTeamUnit(unit) || !self.alive) return;
       const amount = ctx.param('talent', 'heal');
-      for (const { attacker, enemies } of attackHalves(unit, hits)) {
-        for (let i = enemies.filter(isBesotted).length; i > 0; i--) {
-          api.heal(self, attacker, amount, 'Gallagher Tipsy Tussle');
-          if (ctx.traces.a6 && unit.id === self.id && slot === 'enhancedBasic') {
-            for (const u of api.allies(self)) if (isTeamUnit(u) && u.id !== self.id) api.heal(self, u, amount, 'Gallagher Bottoms Up');
-          }
+      const attacker = attackerOf(unit, hits);
+      for (let i = attackedEnemies(unit, hits).filter(isBesotted).length; i > 0; i--) {
+        api.heal(self, attacker, amount, 'Gallagher Tipsy Tussle');
+        if (ctx.traces.a6 && unit.id === self.id && slot === 'enhancedBasic') {
+          for (const u of api.allies(self)) if (isTeamUnit(u) && u.id !== self.id) api.heal(self, u, amount, 'Gallagher Bottoms Up');
         }
       }
     });

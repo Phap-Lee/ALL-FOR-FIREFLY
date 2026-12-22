@@ -9,6 +9,7 @@
 import { BREAK_EFFICIENCY_MULT_CAP } from '../../core/constants';
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { AbilityContext, CharacterKit, DamageResult, HitInfo, KitContext, UnitState } from '../../core/types';
+import { attackerOf } from '../helpers';
 import { autoTargetEnemy, openingToughness, randomEnemy } from '../runtime';
 
 const KARMA = 'xueyi.karma';
@@ -237,13 +238,14 @@ export const xueyi: CharacterKit = {
         self.data[`xueyiTeam:${src.id}`] = true;
       }
     });
-    ctx.on('afterAttack', ({ unit }) => {
+    ctx.on('afterAttack', ({ unit, hits }) => {
+      const attacker = attackerOf(unit, hits);
       if (unit.id === self.id) {
         const removed = num(self, 'xueyiToughness');
         self.data.xueyiToughness = 0;
         gainKarma(ctx, Math.floor(removed / 10 + 1e-9));
-      } else if (self.data[`xueyiTeam:${unit.id}`]) {
-        delete self.data[`xueyiTeam:${unit.id}`];
+      } else if (self.data[`xueyiTeam:${attacker.id}`]) {
+        delete self.data[`xueyiTeam:${attacker.id}`];
         gainKarma(ctx, ctx.param('talent', 'teamKarma'));
       }
     });

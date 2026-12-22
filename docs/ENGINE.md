@@ -416,9 +416,27 @@ The Path of Remembrance brings memosprites (Aglaea's Garmentmaker, the Trailblaz
   (`action.wanted` first), `beforeAction` / `beforeAttack`, `run`, Energy (`action.energy`, 10 for Memosprite
   Skills) to the MEMOMASTER, `afterAttack`, `afterAction`. The action is logged as kind `'memosprite'` under the
   memomaster (`actorId`), and all its damage counts for the memomaster in the results (`creditOf`).
-- Joint attacks (Aglaea's Enhanced Basic ATK, Mem's hits in the Trailblazer's Ultimate) are dealt by the
-  memomaster's kit inside its own action with `source: memo`, so the memosprite's stats and buffs apply. Use
-  `memospriteAttacked(owner, info)` (kits/helpers.ts) for "after the memosprite attacks".
+- A joint attack (Aglaea's Enhanced Basic ATK, Castorice's Enhanced Skill, the Trailblazer's Enhanced Basic ATK) is
+  TWO attacks inside ONE action (lee 2026-12-22). The memomaster's kit deals its own hits, then calls
+  `api.memospriteHalf(memo, pickTargets, hit)`, which ends the first attack and starts the memosprite's. The events are:
+
+  ```
+  beforeAction (memomaster)
+    beforeAttack (memomaster) -> hits -> afterAttack (memomaster, its hits)
+    beforeAttack (memosprite) -> hits -> afterAttack (memosprite, its hits)
+  afterAction (memomaster)
+  ```
+
+  That order is the whole rule, no kit needs an exception:
+  - `afterAttack` with any ally = twice (Robin, Tribbie, The Herta, Feixiao, Luocha, Super Break, ...).
+  - `afterAttack` with one unit's id = once (Jade's Debt Collector, Tingyun's Benediction, March 7th's Shifu).
+  - `slot` in an attack event = once: the memosprite's half has no `slot`, because only the memomaster used an ability
+    (Hanya's Burden).
+  - `beforeAction` / `afterAction` = once (Yukong A6, Castorice A2, The Hell Where Ideals Burn), and only the
+    memomaster's turn ticks buffs.
+
+  Mem's hits in the Trailblazer's Ultimate are not a joint attack: Mem is the only attacker (`attackerOf(unit, hits)`).
+  Use `memospriteAttacked(owner, info)` (kits/helpers.ts) for "after the memosprite attacks".
 - `api.removeMemosprite(memo, reason)`: off the field and timeline, its buffs dropped, `memospriteRemoved`
   fires (Garmentmaker's countdown, "When Mem disappears"). `memospriteOf(owner)` / `memomasterOf(memo)`.
 - `simulate()` leaves memosprites out of the unit list (like summons); the UI shows their actions as
@@ -528,10 +546,7 @@ Phainon, Saber and Archer (3.4) needed these additions:
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-One question is open: a joint attack (Aglaea, Castorice, the Remembrance Trailblazer) emits ONE `afterAttack`, so "after an
-ally attacks" effects (Robin, Tribbie, The Herta, Super Break, ...) fire once for it. lee 2026-12-22 calls it one action
-made of two attacks; Gallagher and Luocha already count each half through `attackHalves`. Aventurine's auto-play (recast
-only for a character's Shield) is listed in his `meta.guesses`.
+One guess is open: Aventurine's auto-play recasts only for a character's Shield (his `meta.guesses`).
 
 Confirmed by lee on 2026-12-22 (the open-guesses list):
 

@@ -516,6 +516,7 @@ export type ActionKind = 'turn' | 'extraTurn' | 'followUp' | 'ult' | 'counter' |
 export interface ActionInfo {
   unit: UnitState;
   kind: ActionKind;
+  /** The ability used. Unset for follow-ups without one and for the memosprite's half of a joint attack (memospriteHalf). */
   slot?: AbilitySlot;
   label: string;
   targets: UnitState[];
@@ -1040,9 +1041,18 @@ export interface BattleApi {
   removeMemosprite(memo: UnitState, reason: string): void;
   /**
    * Make a memosprite act right now, outside its own turn (3.0): logged and evented like its normal action.
-   * For joint actions the memomaster's kit deals the memosprite's hits itself instead (source = memosprite).
+   * For joint attacks use memospriteHalf.
    */
   memospriteAct(memo: UnitState, action: MemospriteAction): void;
+  /**
+   * The memosprite's half of a joint attack, called from the memomaster's ability after the memomaster's own hits. A
+   * joint attack is two attacks inside ONE action (lee 2026-12-22): this ends the memomaster's attack (afterAttack),
+   * then starts the memosprite's (beforeAttack with `unit` = the memosprite and no `slot`) and runs `hit`, which deals
+   * the damage with `source` = the memosprite. So "after an ally attacks" fires twice, while beforeAction / afterAction
+   * ("uses a Skill", "takes action") fire once. `pickTargets` is read after the first half is over; with nobody left
+   * to hit there is no second attack.
+   */
+  memospriteHalf(memo: UnitState, pickTargets: () => UnitState[], hit: (targets: UnitState[]) => void): void;
 
   /** Deterministic RNG (0..1). Use for "50% chance" effects. */
   rng(): number;

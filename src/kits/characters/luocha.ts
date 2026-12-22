@@ -7,7 +7,7 @@
  */
 import { basic, flat, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { attackHalves, needsHeal } from '../helpers';
+import { attackedEnemies, attackerOf, needsHeal } from '../helpers';
 import { autoTargetEnemy, hpPct, multiHit } from '../runtime';
 
 const FLOWER = 'luocha.abyssFlower';
@@ -212,15 +212,14 @@ export const luocha: CharacterKit = {
     }
 
     // Talent Zone: an ally attacking an enemy heals (A4: the others heal a little too).
-    // A joint attack is two attacks (memomaster, then memosprite), so it sets off all of this twice (lee 2026-12-22).
+    // A joint attack is two attacks (memomaster, then memosprite), so it sets this off twice (lee 2026-12-22).
     ctx.on('afterAttack', ({ unit, hits }) => {
-      if (unit.side !== self.side || !zoneActive(self)) return;
-      for (const { attacker } of attackHalves(unit, hits)) {
-        const atk = api.total(self, 'atk');
-        api.heal(self, attacker, ctx.param('talent', 'atk') * atk + ctx.param('talent', 'flat'), 'Luocha Cycle of Life');
-        if (ctx.traces.a4) {
-          for (const u of api.allies(self)) if (u.id !== attacker.id) api.heal(self, u, 0.07 * atk + 93, 'Luocha Sanctified');
-        }
+      if (unit.side !== self.side || !zoneActive(self) || attackedEnemies(unit, hits).length === 0) return;
+      const attacker = attackerOf(unit, hits);
+      const atk = api.total(self, 'atk');
+      api.heal(self, attacker, ctx.param('talent', 'atk') * atk + ctx.param('talent', 'flat'), 'Luocha Cycle of Life');
+      if (ctx.traces.a4) {
+        for (const u of api.allies(self)) if (u.id !== attacker.id) api.heal(self, u, 0.07 * atk + 93, 'Luocha Sanctified');
       }
     });
 

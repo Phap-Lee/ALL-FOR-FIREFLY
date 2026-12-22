@@ -14,7 +14,7 @@
  */
 import { basic, flat, skill } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
-import { attackedEnemies } from '../helpers';
+import { attackedEnemies, isMemospriteOf } from '../helpers';
 import { autoTargetEnemy } from '../runtime';
 
 export const NUMINOSITY = 'tribbie.numinosity';
@@ -91,6 +91,7 @@ export const tribbie: CharacterKit = {
       'Confirmed by lee 2026-12-20: "For every 1 target hit": the number of different enemies the attack hit, defeated ones included. Instances resolve one by one, each on the hit enemy with the highest CURRENT HP at that moment (ties: first in line), so a kill or an HP drop sends the rest to another hit enemy.',
       'Confirmed by lee 2026-12-20: E2 "further deals 1 instance": +1 instance per attack (not +1 per instance). "Increases to 120% of the original DMG" is its own x1.2 multiplier (finalMultiplier), not +20% DMG Boost.',
       'Confirmed by lee 2026-12-20: E1 "total DMG of this attack": every damage instance dealt to enemies during the attack\'s action (hits, Break DMG, Super Break and ALL Additional DMG: her Zone incl. E2\'s extra instance, Robin\'s Concerto, ...), but no True DMG. It is dealt when the action ends. If the Zone hit several enemies, the 24% is split between them in proportion to their Zone instances, so it never exceeds 24% in total.',
+      'Confirmed by lee 2026-12-22: a joint attack is two attacks: the Zone, A6 and E1 work on each half (E1 = 24% of the first half when it ends, then 24% of the second, so 24% in total).',
       'Confirmed by lee 2026-12-20: A6 Energy: 1.5 per enemy hit for attacks by every other ally unit (summons and memosprites too), not for her own attacks.',
       'Confirmed by lee 2026-12-20: A4: "the sum of all ally characters\' Max HP" includes Tribbie\'s own Max HP (without the A4 bonus) and leaves out memosprites; read live while the Zone lasts.',
       'Confirmed by lee 2026-12-20: Talent: "other ally characters" = characters only (no memosprites); each one triggers it once until Tribbie\'s next Ultimate. Her own Ultimate does not use a charge; E6\'s Follow-Up after her Ultimate is extra and also gets the A2 stack.',
@@ -240,7 +241,8 @@ export const tribbie: CharacterKit = {
 
     // E1 needs the WHOLE attack's damage, including Additional DMG dealt after the hits (her Zone, Robin's
     // Concerto, ...) that other afterAttack handlers add later. So every action keeps a tally of the damage
-    // dealt to enemies while it runs (damageDealt), and the True DMG is dealt when the action ends.
+    // dealt to enemies while it runs (damageDealt), and the True DMG is dealt when the action ends. A joint attack is
+    // two attacks: the memomaster's half is settled when the memosprite's begins (lee 2026-12-22).
     type Tally = { unit: UnitState; total: number; attacker?: UnitState; struck: Map<UnitState, number> };
     const open: Tally[] = [];
     ctx.on('beforeAction', ({ unit }) => {
@@ -265,7 +267,7 @@ export const tribbie: CharacterKit = {
       // Living hit enemies in lineup order, so a tie goes to the one first in line.
       const highest = (): UnitState | undefined =>
         api.enemies(self).filter((f) => foes.includes(f)).reduce<UnitState | undefined>((b, u) => (!b || u.hp > b.hp ? u : b), undefined);
-      const tally = [...open].reverse().find((t) => t.unit === unit);
+      const tally = [...open].reverse().find((t) => t.unit === unit || isMemospriteOf(unit, t.unit));
       if (tally) tally.attacker = hits.find((h) => foe(h.request.target))?.request.source ?? unit;
       for (let i = 0; i < instances; i++) {
         // Instances resolve one by one: each goes to the hit enemy with the highest current HP right now
@@ -284,12 +286,9 @@ export const tribbie: CharacterKit = {
     // E1: when the attack is over, the attacker deals True DMG = 24% of its total DMG (hits, Break, Super Break
     // and every Additional DMG, not True DMG), split between the enemies the Zone hit in proportion to the
     // Zone instances each took, so the total is never more than 24% (lee 2026-12-20).
-    ctx.on('afterAction', ({ unit }) => {
-      const i = open.map((t) => t.unit).lastIndexOf(unit);
-      if (i < 0) return;
-      const [tally] = open.splice(i, 1);
-      if (ctx.eidolon < 1 || !tally || tally.struck.size === 0 || tally.total <= 0) return;
-      const attacker = tally.attacker ?? unit;
+    const settle = (tally: Tally): void => {
+      if (ctx.eidolon < 1 || tally.struck.size === 0 || tally.total <= 0) return;
+      const attacker = tally.attacker ?? tally.unit;
       if (attacker.side !== self.side) return;
       const n = [...tally.struck.values()].reduce((a, b) => a + b, 0);
       for (const [t, k] of tally.struck) {
@@ -299,6 +298,18 @@ export const tribbie: CharacterKit = {
           fixedDamage: (0.24 * tally.total * k) / n,
         });
       }
+    };
+    ctx.on('afterAction', ({ unit }) => {
+      const i = open.map((t) => t.unit).lastIndexOf(unit);
+      if (i < 0) return;
+      const [tally] = open.splice(i, 1);
+      if (tally) settle(tally);
+    });
+    ctx.on('beforeAttack', ({ unit }) => {
+      const top = open[open.length - 1];
+      if (!top || !isMemospriteOf(unit, top.unit)) return;
+      settle(top);
+      open[open.length - 1] = { unit: top.unit, total: 0, struck: new Map() };
     });
   },
 

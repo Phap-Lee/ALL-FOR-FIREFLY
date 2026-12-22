@@ -550,9 +550,17 @@ Engine side: ENGINE.md 5r. Kit side, with Aglaea (`aglaea.ts`) and the Remembran
   so remember anything you need (Aglaea's A4 stack count) in `buffApplied` or `unit.data`.
 - **A countdown that ends the memosprite** (Garmentmaker): an `api.addSummon` with `countdown: true`,
   `fixedSpd: true`, `canAct: () => false`, and `removeMemosprite` in `summonTurnStart` for it.
-- **Joint ATK**: in the memomaster's ability, deal the memomaster's hits with `a.hit`, then the memosprite's
-  with `api.dealDamage({ source: memo, ... })` in the same action. One `afterAttack` fires for the whole
-  action, with both sets of hits in `hits`.
+- **Joint ATK** (two attacks inside one action, lee 2026-12-22): in the memomaster's ability, deal the memomaster's
+  hits with `a.hit`, then the memosprite's inside `api.memospriteHalf`:
+
+  ```ts
+  api.memospriteHalf(memo, () => api.enemies(self), (foes) => {
+    for (const t of foes) api.dealDamage({ source: memo, target: t, ... });
+  });
+  ```
+
+  `afterAttack` then fires twice, once per attacker with its own `hits`, and `afterAction` once. The targets are a
+  function because the first half (and what it sets off) can defeat some of them.
 - **"The wearer and their memosprite"** (light cones, relics, Sunday): the memosprite does not get the
   wearer's buffs, so add a copy with `buffWithMemosprite(api, owner, def)`, or an aura
   `api.addAura(self, id, (u) => isMemospriteOf(u, self), [...])` when it must follow whichever memosprite is
@@ -561,8 +569,8 @@ Engine side: ENGINE.md 5r. Kit side, with Aglaea (`aglaea.ts`) and the Remembran
   allies" heals, shields and buffs (lee 2026-12-20: heals, shields, team buffs and team Action Advances reach
   memosprites). Energy stays character-only (memosprites have no Energy bar), and "ally CHARACTERS" effects
   (Robin's Ultimate advance, Lingsha's A6) skip them: filter `u.kind === 'character'`. The same goes for "an ally" in
-  triggers and lowest-HP picks: use `isTeamUnit` (lee 2026-12-22). For "the attacking ally", `attackHalves(unit, hits)`
-  gives each half of a joint attack with the enemies it hit (Gallagher's Talent, Luocha's Zone). Auto-play healers pick
+  triggers and lowest-HP picks: use `isTeamUnit` (lee 2026-12-22). For "the attacking ally", use `attackerOf(unit, hits)`
+  (Gallagher's Talent, Luocha's Zone): it is Mem in the Trailblazer's Ultimate. Auto-play healers pick
   their Skill target with `needsHeal(ctx, characterLimit)`: memosprites only below 60% HP.
 - **"From the memomaster's pre-combat stats"** (Garmentmaker's SPD and HP, Poet of Mourning Collapse):
   `api.sheetTotal(self, 'spd')` reads only the stat sheet (no buffs, no auras).
@@ -585,7 +593,8 @@ Engine side: ENGINE.md 5s. Kit side, with Tribbie (`tribbie.ts`) and Mydei (`myd
   deal it with `source:` the attacker (`hits[0].request.source`) and no `ownRecord`, so it counts for them.
 - **"X% of the total DMG of this attack"** (Tribbie E1, lee 2026-12-20: Additional DMG counts, True DMG does not):
   keep a tally per action (push at `beforeAction`, add every `damageDealt` to the newest open one, pop at
-  `afterAction`) and deal the effect at `afterAction`, when every afterAttack handler has added its damage.
+  `afterAction`) and deal the effect at `afterAction`, when every afterAttack handler has added its damage. In a joint
+  attack, the memosprite's `beforeAttack` closes the first half (24% of each half, lee 2026-12-22).
 - **Max HP from the whole team** (Tribbie A4) or **"+50% of the current Max HP"** (Mydei's Vendetta): an `hpFlat`
   modifier whose value reads `api.maxHp(...)` behind a `reading` guard (the read inside does not count the
   bonus itself). Mark it `conversion: true`.

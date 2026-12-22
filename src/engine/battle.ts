@@ -184,6 +184,11 @@ interface ActionRecord {
   mainTarget?: UnitState;
   hits: DamageResult[];
   hitTargets: Set<UnitState>;
+  /**
+   * The attack going on inside an ability: what beforeAttack / afterAttack report, and its hits so far. A joint attack
+   * is two of these in one action (see memospriteHalf).
+   */
+  attack?: { info: ActionInfo; tags: readonly DamageTag[]; hits: DamageResult[] };
 }
 
 function mulberry32(seed: number): () => number {
@@ -739,7 +744,10 @@ export class Battle implements BattleApi {
 
     const isAttack = (ability.isAttack?.(m.ctx!) ?? ability.tags.length > 0) && targets.some((t) => t.side !== unit.side);
     this.emit('beforeAction', info);
-    if (isAttack) this.emit('beforeAttack', info);
+    if (isAttack) {
+      this.current.attack = { info, tags: ability.tags, hits: [] };
+      this.emit('beforeAttack', info);
+    }
 
     const actx = createAbilityContext(m.ctx!, kit, slot, target);
     if (ability.run) ability.run(actx);
@@ -747,14 +755,39 @@ export class Battle implements BattleApi {
 
     if (kind !== 'followUp') this.gainEnergy(unit, ability.energy ?? this.defaultEnergy(slot));
 
-    if (isAttack) {
-      // Tags of the whole attack = the ability's tags plus every tag its hits carried.
-      const tags = [...new Set([...ability.tags, ...this.current.hits.flatMap((h) => h.request.tags)])];
-      this.emit('afterAttack', { ...info, tags, hits: this.current.hits });
-    }
+    this.endAttack();
     this.emit('afterAction', info);
     this.finishRecord();
     this.current = prev;
+  }
+
+  /** The ability's attack is over: afterAttack. */
+  private endAttack(): void {
+    const attack = this.current?.attack;
+    if (!attack) return;
+    // Tags of the whole attack = the ability's tags plus every tag its hits carried.
+    const tags = [...new Set([...attack.tags, ...attack.hits.flatMap((h) => h.request.tags)])];
+    this.emit('afterAttack', { ...attack.info, tags, hits: attack.hits });
+    this.current!.attack = undefined;
+  }
+
+  /**
+   * BattleApi.memospriteHalf: a joint attack is two attacks inside one action (lee 2026-12-22). The memomaster's attack
+   * ends here (afterAttack), then the memosprite's begins (beforeAttack); its afterAttack comes at the end of the
+   * ability. beforeAction / afterAction still fire once, for the memomaster.
+   */
+  memospriteHalf(memo: UnitState, pickTargets: () => UnitState[], hit: (targets: UnitState[]) => void): void {
+    const rec = this.current;
+    const first = rec?.attack;
+    if (!rec || !first) throw new Error('memospriteHalf only works inside an ability that attacks');
+    this.endAttack();
+    const targets = memo.alive ? pickTargets() : [];
+    if (targets.length === 0) return;
+    // No slot: the memosprite uses no ability of its own, so "uses a Basic ATK / Skill" effects count the action once.
+    const { slot: _castByMemomaster, ...info } = { ...first.info, unit: memo, targets };
+    this.emit('beforeAttack', info);
+    rec.attack = { info, tags: first.tags, hits: [] };
+    hit(targets);
   }
 
   /** What an ability does when it has no script: hit using params.dmg (and params.adj for Blast). */
@@ -2376,6 +2409,7 @@ export class Battle implements BattleApi {
     const rec = this.current;
     if (!rec) return;
     rec.hits.push(r);
+    rec.attack?.hits.push(r);
     rec.event.damage += r.damage;
     if (r.request.target.side !== r.request.source.side) rec.hitTargets.add(r.request.target);
     if (!rec.event.targetIds.includes(r.request.target.id)) rec.event.targetIds.push(r.request.target.id);

@@ -275,10 +275,8 @@ export const castorice: CharacterKit = {
       "https://honkai-star-rail.fandom.com/wiki/Boneclaw,_Doomdrake's_Embrace",
       'https://honkai-star-rail.fandom.com/wiki/Wings_Sweep_the_Ruins',
     ],
-    guesses: [
-      'For teammates\' "after an ally attacks" effects this kit\'s joint attack still counts as ONE attack (Robin, Tribbie, The Herta, Moze, Topaz, Feixiao, Cipher, Super Break, ...). Gallagher and Luocha already count each half (asked lee 2026-12-22).',
-    ],
     notes: [
+      'Confirmed by lee 2026-12-22: a Joint ATK is 2 attacks inside 1 action, Castorice first, then Netherwing. "After an ally attacks" effects fire twice (Robin, Tribbie, The Herta, Moze, Feixiao, Super Break, ...); buffs on only one of the two, "uses a Basic ATK / Skill / Ultimate" effects and "takes action" effects count it once.',
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers. Wiki Change History: no kit changes since 3.2.',
       'Max Newbud (wiki): 5.3125 x highest ally level squared, at least 2000, 34000 at Equilibrium Level 5-6. All characters are Lv80 here, so 34000 = Netherwing\'s Max HP.',
       'Neither Skill costs a Skill Point (wiki gameplay notes; nanoka bp_need -1). Basic ATK recovers 1. No Energy at all: the Ultimate costs the full Newbud bar.',
@@ -376,7 +374,9 @@ export const castorice: CharacterKit = {
         for (const e of api.enemies(self)) a.hit(e, a.param('enhancedSkill', 'dmg'), { toughness: 10, scaling: 'hp' });
         const nw = netherwingOf(a);
         if (!nw) return;
-        for (const e of api.enemies(self)) netherwingHit(a, nw, e, "Boneclaw, Doomdrake's Embrace", 'enhancedSkill', a.param('enhancedSkill', 'memoDmg'), 10);
+        api.memospriteHalf(nw, () => api.enemies(self), (foes) => {
+          for (const e of foes) netherwingHit(a, nw, e, "Boneclaw, Doomdrake's Embrace", 'enhancedSkill', a.param('enhancedSkill', 'memoDmg'), 10);
+        });
       },
     },
     ult: {
