@@ -34,7 +34,7 @@ export function SurvivalResults({
       <h2 className="section-head">Survival</h2>
       <div className="tiles even">
         <div className="tile">
-          <div className="tile-label">DMG taken before Shields, per AV</div>
+          <div className="tile-label">DMG taken per AV (Shields included)</div>
           <div className="tile-value">{compact(survival.takenPerAv)}</div>
           <div className="tile-sub">{compact(survival.teamTaken)} total, {compact(survival.teamAbsorbed)} soaked by shields, {compact(survival.teamHpLost)} net HP lost</div>
           {baseline && <Delta now={survival.takenPerAv} before={baseline.survival.takenPerAv} name={baseline.name} lowerIsBetter />}
@@ -53,7 +53,7 @@ export function SurvivalResults({
       </div>
 
       <section className="panel">
-        <h2>DMG taken by character (before Shields)</h2>
+        <h2>DMG taken by character (Shields included)</h2>
         <BarChart
           format={compact}
           rows={allies.map((a) => ({
@@ -69,7 +69,7 @@ export function SurvivalResults({
           }))}
         />
         <p className="note">
-          Damage after DEF, RES and DMG reduction, before shields. Net HP lost is what got past the shields. HP never drops below 1, so nobody is downed.
+          Damage after DEF, RES and DMG reduction. It includes the part shields soaked; net HP lost is what got past them. HP never drops below 1, so nobody is downed.
         </p>
       </section>
 
@@ -86,7 +86,7 @@ export function SurvivalResults({
       </section>
 
       <section className="panel">
-        <h2>DMG taken per cycle (before Shields)</h2>
+        <h2>DMG taken per cycle (Shields included)</h2>
         <StackedColumns
           columns={Array.from({ length: cycles }, (_, i) => `C${i}`)}
           series={allies.map((a) => ({ key: a.id, label: a.name, color: colorOf(a.id), values: a.takenByCycle }))}
@@ -136,7 +136,7 @@ export function SurvivalResults({
               <tr>
                 <th>Character</th>
                 <th className="num">Hits</th>
-                <th className="num">DMG taken (before Shields)</th>
+                <th className="num">DMG taken (Shields included)</th>
                 {baseline && <th className="num">vs {baseline.name}</th>}
                 <th className="num">Shield soak</th>
                 <th className="num">Net HP lost</th>

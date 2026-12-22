@@ -56,8 +56,8 @@ export const guinaifen: CharacterKit = {
       'https://static.nanoka.cc/hsr/4.7/en/character/1210.json',
       'https://honkai-star-rail.fandom.com/wiki/Guinaifen',
     ],
-    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'No rework and no EX Eidolon (nanoka 4.7 live = 4.7.55 beta).',
       'Burn and Ultimate detonation multipliers use their own level tables from nanoka (Burn 218.208% at Lv10, 240.0324% at Lv12; detonation 92% / 96%).',
       'The Ultimate detonates every Burn on each enemy (Break Burn and other allies\' Burns too), each with its owner\'s stats; other DoT types are left alone.',

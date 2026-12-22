@@ -5,11 +5,11 @@
  *   - what happened TO each ally (targetId): hits, shield soak, HP lost, heals received, HP curve
  *   - what each ally did FOR the team (sourceId): healing done, shields given, shield soak
  *
- * "Damage taken" is the damage after DEF, RES and DMG reduction, BEFORE shields: the number the
- * game would show over the character. It then splits into what shields soaked and the HP lost.
+ * "Damage taken" is the damage after DEF, RES and DMG reduction, INCLUDING what shields soaked (confirmed
+ * by lee 2026-12-22): the full hit. It then splits into what shields soaked and the HP lost.
  * (HP never drops below 1 here, so a hit bigger than the HP left loses less than it deals.)
  *
- * "Support" = effective healing (overheal left out) + damage the ally's shields actually soaked.
+ * "Support" = effective healing (overheal left out) + damage the ally's shields actually soaked (confirmed by lee 2026-12-22).
  * Shield value GIVEN is shown too, but a shield nobody hits protects nothing, so it is not counted.
  */
 import type { HpEvent, SimResult } from "./contract";
@@ -22,7 +22,7 @@ export interface AllySurvival {
   // ---- What happened to this ally ----
   /** Enemy hits that landed on it (shares sent to it by Fu Xuan's Matrix count too). */
   hitsTaken: number;
-  /** DMG after mitigation, before shields. */
+  /** DMG after mitigation, the part that shields soaked included. */
   damageTaken: number;
   /** Part of damageTaken that shields soaked (anyone's shields). */
   absorbed: number;

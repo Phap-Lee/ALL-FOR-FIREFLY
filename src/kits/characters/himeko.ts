@@ -55,8 +55,8 @@ export const himeko: CharacterKit = {
     releasedIn: '1.0',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1003', 'https://honkai-star-rail.fandom.com/wiki/Himeko'],
-    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version, same numbers in both. Every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Himeko \u2022 Nova (id 1510, 4.x) is a separate character and is not part of this batch.',
       'Base-chance debuffs (A2 Burn, Technique) are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',

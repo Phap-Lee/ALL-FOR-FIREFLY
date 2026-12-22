@@ -43,8 +43,8 @@ export const sampo: CharacterKit = {
     gameVersion: '4.7',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1108', 'https://honkai-star-rail.fandom.com/wiki/Sampo'],
-    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Confirmed by lee 2026-12-19: E4 is a true DoT detonation (DoT bonuses and DoT Vulnerability apply, no CRIT, 0 Toughness, 0 Energy, durations untouched). It checks every Skill bounce: if the target has 5+ Wind Shear stacks in total (all Wind Shear debuffs added together), 8% of EVERY Wind Shear on it goes off, Break Wind Shear and Black Swan\'s Arcana included, each with its own scaling. A 5th stack from an early bounce lets the later bounces trigger it.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'A6: Sampo takes 15% less DMG from enemies that carry Wind Shear (a dmgReduction on Sampo that checks the attacker, from any source of Wind Shear).',

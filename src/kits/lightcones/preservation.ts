@@ -275,6 +275,7 @@ export const sheAlreadyShutHerEyes: LightConeDef = {
   path: 'preservation',
   meta: lcMeta(23011, '1.3', [], [
     'Confirmed by lee 2026-12-19: the wave-start "restores HP equal to 80% of their lost HP" is an HP restoration, not a heal (like Fu Xuan\'s Talent): Outgoing/Incoming Healing do not change it and it triggers no heal effects. Only wave 1 exists in the simulator and everyone starts at full HP, so it does nothing yet.',
+    'Confirmed by lee 2026-12-22: that HP restoration reaches memosprites too.',
     'Confirmed by lee 2026-12-19: "The wearer\'s HP is reduced" = any HP loss (the hpReduced event): enemy hits, DMG distributed to the wearer (Fu Xuan) and paying HP. A hit fully absorbed by a Shield does not count.',
     'Confirmed by lee 2026-12-19: The DMG bonus is a buff on each ally that lasts 2 of THAT ally\'s turns, refreshed by every new HP loss.',
   ]),

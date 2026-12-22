@@ -3,7 +3,7 @@
  * (lee 2026-12-17: 4★ characters come in at E6, 3★/4★ light cones at S5,
  * because those are easy to max in the game.)
  *
- * 5★ picks start at E0 / S1 so an E6 or S5 left over from a 4★ pick in the
+ * 5★ picks start at E0 / S1 (confirmed by lee 2026-12-22) so an E6 or S5 left over from a 4★ pick in the
  * same slot does not carry over to a limited character or light cone.
  * The exception is the standard-banner 5★ characters in STANDARD_FIVE_STARS:
  * they also start at E6 (lee 2026-12-18), since they keep coming from the

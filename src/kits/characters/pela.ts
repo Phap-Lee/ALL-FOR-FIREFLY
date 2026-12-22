@@ -22,8 +22,8 @@ export const pela: CharacterKit = {
     gameVersion: '4.7',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1106', 'https://honkai-star-rail.fandom.com/wiki/Pela'],
-    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
       'Confirmed by lee 2026-12-19: Talent Energy and E6 check every enemy the attack hit: if any is debuffed, she gets the Energy once (E6 adds its hit on each debuffed target). ',

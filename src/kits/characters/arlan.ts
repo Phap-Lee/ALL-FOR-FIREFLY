@@ -20,8 +20,8 @@ export const arlan: CharacterKit = {
     gameVersion: '4.7',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1008', 'https://honkai-star-rail.fandom.com/wiki/Arlan'],
-    guesses: ['Default policy: Skill every turn (it costs no Skill Point), never Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill every turn (it costs no Skill Point), never Basic ATK; Ultimate as soon as it is ready.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Enemy hits take HP but never below 1, and his Skill cannot go below 1 either, so he soon sits at 1 HP (max Talent bonus). A6 is modelled (nullify all DMG until attacked, if he starts at 50% HP or lower: rare, fights start at full HP). A4 (DoT resist) has nothing to resist yet. E4 never triggers: allies are never knocked down.',
       'Confirmed by lee 2026-12-19: The Skill pays its HP before the hit, so the hit already gets the bigger Talent bonus.',

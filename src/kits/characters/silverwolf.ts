@@ -69,8 +69,8 @@ export const silverWolf: CharacterKit = {
     releasedIn: '1.1',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1006', 'https://honkai-star-rail.fandom.com/wiki/Silver_Wolf'],
-    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Confirmed by lee 2026-12-19: a Bug is picked at random among the types the target does not have yet; only when all 3 are already on it is one of the 3 picked at random and refreshed.',
       'Confirmed by lee 2026-12-19: E2 Vulnerability +20% is a permanent, undispellable debuff put on enemies as they enter battle, so it counts for debuff counts (her E1/E4/E6, Good Night and Sleep Well, Pioneer Diver of Dead Waters, Dr. Ratio, ...).',
       'lee 2026-12-17: the implant goes to the first lineup slot (1, 2, 3, 4) whose Type the enemy is not natively weak to; if it is weak to all of them, slot 1\'s Type with no RES reduction. Implants never move to another enemy when the holder dies; a respawned enemy starts with none. Skilling the same enemy again re-applies the same Type and its RES -20% for 3 more turns.',

@@ -69,8 +69,8 @@ export const clara: CharacterKit = {
     releasedIn: '1.0',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1107', 'https://honkai-star-rail.fandom.com/wiki/Clara'],
-    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Skill on a marked enemy (wiki): 4 extra hits of 25% each land before the base hit and reduce no Toughness.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework ("enhanced") version, same numbers in both. Every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Her damage depends on being hit, so put enemies that attack in the enemy line (the Training Dummy, Boss Dummy and Fodder Mob all do).',

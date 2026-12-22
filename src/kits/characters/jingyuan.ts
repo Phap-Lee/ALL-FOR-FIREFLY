@@ -144,8 +144,8 @@ export const jingYuan: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/One_Quiet_Cup_of_Thunder',
       'https://www.prydwen.gg/star-rail/characters/jing-yuan',
     ],
-    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): same kit in both, no rework ("enhanced") version. Every ability level 1-15, Lv80 base stats, traces, eidolons and the EX Eidolon.',
       'Lightning-Lord is a summon on the timeline. Its action is logged under Jing Yuan as "Jing Yuan Lightning-Lord (Follow-up)".',
       'Allies are never downed and never get crowd control here, so "Lightning-Lord disappears when Jing Yuan is knocked down / cannot act while he is CC\'d" never comes up.',

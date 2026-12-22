@@ -34,8 +34,8 @@ export const hook: CharacterKit = {
     gameVersion: '4.7',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1109', 'https://honkai-star-rail.fandom.com/wiki/Hook'],
-    guesses: ['Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.'],
     notes: [
+      'Confirmed by lee 2026-12-22: Default policy: Skill whenever there is a Skill Point, else Basic ATK; Ultimate as soon as it is ready.',
       'Checked on nanoka.cc (4.7 live and 4.7.55 beta): no rework, every ability level 1-15, Lv80 base stats, traces and eidolons.',
       'Confirmed by lee 2026-12-22: the Burn from the Technique (50% ATK, 3 turns) and the Burn from the Skill (65% ATK, 2 turns) are two separate debuffs: they stay side by side and tick on their own.',
       'Base-chance debuffs are rolled against Effect Hit Rate and Effect RES with the seeded RNG (lee, 2026-12-17).',
