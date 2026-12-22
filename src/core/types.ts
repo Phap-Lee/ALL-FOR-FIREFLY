@@ -801,7 +801,7 @@ export const cannotAct = (u: UnitState): boolean => u.buffs.some((b) => b.def.fl
 /**
  * Buff flag (3.5, Cerydra's Peerage, "Coup de Main: copy and immediately use the ability about to be used, then use the
  * original ability"). When the holder uses a Skill on enemies in its turn or extra turn, the engine plays it twice:
- * first a copy that pays no Skill Points (ActionInfo.copy, BattleApi.isCopy), then the real one. Nothing can cut in
+ * first a copy (ActionInfo.copy, BattleApi.isCopy; the Skill Points are paid once, before it), then the real one. Nothing can cut in
  * between, and the copy never starts another Coup de Main. Self-target Skills and uses that are not an attack
  * (AbilityDef.isAttack answering false, Khaslana's Calamity) do not trigger it.
  */
@@ -1018,7 +1018,7 @@ export interface BattleApi {
    */
   useAbility(unit: UnitState, slot: AbilitySlot, target?: UnitState): void;
   /**
-   * 3.5: is `unit` playing the free copy of a Coup de Main right now? The engine already skips Skill Points for it. A
+   * 3.5: is `unit` playing the free copy of a Coup de Main right now? The engine already takes Skill Points only once for both. A
    * Skill that pays with something else (Khaslana's Scourge, Jingliu's Syzygy) asks this and keeps its resource.
    */
   isCopy(unit: UnitState): boolean;

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { valueAt } from '../../core/scaling';
-import type { BattleEvents, CharacterBuild, CharacterKit, DamageLogEntry, EnemyDef, LightConeDef, TargetType, UnitState } from '../../core/types';
+import type { BattleEvents, CharacterBuild, CharacterKit, DamageLogEntry, EnemyDef, LightConeDef, RelicSetDef, TargetType, UnitState } from '../../core/types';
 import { Battle, type TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { acheron } from '../characters/acheron';
@@ -25,6 +25,7 @@ import { CHARACTERS, PLANAR_SETS, RELIC_SETS } from '../index';
 import { ALL_LIGHT_CONES, LIGHT_CONES } from '../lightcones';
 import { epochEtchedInGoldenBlood, theForeverVictual } from '../lightcones/harmony';
 import { ENTHRALLMENT, whyDoesTheOceanSing } from '../lightcones/nihility';
+import { bandOfSizzlingThunder, scholarLostInErudition } from '../relics/cavern';
 import { createKitContext, defaultPolicy } from '../runtime';
 
 const NO_TRACES = { a2: false, a4: false, a6: false };
@@ -456,7 +457,7 @@ describe('Coup de Main with other kits', () => {
     const { b, c, u, mine } = coup(member(boothill), (x) => x.gainSP(3));
     expect(mine.map((x) => [x.slot, !!x.copy])).toEqual([['skill', true], ['enhancedBasic', false]]);
     expect(standoffFoe(b, u)).toBeDefined();
-    expect(b.sp).toBe(4); // the free copy is all he used
+    expect(b.sp).toBe(3); // paid when the Skill was pressed, although only the copy played
     expect(chargeOf(c)).toBe(1);
   });
 
@@ -646,5 +647,133 @@ describe('the points lee asked to guard (2026-12-22)', () => {
     const bare = setup([member(cerydra, { traces: NO_TRACES })]);
     for (let i = 0; i < 4; i++) use(b, c!, 'skill', a);
     expect(b.getStat(c!, 'atkPct') - bare.b.getStat(bare.units[0]!, 'atkPct')).toBeCloseTo(0.8);
+  });
+});
+
+describe('Seele and Archer with Coup de Main: lee\'s edge cases (2026-12-22)', () => {
+  const quick = (kit: CharacterKit) => ({ ...kit, policy: { chooseAction: (ctx: { api: { sp: number } }) => ({ slot: ctx.api.sp > 0 ? 'skill' as const : 'basic' as const }), wantsUlt: (ctx: { self: UnitState }) => !!ctx.self.data.wantsUlt } });
+  /** Cerydra, Seele and (optional) a relic set on Seele; `charge` as wanted. */
+  const seeleTeam = (o: { relic?: RelicSetDef; charge?: number; foes?: ReturnType<typeof line>; eidolon?: CharacterBuild['eidolon']; targeting?: 'highestRank' } = {}) => {
+    const m: TeamMemberInput = { kit: quick(seele), build: build('seele', { traces: NO_TRACES, eidolon: o.eidolon ?? 0, ...(o.relic ? { relicSets: [{ id: o.relic.id, pieces: 4 as const }] } : {}) }), ...(o.relic ? { relicSets: [o.relic] } : {}) };
+    const s = setup([member(cerydra, { traces: only('a6') }), m, ally('x', 'basic')], o.foes ?? line(1), o.targeting ? { targeting: o.targeting } : {});
+    const [c, u, x] = s.units as [UnitState, UnitState, UnitState];
+    use(s.b, c, 'skill', u);
+    if (o.charge) {
+      c.resources[CHARGE] = o.charge - 1;
+      use(s.b, c, 'skill', u);
+    }
+    s.actions.length = 0;
+    const low = (e: UnitState, pct: number) => { e.hp = s.b.maxHp(e) * pct; };
+    const played = () => s.actions.filter((i) => i.unit === u).map((i) => `${i.label}${i.kind === 'extraTurn' ? ' [extra turn]' : ''}`);
+    return { ...s, c, u, x, low, played };
+  };
+  const AUTO = 'Seele Auto-Skill';
+  const COPY = 'Seele Auto-Skill (Coup de Main)';
+
+  it('automatic Skill: no SP, no Energy, SPD buff on; +5 Energy for Cerydra, +10 with Coup de Main; once per real turn', () => {
+    for (const [charge, energy, charges] of [[0, 5, 2], [6, 10, 0]] as const) {
+      const { b, c, u, x, foes: [e], low, played } = seeleTeam({ charge, eidolon: 2 });
+      low(e!, 0.4);
+      const [sp, own, hers, spd] = [b.sp, u.energy, c.energy, b.getStat(u, 'spdPct')];
+      use(b, x, 'basic', e, 'followUp');
+      expect(played()).toEqual(charge ? [COPY, AUTO] : [AUTO]);
+      expect([b.sp, u.energy]).toEqual([sp, own]);
+      expect(c.energy - hers).toBeCloseTo(energy);
+      expect(chargeOf(c)).toBe(charges);
+      expect(b.getStat(u, 'spdPct') - spd).toBeCloseTo(charge ? 0.5 : 0.25); // E2: 2 stacks
+      // Not again this turn, and an extra turn (Resurgence) does not reset it.
+      const count = () => played().filter((l) => l.startsWith(AUTO)).length;
+      const before = count();
+      use(b, x, 'basic', e, 'followUp');
+      internals(b).takeTurn(u, true);
+      internals(b).resolveQueue();
+      use(b, x, 'basic', e, 'followUp');
+      expect(count()).toBe(before);
+      turn(b, u);
+      use(b, x, 'basic', e, 'followUp');
+      expect(count()).toBeGreaterThan(before);
+    }
+  });
+
+  it('Band of Sizzling Thunder: an off-turn automatic Skill keeps the ATK until the end of her next real turn', () => {
+    const { b, u, x, foes: [e], low } = seeleTeam({ relic: bandOfSizzlingThunder });
+    const on = () => !!b.getBuff(u, 'relic.bandSizzling');
+    low(e!, 0.4);
+    use(b, x, 'basic', e);
+    expect(on()).toBe(true);
+    turn(b, x);
+    expect(on()).toBe(true);
+    b.gainSP(-10);
+    low(e!, 1); // so her own attack sets off no new automatic Skill
+    turn(b, u); // Basic ATK
+    expect(on()).toBe(false);
+  });
+
+  it('Scholar Lost in Erudition: the automatic Skill uses up the "next Skill" bonus', () => {
+    const { b, u, x, foes: [e], low } = seeleTeam({ relic: scholarLostInErudition });
+    u.energy = 120;
+    u.data.wantsUlt = true;
+    internals(b).castQueuedUlt(u);
+    u.data.wantsUlt = false;
+    expect(b.getBuff(u, 'relic.scholarNextSkill')).toBeDefined();
+    low(e!, 0.4);
+    use(b, x, 'basic', e);
+    expect(b.getBuff(u, 'relic.scholarNextSkill')).toBeUndefined();
+  });
+
+  it('her own Coup de Main kills: the automatic Skill plays after both, on the lowest HP %, before Resurgence, for 1 Charge', () => {
+    // e2 has the lowest HP %, although this fight aims at the highest rank (the first one).
+    const { b, c, u, foes, low, played } = seeleTeam({ charge: 8, foes: line(3), targeting: 'highestRank' });
+    b.gainSP(3);
+    const n = b.log.length;
+    low(foes[0]!, 1e-7); // 100 HP
+    low(foes[2]!, 0.7);
+    const hers = c.energy;
+    internals(b).takeTurn(u, false);
+    expect(chargeOf(c)).toBe(2);
+    internals(b).resolveQueue();
+    const list = played();
+    expect(list.slice(0, 3)).toEqual(['Seele Sheathed Blade (Coup de Main)', 'Seele Sheathed Blade', AUTO]);
+    expect(list[3]).toContain('[extra turn]');
+    expect(hitsSince(b, n).filter((h) => h.label.includes('Auto-Skill') || h.sourceUnitId === u.id)[2]!.targetId).toBe('e2');
+    // 2 left + 1 (automatic Skill) + 1 (Resurgence); Energy: 5 for each of the 4 Skills.
+    expect(chargeOf(c)).toBe(4);
+    expect(c.energy - hers).toBeCloseTo(20);
+  });
+
+  it('Archer: Peerage in mid-chain makes the copy his 3rd Skill; paid first, so its 2 Skill Points do not overflow', () => {
+    const run = (sp: number, refill: number) => {
+      const s = setup([member(cerydra, { traces: NO_TRACES }), member(archer, { traces: NO_TRACES, eidolon: 1 })]);
+      const [c, a] = s.units as [UnitState, UnitState];
+      use(s.b, c, 'skill', a);
+      c.resources[CHARGE] = 4;
+      s.b.gainSP(sp - s.b.sp);
+      const seen: string[] = [];
+      let skills = 0;
+      s.b.on('beforeAction', (i) => {
+        if (i.unit === a && i.slot === 'skill') { skills += 1; seen.push(i.copy ? 'copy' : 'skill'); }
+      });
+      s.b.on('afterAction', (i) => { if (i.unit === a && skills === 2 && refill) s.b.gainSP(refill); }); // Sparkle's Ultimate
+      s.b.on('spChanged', ({ delta, overflow }) => { if (skills === 3 && delta + (overflow ?? 0) > 0) seen.push(`+${delta}${overflow ? ` lost ${overflow}` : ''}`); });
+      turn(s.b, a);
+      return seen;
+    };
+    // 5 Skill Points: 5 -> 3 -> 1, too few to start the 3rd.
+    expect(run(5, 0)).toEqual(['skill', 'skill']);
+    // Filled up to the maximum of 5 between Skill 2 and 3: 5 -> 3, copy +2 -> 5, original free, then 2 more.
+    expect(run(5, 4)).toEqual(['skill', 'skill', 'copy', '+2', 'skill', 'skill', 'skill']);
+  });
+
+  it('Anaxa with his last Skill Point: the original is paid for too', () => {
+    const s = setup([member(cerydra, { traces: NO_TRACES }), member(anaxa, { traces: NO_TRACES })]);
+    const [c, a] = s.units as [UnitState, UnitState];
+    use(s.b, c, 'skill', a);
+    c.resources[CHARGE] = 5;
+    use(s.b, c, 'skill', a);
+    s.b.gainSP(1 - s.b.sp);
+    s.actions.length = 0;
+    turn(s.b, a);
+    expect(s.actions.filter((x) => x.unit === a).slice(0, 2).map((x) => [x.slot, !!x.copy])).toEqual([['skill', true], ['skill', false]]);
+    expect(s.b.sp).toBe(0);
   });
 });

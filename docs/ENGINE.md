@@ -574,7 +574,8 @@ Cerydra and Hysilens (3.5) needed these additions:
   not say no:
   1. event `coupDeMain` with `phase: 'start'`;
   2. the copy: a normal `performAbility` with `ActionInfo.copy: true` and " (Coup de Main)" in its name. While it plays,
-     `api.isCopy(unit)` is true and `gainSP` ignores what the unit would pay;
+     `api.isCopy(unit)` is true. The Skill Points are paid here, once: Skill Points the copy gives back (Archer's E1) do
+     not overflow, and a lost original is not refunded. `gainSP` ignores what the original would pay;
   3. replacements for defeated enemies arrive;
   4. the original, if the unit can still use it (`canUse`) and an enemy is left;
   5. event `coupDeMain` with `phase: 'end'`.

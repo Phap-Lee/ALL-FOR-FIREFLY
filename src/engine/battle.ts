@@ -270,6 +270,8 @@ export class Battle implements BattleApi {
   private actingUnit: UnitState | undefined;
   /** 3.5: the unit playing the free copy of a Coup de Main right now. */
   private copying: UnitState | undefined;
+  /** Skill Points paid for a Coup de Main when the Skill was pressed (before the copy), and by whom; the original pays nothing more. */
+  private coupPaid: { unit: UnitState; sp: number } | undefined;
   private readonly random: () => number;
   private readonly critMode: CritMode;
   private readonly maxAv: number;
@@ -642,8 +644,8 @@ export class Battle implements BattleApi {
 
   /**
    * The ability chosen in a turn. With Coup de Main (3.5, COUP_DE_MAIN_FLAG, Cerydra's Peerage) a Skill on enemies is
-   * played twice: a free copy, then the original. If the original cannot be used any more (Boothill is in a Standoff
-   * after the copy, no enemies left) it is lost.
+   * played twice: a copy, then the original, for one payment when the Skill is pressed. If the original cannot be used
+   * any more (Boothill is in a Standoff after the copy, no enemies left) it is lost.
    */
   private useInTurn(unit: UnitState, slot: AbilitySlot, wanted: UnitState | undefined, kind: ActionKind): void {
     const m = this.meta(unit);
@@ -665,15 +667,29 @@ export class Battle implements BattleApi {
     }
     this.emit('coupDeMain', { unit, phase: 'start' });
     this.copying = unit;
+    this.coupPaid = { unit, sp: 0 };
     try {
       play();
+      this.copying = undefined;
+      // The copy may have cleared the field: its replacements arrive before the original is used.
+      this.flushRespawns();
+      if (unit.alive && !cannotAct(unit) && this.enemies(unit).length > 0 && this.usableWhenPaid(usable)) play();
     } finally {
       this.copying = undefined;
+      this.coupPaid = undefined;
     }
-    // The copy may have cleared the field: its replacements arrive before the original is used.
-    this.flushRespawns();
-    if (unit.alive && !cannotAct(unit) && this.enemies(unit).length > 0 && usable()) play();
     this.emit('coupDeMain', { unit, phase: 'end' });
+  }
+
+  /** `usable` for the original of a Coup de Main: its Skill Points are already paid, so they count as still there. */
+  private usableWhenPaid(usable: () => boolean): boolean {
+    const sp = this._sp;
+    this._sp += this.coupPaid?.sp ?? 0;
+    try {
+      return usable();
+    } finally {
+      this._sp = sp;
+    }
   }
 
   /** BattleApi.isCopy (3.5). */
@@ -2054,8 +2070,12 @@ export class Battle implements BattleApi {
   }
 
   gainSP(amount: number, by?: UnitState): void {
-    // The copy of a Coup de Main pays nothing (3.5).
-    if (amount < 0 && by && this.isCopy(by)) return;
+    // A Coup de Main is paid once, when the Skill is pressed (lee 2026-12-22): before the copy, so Skill Points the copy gives
+    // back (Archer E1) do not overflow. The original pays nothing more.
+    if (amount < 0 && by && this.coupPaid?.unit === by) {
+      if (!this.isCopy(by)) return;
+      this.coupPaid.sp -= amount;
+    }
     const before = this._sp;
     this._sp = Math.min(this.maxSp, Math.max(0, this._sp + amount));
     const delta = this._sp - before;
