@@ -14,7 +14,8 @@ import type { CatalogCharacter } from "./contract";
 /** The character in each slot, in slot order. undefined = empty slot. */
 export type Lineup = (CatalogCharacter | undefined)[];
 
-const filledSlots = (team: Lineup): number[] => team.flatMap((c, i) => (c ? [i] : []));
+/** The slots with a character in them. */
+export const filledSlots = (team: Lineup): number[] => team.flatMap((c, i) => (c ? [i] : []));
 
 /** The slots a support can buff: every other slot with a character in it. */
 export function buffTargetSlots(team: Lineup, self: number): number[] {
@@ -32,11 +33,20 @@ export function automaticUltOrder(team: Lineup): number[] {
   return [...slots.filter((i) => !team[i]!.ultGivesEnergy), ...slots.filter((i) => team[i]!.ultGivesEnergy)];
 }
 
-/** The order the fight uses. A character added after you made a custom order goes to the end of it. */
+/**
+ * The custom order the fight uses, or undefined for the automatic rule. `slots` = the slots with a character in them.
+ * Plain slot order counts as "no order set", so the Energy rule applies then too (lee 2026-12-22).
+ * A character added after you made a custom order goes to the end of it.
+ */
+export function activeUltOrder(slots: number[], custom: number[] | undefined): number[] | undefined {
+  if (!custom) return undefined;
+  const order = [...custom.filter((i) => slots.includes(i)), ...slots.filter((i) => !custom.includes(i))];
+  return order.every((slot, place) => slot === slots[place]) ? undefined : order;
+}
+
+/** The order to show: the custom one, else the automatic one. */
 export function ultOrderFor(team: Lineup, custom: number[] | undefined): number[] {
-  if (!custom) return automaticUltOrder(team);
-  const slots = filledSlots(team);
-  return [...custom.filter((i) => slots.includes(i)), ...slots.filter((i) => !custom.includes(i))];
+  return activeUltOrder(filledSlots(team), custom) ?? automaticUltOrder(team);
 }
 
 /** Move the character at `place` one step up (-1) or down (+1). The result is a custom order. */

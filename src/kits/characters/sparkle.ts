@@ -154,7 +154,8 @@ export const sparkle: CharacterKit = {
           modifiers: a.eidolon >= 1 ? [{ stat: 'atkPct', value: 0.4 }] : [],
         };
         for (const u of api.allies(self)) if (isTeamUnit(u)) api.addBuff(u, cipher, { source: self });
-        // E6: one holder of her Skill buff spreads it to teammates with Cipher.
+        // E6: one holder of her Skill buff spreads it to teammates with Cipher. A Departed Moze can be that holder, but
+        // nothing new reaches him: no Cipher and no copy (lee 2026-12-22).
         if (a.eidolon >= 6) {
           const holder = api.allies(self, { includeDeparted: true }).find((u) => u.buffs.some((b) => b.def.id === DREAMDIVER && b.sourceId === self.id));
           const buff = holder?.buffs.find((b) => b.def.id === DREAMDIVER);

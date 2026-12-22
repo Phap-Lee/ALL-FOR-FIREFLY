@@ -41,7 +41,7 @@ export function shifuOf(api: KitContext['api'], self: UnitState): UnitState | un
   return undefined;
 }
 
-/** The Shifu when a teammate can reach him: not while he is Departed (E1 "on the field", A6's buff). */
+/** The Shifu if he is on the field: E1 asks for that, and A6's one-time buff misses a Departed ally (lee 2026-12-22). */
 function shifuOnField(ctx: KitContext): UnitState | undefined {
   const shifu = shifuOf(ctx.api, ctx.self);
   return shifu && !isDeparted(shifu) ? shifu : undefined;
@@ -133,8 +133,9 @@ export const march7thHunt: CharacterKit = {
       'Confirmed by lee 2026-12-19: If the Enhanced Basic ATK\'s target dies, the remaining hits are lost (no new target).',
       'Confirmed by lee 2026-12-19: E2: "once per turn" resets at the start of March\'s own turns (lee\'s rule for "once per turn"). 5 Toughness and 5 Energy (nanoka hidden values 15 / 5).',
       'Confirmed by lee 2026-12-19: Technique Energy (30) is boosted by Energy Regeneration Rate (like lee\'s light cone ruling).',
-      'A Departed Shifu (Moze) stays the Shifu, because buffs he already had stay (lee 2026-12-19): his attacks still give Charge and her attacks keep the Shifu effect. E1\'s SPD ("on the field") and A6\'s new buff wait until he is back.',
-      'When the picked buff target could not be targeted at first (Departed), she casts her Skill on it as soon as she can.',
+      'Confirmed by lee 2026-12-22: a Departed Shifu (Moze) stays the Shifu. His Follow-ups and his Ultimate give 1 Charge each; the Additional DMG on Prey is not an attack and gives none. E2 does not react to them (neither is a Basic ATK or Skill).',
+      'Confirmed by lee 2026-12-22: E1 (Shifu "on the field"): no SPD while he is Departed. A6 is applied once, so an Enhanced Basic ATK used while he is Departed misses him; it is not kept for his return. An A6 he already had stays and does not count down.',
+      'Confirmed by lee 2026-12-22: when the picked buff target could not be targeted at first (Departed), she casts her Skill on it as soon as she can.',
       'Confirmed by lee 2026-12-19: Default policy: Enhanced Basic ATK when ready; Skill on the highest-ATK teammate (or self.data.skillTargetId) when there is no Shifu and a Skill Point; else Basic ATK. Ultimate whenever ready.',
     ],
   },

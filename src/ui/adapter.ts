@@ -14,7 +14,7 @@ import type { Catalog, SimResult } from "./contract";
 import type { FinalStats, SlotConfig } from "./gear";
 import { realCatalog, realStats, toBuild } from "./realData";
 import type { TargetPriority } from "../core/types";
-import { cleanUltOrder } from "./teamPlan";
+import { activeUltOrder, cleanUltOrder } from "./teamPlan";
 import { cleanOverrides, slotRes, slotWeaknesses, type EnemyElementOverrides } from "./enemyRes";
 
 /**
@@ -42,7 +42,7 @@ export interface FightSettings {
    * first, for on-kill testing) or the biggest enemy (Boss/Elite first).
    */
   targeting: TargetPriority;
-  /** Who uses their Ultimate first when several are ready: slot numbers, first = highest priority. Left out = automatic (teamPlan.ts). */
+  /** Who uses their Ultimate first when several are ready: slot numbers, first = highest priority. Left out, or plain slot order = automatic (teamPlan.ts). */
   ultOrder?: number[];
 }
 
@@ -141,7 +141,7 @@ export function runFight(slots: SlotConfig[], settings: FightSettings): FightRun
     const picked = slots[slotIndices[i]!]!.buffTarget;
     if (picked !== undefined) member.buffTarget = teamPosition(picked)[0];
   });
-  const ultOrder = settings.ultOrder?.flatMap(teamPosition);
+  const ultOrder = activeUltOrder(slotIndices, settings.ultOrder)?.flatMap(teamPosition);
 
   const enemies = toEnemyInputs(settings.enemies);
 

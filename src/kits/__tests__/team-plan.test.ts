@@ -124,3 +124,116 @@ describe('Ultimates that give teammates Energy', () => {
     expect(Object.values(CHARACTERS).filter((k) => k.abilities.ult.givesTeamEnergy).map((k) => k.id).sort()).toEqual(found.map((k) => k.id).sort());
   });
 });
+
+/** Use an ability right now, then play everything it queued. */
+interface Internals {
+  performAbility(u: UnitState, slot: string, target: UnitState | undefined, kind: string): void;
+  resolveQueue(): void;
+}
+const use = (b: Battle, u: UnitState, slot: string, target?: UnitState) => {
+  const i = b as unknown as Internals;
+  i.performAbility(u, slot, target, slot === 'ult' ? 'ult' : 'turn');
+  i.resolveQueue();
+};
+/** A started battle that only does what the test tells it to: Ultimates start empty. */
+function manual(...team: TeamMemberInput[]) {
+  const b = new Battle({ maxAv: 1000 });
+  const units = team.map((m) => b.addCharacter({ ...m, build: { ...m.build, technique: false } }));
+  const dummy = ENEMIES['training-dummy']!;
+  const foe = b.addEnemy({ def: { ...dummy, toughness: 1e9, baseStats: { ...dummy.baseStats, hp: 1e12 } } });
+  b.start(team);
+  for (const u of units) u.energy = 0;
+  return { b, units, foe };
+}
+const at = (id: string, eidolon: 0 | 2 | 6 = 0, buffTarget?: number): TeamMemberInput => ({ kit: CHARACTERS[id]!, build: { ...simpleBuild(id), eidolon }, buffTarget });
+const has = (u: UnitState, id: string) => u.buffs.some((x) => x.def.id === id);
+
+describe('Tingyun waits for her buff target (lee 2026-12-22)', () => {
+  /** Tingyun and `dps` fill up at the same moment. Who uses the Ultimate? */
+  const filledTogether = (dps: string, before?: (b: Battle, u: UnitState, foe: UnitState) => void): string[] => {
+    const { b, units, foe } = manual(at('tingyun', 0, 1), at(dps));
+    const [tingyun, target] = units as [UnitState, UnitState];
+    before?.(b, target, foe);
+    const from = b.events.length;
+    for (const u of [tingyun, target]) b.gainEnergy(u, 1000, { fixed: true });
+    expect(target.energy).toBe(b.maxEnergy(target));
+    (b as unknown as Internals).resolveQueue();
+    return b.events.slice(from).filter((e) => e.slot === 'ult').map((e) => e.actorId);
+  };
+
+  it.each(['firefly', 'rappa'])('%s goes first when both are full', (id) => {
+    expect(filledTogether(id).slice(0, 2)).toEqual([id, 'tingyun']);
+  });
+
+  it.each(['firefly', 'rappa'])('%s has a full bar but cannot use the Ultimate in the transformed state: Tingyun does not wait', (id) => {
+    expect(filledTogether(id, (b, u) => use(b, u, 'ult'))).toEqual(['tingyun']);
+  });
+});
+
+describe('Departed Moze and the buffs of his teammates (lee 2026-12-22)', () => {
+  it('March 7th: his Follow-up and Ultimate give 1 Charge each, the Additional DMG on Prey gives none, E2 stays quiet', () => {
+    const { b, units, foe } = manual(at('march7th-hunt', 2), at('moze'), at('danheng'));
+    const [march, moze, danheng] = units as [UnitState, UnitState, UnitState];
+    use(b, march, 'skill', moze);
+    use(b, moze, 'skill', foe); // Prey: he is Departed now, and his Skill spent the first of 9 Charge
+    expect(isDeparted(moze)).toBe(true);
+    const e2 = () => b.events.filter((e) => e.actorId === march.id && e.tags?.includes('followUp')).length;
+    const additional = () => b.log.filter((e) => e.type === 'damage' && e.label.includes('Cascading Featherblade (Additional DMG)')).length;
+    const followUps = () => b.events.filter((e) => e.actorId === moze.id && e.action === 'followup' && e.slot !== 'ult' && !e.label?.includes('Additional')).length;
+    const [charge, quiet] = [m7hCharge(march), e2()];
+
+    while (followUps() === 0) {
+      const [c, a] = [m7hCharge(march), additional()];
+      use(b, danheng, 'basic', foe);
+      expect(additional()).toBeGreaterThan(a);
+      expect(m7hCharge(march) - c).toBe(followUps()); // only the Follow-up counts
+    }
+    expect(m7hCharge(march)).toBe(charge + 1);
+    const [c, f] = [m7hCharge(march), followUps()];
+    expect(isDeparted(moze)).toBe(true);
+    use(b, moze, 'ult', foe);
+    expect(m7hCharge(march) - c).toBe(1 + followUps() - f); // the Ultimate, and the Follow-up it may complete
+    expect(e2()).toBe(quiet);
+  });
+
+  it('March 7th A6: an Enhanced Basic ATK while he is Departed misses him for good', () => {
+    const { b, units, foe } = manual(at('march7th-hunt'), at('moze'), at('danheng'));
+    const [march, moze, danheng] = units as [UnitState, UnitState, UnitState];
+    const enhancedBasic = () => {
+      Object.assign(march.data, { m7hCharge: 7, m7hEnhanced: true });
+      use(b, march, 'enhancedBasic', foe);
+    };
+    use(b, march, 'skill', moze);
+    use(b, moze, 'skill', foe);
+    enhancedBasic();
+    expect(has(moze, 'march7thHunt.a6')).toBe(false);
+    while (isDeparted(moze)) use(b, danheng, 'basic', foe);
+    expect(has(moze, 'march7thHunt.a6')).toBe(false); // nothing was kept for his return
+    // On the field it lands, and he keeps it when he leaves again.
+    enhancedBasic();
+    use(b, moze, 'skill', foe);
+    expect(isDeparted(moze)).toBe(true);
+    expect(moze.buffs.find((x) => x.def.id === 'march7thHunt.a6')?.remaining).toBe(2);
+  });
+
+  it('Sparkle E6: her Ultimate copies her Skill buff from him, but nothing new reaches him', () => {
+    const { b, units, foe } = manual(at('sparkle', 6), at('moze'), at('danheng'), at('arlan'));
+    const [sparkle, moze, danheng, arlan] = units as [UnitState, UnitState, UnitState, UnitState];
+    use(b, sparkle, 'skill', moze);
+    use(b, moze, 'skill', foe);
+    expect(isDeparted(moze) && has(moze, 'sparkle.dreamdiver')).toBe(true);
+    use(b, sparkle, 'ult');
+    for (const u of [danheng, arlan]) expect([has(u, 'sparkle.dreamdiver'), has(u, 'sparkle.cipher')]).toEqual([true, true]);
+    expect(has(moze, 'sparkle.cipher')).toBe(false);
+  });
+
+  it('Sparkle E6: with him Departed and without her buff, the copies skip him', () => {
+    const { b, units, foe } = manual(at('sparkle', 6), at('moze'), at('danheng'), at('arlan'));
+    const [sparkle, moze, danheng, arlan] = units as [UnitState, UnitState, UnitState, UnitState];
+    use(b, moze, 'skill', foe);
+    use(b, sparkle, 'skill', danheng);
+    use(b, sparkle, 'ult');
+    expect(has(arlan, 'sparkle.dreamdiver')).toBe(true);
+    expect([has(moze, 'sparkle.dreamdiver'), has(moze, 'sparkle.cipher')]).toEqual([false, false]);
+  });
+});

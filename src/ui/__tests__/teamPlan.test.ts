@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, normalizeSettings, runFight, type FightSettings } fro
 import { emptySlot, type SlotConfig } from "../gear";
 import { addPreset, applyPreset, emptyStore, slotMatchesPreset, switchCharacter } from "../presets";
 import { realCatalog } from "../realData";
-import { activeBuffTarget, automaticUltOrder, buffTargetSlots, cleanUltOrder, moveUlt, ultOrderFor, type Lineup } from "../teamPlan";
+import { activeBuffTarget, activeUltOrder, automaticUltOrder, buffTargetSlots, cleanUltOrder, moveUlt, ultOrderFor, type Lineup } from "../teamPlan";
 
 const catalog = realCatalog();
 const lineup = (...ids: (string | null)[]): Lineup => ids.map((id) => catalog.characters.find((c) => c.id === id));
@@ -60,6 +60,18 @@ describe("Ultimate order", () => {
   it("custom: empty slots are skipped, new characters go to the end", () => {
     expect(ultOrderFor(team, [3, 2, 1, 0])).toEqual([3, 1, 0]);
     expect(ultOrderFor(team, [3, 0])).toEqual([3, 0, 1]);
+  });
+
+  it("plain slot order counts as no order, so the Energy rule applies (lee 2026-12-22)", () => {
+    expect(activeUltOrder([0, 1, 3], [0, 1, 3])).toBeUndefined();
+    expect(activeUltOrder([0, 1, 3], [0, 1, 2, 3])).toBeUndefined(); // slot 3 is empty
+    expect(activeUltOrder([0, 1, 3], [1, 0, 3])).toEqual([1, 0, 3]);
+    expect(ultOrderFor(team, [0, 1, 3])).toEqual([1, 0, 3]);
+    const ults = (ultOrder?: number[]) =>
+      runFight([slot("huohuo"), slot("tribbie"), slot("the-herta"), slot("anaxa")], settings({ cycles: 20, ultOrder }))
+        .result.events.filter((e) => e.slot === "ult").map((e) => e.actorId).join(" ");
+    expect(ults([0, 1, 2, 3])).toBe(ults());
+    expect(ults([0, 2, 1, 3])).not.toBe(ults());
   });
 
   it("moves one place at a time and stops at the ends", () => {

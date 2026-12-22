@@ -3,10 +3,11 @@
  *
  * It starts on "Automatic": first ready, first used; slot order when they fill up together; Energy givers like
  * Tingyun after the others. The first arrow you press turns the list you see into a custom order, which is
- * strict: whenever two are ready, the higher one goes first. "Back to automatic" throws it away.
+ * strict: whenever two are ready, the higher one goes first. "Back to automatic" throws it away, and so does
+ * putting everyone in plain slot order (lee 2026-12-22).
  * The rules are in teamPlan.ts (the list) and Battle.queueReadyUlts (the fight).
  */
-import { automaticUltOrder, moveUlt, ultOrderFor, type Lineup } from "../teamPlan";
+import { activeUltOrder, filledSlots, moveUlt, ultOrderFor, type Lineup } from "../teamPlan";
 
 interface Props {
   team: Lineup;
@@ -17,15 +18,17 @@ interface Props {
 }
 
 export function UltOrderPanel({ team, colors, order, onChange }: Props) {
-  if (automaticUltOrder(team).length < 2) return null; // nothing to order
+  const slots = filledSlots(team);
+  if (slots.length < 2) return null; // nothing to order
   const shown = ultOrderFor(team, order);
+  const custom = activeUltOrder(slots, order) !== undefined; // plain slot order counts as automatic
   return (
     <section className="slot ult-order" aria-label="Ultimate order">
       <div className="preset-file-row">
         <span>
-          <strong>Ultimate order</strong> <span className="note-inline">{order ? "Custom" : "Automatic"}</span>
+          <strong>Ultimate order</strong> <span className="note-inline">{custom ? "Custom" : "Automatic"}</span>
         </span>
-        {order && <button className="link" onClick={() => onChange(undefined)}>Back to automatic</button>}
+        {custom && <button className="link" onClick={() => onChange(undefined)}>Back to automatic</button>}
       </div>
       <ol>
         {shown.map((slot, place) => {
@@ -46,9 +49,9 @@ export function UltOrderPanel({ team, colors, order, onChange }: Props) {
         })}
       </ol>
       <p className="note">
-        {order
+        {custom
           ? "When several Ultimates are ready, the one higher in this list goes first."
-          : "Whoever fills up first goes first, and slot order decides ties. Ultimates that give Energy wait for the others, so none is lost on full bars. Press an arrow to set your own order."}
+          : "Whoever fills up first goes first, and slot order decides ties. Ultimates that give Energy wait for the others, so none is lost on full bars. Press an arrow to set your own order; plain slot order counts as automatic."}
       </p>
     </section>
   );

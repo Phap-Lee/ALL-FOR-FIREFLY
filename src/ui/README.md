@@ -180,7 +180,8 @@ Sparkle, Hanya, Jade, March 7th (The Hunt), Fugue and Trailblazer (Remembrance).
 **Ultimate order** is the box under the four slots. On "Automatic" the first Ultimate to fill up goes first, slot
 order decides ties, and Ultimates that give Energy (Tingyun, Huohuo, Sunday) wait for the others. Press an arrow and
 the list becomes a custom order (`FightSettings.ultOrder`, slot numbers), which is strict: whenever two Ultimates are
-ready, the higher one goes first. "Back to automatic" removes it.
+ready, the higher one goes first. "Back to automatic" removes it. Plain slot order counts as automatic
+(`activeUltOrder()`), so the Energy rule applies then too.
 
 - Those three also buff the team, so putting them first can deal more damage. Save a baseline, move one up, compare.
 - **Change the automatic rule**: `ultRank()` in `src/engine/battle.ts` (lowest number goes first), and

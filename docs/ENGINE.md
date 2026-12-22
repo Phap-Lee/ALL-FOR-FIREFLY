@@ -163,7 +163,8 @@ A follow-up counts as an automatic attack in an extra turn.
   behind that one, so the Energy lands on a bar that was just emptied. It does not wait for Ultimates that are not
   ready, or that auto-play is saving (`wantsUlt` says no).
 - `BattleOptions.ultOrder` / `SimInput.ultOrder` (team positions, highest priority first) replaces the automatic rule: whenever
-  two Ultimates are ready, the higher one goes first, Energy givers included. The team planner sets it.
+  two Ultimates are ready, the higher one goes first, Energy givers included. The team planner sets it, and leaves it out
+  when the list is in plain slot order (lee 2026-12-22: that counts as no order).
 - `queueFollowUp(unit, action, { oncePerAction: true })` is for follow-ups that react to "an ally attacks" (Kafka, Dr.
   Ratio, Archer). One action queues at most one copy, so a joint attack (two attacks, one action) gives one, not two
   (lee 2026-12-22). It returns `false` when nothing was queued: spend the charge only on `true`, and the unused one stays
