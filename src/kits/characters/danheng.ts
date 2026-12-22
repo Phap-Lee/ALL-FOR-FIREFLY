@@ -6,16 +6,14 @@
  * enemies, a "next attack" buff with a cooldown, and an extra turn on an Ultimate kill (E4).
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
-import type { BuffDef, CharacterKit, DamageResult, KitContext, UnitState } from '../../core/types';
+import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { applyDebuff, autoTargetEnemy, hpPct, isSlowed, lowHpAggroCut, multiHit, rolls, splitHits } from '../runtime';
 
 const TALENT = 'danheng.superiorityOfReach';
 
-/** Chance this hit CRIT: 1 or 0 with rolled crits; its CRIT Rate (max 100%) with averaged crits. */
-function critChance(ctx: KitContext, r: DamageResult): number {
-  if (r.isCrit !== 'expected') return r.isCrit ? 1 : 0;
-  const q = r.request;
-  const cr = ctx.api.getStat(ctx.self, 'critRate', { attacker: q.source, target: q.target, tags: q.tags, element: q.element, slot: q.slot });
+/** CRIT Rate (0 to 100%) of his next Skill hit on this enemy. */
+function skillCritRate(ctx: KitContext, target: UnitState): number {
+  const cr = ctx.api.getStat(ctx.self, 'critRate', { attacker: ctx.self, target, tags: ['skill'], element: 'wind', slot: 'skill' });
   return Math.min(1, Math.max(0, cr));
 }
 
@@ -72,8 +70,11 @@ export const danHeng: CharacterKit = {
         // "When DMG dealt by Skill triggers CRIT Hit": every one of the 4 hits that CRITs tries the Slow on its own
         // (lee 2026-12-22). With averaged crits, each hit's CRIT is rolled here.
         splitHits([{ target: a.target, multiplier: a.param('skill', 'dmg'), toughness: 20, split: [0.3, 0.15, 0.15, 0.4] }], (target, multiplier, opts) => {
+          // Read before the hit lands, like the hit's own CRIT: E1 looks at the enemy's HP at that moment.
+          const rate = skillCritRate(a, target);
           const r = a.hit(target, multiplier, opts);
-          if (target.alive && rolls(a, critChance(a, r))) applyDebuff(a, target, slowDef, a.param('skill', 'chance'));
+          const crit = r.isCrit === 'expected' ? rolls(a, rate) : r.isCrit;
+          if (target.alive && crit) applyDebuff(a, target, slowDef, a.param('skill', 'chance'));
           return r;
         });
       },

@@ -25,6 +25,7 @@ import { AFTER_RAIN, healTally, hyacine, icaOf } from '../characters/hyacine';
 import { kafka } from '../characters/kafka';
 import { moze } from '../characters/moze';
 import { rappa } from '../characters/rappa';
+import { ruanmei } from '../characters/ruanmei';
 import { robin } from '../characters/robin';
 import { silverWolf } from '../characters/silverwolf';
 import { sparkle } from '../characters/sparkle';
@@ -269,6 +270,42 @@ describe('Corrections, round 2 (2026-12-22)', () => {
     internals(b).performAbility(units[0]!, 'skill', foes[0], 'turn');
     expect(tries).toBe(4);
     expect(b.getBuff(foes[0]!, 'danheng.slow')!.stacks).toBe(1);
+  });
+
+  it('Dan Heng E1: the hit that takes the enemy below 50% HP still has its +12% CRIT Rate for the Slow, the next ones do not', () => {
+    const { b, units, foes } = setup([member(danHeng, { eidolon: 1, relicStats: { critRate: -1 } })], line(1, { baseStats: { hp: 1e6, atk: 1, spd: 1 } }));
+    b.setHp(foes[0]!, 5e5, 'test');
+    const rates: number[] = [];
+    const get = b.getStat.bind(b);
+    b.getStat = (u, stat, hit, o) => {
+      const v = get(u, stat, hit, o);
+      // The kit asks with no request running; the engine's own reads happen inside the hit.
+      if (u === units[0] && stat === 'critRate' && hit && !(b as unknown as { currentRequest?: unknown }).currentRequest) rates.push(v);
+      return v;
+    };
+    internals(b).performAbility(units[0]!, 'skill', foes[0], 'turn');
+    expect(rates).toHaveLength(4);
+    expect(rates.map((r) => r - rates[3]!)).toEqual([expect.closeTo(0.12), 0, 0, 0]);
+  });
+
+  it('a lethal Break keeps the other effects: Ruan Mei E4, Boothill E2, and Boothill E6 still hits the neighbours', () => {
+    const { b, units, foes } = setup(
+      [member(boothill, { eidolon: 6 }), member(ruanmei, { eidolon: 4 })],
+      line(3, { toughness: 20, weaknesses: ['physical'] }),
+    );
+    const [bh, rm] = units as [UnitState, UnitState];
+    internals(b).performAbility(bh, 'skill', foes[1], 'turn');
+    // One HP and one hit's worth of Toughness left: the first of the 6 hits Breaks and kills.
+    foes[1]!.hp = 1;
+    foes[1]!.toughness = 0.01;
+    const [sp, be, rmBe] = [b.sp, b.getStat(bh, 'breakEffect'), b.getStat(rm, 'breakEffect')];
+    internals(b).performAbility(bh, 'enhancedBasic', foes[1], 'turn');
+    expect(foes[1]!.alive).toBe(false);
+    expect(damage(b, 'Boothill Five Peas in a Pod')).toHaveLength(0);
+    expect(damage(b, "Boothill Crowbar Hotel's Raccoon").map((h) => h.targetId).sort()).toEqual(['e0', 'e2']);
+    expect(b.sp).toBe(sp + 1);
+    expect(b.getStat(bh, 'breakEffect') - be).toBeCloseTo(0.3);
+    expect(b.getStat(rm, 'breakEffect') - rmBe).toBeCloseTo(1);
   });
 
   it('March 7th (The Hunt): the Shifu effect is once per Basic ATK but once per hit of the Enhanced Basic ATK', () => {
