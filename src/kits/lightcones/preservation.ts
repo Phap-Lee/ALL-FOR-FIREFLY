@@ -428,10 +428,10 @@ export const thoughWorldsApart: LightConeDef = {
   name: 'Though Worlds Apart',
   rarity: 5,
   path: 'preservation',
-  meta: lcMeta(23051, '3.6', [
-    'The heals and Redoubt come before the Ultimate\'s damage, so that Ultimate already profits. Heals and Redoubt reach memosprites too; the extra heal goes to a character only, the one with the lowest HP % after the team heal.',
-    '"Has summons" is checked live on every hit: a memosprite or a real summon (Souldragon, Lightning-Lord, Numby, ...) of its own, not countdowns. A memosprite itself has no summons, so it gets only the +24%.',
-    'Redoubt from a second wearer refreshes the first one instead of adding up, and counts down on each holder\'s own turns.',
+  meta: lcMeta(23051, '3.6', [], [
+    'Confirmed by lee 2026-12-22: The heals and Redoubt come before the Ultimate\'s damage, so that Ultimate already profits. Heals and Redoubt reach memosprites too; the extra heal goes to a character only, the one with the lowest HP % after the team heal.',
+    'Confirmed by lee 2026-12-22: "Has summons" is checked live on every hit: a memosprite or a real summon (Souldragon, Lightning-Lord, Numby, ...) of its own, not countdowns. A memosprite itself has no summons, so it gets only the +24%.',
+    'Confirmed by lee 2026-12-22: Redoubt from a second wearer refreshes the first one instead of adding up, and counts down on each holder\'s own turns.',
   ]),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {

@@ -3,10 +3,12 @@
  * addition they needed (SummonDef.actor / isAttack).
  */
 import { describe, expect, it } from 'vitest';
-import type { BattleEvents, CharacterBuild, CharacterKit, DamageLogEntry, EnemyDef, LightConeDef, RelicSetDef, UnitState } from '../../core/types';
+import type { BattleEvents, CharacterBuild, CharacterKit, DamageLogEntry, EnemyDef, KitContext, LightConeDef, RelicSetDef, UnitState } from '../../core/types';
 import { Battle, type TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
-import { castorice } from '../characters/castorice';
+import { aglaea } from '../characters/aglaea';
+import { aventurine } from '../characters/aventurine';
+import { castorice, netherwingOf } from '../characters/castorice';
 import { A2_CD, MEMORIA, PARTING, RIDDLE, SKILL_CD, TALENT_CD, evernight, eveyOf, memoria, riddleCharge } from '../characters/evernight';
 import { hyacine } from '../characters/hyacine';
 import { BONDMATE, SOULDRAGON, bondmateOf, enhancedActions, permansorTerrae, shieldOf, skillShield, souldragonOf } from '../characters/permansorterrae';
@@ -211,6 +213,19 @@ describe('Evernight', () => {
     };
     expect(spdAfter(20)).toBeCloseTo(1.3);
     expect(spdAfter(60)).toBeCloseTo(1.5);
+
+    // Gone when her turn starts, before she acts.
+    const { b, self, evey, actions } = evernightTeam({ traces: NO_TRACES });
+    self.resources[MEMORIA] = 20;
+    turn(b, evey());
+    expect(b.getBuff(self, PARTING)).toBeDefined();
+    const during: boolean[] = [];
+    b.on('beforeAction', ({ unit }) => {
+      if (unit === self) during.push(!!b.getBuff(self, PARTING));
+    });
+    turn(b, self);
+    expect(actions.length).toBeGreaterThan(0);
+    expect(during[0]).toBe(false);
   });
 
   it('enemy hits can take Evey off the field: SPD +10%, and the next Skill brings a new Evey with the running buffs', () => {
@@ -248,6 +263,53 @@ describe('Evernight', () => {
     expect(b.getBuff(self, SKILL_CD)!.remaining).toBe(2);
   });
 
+  it('Skill: the share follows her CRIT DMG while it lasts, without converted CRIT DMG', () => {
+    const { b, self, units } = evernightTeam({ traces: NO_TRACES }, [member(trailblazerRemembrance)]);
+    const tb = units[1]!;
+    use(b, self, 'skill', self);
+    use(b, tb, 'skill', tb);
+    const mem = b.memospriteOf(tb)!;
+    const [hers, mems] = [b.getStat(self, 'critDmg'), b.getStat(mem, 'critDmg')];
+    const plus = (id: string, conversion: boolean) => b.addBuff(self, { id, name: id, kind: 'buff', modifiers: [{ stat: 'critDmg', value: 0.5, conversion }] }, { source: self });
+    plus('plain', false);
+    expect(b.getStat(self, 'critDmg')).toBeCloseTo(hers + 0.5);
+    expect(b.getStat(mem, 'critDmg')).toBeCloseTo(mems + 0.12);
+    plus('converted', true);
+    expect(b.getStat(mem, 'critDmg')).toBeCloseTo(mems + 0.12);
+    b.removeBuff(self, 'plain');
+    expect(b.getStat(mem, 'critDmg')).toBeCloseTo(mems);
+  });
+
+  it('Evey\'s Max HP follows hers while Evey is on the field, and its HP is cut when a bonus ends', () => {
+    const { b, self, evey } = evernightTeam({ traces: NO_TRACES });
+    const [memo, hp] = [evey(), b.maxHp(self)];
+    memo.hp = b.maxHp(memo);
+    const plus = (u: UnitState, id: string, stat: 'hpFlat') => b.addBuff(u, { id, name: id, kind: 'buff', modifiers: [{ stat, value: 1000 }] }, { source: self });
+    plus(self, 'more', 'hpFlat');
+    expect(b.maxHp(memo)).toBeCloseTo(0.5 * (hp + 1000));
+    expect(memo.hp).toBeCloseTo(0.5 * hp);
+    // A bonus for all allies reaches Evey itself on top.
+    plus(memo, 'all', 'hpFlat');
+    expect(b.maxHp(memo)).toBeCloseTo(0.5 * (hp + 1000) + 1000);
+    memo.hp = b.maxHp(memo);
+    b.removeBuff(self, 'more');
+    expect(b.maxHp(memo)).toBeCloseTo(0.5 * hp + 1000);
+    expect(memo.hp).toBeCloseTo(b.maxHp(memo));
+  });
+
+  it('Evey pays 5% of its HP for its own Memosprite Skill, and that gives 2 Memoria and CRIT DMG', () => {
+    const { b, self, evey } = evernightTeam({ traces: only('a2') });
+    const memo = evey();
+    memo.hp = b.maxHp(memo);
+    self.resources[MEMORIA] = 0;
+    const cd = b.getStat(memo, 'critDmg');
+    turn(b, memo);
+    expect(memo.hp).toBeCloseTo(0.95 * b.maxHp(memo));
+    // HP cost +2, the attack itself +1.
+    expect(memoria(self)).toBe(3);
+    expect(b.getStat(memo, 'critDmg') - cd).toBeCloseTo(0.6 + 0.15);
+  });
+
   it('A6: 5 / 15 / 50 / 65% more CRIT DMG with 1 / 2 / 3 / 4 Remembrance characters', () => {
     const bonus = (n: number) => {
       const others = [trailblazerRemembrance, castorice, hyacine].slice(0, n - 1).map((k) => member(k));
@@ -274,6 +336,30 @@ describe('Evernight', () => {
     expect(memoria(self) - points).toBe(1);
   });
 
+  it('A4: each Breath of Netherwing and its Claw counts on its own, Wings do not', () => {
+    const { b, self, units } = evernightTeam({ traces: only('a4') }, [member(castorice)]);
+    const cas = units[1]!;
+    cas.resources.newbud = 34000;
+    use(b, cas, 'ult');
+    const nw = netherwingOf({ api: b, self: cas } as unknown as KitContext)!;
+    const gained = (hp: number) => {
+      nw.hp = hp;
+      self.resources[MEMORIA] = 0;
+      self.energy = 0;
+      const n = b.log.length;
+      turn(b, nw);
+      const labels = new Set(hitsSince(b, n).map((h) => h.label));
+      return { energy: self.energy, points: memoria(self), labels };
+    };
+    // 100% HP: 3 Breaths (25% each), then the Claw.
+    expect(gained(34000)).toMatchObject({ energy: expect.closeTo(20), points: 4 });
+    // 40%: 1 Breath and the Claw.
+    expect(gained(0.4 * 34000)).toMatchObject({ energy: expect.closeTo(10), points: 2 });
+    // Third turn from 60%: 2 Breaths, then the one that ends it. Wings Sweep the Ruins is its Talent.
+    expect(gained(0.6 * 34000)).toMatchObject({ energy: expect.closeTo(15), points: 3 });
+    expect(nw.alive).toBe(false);
+  });
+
   it('Ultimate: Evey hits everyone for 200% of its Max HP, then Darkest Riddle with 2 Charge', () => {
     const { b, self, evey, foes } = evernightTeam({ traces: NO_TRACES }, [], line(3));
     const boost = b.getStat(evey(), 'dmgBoost');
@@ -293,6 +379,34 @@ describe('Evernight', () => {
     self.resources[MEMORIA] = 0;
     use(b, self, 'skill', self);
     expect(memoria(self)).toBe(16);
+  });
+
+  it('the Ultimate used again during Darkest Riddle adds 2 Charge (4 at E2) to what is left', () => {
+    for (const [eidolon, each] of [[0, 2], [2, 4]] as const) {
+      const { b, self } = evernightTeam({ traces: NO_TRACES, eidolon });
+      use(b, self, 'ult');
+      expect(riddleCharge(self)).toBe(each);
+      use(b, self, 'ult');
+      expect(riddleCharge(self)).toBe(2 * each);
+    }
+  });
+
+  it('Evey\'s Ultimate hit is memosprite DMG: E1 and the Skill\'s CRIT DMG (with A6) count for it', () => {
+    const ult = (eidolon: 0 | 1, traces: CharacterBuild['traces'], skill: boolean) => {
+      const { b, self } = evernightTeam({ traces, eidolon });
+      if (skill) use(b, self, 'skill', self);
+      b.removeBuff(self, TALENT_CD);
+      b.removeBuff(eveyOf({ api: b, self })!, TALENT_CD);
+      const n = b.log.length;
+      use(b, self, 'ult');
+      const h = hitsSince(b, n)[0]!;
+      return { dmg: h.damage / h.breakdown!.base / h.breakdown!.critMult, crit: h.breakdown!.critMult };
+    };
+    // Against 1 enemy E1 is 150%.
+    expect(ult(1, NO_TRACES, false).dmg / ult(0, NO_TRACES, false).dmg).toBeCloseTo(1.5);
+    const [none, skill, a6] = [ult(0, NO_TRACES, false).crit, ult(0, NO_TRACES, true).crit, ult(0, only('a6'), true).crit];
+    expect(skill).toBeGreaterThan(none);
+    expect(a6).toBeGreaterThan(skill);
   });
 
   it('Darkest Riddle ends at the start of her turn once 2 Dews used the Charge', () => {
@@ -319,6 +433,9 @@ describe('Evernight', () => {
     expect(b.getBuff(self, SKILL_CD)).toBeDefined();
     expect(memoria(self)).toBe(2);
     expect(self.hp).toBeCloseTo(b.maxHp(self));
+    // E2: the Technique's 1 Memoria becomes 3.
+    const start = (technique: boolean) => memoria(evernightTeam({ technique, eidolon: 2 }).self);
+    expect(start(true) - start(false)).toBe(3);
   });
 
   it('E1: memosprites deal 150 / 130 / 125 / 120% with 1 / 2 / 3 / 4+ enemies', () => {
@@ -446,6 +563,40 @@ describe('Dan Heng • Permansor Terrae', () => {
     expect(shieldOf(c) - 10).toBeCloseTo(talent + 0.05 * b.total(self, 'atk') + 100);
   });
 
+  it('A6 (and Aventurine\'s): Shields do not add up, each ally counts with the biggest one', () => {
+    const give = (b: Battle, u: UnitState, id: string, shield: number) => b.addBuff(u, { id, name: id, kind: 'buff', flags: ['shield'] }, { source: u, data: { shield } });
+    const { b, self, units, dragon } = pt({ traces: only('a6') });
+    const [, a, c] = units as [UnitState, UnitState, UnitState];
+    use(b, self, 'skill', a);
+    for (const u of units) b.getBuff(u, 'permansorterrae.shield')!.data.shield = 700;
+    // a: 700 + 600 = 1300 in all, but 700 protects. c: 900 alone. He: 700 + 800.
+    b.getBuff(a, 'permansorterrae.shield')!.data.shield = 700;
+    give(b, a, 'x', 600);
+    b.getBuff(c, 'permansorterrae.shield')!.data.shield = 900;
+    give(b, self, 'x', 800);
+    // The Talent's Shield comes first and is the same for everyone.
+    const before = units.map((u) => shieldOf(u));
+    turn(b, dragon());
+    const talent = 0.1 * b.total(self, 'atk') + 200;
+    const extra = 0.05 * b.total(self, 'atk') + 100;
+    const got = units.map((u, i) => shieldOf(u) - before[i]! - talent);
+    expect(sum(got)).toBeCloseTo(extra);
+    expect(got[2]).toBeCloseTo(0);
+
+    // Aventurine's Bingo!: x has 700 + 600, y has 900. x gets the second one.
+    const t = setup([member(aventurine, { traces: only('a6') }), ally('x'), ally('y')]);
+    const [av, x, y] = t.units as [UnitState, UnitState, UnitState];
+    give(t.b, av, 'x', 5000);
+    give(t.b, x, 'x1', 700);
+    give(t.b, x, 'x2', 600);
+    give(t.b, y, 'y1', 900);
+    av.data.aventurineBB = 9;
+    use(t.b, av, 'ult');
+    const wager = (u: UnitState) => t.b.getBuff(u, 'aventurine.fortifiedWager')?.data.shield ?? 0;
+    expect(wager(y)).toBeGreaterThan(0);
+    expect(wager(x) / wager(y)).toBeCloseTo(2);
+  });
+
   it('Ultimate: 300% to all, the Shield, and 2 enhanced Souldragon actions (used again: 2 more)', () => {
     const { b, self, units, foes, actions, dragon } = pt({}, undefined, line(2));
     const a = units[1]!;
@@ -490,6 +641,26 @@ describe('Dan Heng • Permansor Terrae', () => {
     use(b, c, 'basic');
     expect(self.energy).toBeCloseTo(6);
     expect(advanced).toEqual([0.15]);
+  });
+
+  it('A4: a joint attack (Aglaea) counts once, for the Bondmate\'s own half', () => {
+    const { b, units } = setup([member(permansorTerrae, { traces: only('a4') }), member(aglaea)]);
+    const [self, ag] = units as [UnitState, UnitState];
+    use(b, ag, 'skill', ag);
+    use(b, ag, 'ult');
+    use(b, self, 'skill', ag);
+    self.energy = 0;
+    const before: string[] = [];
+    b.on('beforeAttack', (e) => before.push((e as { unit: UnitState }).unit.id));
+    use(b, ag, 'enhancedBasic');
+    expect(before).toContain(ag.id);
+    expect(self.energy).toBeCloseTo(6);
+  });
+
+  it('a new Souldragon waits a full turn at 165 SPD', () => {
+    const { b, self, units, dragon } = pt({ traces: NO_TRACES });
+    use(b, self, 'skill', units[1]!);
+    expect(b.timeline.snapshot().find((e) => e.id === dragon().id)!.inAv).toBeCloseTo(10000 / 165);
   });
 
   it('Technique: a free Skill on the highest-ATK ally before the first turn, or on the picked one', () => {

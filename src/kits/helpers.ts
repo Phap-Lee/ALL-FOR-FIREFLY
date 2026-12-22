@@ -265,6 +265,14 @@ export function isTeamUnit(u: UnitState): boolean {
   return u.kind === 'character' || u.kind === 'memosprite';
 }
 
+/**
+ * The biggest Shield on a unit. Shields do not add up (lee 2026-12-22), so this is what really protects it. For "the ally with the
+ * lowest Shield Effect" (Aventurine's A6, Dan Heng • Permansor Terrae's A6).
+ */
+export function biggestShield(u: UnitState): number {
+  return Math.max(0, ...u.buffs.map((b) => (b.def.flags?.includes('shield') ? (b.data.shield ?? 0) : 0)));
+}
+
 // ───────────── Summons and memosprite Max HP (3.6) ─────────────
 
 /**

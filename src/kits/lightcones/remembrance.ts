@@ -391,11 +391,11 @@ export const toEvernightsStars: LightConeDef = {
   name: "To Evernight's Stars",
   rarity: 5,
   path: 'remembrance',
-  meta: lcMeta(23049, '3.6', [
-    'Noctis comes with the first Memosprite Skill action of the wearer\'s memosprite, right before its damage, and then stays for the whole battle (the text gives no duration). The memosprite\'s half of a joint attack does not give it.',
-    'The +30% DMG and the 8 Energy need Noctis too: the English text is unclear, the Chinese text lists them inside "while holding Noctis".',
-    '"Effects of the same type cannot stack": with several wearers, all ally memosprites ignore the 20% DEF once. Each wearer keeps their own +30% DMG and Energy.',
-    'The Energy is boosted by Energy Regeneration Rate, and comes however the memosprite disappears (its own ability or enemy hits).',
+  meta: lcMeta(23049, '3.6', [], [
+    'Confirmed by lee 2026-12-22: Noctis comes with the first Memosprite Skill action of the wearer\'s memosprite, right before its damage, and then stays for the whole battle (the text gives no duration). The memosprite\'s half of a joint attack does not give it.',
+    'Confirmed by lee 2026-12-22: The +30% DMG and the 8 Energy need Noctis too: the English text is unclear, the Chinese text lists them inside "while holding Noctis".',
+    'Confirmed by lee 2026-12-22: "Effects of the same type cannot stack": with several wearers, all ally memosprites ignore the 20% DEF once. Each wearer keeps their own +30% DMG and Energy.',
+    'Confirmed by lee 2026-12-22: The Energy is boosted by Energy Regeneration Rate, and comes however the memosprite disappears (its own ability or enemy hits).',
   ]),
   baseStats: { hp: 1164.24, atk: 529.2, def: 463.05 },
   passive: {

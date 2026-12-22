@@ -1459,11 +1459,17 @@ export class Battle implements BattleApi {
   total(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
     if (stat === 'hp' && this.hasFixedMaxHp(unit)) return this.meta(unit).base.hp;
     // "Base SPD +X" (3.0, Time Woven Into Gold) is added to the base, so SPD% multiplies it too.
-    const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase') : 0);
+    const base = this.baseStat(unit, stat) + (stat === 'spd' ? this.getStat(unit, 'spdBase') : 0);
     const v = base * (1 + this.getStat(unit, `${stat}Pct`)) + this.getStat(unit, `${stat}Flat`);
     // "DEF remains at 0" (3.1, Mydei's Vendetta): buff flag 'zeroDef'.
     if (stat === 'def' && unit.buffs.some((b) => b.def.flags?.includes(ZERO_DEF_FLAG))) return 0;
     return stat === 'spd' ? Math.max(1, v) : Math.max(0, v);
+  }
+
+  /** Base stat of a unit. A memosprite's HP can follow its memomaster (MemospriteDef.liveMaxHp, 3.6). */
+  private baseStat(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
+    const m = this.meta(unit);
+    return stat === 'hp' && m.memo?.def.liveMaxHp ? m.memo.def.liveMaxHp() : m.base[stat];
   }
 
   /** "A set Max HP" (MemospriteDef.fixedMaxHp, Netherwing): every way of reading its Max HP skips the buffs. */
@@ -1474,7 +1480,7 @@ export class Battle implements BattleApi {
   sheetTotal(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
     if (stat === 'hp' && this.hasFixedMaxHp(unit)) return this.meta(unit).base.hp;
     const o = { sheetOnly: true };
-    const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase', undefined, o) : 0);
+    const base = this.baseStat(unit, stat) + (stat === 'spd' ? this.getStat(unit, 'spdBase', undefined, o) : 0);
     const v = base * (1 + this.getStat(unit, `${stat}Pct`, undefined, o)) + this.getStat(unit, `${stat}Flat`, undefined, o);
     return stat === 'spd' ? Math.max(1, v) : Math.max(0, v);
   }
@@ -1485,7 +1491,7 @@ export class Battle implements BattleApi {
    * scaling stat of a hit.
    */
   private totalForHit(unit: UnitState, stat: 'hp' | 'atk' | 'def', hit: HitInfo): number {
-    const base = this.meta(unit).base[stat];
+    const base = this.baseStat(unit, stat);
     if (stat === 'hp' && this.hasFixedMaxHp(unit)) return base;
     if (stat === 'def' && unit.buffs.some((b) => b.def.flags?.includes(ZERO_DEF_FLAG))) return 0;
     return Math.max(0, base * (1 + this.getStat(unit, `${stat}Pct`, hit)) + this.getStat(unit, `${stat}Flat`, hit));
@@ -2422,6 +2428,10 @@ export class Battle implements BattleApi {
     this.actingUnit = prevActing;
   }
 
+  anotherMemospriteSkill(memo: UnitState): void {
+    if (memo.alive) this.emit('memospriteSkill', { unit: memo });
+  }
+
   memospriteAct(memo: UnitState, action: MemospriteAction, kind: ActionKind = 'turn'): void {
     const owner = this.memomasterOf(memo);
     if (!owner || !memo.alive) return;
@@ -2445,6 +2455,7 @@ export class Battle implements BattleApi {
     this.logAction(owner, kind, slot, action.label);
     const isAttack = action.tags.length > 0 && targets.some((t) => t.side !== memo.side);
     this.emit('beforeAction', info);
+    if (slot === 'memoSkill') this.emit('memospriteSkill', { unit: memo });
     if (isAttack) this.emit('beforeAttack', info);
     action.run(memo, target);
     if (action.energy) this.gainEnergy(owner, action.energy);

@@ -4,12 +4,13 @@
  * spends it all in one big attack ("Dream, Dissolving, as Dew") and disappears until her next Skill. 3.6. No rework and no EX
  * Eidolon (nanoka 4.7 live = 4.7.55 beta).
  *
- * Needs no new engine feature. Shows:
+ * Shows:
  *  - One function for every gain of a counter (`gainMemoria`), so a bonus per gain (E2) and a threshold are checked in one place.
  *  - A memosprite that ends itself: `consumeHp(..., { canDeplete: true })` takes it to 0 HP, and the normal HP-loss effects see it.
  *  - Two versions of a Memosprite Skill, chosen at the start of its turn.
- *  - A snapshot buff on the caster that feeds a team aura ("ally memosprites' CRIT DMG + X% of hers"), so memosprites summoned
- *    later get it too.
+ *  - A buff on the caster that switches on a team aura ("ally memosprites' CRIT DMG + X% of hers"), which follows her stats live
+ *    and reaches memosprites summoned later.
+ *  - Evey's Max HP follows hers while it is on the field (`MemospriteDef.liveMaxHp`).
  *  - Aggro of a memosprite: `taunt` plus an aura with `tauntPct`.
  */
 import { flat, table } from '../../core/scaling';
@@ -121,11 +122,13 @@ function eveyAction(ctx: KitContext, evey: UnitState): MemospriteAction {
 }
 
 function eveyDef(ctx: KitContext): MemospriteDef {
+  const maxHp = () => ctx.param('talent', 'hpPct') * maxHpForMemosprite(ctx.api, ctx.self);
   return {
     id: EVEY,
     name: 'Evey',
     spd: ctx.param('talent', 'spd'),
-    maxHp: ctx.param('talent', 'hpPct') * maxHpForMemosprite(ctx.api, ctx.self),
+    maxHp: maxHp(),
+    liveMaxHp: maxHp,
     taunt: 125,
     diesAtZeroHp: true,
     action: (evey) => eveyAction(ctx, evey),
@@ -153,11 +156,10 @@ const talentCd = (ctx: KitContext): BuffDef => ({
 });
 const A2_DEF: BuffDef = { id: A2_CD, name: 'Dark the Night, Still the Moon', kind: 'buff', duration: 2, modifiers: [{ stat: 'critDmg', value: 0.15 }] };
 
-/** The Skill's CRIT DMG for ally memosprites: a share of her CRIT DMG right now, kept on her while it lasts. */
+/** While she holds this, all ally memosprites have a share of her CRIT DMG (the aura in `setup`). */
 function startSkillBuff(ctx: KitContext): void {
   const { api, self } = ctx;
-  const critDmg = ctx.param('skill', 'critDmg') * api.getStat(self, 'critDmg', undefined, { excludeConversion: true });
-  api.addBuff(self, { id: SKILL_CD, name: 'Day Gently Slips', kind: 'buff', dispellable: false, tick: 'holderTurnStart' }, { source: self, duration: ctx.param('skill', 'turns'), data: { critDmg } });
+  api.addBuff(self, { id: SKILL_CD, name: 'Day Gently Slips', kind: 'buff', dispellable: false, tick: 'holderTurnStart' }, { source: self, duration: ctx.param('skill', 'turns') });
 }
 
 /** Never the Basic ATK: the Skill costs no Skill Points and brings Evey back. */
@@ -188,43 +190,42 @@ export const evernight: CharacterKit = {
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',
       'The Skill costs no Skill Point (nanoka bp_need: none) and takes 10% of her current HP also when Evey is already there (KQM).',
       'Energy (nanoka sp_base): Basic 20, Skill 30, Ultimate 5; Evey gives her 20 (Whirling, Like Rain) or 10 (Dew). Toughness (show_stance_list / 3): Basic 10, Ultimate 30 to all, Whirling 10, Dew 30 main and 20 others.',
-      'Memoria and Darkest Riddle Charge have no maximum (KQM). Using the Ultimate again adds 2 more Charge.',
+      'Memoria and Darkest Riddle Charge have no maximum (KQM). Using the Ultimate again adds 2 more Charge (4 at E2) to what is left (confirmed by lee 2026-12-22).',
       'Evey (nanoka): SPD 160, Max HP 50% of Evernight\'s, aggro 125 with +300% from its Memosprite Talent. Memosprite Skill and Talent max Lv6 (E3 / E5 +1).',
       'Dew counts the 3 Memoria it gives itself at its start (2 from the A2 HP cost, 1 from A4), and losing all of its HP gives 2 more after the Memoria was spent (KQM).',
       'Remembrance, Whirling, Like Rain is 6 hits: 5 x 10% and 50% (KQM).',
       'Crowd Control immunity does nothing here: enemies use no Crowd Control.',
+      'Confirmed by lee 2026-12-22: Policy: always her Skill (it is free and keeps Evey, its CRIT DMG and Memoria going), never Basic ATK. Ultimate as soon as it is ready, also while Darkest Riddle is still active.',
+      'Confirmed by lee 2026-12-22: Evey picks its action when its turn starts: 16 or more Memoria = Dew, else Whirling, Like Rain. The Memoria it gains at the start of that action no longer changes the choice.',
+      'Confirmed by lee 2026-12-22: Whirling, Like Rain counts the Memoria she has right before its damage (A2 and A4 gains of that action included). Only full steps of 4 count.',
+      'Confirmed by lee 2026-12-22: Target of Evey (both abilities): the enemy Evernight last hit with a single-target attack. Since auto-play never uses her Basic ATK, that is the fight\'s normal target choice ("Focus" setting).',
+      'Confirmed by lee 2026-12-22: Order when Evernight or Evey uses an ability: 5% HP cost and CRIT DMG +15% (A2), then +5 Energy and +1 Memoria (A4), then the ability itself. The 5% and the Skill\'s 10% are two separate HP losses, so her Skill gives 4 Memoria through the Talent.',
+      'Confirmed by lee 2026-12-22: "Uses an ability" for an ally memosprite (A4) = each Memosprite Skill of any ally\'s memosprite, support Skills and Little Ica\'s included. Not its half of a joint attack, and not attacks from a Memosprite Talent (Netherwing\'s Wings). Each of Netherwing\'s Breaths, and its Claw, counts on its own.',
+      'Confirmed by lee 2026-12-22: "Uses an ability" for Evernight = Basic ATK, Skill or Ultimate.',
+      'Confirmed by lee 2026-12-22: Talent: every separate HP loss counts: each HP cost (also from teammates: Castorice, Hyacine, Jingliu), and each enemy attack once per unit it hits. Evernight and Evey hit by the same attack = 2 triggers. A hit fully blocked by a Shield is no HP loss.',
+      'Confirmed by lee 2026-12-22: Talent and A2 CRIT DMG do not stack; each trigger refreshes the 2 turns, which Evernight and Evey count on their own turns. A newly summoned Evey gets the ones still running, with the turns that are left.',
+      'Confirmed by lee 2026-12-22: Immediate action at 16 Memoria: a 100% Action Advance, one time until the next Dew. If Evey is not there at 16, a new Evey acts at once anyway because of its own talent.',
+      'Confirmed by lee 2026-12-22: Skill: CRIT DMG for ally memosprites follows her current CRIT DMG while it lasts (her Talent and A2 bonuses going up or down count at once), without CRIT DMG that is itself converted from someone (Sunday, Bronya). It also reaches memosprites summoned later, and is not converted again.',
+      'Confirmed by lee 2026-12-22: Skill: in Darkest Riddle the 2 + 12 Memoria are ONE gain (matters for E2: +2, not +4).',
+      'Confirmed by lee 2026-12-22: Skill: Evey\'s 50% heal is a normal heal from Evernight (healing bonuses count).',
+      'Confirmed by lee 2026-12-22: Evey\'s Max HP = 50% of Evernight\'s Max HP at all times, in-battle bonuses included: when hers goes up or down, Evey\'s follows. Effects for all allies (After Rain) reach Evey itself on top. Current HP stays the same number when Max HP goes up and is cut when it goes down.',
+      'Confirmed by lee 2026-12-22: Ultimate: Evey is the attacker, with its own stats, and it is Ultimate DMG. It is also memosprite DMG for E1, A6, the Skill\'s CRIT DMG and To Evernight\'s Stars. The hit comes before Darkest Riddle starts, so the first Ultimate does not profit from it; one used during Darkest Riddle does.',
+      'Confirmed by lee 2026-12-22: Darkest Riddle ends only at the start of her own turn (extra turns do not count) with 0 Charge. Until then her Skill still gives the extra 12 Memoria.',
+      'Confirmed by lee 2026-12-22: Darkest Riddle\'s DMG taken on enemies is a field effect, not a debuff on them, so it also reaches enemies that arrive later.',
+      'Confirmed by lee 2026-12-22: Evey can reach 0 HP from enemy hits and then disappears (like Netherwing and Little Ica): she gets SPD +10%, and the next Skill or Ultimate brings a new Evey. HP costs of a share of current HP never do that.',
+      'Confirmed by lee 2026-12-22: SPD bonus after Evey disappears: 10%, after a Dew +1% more per Memoria consumed (40 at most, so +50%). A new one replaces the old one.',
+      'Confirmed by lee 2026-12-22: After Dew, in this order: Memoria to 0, Evey\'s HP to 0 (+2 Memoria, CRIT DMG refreshed), SPD bonus, 1 Charge used, 1 Skill Point (A2), then E6.',
+      'Confirmed by lee 2026-12-22: A4: the 70 Energy at the start and the 5 per ability are boosted by her Energy Regeneration Rate.',
+      'Confirmed by lee 2026-12-22: A6: Remembrance characters are counted live, Evernight included, also ones that are off the field.',
+      'Confirmed by lee 2026-12-22: Technique on: the Skill\'s CRIT DMG (with A6) starts with its normal 2 turns, plus 1 Memoria. She does not pay HP for it, and nothing else of the Skill happens.',
+      'Confirmed by lee 2026-12-22: "While Evernight is on the field" (E1, E4, E6): off in Phainon\'s Territory. Darkest Riddle and the Skill\'s CRIT DMG stay.',
+      'Confirmed by lee 2026-12-22: E1: enemies are counted live before every hit. It uses the "X% of the original DMG" bucket, where bonuses add up.',
+      'Confirmed by lee 2026-12-22: E2: +2 for every single gain (each HP loss, each ability, the Skill, the Technique, E6).',
+      'Confirmed by lee 2026-12-22: E6: 30% of the Memoria consumed, rounded down.',
+      'Confirmed by lee 2026-12-22: Basic ATK, Ultimate and Dew are one hit per enemy (placeholder: no hit split listed for them).',
+      'Confirmed by lee 2026-12-22: nanoka lists a second "Day Gently Slips" with an empty text and higher CRIT DMG numbers (40% at Lv10): a leftover from an early beta. The sim uses the live one with the full text (24%, 26.4% at Lv12).',
     ],
-    guesses: [
-      'Policy: always her Skill (it is free and keeps Evey, its CRIT DMG and Memoria going), never Basic ATK. Ultimate as soon as it is ready, also while Darkest Riddle is still active.',
-      'Evey picks its action when its turn starts: 16 or more Memoria = Dew, else Whirling, Like Rain. The Memoria it gains at the start of that action no longer changes the choice.',
-      'Whirling, Like Rain counts the Memoria she has right before its damage (A2 and A4 gains of that action included). Only full steps of 4 count.',
-      'Target of Evey (both abilities): the enemy Evernight last hit with a single-target attack. Since auto-play never uses her Basic ATK, that is the fight\'s normal target choice ("Focus" setting).',
-      'Order when Evernight or Evey uses an ability: 5% HP cost and CRIT DMG +15% (A2), then +5 Energy and +1 Memoria (A4), then the ability itself. The 5% and the Skill\'s 10% are two separate HP losses, so her Skill gives 4 Memoria through the Talent.',
-      '"Uses an ability" for an ally memosprite (A4) = one Memosprite Skill action of any ally\'s memosprite, support Skills and Little Ica\'s included. Not its half of a joint attack, and not attacks from a Memosprite Talent (Netherwing\'s Wings). Netherwing\'s several Breaths in one turn count once.',
-      '"Uses an ability" for Evernight = Basic ATK, Skill or Ultimate.',
-      'Talent: every separate HP loss counts: each HP cost (also from teammates: Castorice, Hyacine, Jingliu), and each enemy attack once per unit it hits. Evernight and Evey hit by the same attack = 2 triggers. A hit fully blocked by a Shield is no HP loss.',
-      'Talent and A2 CRIT DMG do not stack; each trigger refreshes the 2 turns, which Evernight and Evey count on their own turns. A newly summoned Evey gets the ones still running, with the turns that are left.',
-      'Immediate action at 16 Memoria: a 100% Action Advance, one time until the next Dew. If Evey is not there at 16, a new Evey acts at once anyway because of its own talent.',
-      'Skill: CRIT DMG for ally memosprites is a snapshot of her CRIT DMG when she uses it, after the HP costs (so with her Talent and A2 bonuses), without CRIT DMG that is itself converted from someone (Sunday, Bronya). It also reaches memosprites summoned later, and is not converted again.',
-      'Skill: in Darkest Riddle the 2 + 12 Memoria are ONE gain (matters for E2: +2, not +4).',
-      'Skill: Evey\'s 50% heal is a normal heal from Evernight (healing bonuses count).',
-      'Evey\'s Max HP = 50% of Evernight\'s Max HP at the moment of the summon, in-battle bonuses included. Later changes reach it only through effects for all allies or for the memosprite.',
-      'Ultimate: Evey is the attacker, with its own stats, and it is Ultimate DMG. The hit comes before Darkest Riddle starts, so the first Ultimate does not profit from it; one used during Darkest Riddle does.',
-      'Darkest Riddle ends only at the start of her own turn (extra turns do not count) with 0 Charge. Until then her Skill still gives the extra 12 Memoria.',
-      'Darkest Riddle\'s DMG taken on enemies is a field effect, not a debuff on them, so it also reaches enemies that arrive later.',
-      'Evey can reach 0 HP from enemy hits and then disappears (like Netherwing and Little Ica): she gets SPD +10%, and the next Skill or Ultimate brings a new Evey. HP costs of a share of current HP never do that.',
-      'SPD bonus after Evey disappears: 10%, after a Dew +1% more per Memoria consumed (40 at most, so +50%). A new one replaces the old one.',
-      'After Dew, in this order: Memoria to 0, Evey\'s HP to 0 (+2 Memoria, CRIT DMG refreshed), SPD bonus, 1 Charge used, 1 Skill Point (A2), then E6.',
-      'A4: the 70 Energy at the start and the 5 per ability are boosted by her Energy Regeneration Rate.',
-      'A6: Remembrance characters are counted live, Evernight included, also ones that are off the field.',
-      'Technique on: the Skill\'s CRIT DMG (with A6) starts with its normal 2 turns, plus 1 Memoria. She does not pay HP for it, and nothing else of the Skill happens.',
-      '"While Evernight is on the field" (E1, E4, E6): off in Phainon\'s Territory. Darkest Riddle and the Skill\'s CRIT DMG stay.',
-      'E1: enemies are counted live before every hit. It uses the "X% of the original DMG" bucket, where bonuses add up.',
-      'E2: +2 for every single gain (each HP loss, each ability, the Skill, the Technique, E6).',
-      'E6: 30% of the Memoria consumed, rounded down.',
-      'Basic ATK, Ultimate and Dew are one hit per enemy (placeholder: no hit split listed for them).',
-      'nanoka lists a second "Day Gently Slips" with an empty text and higher CRIT DMG numbers (40% at Lv10). The sim uses the one with the full text (24%).',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1319.472, atk: 543.312, def: 582.12, spd: 99 },
@@ -389,10 +390,7 @@ export const evernight: CharacterKit = {
     });
 
     // A2 and A4: "when using an ability".
-    ctx.on('beforeAction', ({ unit, slot }) => {
-      const own = unit.id === self.id && !!slot && OWN_ABILITIES.includes(slot);
-      const memo = allyMemo(unit) && slot === 'memoSkill';
-      if (!own && !memo) return;
+    const usesAbility = (unit: UnitState): void => {
       if (ctx.traces.a2 && both(unit)) {
         api.consumeHp(unit, 0.05 * unit.hp, 'Evernight Dark the Night, Still the Moon', unit, { ofCurrentHp: true });
         buffWithMemosprite(api, self, A2_DEF);
@@ -401,6 +399,12 @@ export const evernight: CharacterKit = {
         api.gainEnergy(self, 5);
         gainMemoria(ctx, 1);
       }
+    };
+    ctx.on('beforeAction', ({ unit, slot }) => {
+      if (unit.id === self.id && slot && OWN_ABILITIES.includes(slot)) usesAbility(unit);
+    });
+    ctx.on('memospriteSkill', ({ unit }) => {
+      if (allyMemo(unit)) usesAbility(unit);
     });
     ctx.on('afterAttack', ({ unit, targetType, targets }) => {
       if (unit.id === self.id && targetType === 'singleEnemy') self.data[LAST_TARGET] = targets[0]?.id;
@@ -408,10 +412,10 @@ export const evernight: CharacterKit = {
 
     if (ctx.traces.a2) api.addAura(self, 'evernight.a2', both, [{ stat: 'critRate', value: 0.35 }]);
 
-    // Skill: CRIT DMG of all ally memosprites (A6: more, by the number of Remembrance characters).
+    // Skill: CRIT DMG of all ally memosprites, live and without converted CRIT DMG (A6: more, by the number of Remembrance characters).
     const a6 = () => [0, 0.05, 0.15, 0.5, 0.65][Math.min(4, api.allies(self, { includeDeparted: true }).filter((u) => u.kind === 'character' && u.path === 'remembrance').length)]!;
     api.addAura(self, `${SKILL_CD}.team`, (u) => allyMemo(u) && !!api.getBuff(self, SKILL_CD), [
-      { stat: 'critDmg', conversion: true, value: () => api.getBuff(self, SKILL_CD)?.data.critDmg ?? 0 },
+      { stat: 'critDmg', conversion: true, value: () => ctx.param('skill', 'critDmg') * api.getStat(self, 'critDmg', undefined, { excludeConversion: true }) },
       ...(ctx.traces.a6 ? [{ stat: 'critDmg' as const, value: a6 }] : []),
     ]);
 
@@ -425,6 +429,12 @@ export const evernight: CharacterKit = {
         source: self,
         modifiers: [{ stat: 'spdPct', value: ctx.param('memoTalent', 'spd') + points * ctx.param('memoTalent', 'spdPerMemoria') }],
       });
+    });
+
+    // Evey's HP cannot stay above its Max HP once a Max HP bonus of either of them is gone.
+    ctx.on('buffRemoved', ({ buff }) => {
+      const evey = eveyOf(ctx);
+      if (evey && (buff.holderId === self.id || buff.holderId === evey.id)) evey.hp = Math.min(evey.hp, api.maxHp(evey));
     });
 
     // Darkest Riddle.

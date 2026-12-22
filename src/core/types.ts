@@ -672,6 +672,12 @@ export interface BattleEvents {
    * (Trailblazer (Remembrance)'s Mem's Support). `afterHit` stays the event for attack hits only.
    */
   damageDealt: { result: DamageResult };
+  /**
+   * 3.6: a memosprite uses a Memosprite Skill, right before what it does. Once per action, right after `beforeAction`, plus once for
+   * every further one in the same action (api.anotherMemospriteSkill). For "when an ally memosprite uses an ability" with no
+   * limit per turn (Evernight's A4, lee 2026-12-22).
+   */
+  memospriteSkill: { unit: UnitState };
   /** A memosprite came onto the field (3.0, see MemospriteDef). Not fired when it was already there. */
   memospriteSummoned: { unit: UnitState; owner: UnitState };
   /**
@@ -863,6 +869,11 @@ export interface MemospriteDef {
   maxHp: number;
   /** "A set Max HP" (Netherwing's 34,000): no Max HP buff changes it (lee 2026-12-22). Their other stats still count. */
   fixedMaxHp?: boolean;
+  /**
+   * 3.6 (Evey, lee 2026-12-22): `maxHp` follows the memomaster for as long as the memosprite is on the field. The engine asks this
+   * instead of using the number from the summon; buffs on the memosprite itself come on top.
+   */
+  liveMaxHp?: () => number;
   /** Aggro (nanoka memosprite.aggro, e.g. Garmentmaker 125; Mem 200 per lee 2026-12-20, nanoka says 100). */
   taunt: number;
   /** What it does on its turn. undefined = the turn passes with no action. */
@@ -1109,6 +1120,11 @@ export interface BattleApi {
    * For joint attacks use memospriteHalf.
    */
   memospriteAct(memo: UnitState, action: MemospriteAction): void;
+  /**
+   * 3.6: `memo` uses one more Memosprite Skill inside the action it is taking (each of Netherwing's Breaths after the first one,
+   * and its Claw). Only fires `memospriteSkill`; the action itself already fired it for the first one.
+   */
+  anotherMemospriteSkill(memo: UnitState): void;
   /**
    * The memosprite's half of a joint attack, called from the memomaster's ability after the memomaster's own hits. A
    * joint attack is two attacks inside ONE action (lee 2026-12-22): this ends the memomaster's attack (afterAttack),

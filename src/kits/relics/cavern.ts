@@ -668,11 +668,11 @@ export const worldRemakingDeliverer: RelicSetDef = {
   id: 'world-remaking-deliverer',
   name: 'World-Remaking Deliverer',
   kind: 'relic',
-  meta: relicMeta(127, '3.6', [
-    'Checked after every Basic ATK or Skill of the wearer (enhanced ones and extra turns included): memosprite on the field = the effect starts or stays, not on the field = it ends. If the memosprite leaves in between, the effect goes on until that next check, and a newly summoned memosprite gets it at once.',
-    'The +15% DMG reaches every character and memosprite. The text has no "cannot stack", so two wearers give +30%.',
-    'When Max HP goes up current HP stays the same number (a memosprite summoned while the effect is on starts at full HP); when it ends, current HP is cut to the new maximum (your After Rain rule).',
-    'A memosprite whose Max HP is a share of the wearer\'s Max HP (Evey, Mem, Little Ica) is summoned from the wearer\'s Max HP without this +24%, because it gets the +24% itself. Netherwing\'s fixed 34,000 does not change.',
+  meta: relicMeta(127, '3.6', [], [
+    'Confirmed by lee 2026-12-22: Checked after every Basic ATK or Skill of the wearer (enhanced ones and extra turns included): memosprite on the field = the effect starts or stays, not on the field = it ends. If the memosprite leaves in between, the effect goes on until that next check, and a newly summoned memosprite gets it at once.',
+    'Confirmed by lee 2026-12-22: The +15% DMG reaches every character and memosprite. The text has no "cannot stack", so two wearers give +30%.',
+    'Confirmed by lee 2026-12-22: When Max HP goes up current HP stays the same number (a memosprite summoned while the effect is on starts at full HP); when it ends, current HP is cut to the new maximum (your After Rain rule).',
+    'Confirmed by lee 2026-12-22: A memosprite whose Max HP is a share of the wearer\'s Max HP (Evey, Mem, Little Ica) is summoned from the wearer\'s Max HP without this +24%, because it gets the +24% itself. Netherwing\'s fixed 34,000 does not change.',
   ]),
   bonuses: {
     2: { text: 'Increases CRIT Rate by 8%.', modifiers: [{ stat: 'critRate', value: 0.08 }] },
@@ -702,8 +702,8 @@ export const selfEnshroudedRecluse: RelicSetDef = {
   id: 'self-enshrouded-recluse',
   name: 'Self-Enshrouded Recluse',
   kind: 'relic',
-  meta: relicMeta(128, '3.6', [
-    'CRIT DMG +15% is checked live on every hit: the ally (character or memosprite, the wearer too) holds a Shield from the wearer that still has something left. Two wearers whose Shields are both up add up to +30% (no "cannot stack" in the text).',
+  meta: relicMeta(128, '3.6', [], [
+    'Confirmed by lee 2026-12-22: CRIT DMG +15% is checked live on every hit: the ally (character or memosprite, the wearer too) holds a Shield from the wearer that still has something left. Two wearers whose Shields are both up add up to +30% (no "cannot stack" in the text).',
   ]),
   bonuses: {
     2: { text: 'The provided Shield Effect increases by 10%.', modifiers: [{ stat: 'shieldBoost', value: 0.1 }] },

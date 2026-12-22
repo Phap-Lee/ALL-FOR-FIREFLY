@@ -781,8 +781,14 @@ Engine side: ENGINE.md 5x. Kit side, with Evernight (`evernight.ts`) and Dan Hen
   `api.consumeHp(evey, evey.hp, label, evey, { canDeplete: true })`. The HP loss counts for everything that watches HP, the
   engine takes it off the field, and `memospriteRemoved` fires. Put what the handler needs on `evey.data` first.
 - **"Once per target for each received attack"**: remember the last `packet` of `hpReduced` per unit.
-- **A buff on the caster that strengthens the team**: put the snapshot in the buff's `data` on the caster and read it in an
-  aura (`startSkillBuff`). Units that arrive later get it too, and one buff counts down for everyone.
+- **A buff on the caster that strengthens the team with a share of a stat**: the caster holds the buff (`startSkillBuff`), and an
+  aura gives the share while it is there. Read the stat inside the aura's `value` function and it follows the caster live. Mark
+  the modifier `conversion: true` and read with `excludeConversion: true`, so a share is never shared again. Units that arrive
+  later get it too, and one buff counts down for everyone. (For a snapshot, put the number in the buff's `data` instead.)
+- **"When an ally memosprite uses an ability", with no limit per turn**: listen to `memospriteSkill`. If your own memosprite uses
+  several Memosprite Skills in one action, call `api.anotherMemospriteSkill(memo)` before each one after the first (`castorice.ts`).
+- **A memosprite whose Max HP follows the memomaster**: give the def `liveMaxHp: () => ...` next to `maxHp` (`eveyDef`).
+- **"The ally with the lowest Shield"**: compare `biggestShield(unit)` from `helpers.ts`. Shields do not add up.
 - **Memosprite Max HP as a share of the memomaster's**: use `maxHpForMemosprite(api, self)`, not `api.maxHp(self)`. It leaves
   out bonuses that wearer AND memosprite get (World-Remaking Deliverer), which would count twice.
 - **"If the target has summons"**: `hasSummon(api, unit)` in `helpers.ts`.

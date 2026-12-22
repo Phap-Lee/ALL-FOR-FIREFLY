@@ -171,15 +171,22 @@ function netherwingTurn(ctx: KitContext, nw: UnitState, forced: boolean): void {
 }
 function netherwingMoves(ctx: KitContext, nw: UnitState, forced: boolean): void {
   const { api, self } = ctx;
+  // Every Breath and the Claw is a Memosprite Skill of its own (lee 2026-12-22, Evernight's A4). The action itself counts as the first.
+  let used = 0;
+  const usesSkill = () => {
+    if (used++ > 0) api.anotherMemospriteSkill(nw);
+  };
   for (let guard = 0; guard < 100 && nw.alive; guard++) {
     if (!forced && api.enemies(self).length === 0) break;
     if (lowHp(ctx, nw)) {
       if (!forced) break;
+      usesSkill();
       // "Back to the Black": HP down to 1, then the Talent "Wings Sweep the Ruins"; it consumes all HP and leaves.
       api.consumeHp(nw, nw.hp - 1, 'Netherwing Breath Scorches the Shadow (Back to the Black)', nw);
       endNetherwing(ctx, nw, 'Wings Sweep the Ruins');
       break;
     }
+    usesSkill();
     breath(ctx, nw);
     // A4: Breath killed every enemy on the field: Netherwing's SPD +100% for 1 turn.
     if (ctx.traces.a4 && nw.alive && api.enemies(self).length === 0) {
@@ -188,6 +195,7 @@ function netherwingMoves(ctx: KitContext, nw: UnitState, forced: boolean): void 
     }
   }
   if (nw.alive && !forced && api.enemies(self).length > 0) {
+    usesSkill();
     for (const e of api.enemies(self)) netherwingHit(ctx, nw, e, 'Claw Splits the Veil', 'memoSkill', ctx.param('memoSkill', 'claw'), 10);
   }
   finishTurn(ctx, nw);
@@ -277,6 +285,7 @@ export const castorice: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Wings_Sweep_the_Ruins',
     ],
     notes: [
+      'Confirmed by lee 2026-12-22: each Breath (also the last one that sets off Wings) and the Claw is a Memosprite Skill of its own for "when an ally memosprite uses an ability" with no limit per turn (Evernight\'s A4).',
       'Confirmed by lee 2026-12-22: a Joint ATK is 2 attacks inside 1 action, Castorice first, then Netherwing. "After an ally attacks" effects fire twice (Robin, Tribbie, The Herta, Moze, Feixiao, Super Break, ...); buffs on only one of the two, "uses a Basic ATK / Skill / Ultimate" effects and "takes action" effects count it once.',
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers. Wiki Change History: no kit changes since 3.2.',
       'Max Newbud (wiki): 5.3125 x highest ally level squared, at least 2000, 34000 at Equilibrium Level 5-6. All characters are Lv80 here, so 34000 = Netherwing\'s Max HP.',

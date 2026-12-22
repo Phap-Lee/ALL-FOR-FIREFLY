@@ -13,7 +13,7 @@
 import { basic, flat, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
-import { attackerOf, isTeamUnit } from '../helpers';
+import { attackerOf, biggestShield, isTeamUnit } from '../helpers';
 import { autoTargetEnemy } from '../runtime';
 
 const NAME = 'Dan Heng • Permansor Terrae';
@@ -47,8 +47,6 @@ export const enhancedActions = (self: UnitState): number => Number(self.data[ENH
 
 const SHIELD_DEF: BuffDef = { id: SHIELD, name: 'Terra Omnibus', kind: 'buff', duration: 3, flags: ['shield', 'stackingShield'] };
 export const shieldOf = (u: UnitState): number => u.buffs.find((b) => b.def.id === SHIELD)?.data.shield ?? 0;
-/** All Shields on a unit, whoever gave them. */
-const shieldTotal = (u: UnitState) => u.buffs.reduce((sum, b) => sum + (b.def.flags?.includes('shield') ? (b.data.shield ?? 0) : 0), 0);
 const team = (ctx: KitContext) => ctx.api.allies(ctx.self).filter((u) => isTeamUnit(u) && !isDeparted(u));
 
 /** pct x his ATK + flat, times (1 + his Shield bonus). */
@@ -128,7 +126,7 @@ function souldragonTurn(ctx: KitContext): void {
     giveShield(ctx, u, twice * shieldValue(ctx, ctx.param('talent', 'atk'), ctx.param('talent', 'flat')));
   }
   if (ctx.traces.a6) {
-    const lowest = team(ctx).reduce<UnitState | undefined>((low, u) => (!low || shieldTotal(u) < shieldTotal(low) ? u : low), undefined);
+    const lowest = team(ctx).reduce<UnitState | undefined>((low, u) => (!low || biggestShield(u) < biggestShield(low) ? u : low), undefined);
     if (lowest) giveShield(ctx, lowest, twice * shieldValue(ctx, 0.05, 100));
   }
   if (!enhanced) return;
@@ -205,29 +203,28 @@ export const permansorTerrae: CharacterKit = {
       'The Souldragon is the BONDMATE\'s summon (nanoka: "summons Souldragon for them"; guides: it switches on The Wondrous BananAmusement Park for the Bondmate, and it stays in Phainon\'s Territory). Its Shields, its Follow-Up ATK and its Energy rules are Dan Heng\'s.',
       'Using the Ultimate again while the Souldragon is still enhanced adds 2 more enhanced actions (wiki).',
       'The Technique\'s Daze (enemies outside combat) does nothing here, and allies are never knocked down, so the Souldragon never disappears.',
+      'Confirmed by lee 2026-12-22: Policy, Skill: with a Skill Point, he uses it when his ally is not the Bondmate yet, or when a character has less than one Skill\'s worth of his Shield left (Aventurine\'s rule). Else Basic ATK.',
+      'Confirmed by lee 2026-12-22: Policy, Ultimate: as soon as it is ready, once a Souldragon is on the field.',
+      'Confirmed by lee 2026-12-22: Policy, target: the ally picked in the team planner; without a pick, the teammate with the highest ATK at his first Skill, and he then stays with that ally. If that ally is off the field (Moze), he uses Basic ATK until they are back. Alone, he is his own Bondmate.',
+      'Confirmed by lee 2026-12-22: Dan Heng has a lot of ATK, so without a pick the other supports (Cerydra, Sunday, Bronya, ...) often aim their "highest ATK" automatic pick at him, and his own can land on Cerydra. Their rule stays as it is; pick the buff targets in the team planner.',
+      'Confirmed by lee 2026-12-22: Technique on: when the battle starts he uses his Skill once on the ally of the policy, not on the character who leads the team. It gives the normal 30 Energy, as with Cerydra.',
+      'Confirmed by lee 2026-12-22: A new Bondmate gets a new Souldragon with a full turn still to wait; the enhanced actions that were left carry over. Using the Skill on the same Bondmate again does not touch the Souldragon.',
+      'Confirmed by lee 2026-12-22: All his Shields (Skill, Ultimate, Souldragon, A6) are one Shield per ally: a new one adds to it, up to 300% of what his Skill would give right now, and resets the duration to 3 turns. Memosprites get it too.',
+      'Confirmed by lee 2026-12-22: Souldragon\'s turn order: dispel 1 debuff and Shield for every ally, then the A6 Shield, then (enhanced) the Follow-Up ATK, then the Bondmate\'s Additional DMG, then the A6 Additional DMG.',
+      'Confirmed by lee 2026-12-22: The ally with the lowest Shield (A6): each ally counts with their biggest Shield, whoever gave it, because Shields do not add up (the same for Aventurine\'s A6), checked after the normal Souldragon Shield. It can be a memosprite.',
+      'Confirmed by lee 2026-12-22: The enhanced Souldragon\'s attack is a Follow-Up ATK of Dan Heng (it triggers "after an ally\'s Follow-Up ATK" effects) and gives no Energy by itself. The normal Souldragon turn is not an attack. The 4 hits are 25% each.',
+      'Confirmed by lee 2026-12-22: The Bondmate\'s Additional DMG uses the Bondmate\'s own ATK, CRIT, DMG bonuses and Type, can CRIT, counts as the Bondmate\'s damage in the results, and is 1 instance per enemy.',
+      'Confirmed by lee 2026-12-22: A2: the Bondmate\'s ATK bonus follows 15% of his current ATK all the time (buffs on him included), as a converted bonus like Robin\'s Concerto. It is for the character only, not for their memosprite.',
+      'Confirmed by lee 2026-12-22: A4: every attack of the Bondmate counts, follow-ups, Ultimates and extra turns included, but not attacks of their memosprite. 6 Energy and 15% once per attack. The Energy is boosted by his Energy Regeneration Rate, and he also gets it while he is off the field (Phainon\'s Territory).',
+      'Confirmed by lee 2026-12-22: A6: the enemy with the highest HP is read from the HP number, not the HP %.',
+      'Confirmed by lee 2026-12-22: In Phainon\'s Territory the Souldragon keeps acting when Phainon is the Bondmate, and its Shield only reaches Phainon. With another Bondmate it waits with them.',
+      'Confirmed by lee 2026-12-22: E1: the RES PEN and the Skill Point come before the Ultimate\'s damage. The 3 turns count on the Bondmate\'s own turns.',
+      'Confirmed by lee 2026-12-22: E2: "200% of the original" covers the A6 Shield and the A6 Additional DMG too. It does not cover the E6 hit of the Ultimate, and the Shield cap of 300% stays.',
+      'Confirmed by lee 2026-12-22: E2: the Ultimate gives 4 enhanced actions in total, and the 100% advance comes at the end of the Ultimate.',
+      'Confirmed by lee 2026-12-22: E6: the 20% extra DMG taken is off while the Bondmate is off the field. The 12% DEF ignore is for everything the Bondmate deals. The 330% hit comes right after the Ultimate\'s own damage.',
+      'Confirmed by lee 2026-12-22: Basic ATK and Ultimate are one hit each (placeholder: nanoka lists no hit split).',
     ],
-    guesses: [
-      'Policy, Skill: with a Skill Point, he uses it when his ally is not the Bondmate yet, or when a character has less than one Skill\'s worth of his Shield left (Aventurine\'s rule). Else Basic ATK.',
-      'Policy, Ultimate: as soon as it is ready, once a Souldragon is on the field.',
-      'Policy, target: the ally picked in the team planner; without a pick, the teammate with the highest ATK at his first Skill, and he then stays with that ally. If that ally is off the field (Moze), he uses Basic ATK until they are back. Alone, he is his own Bondmate.',
-      'Dan Heng has a lot of ATK, so without a pick the other supports (Cerydra, Sunday, Bronya, ...) often aim their "highest ATK" automatic pick at him, and his own can land on Cerydra. Their rule stays as it is; pick the buff targets in the team planner.',
-      'Technique on: when the battle starts he uses his Skill once on the ally of the policy, not on the character who leads the team. It gives the normal 30 Energy, as with Cerydra.',
-      'A new Bondmate gets a new Souldragon with a full Action Gauge; the enhanced actions that were left carry over. Using the Skill on the same Bondmate again does not touch the Souldragon.',
-      'All his Shields (Skill, Ultimate, Souldragon, A6) are one Shield per ally: a new one adds to it, up to 300% of what his Skill would give right now, and resets the duration to 3 turns. Memosprites get it too.',
-      'Souldragon\'s turn order: dispel 1 debuff and Shield for every ally, then the A6 Shield, then (enhanced) the Follow-Up ATK, then the Bondmate\'s Additional DMG, then the A6 Additional DMG.',
-      'The ally with the lowest Shield (A6) is found by adding up all Shields on each ally, whoever gave them (Aventurine\'s rule), after the normal Souldragon Shield. It can be a memosprite.',
-      'The enhanced Souldragon\'s attack is a Follow-Up ATK of Dan Heng (it triggers "after an ally\'s Follow-Up ATK" effects) and gives no Energy by itself. The normal Souldragon turn is not an attack. The 4 hits are 25% each.',
-      'The Bondmate\'s Additional DMG uses the Bondmate\'s own ATK, CRIT, DMG bonuses and Type, can CRIT, counts as the Bondmate\'s damage in the results, and is 1 instance per enemy.',
-      'A2: the Bondmate\'s ATK bonus follows 15% of his current ATK all the time (buffs on him included), as a converted bonus like Robin\'s Concerto. It is for the character only, not for their memosprite.',
-      'A4: every attack of the Bondmate counts, follow-ups, Ultimates and extra turns included, but not attacks of their memosprite. 6 Energy and 15% once per attack. The Energy is boosted by his Energy Regeneration Rate, and he also gets it while he is off the field (Phainon\'s Territory).',
-      'A6: the enemy with the highest HP is read from the HP number, not the HP %.',
-      'In Phainon\'s Territory the Souldragon keeps acting when Phainon is the Bondmate, and its Shield only reaches Phainon. With another Bondmate it waits with them.',
-      'E1: the RES PEN and the Skill Point come before the Ultimate\'s damage. The 3 turns count on the Bondmate\'s own turns.',
-      'E2: "200% of the original" covers the A6 Shield and the A6 Additional DMG too. It does not cover the E6 hit of the Ultimate, and the Shield cap of 300% stays.',
-      'E2: the Ultimate gives 4 enhanced actions in total, and the 100% advance comes at the end of the Ultimate.',
-      'E6: the 20% extra DMG taken is off while the Bondmate is off the field. The 12% DEF ignore is for everything the Bondmate deals. The 330% hit comes right after the Ultimate\'s own damage.',
-      'Basic ATK and Ultimate are one hit each (placeholder: nanoka lists no hit split).',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1047.816, atk: 582.12, def: 776.16, spd: 97 },

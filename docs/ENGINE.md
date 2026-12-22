@@ -598,12 +598,20 @@ Dan Heng • Permansor Terrae's Souldragon is summoned FOR an ally (the Bondmate
 - `SummonDef.isAttack(summon)`: false = no `beforeAttack` for this turn (the normal Souldragon only Shields).
   `afterAttack` already came only when something was hit.
 
-Evernight needed no engine change.
+Evernight needed two small additions after lee's review:
+
+- `MemospriteDef.liveMaxHp`: a memosprite whose Max HP follows its memomaster (Evey). `baseStat` asks the function every time
+  instead of using the number from the summon, so After Rain or a lost bonus on Evernight reaches Evey at once. The kit cuts
+  Evey's current HP when a bonus ends (`buffRemoved`). Mem and Little Ica do not use it: they keep the number from the summon.
+- Event `memospriteSkill { unit }`: a memosprite uses a Memosprite Skill. `memospriteAct` sends it once per action. A kit that uses
+  several in one action calls `api.anotherMemospriteSkill(memo)` for each further one (Netherwing's Breaths and Claw).
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-The 3.6 batch is waiting for lee's review: see `meta.guesses` of Evernight, Dan Heng • Permansor Terrae, their two light
-cones and the two cavern sets.
+Nothing is open.
+
+Confirmed by lee on 2026-12-22 (the 3.6 batch): all guesses of Evernight, Dan Heng • Permansor Terrae, their two light cones
+and the two cavern sets, now in their `meta.notes`. Tests are in `src/kits/__tests__/v3-6.test.ts`.
 
 Confirmed by lee on 2026-12-22 (the 3.5 batch): all guesses of Hysilens, Cerydra and the three light cones, now in
 their `meta.notes`. Tests for the points lee asked to guard are at the end of `src/kits/__tests__/v3-5.test.ts`.
