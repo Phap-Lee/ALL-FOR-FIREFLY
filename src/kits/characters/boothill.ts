@@ -16,6 +16,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, StatQuery, UnitState } from '../../core/types';
+import { cannotAct } from '../../core/types';
 import { autoTargetEnemy, oncePerTurn } from '../runtime';
 import { implantWeakness, trackImplants } from '../weakness';
 
@@ -275,7 +276,8 @@ export const boothill: CharacterKit = {
     const e2Once = oncePerTurn(ctx, 'boothillE2');
     const duelOver = (enemy: UnitState) => {
       if (enemy.id !== self.data[FOE_ID] || !self.buffs.some((b) => b.def.id === STANDOFF)) return;
-      gainTrickshot(ctx, true, e2Once);
+      // Off the field (Phainon's Territory) he does not react: the Standoff ends without a Pocket Trickshot.
+      if (!cannotAct(self)) gainTrickshot(ctx, true, e2Once);
       endStandoff(ctx);
     };
     ctx.on('weaknessBreak', ({ target }) => duelOver(target));

@@ -500,8 +500,8 @@ Phainon, Saber and Archer (3.4) needed these additions:
   2. gives characters and memosprites a buff with the flags `departed` (enemies and abilities cannot reach them, see
      5o) and `cannotAct` (the queue skips their Ultimates, follow-ups and extra turns; the entries stay in line);
   3. takes `by` off the timeline too, because Khaslana "does not enter his own turn";
-  4. if it happened during an ally's turn (`by`'s own turn included), makes that ally's buffs last 1 turn longer and ends
-     the turn. An extra turn queued with `sameTurn: true` (Boothill's Enhanced Basic ATK) is dropped with it.
+  4. if it happened during an ally's turn (`by`'s own turn included), makes that ally's buffs last 1 turn longer (only
+     buffs that count the ally's own turns) and ends the turn. An extra turn queued with `sameTurn: true` (Boothill's Enhanced Basic ATK) is dropped with it.
 
   `returnTeammates` undoes it: everyone gets the remembered distance back. A unit that wanted to rejoin in between
   (Moze when his Prey dies) keeps its new gauge for that moment.

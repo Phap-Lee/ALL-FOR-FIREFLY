@@ -12,7 +12,8 @@ import type { TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { aglaea } from '../characters/aglaea';
 import { CHARGE, CIRCUIT, E2_WEAKNESS, FOLLOW_UP, GUARDIAN, archer, chargeOf } from '../characters/archer';
-import { boothill } from '../characters/boothill';
+import { bailu } from '../characters/bailu';
+import { boothill, pocketTrickshot, standoffFoe } from '../characters/boothill';
 import { castorice } from '../characters/castorice';
 import { huohuo } from '../characters/huohuo';
 import { hyacine } from '../characters/hyacine';
@@ -864,6 +865,53 @@ describe('Rulings from lee (2026-12-22)', () => {
     n = b.events.length;
     turn(b, bh);
     expect(mine()).toEqual(['enhancedBasic']);
+  });
+
+  it('a cut-off turn extends only buffs that count the ally\'s own turns', () => {
+    const { b, units } = setup([member(phainon), filler('mate')], line(1));
+    const [p, m] = units as [UnitState, UnitState];
+    for (const tick of ['holderTurnEnd', 'holderTurnStart', 'sourceTurnStart', 'sourceTurnEnd'] as const) b.addBuff(p, { id: tick, name: tick, kind: 'buff', duration: 5, tick }, { source: m });
+    p.resources[COREFLAME] = 10;
+    turn(b, p);
+    expect(isKhaslana(p)).toBe(true);
+    // Turn end: +1 - 1. Turn start: -1 + 1. The caster's buffs: untouched.
+    for (const id of ['holderTurnEnd', 'holderTurnStart', 'sourceTurnStart', 'sourceTurnEnd']) expect(b.getBuff(p, id)?.remaining, id).toBe(5);
+  });
+
+  it('Boothill\'s Standoff ends without a Pocket Trickshot when its target is Broken or defeated while he is away', () => {
+    for (const how of ['defeat', 'break'] as const) {
+      const { b, units, foes } = setup([member(phainon), member(boothill)], line(2, { toughness: 10 }));
+      const [p, bh] = units as [UnitState, UnitState];
+      internals(b).performAbility(bh, 'skill', foes[0], 'turn');
+      expect(standoffFoe(b, bh)).toBe(foes[0]);
+      const stacks = pocketTrickshot(bh);
+      burn(b, p);
+      b.dealDamage({ source: p, target: foes[0]!, label: 'x', tags: ['skill'], element: 'physical', scaling: 'atk', multiplier: 0, ...(how === 'defeat' ? { fixedDamage: 2e9 } : { toughness: 20 }) });
+      expect(how === 'defeat' ? !foes[0]!.alive : foes[0]!.broken).toBe(true);
+      expect(standoffFoe(b, bh)).toBeUndefined();
+      expect(bh.buffs.some((x) => x.def.id === 'boothill.standoff')).toBe(false);
+      expect(pocketTrickshot(bh)).toBe(stacks);
+    }
+  });
+
+  it('Bailu\'s Skill: 1 Coreflame only when he is the chosen target, but a bounce on him still triggers Bide in Flames', () => {
+    const { b, units } = setup([member(phainon), member(bailu)], line(1));
+    const [p, bl] = units as [UnitState, UnitState];
+    let healed = 0;
+    b.on('healed', ({ target }) => { if (target === p) healed++; });
+    const cast = (target: UnitState) => {
+      p.resources[COREFLAME] = 0;
+      b.removeBuff(p, A4_DMG);
+      p.data.phainonA4Used = false;
+      healed = 0;
+      internals(b).performAbility(bl, 'skill', target, 'turn');
+      expect(!!b.getBuff(p, A4_DMG)).toBe(healed > 0);
+      return { gained: coreflameOf(p), healed };
+    };
+    for (let i = 0; i < 4; i++) expect(cast(p).gained).toBe(1);
+    const other = Array.from({ length: 8 }, () => cast(bl));
+    expect(other.every((x) => x.gained === 0)).toBe(true);
+    expect(other.some((x) => x.healed > 0)).toBe(true);
   });
 
   it('Coreflame: Huohuo\'s Skill splashes, her and Sunday\'s Ultimate give 2, Robin\'s Skill and Ultimate none', () => {

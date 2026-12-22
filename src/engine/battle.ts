@@ -1971,7 +1971,10 @@ export class Battle implements BattleApi {
     if (acting && (acting === by || team.includes(acting))) {
       const rest = this.actionQueue.findIndex((x) => x.type === 'extraTurn' && x.sameTurn && x.unit === acting);
       if (rest >= 0) this.actionQueue.splice(rest, 1);
-      for (const b of acting.buffs) if (b.def.kind === 'buff' && b.remaining !== undefined) b.remaining += 1;
+      // Only buffs that count the ally's own turns: one that counts its caster's turns (Robin's Aria) belongs to the
+      // caster and is not extended (lee 2026-12-22).
+      const ownTurns = (b: UnitState['buffs'][number]) => !b.def.tick || b.def.tick === 'holderTurnEnd' || b.def.tick === 'holderTurnStart';
+      for (const b of acting.buffs) if (b.def.kind === 'buff' && b.remaining !== undefined && ownTurns(b)) b.remaining += 1;
     }
     for (const u of team) {
       this.freezeGauge(u);
