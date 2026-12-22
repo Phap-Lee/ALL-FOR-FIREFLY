@@ -707,6 +707,12 @@ export interface QueueFollowUpOptions {
    * Everything else already in the queue stays ahead. No waiting extra turn = back of the line.
    */
   beforeExtraTurnsOf?: UnitState;
+  /**
+   * At most one copy per action. For follow-ups that react to "an ally attacks" (Kafka, Dr. Ratio, Archer): both halves
+   * of a joint attack end before the first copy can play, so the second half queues nothing (lee 2026-12-22). Leave it
+   * out when one action really gives several (Herta: one for each enemy that drops to 50% HP).
+   */
+  oncePerAction?: boolean;
 }
 
 /**
@@ -971,8 +977,10 @@ export interface BattleApi {
   /**
    * Insert a follow-up / extra attack. It joins the back of the action queue, which follow-ups,
    * extra turns and Ultimates share (first in, first out), and plays after the current action.
+   * Returns false when it was NOT queued because the same one (unit + label) is already waiting: for a unit that is off
+   * the field, or with `oncePerAction`. Spend a charge only when it returns true.
    */
-  queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): void;
+  queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): boolean;
   /**
    * Grant an extra turn (Seele Resurgence). Like queueFollowUp, it joins the back of the shared
    * action queue, so anything queued earlier (an Ult pressed before this trigger) goes first.

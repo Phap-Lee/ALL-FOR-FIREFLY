@@ -69,6 +69,9 @@ export const kafka: CharacterKit = {
     releasedIn: '1.2',
     status: 'live',
     sources: ['https://hsr.nanoka.cc/character/1005', 'https://honkai-star-rail.fandom.com/wiki/Kafka'],
+    guesses: [
+      'Two separate actions can still leave 2 copies waiting, e.g. a teammate\'s Ultimate that cuts in before the first copy plays (one per attack, as before). lee\'s one-place-in-the-queue rule was applied per action (asked lee 2026-12-22).',
+    ],
     notes: [
       'Uses her reworked kit (nanoka enhanced["1"], the wiki\'s "Enhanced" tab): Skill detonates DoTs on all its targets, the Follow-Up ATK has 2 uses and also detonates (A6), A2 gives allies with 75%+ Effect Hit Rate +100% ATK. Same numbers in 4.7 live and 4.7.55 beta. No EX Eidolon.',
       'Confirmed by lee 2026-12-17: Ultimate = hit, then Shock, then every DoT on each enemy hit goes off at 120% (the new Shock too). E1 lands on every enemy her Skill, Ultimate and Follow-Up hit BEFORE the hits and detonations.',
@@ -76,6 +79,7 @@ export const kafka: CharacterKit = {
       'Base-chance effects (Shock, E1) are rolled against Effect Hit Rate and Effect RES with the seeded RNG.',
       'Confirmed by lee 2026-12-17: Talent: only TEAMMATES\' attacks trigger it, not Kafka\'s own. Any attack counts (Basic, Skill, Ultimate, Follow-Up, summon attacks logged as the owner\'s). One Follow-Up per teammate attack, on that attack\'s main target (or the auto-battle target if it died).',
       'Confirmed by lee 2026-12-19: Talent uses: she starts the battle with 2. Her real turn end gives 1 back (max 2); the A6 refund after her Ultimate is also capped at 2.',
+      'Confirmed by lee 2026-12-22: A joint attack (Aglaea + Garmentmaker) queues only 1: both halves end before the first copy can play, and a follow-up holds one place in the queue per action. The unused charge stays for the next action. The same goes for a trigger lost while Kafka is off the field (Phainon\'s Territory).',
       'Confirmed by lee 2026-12-19: If an enemy resists the Ultimate\'s Shock, its other DoTs still go off at 120%.',
       'Confirmed by lee 2026-12-19: Skill: the DoTs go off after the Skill\'s hits (main target 75%, adjacent 50%).',
       'Confirmed by lee 2026-12-19: A4 counts any Shock (Kafka\'s, Serval\'s, the Lightning Break Shock, Patience Is All You Need\'s Erode).',
@@ -220,8 +224,8 @@ export const kafka: CharacterKit = {
       const hitFoes = attackedEnemies(unit, hits);
       if (hitFoes.length === 0 || fuaLeft(self) <= 0) return;
       const main = targets.find((t) => t.side !== self.side) ?? hitFoes[0]!;
-      self.data[FUA_LEFT] = fuaLeft(self) - 1;
-      api.queueFollowUp(self, { label: 'Kafka Gentle but Cruel', tags: ['followUp'], run: () => talentFollowUp(ctx, main) });
+      const queued = api.queueFollowUp(self, { label: 'Kafka Gentle but Cruel', tags: ['followUp'], run: () => talentFollowUp(ctx, main) }, { oncePerAction: true });
+      if (queued) self.data[FUA_LEFT] = fuaLeft(self) - 1;
     });
     ctx.on('turnEnd', ({ unit }) => {
       if (unit.id === self.id) self.data[FUA_LEFT] = Math.min(ctx.param('talent', 'uses'), fuaLeft(self) + ctx.param('talent', 'refill'));

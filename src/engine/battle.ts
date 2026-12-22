@@ -220,7 +220,8 @@ const OFF_FIELD_BUFF = 'engine.departedByTeammate';
 
 /** One entry of Battle.actionQueue. */
 type QueuedEntry =
-  | { type: 'followUp'; unit: UnitState; action: QueuedAction }
+  /** `during` = the action that was playing when it was queued (QueueFollowUpOptions.oncePerAction). */
+  | { type: 'followUp'; unit: UnitState; action: QueuedAction; during?: ActionRecord }
   | { type: 'extraTurn'; unit: UnitState; label?: string; allowUlt: boolean; sameTurn?: boolean }
   | { type: 'ult'; unit: UnitState };
 
@@ -1903,17 +1904,21 @@ export class Battle implements BattleApi {
     if (this._sp > this._maxSp) this.gainSP(this._maxSp - this._sp);
   }
 
-  queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): void {
+  queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): boolean {
     // An Ultimate that was already ready before this trigger goes in front of it.
     this.queueReadyUlts();
     // Confirmed by lee 2026-12-22: a follow-up triggered while the unit is off the field (Phainon's Territory) waits until it is back,
     // at most one per ability: more triggers of the same one are lost.
-    if (cannotAct(unit) && this.actionQueue.some((x) => x.type === 'followUp' && x.unit === unit && x.action.label === action.label)) return;
-    const entry: QueuedEntry = { type: 'followUp', unit, action };
+    // oncePerAction: the same limit inside one action, for the second half of a joint attack (lee 2026-12-22).
+    const waits = (x: QueuedEntry): boolean => x.type === 'followUp' && x.unit === unit && x.action.label === action.label
+      && (cannotAct(unit) || (!!opts?.oncePerAction && !!this.current && x.during === this.current));
+    if (this.actionQueue.some(waits)) return false;
+    const entry: QueuedEntry = { type: 'followUp', unit, action, during: this.current };
     const owner = opts?.beforeExtraTurnsOf;
     const at = owner ? this.actionQueue.findIndex((x) => x.type === 'extraTurn' && x.unit === owner) : -1;
     if (at >= 0) this.actionQueue.splice(at, 0, entry);
     else this.actionQueue.push(entry);
+    return true;
   }
 
   queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean; sameTurn?: boolean }): void {

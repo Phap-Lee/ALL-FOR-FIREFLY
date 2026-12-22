@@ -689,7 +689,9 @@ Engine side: ENGINE.md 5u. Kit side, with Hyacine (`hyacine.ts`) and Cipher (`ci
   The dead enemy keeps its mark, so the killing blow still counts as damage to the Patron.
 - **A follow-up after OTHER allies' attacks**: in `afterAttack`, check `unit.id !== self.id`, that a real attack hit
   (not DoT / Additional / True DMG) landed on the target, then `oncePerTurn` last, so a failed check does not use
-  up the trigger.
+  up the trigger. With charges instead of a turn limit (Kafka, Dr. Ratio, Archer), queue it with
+  `{ oncePerAction: true }` and spend the charge only if `queueFollowUp` returned `true`: a joint attack is two
+  attacks, but it may leave only one copy waiting.
 
 ## 3u. A Territory, extra turns on countdowns, banked Energy and Skill chains (added with the 3.4 batch)
 

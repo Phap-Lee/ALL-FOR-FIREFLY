@@ -157,6 +157,10 @@ A follow-up counts as an automatic attack in an extra turn.
 - A unit has at most one Ult waiting. A queued Ult is checked again when its turn comes
   (alive, still full, not locked, policy still wants it); if not, it is dropped and pressed again
   later, at the back of the line.
+- `queueFollowUp(unit, action, { oncePerAction: true })` is for follow-ups that react to "an ally attacks" (Kafka, Dr.
+  Ratio, Archer). One action queues at most one copy, so a joint attack (two attacks, one action) gives one, not two
+  (lee 2026-12-22). It returns `false` when nothing was queued: spend the charge only on `true`, and the unused one stays
+  for the next action. Herta leaves it out, because one action gives her a follow-up per enemy that drops to 50% HP.
 - One exception to "back of the line": `queueFollowUp(unit, action, { beforeExtraTurnsOf: X })`
   puts the follow-up in front of X's first extra turn that is still waiting (everything else
   stays ahead). Seele's auto-Skill uses it to cut in front of any waiting Resurgence.
@@ -428,7 +432,9 @@ The Path of Remembrance brings memosprites (Aglaea's Garmentmaker, the Trailblaz
   ```
 
   That order is the whole rule, no kit needs an exception:
-  - `afterAttack` with any ally = twice (Robin, Tribbie, The Herta, Feixiao, Luocha, Super Break, ...).
+  - `afterAttack` with any ally = twice (Robin, Tribbie, The Herta, Feixiao, Luocha, Super Break, ...). Only a follow-up
+    it queues comes once (`oncePerAction`, section 5a).
+  - The memosprite's half hits what is still alive among the ability's targets. With none left there is no second attack.
   - `afterAttack` with one unit's id = once (Jade's Debt Collector, Tingyun's Benediction, March 7th's Shifu).
   - `slot` in an attack event = once: the memosprite's half has no `slot`, because only the memomaster used an ability
     (Hanya's Burden).
@@ -546,7 +552,9 @@ Phainon, Saber and Archer (3.4) needed these additions:
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-One guess is open: Aventurine's auto-play recasts only for a character's Shield (his `meta.guesses`).
+Open guesses (in `meta.guesses`): Aventurine's auto-play recasts only for a character's Shield; two separate actions can
+still leave two copies of Kafka's, Dr. Ratio's or Archer's follow-up waiting; Aglaea's joint attack does not pick a new
+target when her half defeats all of its Blast targets.
 
 Confirmed by lee on 2026-12-22 (the open-guesses list):
 

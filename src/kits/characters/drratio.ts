@@ -73,6 +73,9 @@ export const drratio: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Dr._Ratio',
       'https://honkai-star-rail.fandom.com/wiki/Intellectual_Midwifery',
     ],
+    guesses: [
+      'Two separate actions can still leave 2 copies waiting, e.g. a teammate\'s Ultimate that cuts in before the first copy plays (one per attack, as before). lee\'s one-place-in-the-queue rule was applied per action (asked lee 2026-12-22).',
+    ],
     notes: [
       'No rework and no EX Eidolon (nanoka 4.7 live = 4.7.55 beta). "Dr. Ratio (Zero-Sum Game)" on the wiki is a separate, later character, not this kit.',
       'The Follow-Up chance is a FIXED chance (Effect Hit Rate does not change it): 40% + 20% per debuff, so 3 debuffs = 100%.',
@@ -81,6 +84,7 @@ export const drratio: CharacterKit = {
       'Confirmed by lee 2026-12-17: Summation stays for the whole fight; each Skill ADDS one stack per debuff on the target (counted when he uses it, before the hit), up to 6.',
       'Confirmed by lee 2026-12-17: the Follow-Up chance counts the debuffs after the Skill hit, so his own A4 Effect RES debuff counts.',
       'Confirmed by lee 2026-12-19: Wiseman\'s Folly: any teammate attack that hits the Folly enemy (follow-ups and Blast/AoE included) triggers 1 Follow-Up on it; each attack counts once. These Follow-Ups also give E4 Energy.',
+      'Confirmed by lee 2026-12-22: A joint attack (Aglaea + Garmentmaker) queues only 1: both halves end before the first copy can play, and a follow-up holds one place in the queue per action. Wiseman\'s Folly keeps the unused trigger. The same goes for a trigger lost while he is off the field (Phainon\'s Territory).',
       'Confirmed by lee 2026-12-19: E2 Additional DMG counts the debuffs on the target right after the Follow-Up hit.',
       'Confirmed by lee 2026-12-19: Technique: 100% base chance SPD -15% for 2 turns on every enemy (rolled vs Effect RES).',
       'Confirmed by lee 2026-12-19: Default policy: Skill when there is a Skill Point (on the auto-battle target), else Basic ATK; Ultimate as soon as it is ready.',
@@ -195,10 +199,10 @@ export const drratio: CharacterKit = {
       if (unit.id === self.id || unit.side !== self.side || !self.alive) return;
       const holder = follyHolder(ctx);
       if (!holder || !attackedEnemies(unit, hits).some((e) => e.id === holder.id)) return;
+      if (!api.queueFollowUp(self, { label: FUA_LABEL, tags: ['followUp'], run: () => talentFollowUp(ctx, holder) }, { oncePerAction: true })) return;
       const b = api.getBuff(holder, FOLLY)!;
       b.data.left = (b.data.left ?? 0) - 1;
       if (b.data.left <= 0) api.removeBuff(holder, FOLLY);
-      api.queueFollowUp(self, { label: FUA_LABEL, tags: ['followUp'], run: () => talentFollowUp(ctx, holder) });
     });
 
     ctx.on('battleStart', () => {

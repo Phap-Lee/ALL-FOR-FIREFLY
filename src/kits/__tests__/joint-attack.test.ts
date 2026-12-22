@@ -57,11 +57,11 @@ const change = (read: () => number, fn: () => void) => {
   return read() - before;
 };
 
-/** `kit` + Aglaea in Supreme Stance with Garmentmaker; `joint` = her joint attack on the first enemy. */
-function stance(kit: CharacterKit, o: { extra?: Partial<CharacterBuild>; aglaeaBuild?: Partial<CharacterBuild>; enemies?: number; def?: Partial<EnemyDef> } = {}) {
-  const team = [member(kit, o.extra), member(aglaea, o.aglaeaBuild)];
+/** `kit` + Aglaea in Supreme Stance with Garmentmaker (+ `more`); `joint` = her joint attack on the first enemy. */
+function stance(kit: CharacterKit, o: { extra?: Partial<CharacterBuild>; aglaeaBuild?: Partial<CharacterBuild>; more?: TeamMemberInput[]; enemies?: number; def?: Partial<EnemyDef> } = {}) {
+  const team = [member(kit, o.extra), member(aglaea, o.aglaeaBuild), ...(o.more ?? [])];
   const b = new Battle({ maxAv: 1000 });
-  const [me, ag] = team.map((m) => b.addCharacter(m)) as [UnitState, UnitState];
+  const [me, ag, ...rest] = team.map((m) => b.addCharacter(m)) as [UnitState, UnitState, ...UnitState[]];
   const foes = Array.from({ length: o.enemies ?? 1 }, (_, i) => b.addEnemy({ def: sleepy(o.def), id: `e${i}` }));
   b.start(team);
   use(b, ag, 'skill');
@@ -69,7 +69,7 @@ function stance(kit: CharacterKit, o: { extra?: Partial<CharacterBuild>; aglaeaB
   const gm = b.memospriteOf(ag)!;
   me.energy = 0;
   ag.energy = 0;
-  return { b, me, ag, gm, foes, joint: () => use(b, ag, 'enhancedBasic', foes[0]!) };
+  return { b, me, ag, gm, rest, foes, joint: () => use(b, ag, 'enhancedBasic', foes[0]!) };
 }
 
 describe('Joint attack: two attacks inside one action', () => {
@@ -102,6 +102,19 @@ describe('Joint attack: two attacks inside one action', () => {
     b.on('afterAttack', ({ unit }) => attackers.push(unit));
     joint();
     expect(attackers).toEqual([ag]);
+  });
+
+  it('the main target dies in the first half: the second half still hits the living neighbours, for the adjacent DMG', () => {
+    const { b, ag, gm, foes, joint } = stance(robin, { enemies: 3, aglaeaBuild: { eidolon: 1 } });
+    const second: AttackInfo[] = [];
+    b.on('afterAttack', (info) => { if (info.unit === gm) second.push(info); });
+    joint();
+    foes[0]!.hp = 1;
+    const energy = change(() => ag.energy, joint);
+    expect(second.map((a) => a.hits.map((h) => h.request.target))).toEqual([[foes[0], foes[1]], [foes[1]]]);
+    expect(second[1]!.hits[0]!.request.multiplier).toBe(second[0]!.hits[1]!.request.multiplier);
+    // The Seam Stitch enemy is gone, so E1 pays nothing for the halves that no longer hit it (20 + the kill's 10).
+    expect(energy).toBeCloseTo(30);
   });
 
   it.each([
@@ -199,21 +212,12 @@ describe('Joint attack: "after an ally attacks" fires twice', () => {
     expect(own).toBe(2 + 1); // both halves, and her own Follow-up
   });
 
-  it("Archer: Mind's Eye queues once per half with 2 Charge, once with 1", () => {
-    const { b, me, joint } = stance(archer);
-    const fua = () => b.events.filter((e) => e.label === ARCHER_FUA).length;
-    me.resources['charge'] = 3;
-    expect(change(fua, joint)).toBe(2);
-    expect(chargeOf(me)).toBe(1);
-    expect(change(fua, joint)).toBe(1);
-  });
-
-  it('Kafka and Dr. Ratio: a Follow-up per half', () => {
-    const k = stance(kafka);
-    expect(change(() => k.b.events.filter((e) => e.label === 'Kafka Gentle but Cruel').length, k.joint)).toBe(2);
-    const r = stance(drratio);
-    use(r.b, r.me, 'ult', r.foes[0]);
-    expect(change(() => r.b.events.filter((e) => e.actorId === r.me.id && e.action === 'followup').length, r.joint)).toBe(2);
+  it('Xueyi with Fugue on an off-element enemy: only the half with Foxian Prayer reduces Toughness, 1 Karma', () => {
+    const { b, me, ag, rest, joint } = stance(xueyi, { more: [member(fugue)], def: { toughness: 1000 } });
+    const karma = () => me.buffs.find((x) => x.def.id === 'xueyi.karma')?.stacks ?? 0;
+    expect(change(karma, joint)).toBe(0);
+    use(b, rest[0]!, 'skill', ag);
+    expect(change(karma, joint)).toBe(1);
   });
 
   it('Silver Wolf E2, Black Swan E6 and Xueyi also count both halves', () => {
@@ -252,6 +256,58 @@ describe('Joint attack: "after an ally attacks" fires twice', () => {
     const { b, me, foes, joint } = stance(seele, { extra: { eidolon: 6 } });
     use(b, me, 'ult', foes[0]);
     expect(change(() => damage(b, 'Seele E6 True DMG').length, joint)).toBe(2);
+  });
+});
+
+describe('Joint attack: one waiting copy of a reactive Follow-up', () => {
+  const played = (b: Battle, label: string) => b.events.filter((e) => e.label === label).length;
+
+  it('Kafka: one Follow-up, and the second use stays for the next action', () => {
+    const { b, me, joint } = stance(kafka);
+    me.data.kafkaFuaLeft = 2;
+    const fua = () => played(b, 'Kafka Gentle but Cruel');
+    expect([change(fua, joint), me.data.kafkaFuaLeft]).toEqual([1, 1]);
+    expect([change(fua, joint), me.data.kafkaFuaLeft]).toEqual([1, 0]);
+    expect(change(fua, joint)).toBe(0);
+  });
+
+  it("Dr. Ratio: one Follow-up, and Wiseman's Folly keeps the unused trigger", () => {
+    const { b, me, foes, joint } = stance(drratio);
+    use(b, me, 'ult', foes[0]);
+    const left = () => foes[0]!.buffs.find((x) => x.def.id.toLowerCase().includes('folly'))?.data.left ?? 0;
+    const fua = () => b.events.filter((e) => e.actorId === me.id && e.action === 'followup').length;
+    expect(left()).toBe(2);
+    expect([change(fua, joint), left()]).toEqual([1, 1]);
+    expect([change(fua, joint), left()]).toEqual([1, 0]);
+  });
+
+  it("Archer: Mind's Eye fires once and keeps the other Charge", () => {
+    const { b, me, joint } = stance(archer);
+    me.resources['charge'] = 2;
+    expect(change(() => played(b, ARCHER_FUA), joint)).toBe(1);
+    expect(chargeOf(me)).toBe(1);
+  });
+
+  it("while Kafka is off the field (Phainon's Territory), a trigger that is lost keeps its charge too", () => {
+    const { b, me, joint } = stance(kafka);
+    me.data.kafkaFuaLeft = 2;
+    b.addBuff(me, { id: 'away', name: 'away', kind: 'neutral', flags: ['cannotAct'] }, { source: me });
+    joint();
+    joint();
+    expect(me.data.kafkaFuaLeft).toBe(1); // one copy waits for her, the second action queued nothing
+    b.removeBuff(me, 'away');
+    expect(change(() => played(b, 'Kafka Gentle but Cruel'), () => internals(b).resolveQueue())).toBe(1);
+  });
+
+  it("two separate actions still queue two copies: a teammate's Ultimate cuts in front of the waiting one", () => {
+    const presser = member(silverWolf);
+    presser.kit = { ...presser.kit, policy: { chooseAction: () => ({ slot: 'basic' }), wantsUlt: () => true } };
+    const { b, me, rest, joint } = stance(kafka, { more: [presser] });
+    me.data.kafkaFuaLeft = 2;
+    rest[0]!.energy = b.maxEnergy(rest[0]!);
+    const from = b.events.length;
+    joint();
+    expect(b.events.slice(from).filter((e) => e.action !== 'dot' && e.action !== 'other').map((e) => e.actorId)).toEqual(['aglaea', 'silverwolf', 'kafka', 'kafka']);
   });
 });
 
@@ -305,6 +361,25 @@ describe('Joint attack: once per action', () => {
     b.addBuff(gm, { id: 'mark', name: 'mark', kind: 'buff', duration: 2 }, { source: gm });
     expect(change(() => me.energy, joint)).toBeCloseTo(2);
     expect(gm.buffs.find((x) => x.def.id === 'mark')!.remaining).toBe(2);
+  });
+
+  it.each([
+    ['first in the team', true],
+    ['last in the team', false],
+  ])('Acheron with Silver Wolf E2 and Black Swan E6: debuffs in both halves give 1 Slashed Dream (%s)', (_name, first) => {
+    const sure = { relicStats: { effectHitRate: 5 } };
+    const [sw, bs] = [member(silverWolf, { eidolon: 2, ...sure }), member(blackswan, { eidolon: 6, ...sure })];
+    const { b, me, rest, joint } = first
+      ? stance(acheron, { more: [sw, bs] })
+      : stance(silverWolf, { extra: { eidolon: 2, ...sure }, more: [bs, member(acheron)] });
+    const ach = first ? me : rest[1]!;
+    const landed: string[] = [];
+    b.on('buffApplied', ({ buff }) => { if (buff.def.kind === 'debuff') landed.push(buff.sourceId); });
+    const dream = () => ach.energy + (ach.resources['slashedDream'] ?? 0);
+    ach.energy = 0;
+    expect(change(dream, joint)).toBe(1);
+    expect(landed.filter((id) => id === 'silverwolf')).toHaveLength(2);
+    expect(landed.filter((id) => id === 'blackswan').length).toBeGreaterThanOrEqual(2);
   });
 
   it('Acheron: debuffs in both halves give 1 Slashed Dream', () => {

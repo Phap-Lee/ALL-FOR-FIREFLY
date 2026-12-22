@@ -80,6 +80,9 @@ export const archer: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Unlimited_Blade_Works',
       "https://honkai-star-rail.fandom.com/wiki/Mind's_Eye_(True)",
     ],
+    guesses: [
+      'Two separate actions can still leave 2 copies waiting, e.g. a teammate\'s Ultimate that cuts in before the first copy plays (one per attack, as before). lee\'s one-place-in-the-queue rule was applied per action (asked lee 2026-12-22).',
+    ],
     notes: [
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',
       'Energy (nanoka sp_base): Basic 20, each Skill 30, Ultimate 5, Follow-Up ATK 5.',
@@ -93,6 +96,7 @@ export const archer: CharacterKit = {
       'Confirmed by lee 2026-12-22: All enemies defeated by a Skill ends the chain, also when reinforcements arrive right after it.',
       'Confirmed by lee 2026-12-22: Guardian (A6): checks the Skill Points after every gain by any ally, also when the gain was lost to the maximum (7 of 7). CRIT DMG +120% for 1 turn on his own turns, so gained before his turn it covers the whole chain; it refreshes and never stacks.',
       'Confirmed by lee 2026-12-22: Mind\'s Eye (True): a teammate\'s attack = any attack by another character or a memosprite, their Ultimates and follow-ups and summons\' attacks included. One Charge and one Follow-Up ATK per attack; the Charge is spent when it is queued.',
+      'Confirmed by lee 2026-12-22: A joint attack (Aglaea + Garmentmaker) queues only 1: both halves end before the first copy can play, and a follow-up holds one place in the queue per action. The unused Charge stays.',
       'Confirmed by lee 2026-12-22: Its target: the main target of a single-target or Blast attack; for AoE and random-hit attacks the enemy auto-battle aims at. If that enemy is gone when he shoots, a random enemy.',
       'Confirmed by lee 2026-12-22: While he is off the field (Phainon\'s Territory) he does not react and spends no Charge.',
       'Confirmed by lee 2026-12-22: Projection Magecraft (A2) raises the limit to 7 from the start of the fight; the starting Skill Points stay 3. It adds up with Sparkle (9, with her E4 10).',
@@ -250,8 +254,7 @@ export const archer: CharacterKit = {
       if (me(info.unit) || info.unit.side !== self.side || !isTeamUnit(info.unit) || !self.alive || cannotAct(self) || chargeOf(self) < 1) return;
       const primary = primaryTarget(ctx, info);
       if (!primary) return;
-      self.resources[CHARGE] = chargeOf(self) - 1;
-      api.queueFollowUp(self, {
+      const queued = api.queueFollowUp(self, {
         label: FOLLOW_UP, tags: ['followUp'],
         run: () => {
           const target = primary.alive ? primary : pickRandom(api, api.enemies(self));
@@ -260,7 +263,8 @@ export const archer: CharacterKit = {
           api.gainEnergy(self, 5);
           api.gainSP(ctx.param('talent', 'sp'), self);
         },
-      });
+      }, { oncePerAction: true });
+      if (queued) self.resources[CHARGE] = chargeOf(self) - 1;
     });
   },
 
