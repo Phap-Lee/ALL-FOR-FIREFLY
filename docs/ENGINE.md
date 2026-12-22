@@ -417,7 +417,7 @@ The Path of Remembrance brings memosprites (Aglaea's Garmentmaker, the Trailblaz
 - It is in `api.allies()` and `api.adjacent()`, so "all allies" buffs and auras reach it, and enemies can
   attack it by aggro. Its HP stops at 1, unless its MemospriteDef has `diesAtZeroHp` (Netherwing, Little Ica), and hits on it stay out of the
   survival results (`hpEvents`). With `fixedMaxHp` (Netherwing's 34,000) Max HP buffs do nothing to it; the other stats of
-  the same buff still count (lee 2026-12-22).
+  the same buff still count. Only Netherwing has it; other memosprites get every Max HP buff (lee 2026-12-22).
 - Its turns are REAL turns (`memospriteTurn`): `turnStart` / `turnEnd`, buff countdowns, turn-start DoTs. On its
   turn it calls `def.action(memo)` and acts through `api.memospriteAct(memo, action)`: target choice
   (`action.wanted` first), `beforeAction` / `beforeAttack`, `run`, Energy (`action.energy`, 10 for Memosprite

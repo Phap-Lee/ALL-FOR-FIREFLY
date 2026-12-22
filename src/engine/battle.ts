@@ -1285,7 +1285,7 @@ export class Battle implements BattleApi {
   }
 
   total(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
-    if (stat === 'hp' && this.meta(unit).memo?.def.fixedMaxHp) return this.meta(unit).base.hp;
+    if (stat === 'hp' && this.hasFixedMaxHp(unit)) return this.meta(unit).base.hp;
     // "Base SPD +X" (3.0, Time Woven Into Gold) is added to the base, so SPD% multiplies it too.
     const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase') : 0);
     const v = base * (1 + this.getStat(unit, `${stat}Pct`)) + this.getStat(unit, `${stat}Flat`);
@@ -1294,7 +1294,13 @@ export class Battle implements BattleApi {
     return stat === 'spd' ? Math.max(1, v) : Math.max(0, v);
   }
 
+  /** "A set Max HP" (MemospriteDef.fixedMaxHp, Netherwing): every way of reading its Max HP skips the buffs. */
+  private hasFixedMaxHp(unit: UnitState): boolean {
+    return this.meta(unit).memo?.def.fixedMaxHp === true;
+  }
+
   sheetTotal(unit: UnitState, stat: 'hp' | 'atk' | 'def' | 'spd'): number {
+    if (stat === 'hp' && this.hasFixedMaxHp(unit)) return this.meta(unit).base.hp;
     const o = { sheetOnly: true };
     const base = this.meta(unit).base[stat] + (stat === 'spd' ? this.getStat(unit, 'spdBase', undefined, o) : 0);
     const v = base * (1 + this.getStat(unit, `${stat}Pct`, undefined, o)) + this.getStat(unit, `${stat}Flat`, undefined, o);
@@ -1308,6 +1314,7 @@ export class Battle implements BattleApi {
    */
   private totalForHit(unit: UnitState, stat: 'hp' | 'atk' | 'def', hit: HitInfo): number {
     const base = this.meta(unit).base[stat];
+    if (stat === 'hp' && this.hasFixedMaxHp(unit)) return base;
     if (stat === 'def' && unit.buffs.some((b) => b.def.flags?.includes(ZERO_DEF_FLAG))) return 0;
     return Math.max(0, base * (1 + this.getStat(unit, `${stat}Pct`, hit)) + this.getStat(unit, `${stat}Flat`, hit));
   }

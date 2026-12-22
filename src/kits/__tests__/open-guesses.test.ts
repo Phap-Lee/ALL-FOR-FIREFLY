@@ -23,7 +23,7 @@ import { blade } from '../characters/blade';
 import { castorice } from '../characters/castorice';
 import { fuxuan } from '../characters/fuxuan';
 import { hook } from '../characters/hook';
-import { AFTER_RAIN, healTally, hyacine, icaOf } from '../characters/hyacine';
+import { AFTER_RAIN, healTally, hyacine, icaOf, TECHNIQUE_HP } from '../characters/hyacine';
 import { aventurine } from '../characters/aventurine';
 import { gallagher } from '../characters/gallagher';
 import { huohuo } from '../characters/huohuo';
@@ -545,6 +545,43 @@ describe('Kit rulings (2026-12-22)', () => {
     use(b, hy, 'ult');
     expect(b.maxHp(ca)).toBeGreaterThan(before);
     expect(b.maxHp(b.memospriteOf(ca)!)).toBe(34000);
+  });
+
+  it("only Netherwing's Max HP is fixed: Garmentmaker, Mem and Little Ica get every Max HP buff", () => {
+    /** Max HP a memosprite gains from one buff, given to it while it is on the field at full HP. */
+    const gained = (owner: CharacterKit, summon: string, source: CharacterKit, slot: string, buffId: string) => {
+      const { b, units } = setup([member(source), ...(owner === source ? [] : [member(owner)])], line(1));
+      const from = units[0]!;
+      const own = units[units.length - 1]!;
+      internals(b).performAbility(own, summon, undefined, 'turn');
+      const memo = b.memospriteOf(own)!;
+      memo.hp = b.maxHp(memo);
+      const before = b.maxHp(memo);
+      internals(b).performAbility(from, slot, memo, 'turn');
+      // The buff really is there (After Rain is an aura that sits on Hyacine).
+      expect(b.getBuff(source === hyacine ? from : memo, buffId), `${memo.name}, ${source.name}`).toBeDefined();
+      return b.maxHp(memo) - before;
+    };
+    const buffs: [CharacterKit, string, string][] = [[fuxuan, 'skill', 'fuxuan.knowledge'], [lynx, 'skill', 'lynx.survivalResponse'], [bailu, 'skill', 'bailu.a2'], [hyacine, 'ult', AFTER_RAIN]];
+    for (const [source, slot, id] of buffs) {
+      expect(gained(aglaea, 'skill', source, slot, id), `Garmentmaker, ${source.name}`).toBeGreaterThan(0);
+      expect(gained(trailblazerRemembrance, 'skill', source, slot, id), `Mem, ${source.name}`).toBeGreaterThan(0);
+      expect(gained(hyacine, 'skill', source, slot, id), `Little Ica, ${source.name}`).toBeGreaterThan(0);
+      expect(gained(castorice, 'ult', source, slot, id), `Netherwing, ${source.name}`).toBe(0);
+    }
+  });
+
+  it("Hyacine's Technique raises Garmentmaker's Max HP, not Netherwing's", () => {
+    for (const [owner, fixed] of [[aglaea, false], [castorice, true]] as const) {
+      const { b, units } = setup([member(owner, { technique: true }), member(hyacine, { technique: true })], line(1));
+      const memo = b.memospriteOf(units[0]!)!;
+      const buff = memo.buffs.find((x) => x.def.id === TECHNIQUE_HP);
+      expect(buff, owner.name).toBeDefined();
+      const withBuff = b.maxHp(memo);
+      b.removeBuff(memo, buff!.def.id);
+      if (fixed) expect([withBuff, b.maxHp(memo)]).toEqual([34000, 34000]);
+      else expect(withBuff).toBeGreaterThan(b.maxHp(memo));
+    }
   });
 
   it('She Already Shut Her Eyes gives memosprites their lost HP back at the start of a wave too', () => {
