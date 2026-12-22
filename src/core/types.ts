@@ -1172,8 +1172,9 @@ export interface AbilityDef {
    */
   pressedInTurn?: boolean;
   /**
-   * An Ultimate that gives teammates Energy (Tingyun, Huohuo, Sunday). Auto-play uses it after every other Ultimate that
-   * is ready, so no Energy is lost on bars that are still full (lee 2026-12-22). A custom Ultimate order overrides this.
+   * An Ultimate that gives teammates Energy. When theirs is ready too, auto-play lets them go first, so no Energy is lost
+   * on a full bar (lee 2026-12-22). With target 'singleAlly' (Tingyun, Sunday) it waits only for the ally it is aimed at,
+   * which `policy.wantsUlt` has to return. Otherwise (Huohuo) it waits for everyone. A custom Ultimate order overrides this.
    */
   givesTeamEnergy?: boolean;
   /**

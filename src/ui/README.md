@@ -178,13 +178,14 @@ Sparkle, Hanya, Jade, March 7th (The Hunt), Fugue and Trailblazer (Remembrance).
 - **Give another support the dropdown**: see "Letting the player pick who gets buffed" in `docs/kit-format.md`.
 
 **Ultimate order** is the box under the four slots. On "Automatic" the first Ultimate to fill up goes first, slot
-order decides ties, and Ultimates that give Energy (Tingyun, Huohuo, Sunday) wait for the others. Press an arrow and
-the list becomes a custom order (`FightSettings.ultOrder`, slot numbers), which is strict: whenever two Ultimates are
+order decides ties, and an Ultimate that gives Energy lets whoever gets it go first: Tingyun and Sunday wait for their
+buff target, Huohuo for everyone. Without a picked buff target the kit chooses during the fight, so the list shows
+Tingyun behind everyone she could choose. Press an arrow and the list becomes a custom order (`FightSettings.ultOrder`, slot numbers), which is strict: whenever two Ultimates are
 ready, the higher one goes first. "Back to automatic" removes it. Plain slot order counts as automatic
 (`activeUltOrder()`), so the Energy rule applies then too.
 
 - Those three also buff the team, so putting them first can deal more damage. Save a baseline, move one up, compare.
-- **Change the automatic rule**: `ultRank()` in `src/engine/battle.ts` (lowest number goes first), and
+- **Change the automatic rule**: `waitsForUltOf()` in `src/engine/battle.ts` (who an Energy giver waits for), and
   `automaticUltOrder()` in `teamPlan.ts` so the list on screen matches.
 
 ## Build presets (save a character's gear)

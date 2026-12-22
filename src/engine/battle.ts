@@ -112,7 +112,8 @@ export interface BattleOptions {
   targeting?: TargetPriority;
   /**
    * Who uses their Ultimate first when several are ready: positions in the team (0 = first member), highest priority
-   * first. Left out = automatic: first ready, first used (team order on a tie), Ultimates that give teammates Energy last.
+   * first. Left out = automatic: first ready, first used (team order on a tie), and an Ultimate that gives teammates
+   * Energy waits for the ones that get it (holdEnergyUlts).
    */
   ultOrder?: number[];
 }
@@ -896,25 +897,11 @@ export class Battle implements BattleApi {
   }
 
   /**
-   * Priority of a unit's Ultimate, lowest number first (lee 2026-12-22). With a custom order (BattleOptions.ultOrder) it is
-   * the unit's place in that order. Without one, Ultimates that give teammates Energy (AbilityDef.givesTeamEnergy: Tingyun,
-   * Huohuo, Sunday) go after all others, so the Energy lands on bars that were just emptied.
-   */
-  private ultRank(u: UnitState): number {
-    const { slot, kit } = this.meta(u);
-    if (!this.ultOrder) return kit?.abilities.ult.givesTeamEnergy ? 1 : 0;
-    const at = this.ultOrder.indexOf(slot);
-    return at >= 0 ? at : this.ultOrder.length + slot; // not in the list: after everyone who is
-  }
-
-  /**
    * "Press" every Ultimate that is ready and wanted right now: each one joins the back of the
-   * action queue, by priority (ultRank), then in team order. A unit never has two Ultimates waiting at once.
+   * action queue, in team order. A unit never has two Ultimates waiting at once.
    * Called at the end of every action and right before a follow-up or extra turn is queued,
    * so an Ultimate that filled up before that trigger stands in front of it.
-   *
-   * An Ultimate that is still waiting when one with a higher priority joins steps back behind it. It does not pull the
-   * new one forward: that one filled up after the follow-ups and extra turns already in line, so it plays after them.
+   * Then the ones that have to wait for a teammate's Ultimate step back behind it (lee 2026-12-22).
    */
   private queueReadyUlts(): void {
     const joining = this.units.filter(
@@ -923,12 +910,58 @@ export class Battle implements BattleApi {
         !this.actionQueue.some((x) => x.type === 'ult' && x.unit === u) &&
         this.wantsUlt(u) !== false,
     );
-    if (joining.length === 0) return;
-    const best = Math.min(...joining.map((u) => this.ultRank(u)));
-    const stepsBack = this.actionQueue.filter((x) => x.type === 'ult' && this.ultRank(x.unit) > best);
-    for (const x of stepsBack) this.actionQueue.splice(this.actionQueue.indexOf(x), 1);
-    const inOrder = [...stepsBack.map((x) => x.unit), ...joining].sort((a, b) => this.ultRank(a) - this.ultRank(b));
-    for (const unit of inOrder) this.actionQueue.push({ type: 'ult', unit });
+    for (const unit of joining) this.actionQueue.push({ type: 'ult', unit });
+    if (!this.ultOrder) this.holdEnergyUlts();
+    else if (joining.length > 0) this.sortUltsByOrder(this.ultOrder, joining);
+  }
+
+  /**
+   * Automatic order: an Ultimate that gives teammates Energy (AbilityDef.givesTeamEnergy) steps back to right behind the
+   * last waiting Ultimate it has to wait for, so the Energy lands on a bar that was just emptied. Nobody else moves.
+   */
+  private holdEnergyUlts(): void {
+    // Last one first, so two givers waiting for the same ally keep their order behind it.
+    const givers = this.actionQueue.filter((x) => x.type === 'ult' && this.meta(x.unit).kit?.abilities.ult.givesTeamEnergy).reverse();
+    // One round per giver: a giver may wait for another giver that steps back itself (Tingyun buffing Sunday).
+    for (let round = 0; round < givers.length; round++) {
+      for (const giver of givers) {
+        const last = Math.max(...this.actionQueue.map((x, i) => (x.type === 'ult' && this.waitsForUltOf(giver.unit, x.unit) ? i : -1)));
+        const at = this.actionQueue.indexOf(giver);
+        if (last < at) continue;
+        this.actionQueue.splice(at, 1);
+        this.actionQueue.splice(last, 0, giver); // everything moved up one place, so this is right behind it
+      }
+    }
+  }
+
+  /**
+   * Who an Energy giver waits for (lee 2026-12-22):
+   *  - Energy for one ally (Tingyun, Sunday): only that ally.
+   *  - Energy for the whole team (Huohuo): everyone, except other Energy givers (those go in the order they filled up).
+   */
+  private waitsForUltOf(giver: UnitState, other: UnitState): boolean {
+    if (giver === other) return false;
+    const ultOf = (u: UnitState) => this.meta(u).kit?.abilities.ult;
+    if (ultOf(giver)?.target !== 'singleAlly') return !ultOf(other)?.givesTeamEnergy;
+    if (this.wantsUlt(giver) !== other) return false;
+    // Two givers aimed at each other would wait forever: the one that filled up first goes first.
+    return !(ultOf(other)?.givesTeamEnergy && this.wantsUlt(other) === giver);
+  }
+
+  /**
+   * Custom order (BattleOptions.ultOrder, set in the team planner). It is strict: when a higher Ultimate joins, the lower
+   * ones still waiting step back behind it. It does not pull the new one forward: that one filled up after the
+   * follow-ups and extra turns already in line, so it plays after them.
+   */
+  private sortUltsByOrder(order: number[], joined: UnitState[]): void {
+    const rank = (u: UnitState): number => {
+      const at = order.indexOf(this.meta(u).slot);
+      return at >= 0 ? at : order.length + this.meta(u).slot; // not in the list: after everyone who is
+    };
+    const best = Math.min(...joined.map(rank));
+    const moving = this.actionQueue.filter((x) => x.type === 'ult' && (joined.includes(x.unit) || rank(x.unit) > best));
+    for (const x of moving) this.actionQueue.splice(this.actionQueue.indexOf(x), 1);
+    this.actionQueue.push(...moving.sort((a, b) => rank(a.unit) - rank(b.unit)));
   }
 
   /**

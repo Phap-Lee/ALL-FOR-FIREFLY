@@ -27,10 +27,32 @@ export function activeBuffTarget(team: Lineup, self: number, picked: number | un
   return picked !== undefined && buffTargetSlots(team, self).includes(picked) ? picked : undefined;
 }
 
-/** The engine's automatic order: slot order, but Ultimates that give teammates Energy go last. */
-export function automaticUltOrder(team: Lineup): number[] {
-  const slots = filledSlots(team);
-  return [...slots.filter((i) => !team[i]!.ultGivesEnergy), ...slots.filter((i) => team[i]!.ultGivesEnergy)];
+/**
+ * The engine's automatic order when everyone fills up together: slot order, but Tingyun and Sunday go right behind their
+ * buff target and Huohuo goes behind the whole team. `targets` = the picked buff target of each slot. Without a pick the
+ * kit chooses during the fight, so the list then shows that support behind everyone it could choose.
+ * Same steps as Battle.holdEnergyUlts; a test compares the two for every seating.
+ */
+export function automaticUltOrder(team: Lineup, targets: (number | undefined)[]): number[] {
+  const order = filledSlots(team);
+  const gives = (i: number) => team[i]!.ultGivesEnergy;
+  const waitsFor = (giver: number, other: number): boolean => {
+    if (giver === other) return false;
+    if (gives(giver) === "team" || targets[giver] === undefined) return !gives(other);
+    return targets[giver] === other && !(gives(other) === "one" && targets[other] === giver); // not if they picked each other
+  };
+  const givers = order.filter(gives).reverse(); // last one first, so two with the same target keep their slot order
+  for (const _round of givers) {
+    for (const giver of givers) {
+      const last = Math.max(...order.map((other, place) => (waitsFor(giver, other) ? place : -1)));
+      const at = order.indexOf(giver);
+      if (last > at) {
+        order.splice(at, 1);
+        order.splice(last, 0, giver); // right behind the last one it waits for
+      }
+    }
+  }
+  return order;
 }
 
 /**
@@ -45,8 +67,8 @@ export function activeUltOrder(slots: number[], custom: number[] | undefined): n
 }
 
 /** The order to show: the custom one, else the automatic one. */
-export function ultOrderFor(team: Lineup, custom: number[] | undefined): number[] {
-  return activeUltOrder(filledSlots(team), custom) ?? automaticUltOrder(team);
+export function ultOrderFor(team: Lineup, targets: (number | undefined)[], custom: number[] | undefined): number[] {
+  return activeUltOrder(filledSlots(team), custom) ?? automaticUltOrder(team, targets);
 }
 
 /** Move the character at `place` one step up (-1) or down (+1). The result is a custom order. */

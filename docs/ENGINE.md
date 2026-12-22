@@ -157,11 +157,12 @@ A follow-up counts as an automatic attack in an extra turn.
 - A unit has at most one Ult waiting. A queued Ult is checked again when its turn comes
   (alive, still full, not locked, policy still wants it); if not, it is dropped and pressed again
   later, at the back of the line.
-- **Several Ultimates ready together** (lee 2026-12-22, `ultRank` + `queueReadyUlts`). Automatic: first ready, first used,
-  and team order when they fill up together. An Ultimate that gives teammates Energy (`AbilityDef.givesTeamEnergy`: Tingyun,
-  Huohuo, Sunday) goes behind the others. If one is already waiting when another Ultimate fills up, it steps back
-  behind that one, so the Energy lands on a bar that was just emptied. It does not wait for Ultimates that are not
-  ready, or that auto-play is saving (`wantsUlt` says no).
+- **Several Ultimates ready together** (lee 2026-12-22, `queueReadyUlts`). Automatic: first ready, first used, and team
+  order when they fill up together. An Ultimate that gives teammates Energy (`AbilityDef.givesTeamEnergy`) then steps back
+  right behind the ones it waits for (`holdEnergyUlts`), so the Energy lands on a bar that was just emptied: Tingyun and
+  Sunday wait only for the ally they aim at, Huohuo for everyone (not for other Energy givers). They do not wait for an
+  Ultimate that is not ready, or that auto-play is holding (`wantsUlt` says no: Firefly in Complete Combustion, a
+  healer saving hers).
 - `BattleOptions.ultOrder` / `SimInput.ultOrder` (team positions, highest priority first) replaces the automatic rule: whenever
   two Ultimates are ready, the higher one goes first, Energy givers included. The team planner sets it, and leaves it out
   when the list is in plain slot order (lee 2026-12-22: that counts as no order).
@@ -573,7 +574,7 @@ Confirmed by lee on 2026-12-22 (the last pass):
 - The auto-play rule of 20 older kits (Seele, Bronya, Feixiao, most of the 1.0 roster, Silver Wolf, Guinaifen) stays as it is. Most
   have no `policy` of their own and use `defaultPolicy` (runtime.ts): Skill whenever there is a Skill Point, Ultimate as
   soon as it is ready.
-- Several Ultimates ready together: the ones that give teammates Energy go last, and a custom order beats that (section 5a).
+- Several Ultimates ready together: the ones that give Energy wait for the allies who get it, and a custom order beats that (section 5a).
 - Survival results: "support" = healing without overheal + damage absorbed by Shields; "damage taken" = the full hit,
   including the part Shields absorb.
 - A newly picked limited 5-star starts at E0 and its light cone at S1 (src/ui/rarityDefaults.ts).

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, normalizeSettings, runFight, type FightSettings } from "../adapter";
 import { emptySlot, type SlotConfig } from "../gear";
 import { addPreset, applyPreset, emptyStore, slotMatchesPreset, switchCharacter } from "../presets";
-import { realCatalog } from "../realData";
+import { realCatalog, toBuild } from "../realData";
+import { Battle } from "../../engine";
+import { CHARACTERS, ENEMIES } from "../../kits";
 import { activeBuffTarget, activeUltOrder, automaticUltOrder, buffTargetSlots, cleanUltOrder, moveUlt, ultOrderFor, type Lineup } from "../teamPlan";
 
 const catalog = realCatalog();
@@ -52,21 +54,57 @@ describe("buff target", () => {
 describe("Ultimate order", () => {
   const team = lineup("tingyun", "seele", null, "huohuo");
 
-  it("automatic: slot order, Energy givers last", () => {
-    expect(automaticUltOrder(team)).toEqual([1, 0, 3]);
-    expect(ultOrderFor(team, undefined)).toEqual([1, 0, 3]);
+  const none: undefined[] = [];
+
+  it("automatic, no buff target picked: Tingyun and Huohuo behind the damage dealers", () => {
+    expect(automaticUltOrder(team, none)).toEqual([1, 0, 3]);
+    expect(ultOrderFor(team, none, undefined)).toEqual([1, 0, 3]);
+    expect(automaticUltOrder(lineup("huohuo", "tingyun", "seele", "blade"), none)).toEqual([2, 3, 0, 1]);
+  });
+
+  it("automatic, buff target picked: right behind that ally (lee 2026-12-22)", () => {
+    const [seele, blade] = [1, 2];
+    const four = lineup("tingyun", "seele", "blade", "huohuo");
+    expect(automaticUltOrder(four, [seele])).toEqual([1, 0, 2, 3]);
+    expect(automaticUltOrder(four, [blade])).toEqual([1, 2, 0, 3]);
+    expect(automaticUltOrder(four, [3])).toEqual([1, 2, 3, 0]); // she buffs Huohuo
+    // Two supports: the same ally, a chain, and each other.
+    const two = lineup("tingyun", "sunday", "seele", "huohuo");
+    expect(automaticUltOrder(two, [2, 2])).toEqual([2, 0, 1, 3]);
+    expect(automaticUltOrder(two, [1, 2])).toEqual([2, 1, 0, 3]);
+    expect(automaticUltOrder(two, [1, 0])).toEqual([0, 1, 2, 3]);
+  });
+
+  it("the automatic list is what the fight does when everyone fills up together, for every seating and pick", () => {
+    const seatings = (ids: string[]): string[][] => (ids.length < 2 ? [ids] : ids.flatMap((id) => seatings(ids.filter((x) => x !== id)).map((rest) => [id, ...rest])));
+    const others = (self: number) => [0, 1, 2, 3].filter((i) => i !== self);
+    for (const ids of seatings(["tingyun", "sunday", "danheng", "huohuo"])) {
+      const [t, s] = [ids.indexOf("tingyun"), ids.indexOf("sunday")];
+      for (const ofTingyun of others(t)) {
+        for (const ofSunday of others(s)) {
+          const targets = ids.map((_, i) => (i === t ? ofTingyun : i === s ? ofSunday : undefined));
+          const b = new Battle({ maxAv: 100 });
+          const units = ids.map((id, i) => b.addCharacter({ kit: CHARACTERS[id]!, build: toBuild(slot(id, { technique: false }), CHARACTERS[id]!), buffTarget: targets[i] }));
+          b.addEnemy({ def: ENEMIES["training-dummy"]! });
+          for (const u of units) u.energy = b.maxEnergy(u);
+          b.start(); // full bars are used right away
+          const used = [...new Set(b.events.filter((e) => e.slot === "ult").map((e) => ids.indexOf(e.actorId)))];
+          expect(used, `${ids.join(" ")}, targets ${targets.join(" ")}`).toEqual(automaticUltOrder(lineup(...ids), targets));
+        }
+      }
+    }
   });
 
   it("custom: empty slots are skipped, new characters go to the end", () => {
-    expect(ultOrderFor(team, [3, 2, 1, 0])).toEqual([3, 1, 0]);
-    expect(ultOrderFor(team, [3, 0])).toEqual([3, 0, 1]);
+    expect(ultOrderFor(team, none, [3, 2, 1, 0])).toEqual([3, 1, 0]);
+    expect(ultOrderFor(team, none, [3, 0])).toEqual([3, 0, 1]);
   });
 
   it("plain slot order counts as no order, so the Energy rule applies (lee 2026-12-22)", () => {
     expect(activeUltOrder([0, 1, 3], [0, 1, 3])).toBeUndefined();
     expect(activeUltOrder([0, 1, 3], [0, 1, 2, 3])).toBeUndefined(); // slot 3 is empty
     expect(activeUltOrder([0, 1, 3], [1, 0, 3])).toEqual([1, 0, 3]);
-    expect(ultOrderFor(team, [0, 1, 3])).toEqual([1, 0, 3]);
+    expect(ultOrderFor(team, none, [0, 1, 3])).toEqual([1, 0, 3]);
     const ults = (ultOrder?: number[]) =>
       runFight([slot("huohuo"), slot("tribbie"), slot("the-herta"), slot("anaxa")], settings({ cycles: 20, ultOrder }))
         .result.events.filter((e) => e.slot === "ult").map((e) => e.actorId).join(" ");

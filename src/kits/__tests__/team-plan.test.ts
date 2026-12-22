@@ -165,6 +165,17 @@ describe('Tingyun waits for her buff target (lee 2026-12-22)', () => {
     expect(filledTogether(id).slice(0, 2)).toEqual([id, 'tingyun']);
   });
 
+  it.each([['tingyun', 1], ['sunday', 2]] as const)('%s waits for the picked ally only, not for the other damage dealers', (id, pick) => {
+    const dps = ['danheng', 'arlan', 'qingque'];
+    const { b, units } = manual(at(id, 0, pick), ...dps.map((x) => at(x)));
+    for (const u of units) b.gainEnergy(u, 1000, { fixed: true });
+    const from = b.events.length;
+    (b as unknown as Internals).resolveQueue();
+    const expected = [...dps];
+    expected.splice(pick, 0, id); // right behind the picked ally
+    expect(b.events.slice(from).filter((e) => e.slot === 'ult').map((e) => e.actorId).slice(0, 4)).toEqual(expected);
+  });
+
   it.each(['firefly', 'rappa'])('%s has a full bar but cannot use the Ultimate in the transformed state: Tingyun does not wait', (id) => {
     expect(filledTogether(id, (b, u) => use(b, u, 'ult'))).toEqual(['tingyun']);
   });

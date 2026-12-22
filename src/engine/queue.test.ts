@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AbilityContext, CharacterKit } from '../core/types';
 import { dummyEnemy, simpleBuild, simpleKit } from './fixtures';
+import { defaultPolicy } from '../kits/runtime';
 import { Battle, type BattleOptions } from './battle';
 
 /**
@@ -143,8 +144,8 @@ describe('one queue for follow-ups, extra turns and Ultimates', () => {
 });
 
 /**
- * Several Ultimates ready at the same moment (lee 2026-12-22): Ultimates that give teammates Energy go after all the
- * others, and a custom order (BattleOptions.ultOrder, set in the team planner) wins over that.
+ * Several Ultimates ready at the same moment (lee 2026-12-22): an Ultimate that gives Energy waits for the allies who get
+ * it (one ally or the whole team), and a custom order (BattleOptions.ultOrder, set in the team planner) wins over that.
  */
 describe('who uses their Ultimate first', () => {
   /** Does nothing special: its Skill just hits. Slower than the 100 SPD scripted kit, and it starts with no Energy. */
@@ -152,20 +153,51 @@ describe('who uses their Ultimate first', () => {
     const k = scripted(id, () => {});
     return { ...k, baseStats: { ...k.baseStats, spd: 50 } };
   };
-  /** The same, with an Ultimate that counts as giving teammates Energy. */
+  /** The same, with an Ultimate that counts as giving the whole team Energy (Huohuo). */
   const giver = (k: CharacterKit): CharacterKit => ({ ...k, abilities: { ...k.abilities, ult: { ...k.abilities.ult, givesTeamEnergy: true } } });
+  /** The same, with an Ultimate that counts as giving one ally Energy (Tingyun, Sunday). */
+  const giverTo = (k: CharacterKit, target: string): CharacterKit => ({
+    ...k,
+    abilities: { ...k.abilities, ult: { ...k.abilities.ult, target: 'singleAlly', givesTeamEnergy: true } },
+    policy: { ...defaultPolicy, wantsUlt: (ctx) => ctx.api.allies(ctx.self).find((u) => u.id === target) ?? true },
+  });
   const fillAll = (a: AbilityContext) => a.api.allies(a.self).forEach((u) => fillUlt(a, u));
 
   it('without Energy givers: team order', () => {
     expect(order(scripted('a', fillAll), plain('b'), plain('c'))).toEqual(['a:skill', 'a:ult', 'b:ult', 'c:ult']);
   });
 
-  it('an Energy giver goes last, wherever it stands in the team', () => {
+  it('Energy for one ally: it waits for that ally only', () => {
+    expect(order(giverTo(scripted('a', fillAll), 'b'), plain('b'), plain('c'))).toEqual(['a:skill', 'b:ult', 'a:ult', 'c:ult']);
+    expect(order(giverTo(scripted('a', fillAll), 'c'), plain('b'), plain('c'))).toEqual(['a:skill', 'b:ult', 'c:ult', 'a:ult']);
+    // The target already goes first: nothing to wait for.
+    expect(order(scripted('a', fillAll), giverTo(plain('b'), 'a'), plain('c'))).toEqual(['a:skill', 'a:ult', 'b:ult', 'c:ult']);
+  });
+
+  it('Energy for one ally: it does not wait when only someone else is ready', () => {
+    const fillAandC = (x: AbilityContext) => x.api.allies(x.self).filter((u) => u.id !== 'b').forEach((u) => fillUlt(x, u));
+    expect(order(giverTo(scripted('a', fillAandC), 'b'), plain('b'), plain('c'))).toEqual(['a:skill', 'a:ult', 'c:ult']);
+  });
+
+  it('two givers with the same ally keep team order behind it', () => {
+    expect(order(giverTo(scripted('a', fillAll), 'c'), giverTo(plain('b'), 'c'), plain('c'))).toEqual(['a:skill', 'c:ult', 'a:ult', 'b:ult']);
+  });
+
+  it('a giver can wait for another giver, and two aimed at each other do not block the line', () => {
+    expect(order(giverTo(scripted('a', fillAll), 'b'), giverTo(plain('b'), 'c'), plain('c'))).toEqual(['a:skill', 'c:ult', 'b:ult', 'a:ult']);
+    expect(order(giverTo(scripted('a', fillAll), 'b'), giverTo(plain('b'), 'a'), plain('c'))).toEqual(['a:skill', 'a:ult', 'b:ult', 'c:ult']);
+  });
+
+  it('both kinds together: Tingyun behind her target, Huohuo behind the team', () => {
+    expect(order(giver(scripted('a', fillAll)), giverTo(plain('b'), 'c'), plain('c'), plain('d'))).toEqual(['a:skill', 'c:ult', 'b:ult', 'd:ult', 'a:ult']);
+  });
+
+  it('Energy for the team: it goes last, wherever it stands in the team', () => {
     expect(order(giver(scripted('a', fillAll)), plain('b'), plain('c'))).toEqual(['a:skill', 'b:ult', 'c:ult', 'a:ult']);
     expect(order(scripted('a', fillAll), giver(plain('b')), plain('c'))).toEqual(['a:skill', 'a:ult', 'c:ult', 'b:ult']);
   });
 
-  it('two Energy givers: team order between them', () => {
+  it('two givers for the team: team order between them', () => {
     expect(order(giver(scripted('a', fillAll)), plain('b'), giver(plain('c')))).toEqual(['a:skill', 'b:ult', 'a:ult', 'c:ult']);
   });
 

@@ -18,7 +18,7 @@ export interface SimInput {
   targeting?: TargetPriority;
   /**
    * Who uses their Ultimate first when several are ready: positions in `team`, highest priority first.
-   * Left out = automatic (Ultimates that give teammates Energy last, everyone else in team order).
+   * Left out = automatic (first ready, first used; Ultimates that give Energy wait for the allies who get it).
    */
   ultOrder?: number[];
 }

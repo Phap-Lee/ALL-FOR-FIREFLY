@@ -42,7 +42,7 @@ export function realCatalog(): Catalog {
       image: characterImage(k.meta.sources),
       exEidolon: k.exEidolon ? { name: k.exEidolon.name, text: k.exEidolon.text } : undefined,
       buffTarget: k.buffTarget,
-      ultGivesEnergy: k.abilities.ult.givesTeamEnergy,
+      ultGivesEnergy: !k.abilities.ult.givesTeamEnergy ? undefined : k.abilities.ult.target === "singleAlly" ? "one" : "team",
     })),
     lightCones: Object.values(LIGHT_CONES).map((l) => ({
       id: l.id,

@@ -128,8 +128,8 @@ export interface CatalogCharacter {
   exEidolon?: { name: string; text: string };
   /** This support buffs one teammate you can pick: `uses` = with what ("Skill"), `auto` = who it picks on its own ("highest ATK"). */
   buffTarget?: { uses: string; auto: string };
-  /** The Ultimate gives teammates Energy, so the automatic Ultimate order puts it last. */
-  ultGivesEnergy?: boolean;
+  /** The Ultimate gives Energy to one teammate or to the whole team, so it waits for them in the automatic Ultimate order. */
+  ultGivesEnergy?: "one" | "team";
 }
 
 export interface CatalogLightCone {
