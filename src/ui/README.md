@@ -168,8 +168,8 @@ Two choices that are about the team, not about one character. Their rules are in
 tested in `__tests__/teamPlan.test.ts`).
 
 **Buff target** is a dropdown in the slot of every support that buffs one teammate: Bronya, Tingyun, Sunday,
-Sparkle, Hanya, Jade, March 7th (The Hunt), Fugue and Trailblazer (Remembrance). "Automatic" is the kit's own pick
-(highest ATK for most).
+Sparkle, Hanya, Jade, March 7th (The Hunt), Fugue, Trailblazer (Remembrance) and Trailblazer (Elation). "Automatic" is
+the kit's own pick (highest ATK for most).
 
 1. The dropdown saves a **slot number** in `SlotConfig.buffTarget`. So you can swap the damage dealer in slot 2 to
    compare two of them and Bronya keeps buffing slot 2. An empty slot means automatic. Presets do not store it.

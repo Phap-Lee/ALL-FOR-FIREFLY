@@ -7,7 +7,7 @@ import { LIGHT_CONES } from '../lightcones';
 describe('signature light cones', () => {
   const fiveStars = Object.values(CHARACTERS).filter((k) => k.rarity === 5);
   /** The Trailblazer has no signature light cone in the game. */
-  const NO_SIGNATURE = new Set(['trailblazer-destruction', 'trailblazer-preservation', 'trailblazer-harmony', 'trailblazer-remembrance']);
+  const NO_SIGNATURE = new Set(['trailblazer-destruction', 'trailblazer-preservation', 'trailblazer-harmony', 'trailblazer-remembrance', 'trailblazer-elation']);
 
   it('every 5★ character names one (it may not be in the sim yet), except the Trailblazer', () => {
     expect(fiveStars.filter((k) => !k.signatureLightCone && !NO_SIGNATURE.has(k.id)).map((k) => k.id)).toEqual([]);

@@ -6,7 +6,7 @@ import type { LightConeDef, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
 import { elationCharacters } from '../elation';
 import { isTeamUnit, maxSpWhileOnField } from '../helpers';
-import { SKILL_SLOTS, buffSelf, lcMeta } from './common';
+import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta } from './common';
 
 // ───────────── Version 4.0 ─────────────
 
@@ -197,7 +197,7 @@ export const elationBrimmingWithBlessings: LightConeDef = {
   rarity: 5,
   path: 'elation',
   meta: lcMeta(24006, '4.1', [], [
-    'No Elation character in the sim uses a Skill or Ultimate on ONE ally yet (Yao Guang\'s reach the whole team), so for now only the ATK works.',
+    'Trailblazer (Elation)\'s Ultimate (4.2) aims at one ally and gives the Elation. The other Elation characters so far get only the ATK from it.',
     'Confirmed by lee 2026-12-23: The Elation comes after the Skill or Ultimate has done its work, so it does not count for that ability itself.',
     'Confirmed by lee 2026-12-23: "One ally character": the ability has to aim at a single ally. Abilities for the whole team and memosprites as the target do not count; the wearer as the target does.',
     'Confirmed by lee 2026-12-23: The 2 turns are the target\'s own. Several wearers add up (the text has no "cannot stack" line).',
@@ -219,4 +219,101 @@ export const elationBrimmingWithBlessings: LightConeDef = {
   },
 };
 
-export const ELATION_LIGHT_CONES: LightConeDef[] = [whenSheDecidedToSee, dazzledByAFloweryWorld, todaysGoodLuck, mushyShroomysAdventures, lingeringTear, sneering, elationBrimmingWithBlessings];
+// ───────────── Version 4.2 ─────────────
+
+export const welcomeToTheCosmicCity: LightConeDef = {
+  id: 'welcome-to-the-cosmic-city',
+  name: 'Welcome to the Cosmic City',
+  rarity: 5,
+  path: 'elation',
+  meta: lcMeta(23057, '4.2', [
+    'The Punchline comes when the Ultimate starts, so before it does its work (Silver Wolf LV.999: the Hidden MMR counts as part of what she enters Godmode with).',
+    '"Uses Ultimate on themselves": an Ultimate whose target is the user. Of the Elation characters only Silver Wolf LV.999\'s is one.',
+    'The 3 Basic ATK uses are counted from the trigger on. Enhanced Basic ATKs count.',
+    'The DEF ignore counts for every Elation DMG the wearer deals, the Top Loot Boxes too.',
+  ]),
+  baseStats: { hp: 1164.24, atk: 476.28, def: 529.2 },
+  passive: {
+    name: 'Guaranteed Victory',
+    text:
+      "Increases the wearer's SPD by 18%. Their Elation DMG ignores 20% of the target's DEF. When the wearer uses their Ultimate on themselves, the team gains 20 Punchline. This can trigger 1 time and is ready again after the wearer used Basic ATK 3 times.",
+    params: { spd: [0.18, 0.21, 0.24, 0.27, 0.3], def: [0.2, 0.24, 0.28, 0.32, 0.36], punchline: [20, 25, 30, 35, 40], uses: [3, 3, 3, 3, 3] },
+    stats: (lc) => [{ stat: 'spdPct', value: lc('spd') }, { stat: 'defIgnore', value: lc('def'), when: { tags: ['elation'] } }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      /** Basic ATKs still needed before it can trigger again. */
+      let wait = 0;
+      ctx.on('beforeAction', ({ unit, slot, targetType }) => {
+        if (unit.id !== self.id || slot !== 'ult' || targetType !== 'self' || wait > 0) return;
+        wait = ctx.lc('uses');
+        api.gainPunchline(ctx.lc('punchline'), self);
+      });
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id === self.id && slot && BASIC_SLOTS.includes(slot) && wait > 0) wait--;
+      });
+    },
+  },
+};
+
+export const DAYDREAM = 'lc.untilTheFlowersBloomAgain';
+
+export const untilTheFlowersBloomAgain: LightConeDef = {
+  id: 'until-the-flowers-bloom-again',
+  name: 'Until the Flowers Bloom Again',
+  rarity: 5,
+  path: 'elation',
+  meta: lcMeta(23058, '4.2', [
+    'The debuff lands when the Elation Skill starts, so it already counts for its damage. It always lands (the text names no chance) and raises all DMG taken.',
+    '"Effects of the same type cannot stack": several wearers share one debuff, the newest one counts.',
+    'Max Energy above 120 counts in full steps of 10. Evanescia (480) gets the maximum of 36 steps.',
+  ]),
+  baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
+  passive: {
+    name: 'Daydream',
+    text:
+      "Increases the wearer's CRIT DMG by 60% and Energy Regeneration Rate by 10%. For every 10 Max Energy above 120, Energy Regeneration Rate +0.3% more (up to 360 above). When the wearer uses an Elation Skill, all enemies take 15% more DMG for 2 turns. Effects of the same type cannot stack.",
+    params: { cd: [0.6, 0.75, 0.9, 1.05, 1.2], vuln: [0.15, 0.1875, 0.225, 0.2625, 0.3], turns: [2, 2, 2, 2, 2], err: [0.1, 0.115, 0.13, 0.145, 0.16], from: [120, 120, 120, 120, 120], per10: [0.003, 0.003, 0.003, 0.003, 0.003], max: [360, 360, 360, 360, 360] },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }, { stat: 'energyRegen', value: lc('err') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const over = Math.min(ctx.lc('max'), Math.max(0, api.maxEnergy(self) - ctx.lc('from')));
+      api.addAura(self, `${DAYDREAM}.energy`, isWearer(self), [{ stat: 'energyRegen', value: ctx.lc('per10') * Math.floor(over / 10) }]);
+      ctx.on('beforeAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || slot !== 'elationSkill') return;
+        for (const e of api.enemies(self)) {
+          api.addBuff(e, { id: DAYDREAM, name: 'Daydream', kind: 'debuff', duration: ctx.lc('turns') }, { source: self, modifiers: [{ stat: 'vulnerability', value: ctx.lc('vuln') }] });
+        }
+      });
+    },
+  },
+};
+
+export const tomorrowTogether: LightConeDef = {
+  id: 'tomorrow-together',
+  name: 'Tomorrow, Together',
+  rarity: 4,
+  path: 'elation',
+  meta: lcMeta(22007, '4.2', [
+    'The Elation comes after the Ultimate has done its work, so it does not count for the Ultimate\'s own damage. It does count for the Elation Skill that Trailblazer (Elation)\'s Ultimate lets an ally use.',
+    'The turn is each ally\'s own (for the wearer: it survives a turn the Ultimate was used in). It reaches memosprites.',
+    'Several wearers add up (the text has no "cannot stack" line).',
+  ]),
+  baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
+  passive: {
+    name: 'Companion',
+    text: "Increases the wearer's CRIT DMG by 12%. After the wearer uses their Ultimate, all allies' Elation +8% for 1 turn.",
+    params: { cd: [0.12, 0.15, 0.18, 0.21, 0.24], elation: [0.08, 0.09, 0.1, 0.11, 0.12], turns: [1, 1, 1, 1, 1] },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || slot !== 'ult') return;
+        for (const u of api.allies(self)) {
+          if (isTeamUnit(u)) api.addBuff(u, { id: `lc.tomorrowTogether.${self.id}`, name: 'Companion', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'elation', value: ctx.lc('elation') }] }, { source: self });
+        }
+      });
+    },
+  },
+};
+
+export const ELATION_LIGHT_CONES: LightConeDef[] = [whenSheDecidedToSee, dazzledByAFloweryWorld, todaysGoodLuck, mushyShroomysAdventures, lingeringTear, sneering, elationBrimmingWithBlessings, welcomeToTheCosmicCity, untilTheFlowersBloomAgain, tomorrowTogether];
