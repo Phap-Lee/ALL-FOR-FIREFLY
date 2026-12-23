@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { BattleEvents, CharacterBuild, CharacterKit, DamageBreakdown, DamageLogEntry, LightConeDef, RelicSetDef, StatBlock, StatKey, UnitState } from '../../core/types';
+import { DEPARTED_FLAG } from '../../core/types';
 import { Battle, type TeamMemberInput } from '../../engine/battle';
 import { valueAt } from '../../core/scaling';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
@@ -361,6 +362,18 @@ describe('Aeon ★ Aha', () => {
     expect([certifiedBanger(units[2]!), certifiedBanger(mate)]).toEqual([20, 40]);
   });
 
+  it("Evanescia's E2: nothing from THEIR Certified Banger on gain, 100% of it when it ends, and both parts give Energy", () => {
+    const { b, self, mate } = setup([member(aeonAha), member(evanescia, { eidolon: 2, traces: only('a2', 'a6') })]);
+    setBanger(b, self, 0);
+    setBanger(b, mate, 0);
+    mate.energy = 0;
+    const banger = b.gainCertifiedBanger(self, 40)!;
+    expect([certifiedBanger(self), certifiedBanger(mate), mate.energy]).toEqual([40, 0, 0]);
+    b.removeBuff(self, banger.def.id);
+    expect(certifiedBanger(mate)).toBeCloseTo(40, 6);
+    expect(mate.energy).toBeCloseTo(40, 6);
+  });
+
   it('Elation Debt: 25% of the HP lost, at most 10% of Max HP; no HP goes with one HP bar', () => {
     const { b, self, foe } = setup([member(aeonAha), ally('x')], 1, 1e6);
     const blow = (damage: number) => b.dealDamage({ source: b.units[1]!, target: foe, label: 'x', tags: ['trueDmg'], element: 'quantum', scaling: 'atk', multiplier: 0, fixedDamage: damage });
@@ -715,6 +728,9 @@ describe('light cones', () => {
     use(b, self, 'skill', mate);
     expect(b.punchline - p).toBe(10);
     b.gainSP(5, self);
+    internals(b).takeTurn(self, true); // an extra turn does not count for the gap
+    internals(b).resolveQueue();
+    expect(b.punchline - p).toBe(10);
     turn(b, self);
     expect(b.punchline - p).toBe(10); // the gap
     turn(b, self);
@@ -756,6 +772,20 @@ describe('planar sets', () => {
     };
     expect(be(0)).toBe(0);
     expect(be(60)).toBeCloseTo(0.18, 6);
+  });
+
+  it('Subspace ASC Center: off when the wearer dies, stays while the wearer is Departed, another wearer takes over', () => {
+    const fast = (kit: CharacterKit) => withSet(member(kit, { relicStats: { spdFlat: 60 } }), subspaceAscCenter);
+    const one = setup([fast(aeonAha), ally('x')]);
+    one.b.addBuff(one.self, { id: 'away', name: 'away', kind: 'buff', flags: [DEPARTED_FLAG] }, { source: one.self });
+    expect(stat(one.b, one.mate, 'breakEffect')).toBeCloseTo(0.18, 6);
+    one.b.removeBuff(one.self, 'away');
+    one.self.alive = false;
+    expect(stat(one.b, one.mate, 'breakEffect')).toBe(0);
+    const two = setup([fast(aeonAha), fast(yaoGuang), ally('x')]);
+    expect(stat(two.b, two.units[2]!, 'breakEffect')).toBeCloseTo(0.18, 6);
+    two.self.alive = false;
+    expect(stat(two.b, two.units[2]!, 'breakEffect')).toBeCloseTo(0.18, 6);
   });
 
   it('Subspace ASC Center: follows the SPD during the battle', () => {

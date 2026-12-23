@@ -430,7 +430,7 @@ export const uponTheFirstEchoOfAha: LightConeDef = {
   rarity: 5,
   path: 'elation',
   meta: lcMeta(23065, '4.7', [], [
-    'Confirmed by lee 2026-12-23: "At most once after a gap of every 1 turn": after it triggers, the wearer\'s next turn gives no Punchline, the one after that does again. So every other turn (the Japanese text says it outright, and "once per turn" light cones are worded differently).',
+    'Confirmed by lee 2026-12-23: "At most once after a gap of every 1 turn": after it triggers, the wearer\'s next turn gives no Punchline, the one after that does again. So every other turn (the Japanese text says it outright, and "once per turn" light cones are worded differently). Extra turns do not count for the gap, and the DEF ignore does not wait for it.',
     'Confirmed by lee 2026-12-23: The Punchline comes when the Skill is over, then the DEF ignore. Aeon ★ Aha\'s Follow-Up ATK already has both.',
     'Confirmed by lee 2026-12-23: The DEF ignore reaches the wearer and memosprites and stays for the whole battle. With two wearers the higher value counts once.',
     'Confirmed by lee 2026-12-23: Any Skill on one ally other than the wearer counts, whoever wears it.',

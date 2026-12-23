@@ -711,7 +711,7 @@ export const subspaceAscCenter: RelicSetDef = {
   name: 'Subspace ASC Center',
   kind: 'planar',
   meta: relicMeta(330, '4.7', [], [
-    'Confirmed by lee 2026-12-23: The 145 SPD is checked live, like Fleet of the Ageless: the Break Effect comes and goes with the wearer\'s SPD. It reaches memosprites, and several wearers give it once.',
+    'Confirmed by lee 2026-12-23: The 145 SPD is checked live, like Fleet of the Ageless: the Break Effect comes and goes with the wearer\'s SPD. It reaches memosprites, and one fast enough wearer is enough for the 18%, which counts once. Off when the wearer dies; a Departed wearer keeps it up, like the other planar auras.',
   ]),
   bonuses: {
     2: {
