@@ -197,7 +197,7 @@ export const elationBrimmingWithBlessings: LightConeDef = {
   rarity: 5,
   path: 'elation',
   meta: lcMeta(24006, '4.1', [], [
-    'Trailblazer (Elation)\'s Ultimate (4.2) aims at one ally and gives the Elation. The other Elation characters so far get only the ATK from it.',
+    'The Ultimates of Trailblazer (Elation) (4.2) and Pearl (4.6) aim at one ally and give the Elation. The other Elation characters so far get only the ATK from it.',
     'Confirmed by lee 2026-12-23: The Elation comes after the Skill or Ultimate has done its work, so it does not count for that ability itself.',
     'Confirmed by lee 2026-12-23: "One ally character": the ability has to aim at a single ally. Abilities for the whole team and memosprites as the target do not count; the wearer as the target does.',
     'Confirmed by lee 2026-12-23: The 2 turns are the target\'s own. Several wearers add up (the text has no "cannot stack" line).',
@@ -385,4 +385,39 @@ export const aLittleGetaway: LightConeDef = {
   },
 };
 
-export const ELATION_LIGHT_CONES: LightConeDef[] = [whenSheDecidedToSee, dazzledByAFloweryWorld, todaysGoodLuck, mushyShroomysAdventures, lingeringTear, sneering, elationBrimmingWithBlessings, welcomeToTheCosmicCity, untilTheFlowersBloomAgain, tomorrowTogether, summerRidesTheSurf, aLittleGetaway];
+// ───────────── Version 4.6 ─────────────
+
+export const INK_SPLASH = 'lc.colorsForTomorrow';
+
+export const colorsForTomorrow: LightConeDef = {
+  id: 'colors-for-tomorrow',
+  name: 'Colors for Tomorrow',
+  rarity: 5,
+  path: 'elation',
+  meta: lcMeta(23055, '4.6', [], [
+    'Confirmed by lee 2026-12-23: Only an Elation Skill aimed at all allies counts, so among the characters built so far only Pearl gets more than the DEF from it.',
+    'Confirmed by lee 2026-12-23: All three effects come right after the wearer\'s Elation Skill, so the Elation Skills that follow in the same Aha Instant already profit. The debuff always lands (the text names no chance) and raises every kind of DMG.',
+    'Confirmed by lee 2026-12-23: Several wearers add up (the text has no "cannot stack" line). The heal uses the wearer\'s Outgoing Healing and reaches the wearer and memosprites.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 476.28, def: 595.35 },
+  passive: {
+    name: 'Ink Splash',
+    text:
+      "Increases the wearer's DEF by 48%. When the wearer uses an Elation Skill on all allies, all enemies take 22% more DMG for 3 turns, the wearer regenerates a fixed 10 Energy, and all allies are healed for 10% of the wearer's DEF.",
+    params: { def: [0.48, 0.6, 0.72, 0.84, 0.96], vuln: [0.22, 0.275, 0.33, 0.385, 0.44], heal: [0.1, 0.125, 0.15, 0.175, 0.2], turns: [3, 3, 3, 3, 3], energy: [10, 10, 10, 10, 10] },
+    stats: (lc) => [{ stat: 'defPct', value: lc('def') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAction', ({ unit, slot, targetType }) => {
+        if (unit.id !== self.id || slot !== 'elationSkill' || targetType !== 'allAllies') return;
+        for (const e of api.enemies(self)) {
+          api.addBuff(e, { id: `${INK_SPLASH}.${self.id}`, name: 'Ink Splash', kind: 'debuff', duration: ctx.lc('turns'), modifiers: [{ stat: 'vulnerability', value: ctx.lc('vuln') }] }, { source: self });
+        }
+        api.gainEnergy(self, ctx.lc('energy'), { fixed: true });
+        for (const u of api.allies(self)) if (isTeamUnit(u)) api.heal(self, u, ctx.lc('heal') * api.total(self, 'def'), 'Colors for Tomorrow');
+      });
+    },
+  },
+};
+
+export const ELATION_LIGHT_CONES: LightConeDef[] = [whenSheDecidedToSee, dazzledByAFloweryWorld, todaysGoodLuck, mushyShroomysAdventures, lingeringTear, sneering, elationBrimmingWithBlessings, welcomeToTheCosmicCity, untilTheFlowersBloomAgain, tomorrowTogether, summerRidesTheSurf, aLittleGetaway, colorsForTomorrow];

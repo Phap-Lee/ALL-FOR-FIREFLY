@@ -105,7 +105,7 @@ export function didCrit(api: BattleApi, r: DamageResult): boolean {
   if (r.isCrit !== 'expected') return r.isCrit;
   const q = r.request;
   if (q.fixedCrit) return api.rng() < q.fixedCrit.rate;
-  const rate = api.getStat(q.source, 'critRate', { attacker: q.source, target: q.target, tags: q.tags, element: q.element, slot: q.slot });
+  const rate = api.getStat(q.statsFrom ?? q.source, 'critRate', { attacker: q.source, target: q.target, tags: q.tags, element: q.element, slot: q.slot });
   return api.rng() < rate;
 }
 

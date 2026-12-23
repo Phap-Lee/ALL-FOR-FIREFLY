@@ -501,6 +501,11 @@ export interface DamageRequest {
   punchline?: number;
   /** For hits tagged 'elation' (4.0, Yao Guang's Great Boon): use this unit's Elation instead of the source's. */
   elationFrom?: UnitState;
+  /**
+   * For hits tagged 'elation' (4.6, Pearl: "calculated based on the Aesthetic Archetype's stats"): CRIT Rate, CRIT DMG, Elation and RES PEN
+   * are this unit's. Everything else (Punchline, merrymake, DEF ignore, the credit in the results) stays the source's.
+   */
+  statsFrom?: UnitState;
   /** The damage is not part of an attack although it comes with one (4.0, Great Boon): it adds no Entanglement stack. */
   notAnAttack?: boolean;
 }
@@ -627,6 +632,20 @@ export interface BattleEvents {
    * also when the target was already at 1 HP and lost nothing (Mydei's Vendetta).
    * `packet`: the HP-loss packet of this enemy attack, the same number as its hpReduced events (see there).
    */
+  /**
+   * 4.6 (Pearl's Repellency): `target` is about to take `damage` (after DEF, RES and DMG reduction) from an enemy attack or as the part
+   * Fu Xuan's Matrix moves to her. A handler that offsets some of it calls `block(source, amount, label)`; Shields and HP only see the rest.
+   * It returns what was really blocked, never more than is left. `remaining()` = what is left right now. The damage in `attacked` and in the
+   * results stays the full hit. HP costs do not come here.
+   */
+  damageIncoming: {
+    target: UnitState;
+    attacker: UnitState;
+    damage: number;
+    cause: 'hit' | 'distributed';
+    remaining: () => number;
+    block: (source: UnitState, amount: number, label: string) => number;
+  };
   attacked: { attacker: UnitState; target: UnitState; damage: number; hpLost: number; wouldKill?: boolean; packet?: number };
   /** `source` healed `target`. `amount` is the full heal after Outgoing Healing, overheal included. */
   healed: { source: UnitState; target: UnitState; amount: number; label: string };
@@ -1209,8 +1228,11 @@ export interface BattleApi {
   readonly fixedPunchline: number | undefined;
   /** 4.2: "Base RES", the RES of that Type the unit entered combat with, before every buff and debuff (Silver Wolf LV.999's E6). */
   baseRes(target: UnitState, element: Element): number;
-  /** 4.2: "gains X points of Certified Banger" outside an Aha Instant. A new state of its own that lasts 2 turns. */
-  gainCertifiedBanger(unit: UnitState, amount: number): void;
+  /**
+   * 4.2: "gains X points of Certified Banger" outside an Aha Instant. A new state of its own that lasts 2 turns. Returns that state (4.6, for
+   * "removed at the end of the extra turn"), undefined when nothing was gained.
+   */
+  gainCertifiedBanger(unit: UnitState, amount: number): BuffInstance | undefined;
 
   /** 4.4: `owner` lends its Assist Skill to the team for the whole battle (see AssistOffer). */
   offerAssistSkill(owner: UnitState, offer: AssistOffer): void;
@@ -1254,8 +1276,10 @@ export interface BattleApi {
   /**
    * sameTurn: true (3.4) = this extra turn stands for "the current turn does not end" (Boothill's Skill). If a teammate's
    * Territory ends the unit's turn first (departTeammates), it is lost instead of waiting for the unit's return.
+   * onStart / onEnd (4.6, Pearl): run right before and right after exactly this extra turn, for "at the start of this extra turn ... removed
+   * at the end of the extra turn". extraTurnStart / extraTurnEnd fire for every extra turn and cannot tell them apart.
    */
-  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean; sameTurn?: boolean }): void;
+  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean; sameTurn?: boolean; onStart?: () => void; onEnd?: () => void }): void;
 
   /**
    * Put a summon on the timeline with a full Action Gauge (see SummonDef). Returns its unit;
@@ -1560,6 +1584,11 @@ export interface CharacterKit {
    * priority; wiki: "Participant ID").
    */
   participantId?: number;
+  /**
+   * 4.6 (Pearl: "Pearl's Certified Banger lasts indefinitely and has a max limit of 50"): this character's Certified Banger has no duration, and
+   * what would go over `max` is never gained.
+   */
+  certifiedBanger?: { max: number };
   traces: {
     /** Sum of all minor trace stat nodes. */
     minor: StatBlock;
