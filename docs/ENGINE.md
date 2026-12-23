@@ -750,8 +750,9 @@ Elation Skill in the team.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open (the 4.6 batch): the guesses of Pearl, Colors for Tomorrow, Dreamlit Actor and The Edacious Heretic are in their `meta.guesses`. Tests are in
-`src/kits/__tests__/v4-6.test.ts`.
+Confirmed by lee on 2026-12-23 (the 4.6 batch): all guesses of Pearl, Colors for Tomorrow, Dreamlit Actor and The Edacious Heretic, now in their
+`meta.notes`. Tests are in `src/kits/__tests__/v4-6.test.ts`. Two readings rest on the wiki and one guide, not on a damage test of our own: the 60% and 240%
+use Pearl's Certified Banger, and her Elation Skill's extra DMG the attacker's (0 for somebody without any).
 
 Confirmed by lee on 2026-12-23 (the 4.5 batch): all guesses of Robin • Summeretto, Aventurine • Waveflair and their light cones, now in
 their `meta.notes`. Tests are in `src/kits/__tests__/v4-5.test.ts`. Two readings to check again if a clip or test turns up: her Skill gives no Vibes

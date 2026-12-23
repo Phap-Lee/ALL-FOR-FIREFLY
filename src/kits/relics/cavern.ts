@@ -848,10 +848,10 @@ export const dreamlitActor: RelicSetDef = {
   id: 'dreamlit-actor',
   name: 'Dreamlit Actor',
   kind: 'relic',
-  meta: relicMeta(133, '4.6', [
-    'Both buffs come after the Skill or Ultimate has done its work, so Certified Banger from that ability already counts for the 10 points (Pearl\'s Ultimate gives 20).',
-    '"One other ally target": an ability aimed at a single ally who is not the wearer; a memosprite counts. Abilities for the whole team do not, so of Pearl\'s abilities only the Ultimate works.',
-    'The CRIT DMG reaches the wearer and memosprites, also when the target is somebody without Certified Banger. Several wearers add up (the text has no "cannot stack" line). The 3 turns are each ally\'s own.',
+  meta: relicMeta(133, '4.6', [], [
+    'Confirmed by lee 2026-12-23: Both buffs come after the Skill or Ultimate has done its work, so Certified Banger from that ability already counts for the 10 points (Pearl\'s Ultimate gives 20).',
+    'Confirmed by lee 2026-12-23: "One other ally target": an ability aimed at a single ally who is not the wearer; a memosprite counts. Abilities for the whole team do not, so of Pearl\'s abilities only the Ultimate works.',
+    'Confirmed by lee 2026-12-23: The CRIT DMG reaches the wearer and memosprites, also when the target is somebody without Certified Banger. Several wearers add up (the text has no "cannot stack" line). The 3 turns are each ally\'s own.',
   ]),
   bonuses: {
     2: { text: 'Increases SPD by 6%.', modifiers: [{ stat: 'spdPct', value: 0.06 }] },
@@ -879,9 +879,9 @@ export const theEdaciousHeretic: RelicSetDef = {
   id: 'the-edacious-heretic',
   name: 'The Edacious Heretic',
   kind: 'relic',
-  meta: relicMeta(134, '4.6', [
-    'The ATK comes the moment a Basic ATK starts, so that Basic ATK already gets it. Enhanced Basic ATKs count too.',
-    'The 36% is for DMG that counts as Basic ATK DMG, not for Elation DMG that comes with a Basic ATK.',
+  meta: relicMeta(134, '4.6', [], [
+    'Confirmed by lee 2026-12-23: The ATK comes the moment a Basic ATK starts, so that Basic ATK already gets it. Enhanced Basic ATKs count too.',
+    'Confirmed by lee 2026-12-23: The 36% is for DMG that counts as Basic ATK DMG, not for Elation DMG that comes with a Basic ATK.',
   ]),
   bonuses: {
     2: { text: 'Increases CRIT DMG by 16%.', modifiers: [{ stat: 'critDmg', value: 0.16 }] },

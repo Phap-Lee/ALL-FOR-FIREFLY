@@ -218,6 +218,39 @@ describe('Pearl: abilities', () => {
     expect(left(b, target)).toBeCloseTo(7000, 6);
   });
 
+  it.each([[false, 0], [true, 0], [true, 2]])('Extra turn next to Evanescia (A6 %s, Pearl E%i): only what is left of the Certified Banger ends', (a6, eidolon) => {
+    const { b, self, units } = setup([member(pearl, { eidolon: eidolon as 0 | 2 }), member(evanescia, { traces: { ...NO_TRACES, a2: true, a6 } }), member(sparxie), member(trailblazerElation)]);
+    const [eva, aa] = [units[1]!, units[2]!];
+    const x = eidolon >= 2 ? 2 : 1;
+    const [hers, theirs] = [certifiedBanger(eva), certifiedBanger(aa)];
+    const during: number[] = [];
+    b.on('extraTurnStart', () => during.push(certifiedBanger(aa) - theirs));
+    const ended: number[] = [];
+    b.on('buffRemoved', ({ buff }) => { if (buff.holderId === aa.id && isCertifiedBanger(buff)) ended.push(certifiedBanger(eva)); });
+    const banger = 0.5 * 20 + 0.5 * 30 * x; // A2: half of Pearl's 20 and of the Archetype's 30
+    const gains: number[] = [];
+    b.on('buffApplied', ({ buff }) => { if (buff.holderId === eva.id && isCertifiedBanger(buff)) gains.push(buff.data.punchline!); });
+    use(b, self, 'ult', aa);
+    expect(during).toEqual([15 * x]);
+    expect(gains.slice(0, 2)).toEqual([10, 15 * x]);
+    expect(gains.includes(7.5 * x)).toBe(a6);
+    expect(gains.includes(15 * x) && gains.filter((g) => g === 15 * x).length).toBe(1);
+    expect(certifiedBanger(eva) - hers).toBeGreaterThanOrEqual(banger + (a6 ? 7.5 * x : 0));
+  });
+
+  it('No Ultimate during the extra turn: a full Archetype waits until it is over', () => {
+    const { b, self, units } = setup([member(pearl), fan('x'), fan('y'), fan('z')]);
+    const target = units[1]!;
+    const seen: string[] = [];
+    b.on('extraTurnStart', () => { target.energy = 200; });
+    b.on('extraTurnEnd', () => seen.push('end'));
+    b.on('ultUsed', ({ unit }) => { if (unit === target) seen.push('ult'); });
+    (internals(b) as unknown as { meta(u: UnitState): { policy: { wantsUlt: () => boolean } } }).meta(target).policy.wantsUlt = () => true;
+    target.energy = 0;
+    use(b, self, 'ult', target);
+    expect(seen).toEqual(['end', 'ult']);
+  });
+
   it('A new Ultimate moves Deep Learning and starts again at 3 Charge', () => {
     const { b, self, units } = setup([member(pearl), ally('b'), ally('c')]);
     use(b, self, 'ult', units[1]);
@@ -298,6 +331,18 @@ describe('Pearl: Talent', () => {
     const n = certifiedBanger(self);
     b.consumeHp(mate, 500, 'x');
     expect(certifiedBanger(self)).toBe(n);
+  });
+
+  it("Fu Xuan's Matrix splits the hit first, so every part of it is offset once", () => {
+    const { b, self, mate, foe, units } = setup([member(pearl), ally('b'), ally('matrix')]);
+    b.addBuff(mate, { id: 'm', name: 'Matrix', kind: 'buff', distribute: 0.65 }, { source: units[2]! });
+    const before = certifiedBanger(self);
+    const r = (b as unknown as { enemyHitAlly(e: UnitState, t: UnitState, m: number, el: string): { damage: number; hpLost: number; distributed: { damage: number; hpLost: number } } }).enemyHitAlly(foe, mate, 2, 'physical');
+    const total = r.damage + r.distributed.damage;
+    expect(r.distributed.damage / total).toBeCloseTo(0.65, 9);
+    expect(r.hpLost).toBeCloseTo(0.4 * r.damage, 6);
+    expect(r.distributed.hpLost).toBeCloseTo(0.4 * r.distributed.damage, 6);
+    expect(200 * (before - certifiedBanger(self))).toBeCloseTo(0.6 * total, 6);
   });
 
   it('30% less DMG at 50% HP or lower', () => {
@@ -386,6 +431,13 @@ describe('Pearl: Traces', () => {
     b.addBuff(mate, { id: 'bad', name: 'bad', kind: 'debuff', duration: 3 }, { source: foe });
     use(b, self, 'skill');
     expect(b.getBuff(mate, 'bad')).toBeUndefined();
+    // "When using": a DEF debuff on Pearl is gone before her Ice DMG.
+    use(b, self, 'ult', mate);
+    const def = b.total(self, 'def');
+    b.addBuff(self, { id: 'defDown', name: 'defDown', kind: 'debuff', duration: 3, modifiers: [{ stat: 'defPct', value: -0.5 }] }, { source: foe });
+    const n = b.log.length;
+    use(b, self, 'enhancedBasic');
+    expect(hitsSince(b, n)[0]!.breakdown.base).toBeCloseTo(def, 6);
   });
 
   it("A6: the Elation Archetype's next Ultimate gives 90 fixed Energy, once; also from the Technique", () => {

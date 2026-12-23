@@ -83,10 +83,14 @@ function spendBanger(ctx: KitContext, amount: number): void {
   }
 }
 
-/** A4's dispel, a heal for every ally target, and the same heal once more for the one with the lowest HP %. */
+/** A4: "When using Enhanced Basic ATK or Skill, dispels 1 debuff", so before anything else the ability does (a DEF debuff on her is gone in time). */
+function dispelTeam(a: AbilityContext): void {
+  if (a.traces.a4) for (const u of team(a)) a.api.dispel(u, 'debuff', 1);
+}
+
+/** A heal for every ally target, and the same heal once more for the one with the lowest HP %. */
 function healTeam(a: AbilityContext, slot: 'skill' | 'enhancedBasic'): void {
   const { api, self } = a;
-  if (a.traces.a4) for (const u of team(a)) api.dispel(u, 'debuff', 1);
   const label = `${NAME} ${slot === 'skill' ? "Relume Life's Light" : brushstroke(a)}`;
   const amount = a.param(slot, 'heal') * api.total(self, 'def') + a.param(slot, 'healFlat');
   for (const u of team(a)) api.heal(self, u, amount, label);
@@ -127,53 +131,53 @@ export const pearl: CharacterKit = {
       "https://honkai-star-rail.fandom.com/wiki/Appraise_Soul's_Ground",
       'https://honkai-star-rail.fandom.com/wiki/Dissolve_Reason_into_Elation',
       'https://www.prydwen.gg/star-rail/characters/pearl',
+      'https://www.gbyhn.com.tw/blog/post/%E3%80%90%E5%B4%A9%E5%A3%9E%E6%98%9F%E7%A9%B9%E9%90%B5%E9%81%93%E3%80%91%F0%9F%9A%80-%E7%9C%9F%E7%8F%A0-%E5%9F%B9%E9%A4%8A%E5%85%A8%E6%94%BB%E7%95%A5%E2%9D%84%EF%B8%8F%E2%96%B800%E5%B0%B1%E8%83%BD',
     ],
     notes: [
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 and 4.8 have the same numbers.',
       'Energy (nanoka sp_base): Basic ATK 20, Enhanced Basic ATK 30, Skill 30, Ultimate 5, Elation Skill 5. Max Energy 180. The 90 Energy of A6 are fixed (wiki list).',
       'Toughness: Basic ATK 10, Enhanced Basic ATK 30 to all enemies. Everything else takes none.',
       'Participant ID 104 (nanoka, wiki): she goes first in an Aha Instant, before Yao Guang (116).',
-      '"Calculated with the Aesthetic Archetype\'s stats" (wiki): only their CRIT Rate, CRIT DMG, Elation and RES PEN. DEF ignore, merrymake and the Certified Banger stay Pearl\'s.',
-      'Elation Skill (wiki): the extra Elation DMG always uses the attacker\'s own Certified Banger.',
+      '"Calculated with the Aesthetic Archetype\'s stats" (wiki): only their CRIT Rate, CRIT DMG, Elation and RES PEN. DEF ignore, merrymake and the Certified Banger stay Pearl\'s. The guide on gbyhn.com.tw (4.6) says the same: Certified Banger, DEF reduction and DMG increases come from Pearl herself.',
+      'Elation Skill (wiki, corrected there on 2026-11-03, and the guide on gbyhn.com.tw): the extra Elation DMG uses the attacker\'s own Certified Banger, not the Punchline of the Elation Skill or of the Aha Instant.',
       'The Innate Trace "Faces of Elation ★ Leaping Off the Page" only works with Aeon ★ Aha (4.8) in the team and is not built yet.',
+      'Confirmed by lee 2026-12-23: Talent, Repellency: it counts after DEF, RES and DMG reductions and before Shields, so a Shield only takes what is left.',
+      'Confirmed by lee 2026-12-23: Talent, Repellency: she pays exactly what was blocked, also parts of a point (600 blocked DMG = 3 points), the oldest Certified Banger first. If her points do not cover the whole 60%, they block as much as they can.',
+      'Confirmed by lee 2026-12-23: Talent, Repellency: when one attack hits several allies, they are served in the order they are hit, so the last ones may get nothing.',
+      'Confirmed by lee 2026-12-23: Talent, Repellency: it protects every ally: Pearl herself, memosprites, and the DMG that Fu Xuan\'s Matrix moves to her. It does not pay for HP costs, and it does nothing while Pearl is off the field.',
+      'Confirmed by lee 2026-12-23: Talent, limit of 50: what goes over it is lost. Evanescia\'s A2 takes half of what Pearl really gained, and points spent on Repellency give Evanescia\'s A6 nothing.',
+      'Confirmed by lee 2026-12-23: Talent, 30% less DMG: it looks at the HP before the hit (50% or lower), and it reaches Pearl and memosprites too.',
+      'Confirmed by lee 2026-12-23: Ultimate: Elation characters "on the team" include Pearl herself and characters who are off the field for a while.',
+      'Confirmed by lee 2026-12-23: Ultimate with 4 or more Elation characters: the Archetype gets both, the 30% advance and the extra turn.',
+      'Confirmed by lee 2026-12-23: Ultimate, extra turn: it joins the back of the action queue like every extra turn. If the Archetype is off the field, it waits for them.',
+      'Confirmed by lee 2026-12-23: Ultimate, extra turn: the 30 Certified Banger and 60 Punchline are really gained. Silver Wolf LV.999 gets 60 Hidden MMR, Evanescia turns the Certified Banger into Energy when she is the Archetype, and takes half of it (A2) when it goes to somebody with a lower Participant ID.',
+      'Confirmed by lee 2026-12-23: Ultimate, end of the extra turn: exactly that Certified Banger and 60 Punchline go away (never below 0). What others made of them stays (Hidden MMR, Evanescia\'s Energy and her share), and Evanescia\'s A6 takes half of the Certified Banger that ends.',
+      'Confirmed by lee 2026-12-23: Ultimate while "Deep Learning" is still going on: the Charge is 3 again, it does not add up. With another target the old Archetype loses the state.',
+      'Confirmed by lee 2026-12-23: Deep Learning: the Charge is paid after the Enhanced Basic ATK is over, so the last one still has everything (E6 RES PEN too).',
+      'Confirmed by lee 2026-12-23: Enhanced Basic ATK: the 60% Elation DMG with the Archetype\'s stats belongs only to "Imagenate the Starry Night" (Archetype on the Path of Elation). The English text can be read both ways, the Chinese one cannot.',
+      'Confirmed by lee 2026-12-23: Enhanced Basic ATK: the 15%, the 60% and the 240% of E6 hit every enemy and use Pearl\'s Certified Banger. Without Certified Banger only the 15% is gone, the others still land with 0 Punchline.',
+      'Confirmed by lee 2026-12-23: Enhanced Basic ATK: the order is dispel ("when using"), Ice DMG, heals, 15%, 60%, 240%. The Elation DMG is no Basic ATK DMG, so "Basic ATK DMG" bonuses do not raise it.',
+      'Confirmed by lee 2026-12-23: Heals (Skill and Enhanced Basic ATK): the ally with the lowest HP percentage is picked after the heal for everybody. It can be a memosprite or Pearl. Skill: the 15 Certified Banger come before the heals.',
+      'Confirmed by lee 2026-12-23: A2: full steps of 100 DEF count, with her DEF during the fight (buffs included). DEF that a teammate converts from another stat does not, as for the other Elation characters.',
+      'Confirmed by lee 2026-12-23: A2: the Outgoing Healing follows all her Elation during the fight, but not Elation that is itself converted (Yao Guang\'s Zone).',
+      'Confirmed by lee 2026-12-23: A4: "an ally target\'s turn" = real turns of characters (Pearl too) and memosprites. No extra turns, no Aha, no other summons.',
+      'Confirmed by lee 2026-12-23: A4: the "at most 50" is a budget from one of her turns to the next. It is reset right before the 5 points of her own turn. Points that do not fit under her limit of 50 use up the budget too.',
+      'Confirmed by lee 2026-12-23: A6: one effect waits at most, always for the current Archetype. It stays when "Deep Learning" runs out, and a new Ultimate on somebody else moves it (on a character of another Path: it is gone).',
+      'Confirmed by lee 2026-12-23: A6: the 90 Energy arrive when the Archetype\'s Ultimate starts. A Technique before the fight already prepares it ("after entering combat").',
+      'Confirmed by lee 2026-12-23: Technique: the "active character" is the buff target picked in the team planner, else the same ally auto-play picks for the Ultimate. No advance and no extra turn.',
+      'Confirmed by lee 2026-12-23: Elation Skill: the effect stays on every ally (Pearl and memosprites too) until their next attack, without a turn limit. A second one does not add up. The number of Elation characters is read when she uses it.',
+      'Confirmed by lee 2026-12-23: Elation Skill: every enemy that attack hit and that is still alive takes the extra Elation DMG once, however often it was hit. An attack that defeats all its targets uses the effect up.',
+      'Confirmed by lee 2026-12-23: Elation Skill: Elation Skills are attacks too, so the ones right after hers in the same Aha Instant already use it up.',
+      'Confirmed by lee 2026-12-23: Elation Skill: the extra DMG counts for the attacker in the results. It is no attack and no Elation Skill DMG (Yao Guang\'s E4 does not raise it), and both halves of a joint attack use their own.',
+      'Confirmed by lee 2026-12-23: Elation Skill: a memosprite has no Certified Banger, so its extra DMG counts 0 Punchline.',
+      'Confirmed by lee 2026-12-23: E1, fatal damage: a flat restore of 50% Max HP like Huohuo\'s E2: no Outgoing Healing, no "healed" effects. It saves memosprites that can die too. One attack that would defeat two allies uses both triggers.',
+      'Confirmed by lee 2026-12-23: E2: the other Elation characters get the same 10% / 15% / 30% as the Archetype, but no extra turn. The merrymake reaches Pearl and memosprites.',
+      'Confirmed by lee 2026-12-23: E6: the RES PEN is there whenever somebody is in "Deep Learning", from the Technique too, for all allies, Pearl and memosprites included. The 240% also comes when the Archetype is not on the Path of Elation.',
+      'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as it is ready. Waiting until the 3 Charge are used up cost 2% to 9% damage over long test fights in teams with other Elation characters.',
+      'Confirmed by lee 2026-12-23: Auto-play: Enhanced Basic ATK whenever there is Charge. Otherwise Skill only when an ally is at 50% HP or lower (a memosprite below 60%) and there is a Skill Point, else Basic ATK. With other Elation characters she nearly always has Charge.',
+      'Confirmed by lee 2026-12-23: Auto-play, Archetype without a pick in the team planner: the Elation teammate with the highest Participant ID (Silver Wolf LV.999, then Evanescia, Sparxie), else the highest ATK. The guides name the damage dealer too, but in most test fights Yao Guang was 2% to 17% better, because her own Ultimate comes back faster.',
     ],
-    guesses: [
-      'Talent, Repellency: it counts after DEF, RES and DMG reductions and before Shields, so a Shield only takes what is left.',
-      'Talent, Repellency: she pays exactly what was blocked, also parts of a point (600 blocked DMG = 3 points), the oldest Certified Banger first. If her points do not cover the whole 60%, they block as much as they can.',
-      'Talent, Repellency: when one attack hits several allies, they are served in the order they are hit, so the last ones may get nothing.',
-      'Talent, Repellency: it protects every ally: Pearl herself, memosprites, and the DMG that Fu Xuan\'s Matrix moves to her. It does not pay for HP costs, and it does nothing while Pearl is off the field.',
-      'Talent, limit of 50: what goes over it is lost. Evanescia\'s A2 takes half of what Pearl really gained, and points spent on Repellency give Evanescia\'s A6 nothing.',
-      'Talent, 30% less DMG: it looks at the HP before the hit (50% or lower), and it reaches Pearl and memosprites too.',
-      'Ultimate: Elation characters "on the team" include Pearl herself and characters who are off the field for a while.',
-      'Ultimate with 4 or more Elation characters: the Archetype gets both, the 30% advance and the extra turn.',
-      'Ultimate, extra turn: it joins the back of the action queue like every extra turn. If the Archetype is off the field, it waits for them.',
-      'Ultimate, extra turn: the 30 Certified Banger and 60 Punchline are really gained. Silver Wolf LV.999 gets 60 Hidden MMR, Evanescia turns the Certified Banger into Energy when she is the Archetype, and takes half of it (A2) when it goes to somebody with a lower Participant ID.',
-      'Ultimate, end of the extra turn: exactly that Certified Banger and 60 Punchline go away (never below 0). What others made of them stays (Hidden MMR, Evanescia\'s Energy and her share), and Evanescia\'s A6 takes half of the Certified Banger that ends.',
-      'Ultimate while "Deep Learning" is still going on: the Charge is 3 again, it does not add up. With another target the old Archetype loses the state.',
-      'Deep Learning: the Charge is paid after the Enhanced Basic ATK is over, so the last one still has everything (E6 RES PEN too).',
-      'Enhanced Basic ATK: the 60% Elation DMG with the Archetype\'s stats belongs only to "Imagenate the Starry Night" (Archetype on the Path of Elation). The English text can be read both ways, the Chinese one cannot.',
-      'Enhanced Basic ATK: the 15%, the 60% and the 240% of E6 hit every enemy and use Pearl\'s Certified Banger. Without Certified Banger only the 15% is gone, the others still land with 0 Punchline.',
-      'Enhanced Basic ATK: the order is Ice DMG, dispel, heals, 15%, 60%, 240%. The Elation DMG is no Basic ATK DMG, so "Basic ATK DMG" bonuses do not raise it.',
-      'Heals (Skill and Enhanced Basic ATK): the ally with the lowest HP percentage is picked after the heal for everybody. It can be a memosprite or Pearl. Skill: the 15 Certified Banger come before the heals.',
-      'A2: full steps of 100 DEF count, with her DEF during the fight (buffs included). DEF that a teammate converts from another stat does not, as for the other Elation characters.',
-      'A2: the Outgoing Healing follows all her Elation during the fight, but not Elation that is itself converted (Yao Guang\'s Zone).',
-      'A4: "an ally target\'s turn" = real turns of characters (Pearl too) and memosprites. No extra turns, no Aha, no other summons.',
-      'A4: the "at most 50" is a budget from one of her turns to the next. It is reset right before the 5 points of her own turn. Points that do not fit under her limit of 50 use up the budget too.',
-      'A6: one effect waits at most, always for the current Archetype. It stays when "Deep Learning" runs out, and a new Ultimate on somebody else moves it (on a character of another Path: it is gone).',
-      'A6: the 90 Energy arrive when the Archetype\'s Ultimate starts. A Technique before the fight already prepares it ("after entering combat").',
-      'Technique: the "active character" is the buff target picked in the team planner, else the same ally auto-play picks for the Ultimate. No advance and no extra turn.',
-      'Elation Skill: the effect stays on every ally (Pearl and memosprites too) until their next attack, without a turn limit. A second one does not add up. The number of Elation characters is read when she uses it.',
-      'Elation Skill: every enemy that attack hit and that is still alive takes the extra Elation DMG once, however often it was hit. An attack that defeats all its targets uses the effect up.',
-      'Elation Skill: Elation Skills are attacks too, so the ones right after hers in the same Aha Instant already use it up.',
-      'Elation Skill: the extra DMG counts for the attacker in the results. It is no attack and no Elation Skill DMG (Yao Guang\'s E4 does not raise it), and both halves of a joint attack use their own.',
-      'Elation Skill: a memosprite has no Certified Banger, so its extra DMG counts 0 Punchline.',
-      'E1, fatal damage: a flat restore of 50% Max HP like Huohuo\'s E2: no Outgoing Healing, no "healed" effects. It saves memosprites that can die too. One attack that would defeat two allies uses both triggers.',
-      'E2: the other Elation characters get the same 10% / 15% / 30% as the Archetype, but no extra turn. The merrymake reaches Pearl and memosprites.',
-      'E6: the RES PEN is there whenever somebody is in "Deep Learning", from the Technique too, for all allies, Pearl and memosprites included. The 240% also comes when the Archetype is not on the Path of Elation.',
-      'Auto-play: Ultimate as soon as it is ready. Waiting until the 3 Charge are used up cost 2% to 9% damage over long test fights in teams with other Elation characters.',
-      'Auto-play: Enhanced Basic ATK whenever there is Charge. Otherwise Skill only when an ally is at 50% HP or lower (a memosprite below 60%) and there is a Skill Point, else Basic ATK. With other Elation characters she nearly always has Charge.',
-      'Auto-play, Archetype without a pick in the team planner: the Elation teammate with the highest Participant ID (Silver Wolf LV.999, then Evanescia, Sparxie), else the highest ATK. The guides name the damage dealer too, but in most test fights Yao Guang was 2% to 17% better, because her own Ultimate comes back faster.',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1203.048, atk: 465.696, def: 727.65, spd: 99 },
@@ -210,6 +214,7 @@ export const pearl: CharacterKit = {
         const { api, self } = a;
         const aa = archetype(a);
         const label = `${NAME} ${brushstroke(a)}`;
+        dispelTeam(a);
         for (const t of api.enemies(self)) a.hit(t, a.param('enhancedBasic', 'dmg'), { scaling: 'def', toughness: 30 });
         healTeam(a, 'enhancedBasic');
         if (!aa) return;
@@ -231,6 +236,7 @@ export const pearl: CharacterKit = {
       energy: 30,
       params: { banger: flat(15), heal: skill(0.12), healFlat: skill(240) },
       run(a) {
+        dispelTeam(a);
         a.api.gainCertifiedBanger(a.self, a.param('skill', 'banger'));
         healTeam(a, 'skill');
       },

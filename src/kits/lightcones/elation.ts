@@ -394,10 +394,10 @@ export const colorsForTomorrow: LightConeDef = {
   name: 'Colors for Tomorrow',
   rarity: 5,
   path: 'elation',
-  meta: lcMeta(23055, '4.6', [
-    'Only an Elation Skill aimed at all allies counts, so among the characters built so far only Pearl gets more than the DEF from it.',
-    'All three effects come right after the wearer\'s Elation Skill, so the Elation Skills that follow in the same Aha Instant already profit. The debuff always lands (the text names no chance) and raises every kind of DMG.',
-    'Several wearers add up (the text has no "cannot stack" line). The heal uses the wearer\'s Outgoing Healing and reaches the wearer and memosprites.',
+  meta: lcMeta(23055, '4.6', [], [
+    'Confirmed by lee 2026-12-23: Only an Elation Skill aimed at all allies counts, so among the characters built so far only Pearl gets more than the DEF from it.',
+    'Confirmed by lee 2026-12-23: All three effects come right after the wearer\'s Elation Skill, so the Elation Skills that follow in the same Aha Instant already profit. The debuff always lands (the text names no chance) and raises every kind of DMG.',
+    'Confirmed by lee 2026-12-23: Several wearers add up (the text has no "cannot stack" line). The heal uses the wearer\'s Outgoing Healing and reaches the wearer and memosprites.',
   ]),
   baseStats: { hp: 1058.4, atk: 476.28, def: 595.35 },
   passive: {
