@@ -19,6 +19,7 @@ import { autoTargetEnemy, multiHit } from '../runtime';
 export const BAIT = 'ashveil.bait';
 /** The debuff every enemy has: less DEF (and with E6 less RES) while a Bait exists. */
 export const BAITED_FIELD = 'ashveil.baitedField';
+export const E1_VULN = 'ashveil.e1';
 export const GLUTTONY = 'ashveil.gluttony';
 export const CHARGE = 'ashveil.charge';
 export const E6_DMG = 'ashveil.e6';
@@ -173,7 +174,7 @@ export const ashveil: CharacterKit = {
       'Confirmed by lee 2026-12-23: Auto-play policy, Ultimate: as soon as it is ready. He does not hold it for more Gluttony or until his Charge is used up.',
       'Confirmed by lee 2026-12-23: "Lowest HP" for the automatic Bait is the amount of HP left, not the HP %. On a tie the first enemy in line.',
       'Confirmed by lee 2026-12-23: A new Bait is picked the moment the old one falls, also in the middle of an attack, and when an enemy enters while there is none.',
-      'Confirmed by lee 2026-12-23: The Bait mark, the DEF reduction and E6\'s RES reduction are debuffs on the enemies that cannot be dispelled. They count for "debuffed enemy" effects and debuff counts. E1\'s DMG taken ("while Ashveil is on the field") is a state of the field, not a debuff, so it does not count.',
+      'Confirmed by lee 2026-12-23: The Bait mark, the DEF reduction, E1\'s DMG taken and E6\'s RES reduction are debuffs on the enemies that cannot be dispelled. They count for "debuffed enemy" effects and debuff counts (E1 as Cipher\'s Sleight of Sky, which has the same wording and is an unremovable debuff on the wiki).',
       'Confirmed by lee 2026-12-23: Every Skill and Ultimate puts the mark on again, also on the current Bait, and that counts as inflicting a debuff (Pioneer Diver, Acheron).',
       'Confirmed by lee 2026-12-23: While Ashveil is off the field (Phainon\'s Territory) the Bait, the DEF reduction and E6\'s RES reduction stay, because their text only asks for the Bait. A6 and E1 ("while Ashveil is on the field") stop.',
       'Confirmed by lee 2026-12-23: The 8 Energy comes with every teammate attack on the Bait, also at 0 Charge.',
@@ -316,6 +317,13 @@ export const ashveil: CharacterKit = {
     if (ctx.eidolon >= 6) field.push({ stat: 'resReduction', value: () => (baitOf(ctx) ? 0.2 : 0) });
     const enter = (e: UnitState): void => {
       api.addBuff(e, { id: BAITED_FIELD, name: 'Flog: Smite Evil', kind: 'debuff', dispellable: false, modifiers: field }, { source: self });
+      // E1 is a debuff that cannot be removed, like Cipher's Sleight of Sky with the same wording (lee 2026-12-23).
+      if (ctx.eidolon >= 1) {
+        api.addBuff(e, {
+          id: E1_VULN, name: 'Beware: Venture Not at Full Moon', kind: 'debuff', dispellable: false,
+          modifiers: [{ stat: 'vulnerability', value: (q) => (!onField() ? 0 : hpPct(api, q.holder) <= 0.5 ? 0.36 : 0.24) }],
+        }, { source: self });
+      }
     };
 
     ctx.on('battleStart', () => {
@@ -351,10 +359,6 @@ export const ashveil: CharacterKit = {
       if (chargeOf(self) > 0 && baitOf(ctx) && api.queueFollowUp(self, { label: FOLLOW_UP, tags: ['followUp'], run: () => followUp(ctx, false) }, { oncePerAction: true })) changeCharge(ctx, -1);
     });
 
-    // E1 is a state of the field, not a debuff on the enemies, so an aura (lee 2026-12-23).
-    if (ctx.eidolon >= 1) {
-      api.addAura(self, 'ashveil.e1', (u) => u.side !== self.side && onField(), [{ stat: 'vulnerability', value: (q) => (hpPct(api, q.holder) <= 0.5 ? 0.36 : 0.24) }]);
-    }
     if (ctx.traces.a4) {
       api.addAura(self, 'ashveil.a4', (u) => u.id === self.id, [{ stat: 'dmgBoost', value: () => 0.8 + 0.1 * gluttonyOf(self), when: { tags: ['followUp'] } }]);
     }

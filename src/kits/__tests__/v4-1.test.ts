@@ -7,7 +7,7 @@ import { COUP_DE_MAIN_FLAG, DEPARTED_FLAG } from '../../core/types';
 import { Battle, type EnemyInput, type TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { aglaea } from '../characters/aglaea';
-import { ashveil, BAIT, BAITED_FIELD, baitOf, CHARGE, chargeOf, E6_DMG, gluttonyOf, GLUTTONY } from '../characters/ashveil';
+import { ashveil, BAIT, BAITED_FIELD, baitOf, CHARGE, chargeOf, E1_VULN, E6_DMG, gluttonyOf, GLUTTONY } from '../characters/ashveil';
 import { sparxie } from '../characters/sparxie';
 import { V4_1_CHARACTERS } from '../characters/v4-1';
 import { CHARACTERS, PLANAR_SETS } from '../index';
@@ -358,8 +358,8 @@ describe('Ashveil: traces and Eidolons', () => {
 
   it('E1: enemies take 24% more DMG, 36% (not 60%) at half HP or lower', () => {
     const { b, foe } = setup([member(ashveil, { eidolon: 1 })]);
-    // A state of the field, not a debuff: the enemy only has the mark and the DEF reduction.
-    expect(foe.buffs.filter((x) => x.def.kind === 'debuff').map((x) => x.def.id).sort()).toEqual([BAIT, BAITED_FIELD].sort());
+    // An unremovable debuff, next to the mark and the DEF reduction.
+    expect(foe.buffs.filter((x) => x.def.kind === 'debuff' && x.def.dispellable === false).map((x) => x.def.id).sort()).toEqual([BAIT, BAITED_FIELD, E1_VULN].sort());
     expect(stat(b, foe, 'vulnerability')).toBeCloseTo(0.24, 12);
     foe.hp = 0.5 * b.maxHp(foe);
     expect(stat(b, foe, 'vulnerability')).toBeCloseTo(0.36, 12);
