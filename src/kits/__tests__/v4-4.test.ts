@@ -9,6 +9,7 @@ import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { timelineLabel } from '../../ui/actionType';
 import { archer } from '../characters/archer';
 import { argenti } from '../characters/argenti';
+import { bronya } from '../characters/bronya';
 import { castorice } from '../characters/castorice';
 import { ACKNOWLEDGEMENT, BURDEN, gilgamesh, GOLDEN_RULE, HAUTEUR, interestOf, isPiqued, SABER_ULT, TALLY } from '../characters/gilgamesh';
 import { ASSIST_USES, assistUses, DECIMATION_CHARGE, FREE_USED, himekoNova, protocolNow, SEMAPHORE, SOURCE, sourceEnergy, VERDICT_ULTS, VISIOSCAPE } from '../characters/himekonova';
@@ -16,6 +17,8 @@ import { mydei, VENDETTA } from '../characters/mydei';
 import { phainon } from '../characters/phainon';
 import { GEM_CRIT, GEMS, gemsOf, rinTohsaka, SHADOW, shadowOf, ULT_VULN } from '../characters/rintohsaka';
 import { saber } from '../characters/saber';
+import { sparkle } from '../characters/sparkle';
+import { sunday } from '../characters/sunday';
 import { V4_4_CHARACTERS } from '../characters/v4-4';
 import { COMPANION_IDS } from '../companions';
 import { CHARACTERS, PLANAR_SETS } from '../index';
@@ -140,6 +143,20 @@ describe('Himeko • Nova: the Assist Skill', () => {
     b.on('extraTurnStart', () => seen.push('extraTurn'));
     turn(b, mate);
     expect(seen).toEqual(['turnEnd', 'attack', 'extraTurn', 'own action']);
+  });
+
+  it("her own hits after her turn ended: Sunday's, Sparkle's and an E6 Bronya's Skill still cover it, an E0 Bronya's does not", () => {
+    const covered = (kit: CharacterKit, eidolon: 0 | 6, key: string) => {
+      const { b, self, mate } = setup([member(himekoNova, { traces: only('a2') }), member(kit, { eidolon })]);
+      use(b, self, 'skill');
+      use(b, mate, 'skill', self);
+      let on: boolean | undefined;
+      b.on('beforeAction', ({ assist }) => { if (assist?.user === self) on = self.buffs.some((x) => x.def.id.startsWith(key) && x.def.kind === 'buff'); });
+      internals(b).takeTurn(self, false);
+      internals(b).resolveQueue();
+      return on;
+    };
+    expect([covered(bronya, 0, 'bronya'), covered(bronya, 6, 'bronya'), covered(sunday, 0, 'sunday'), covered(sparkle, 0, 'sparkle')]).toEqual([false, true, true, true]);
   });
 
   it('her own: 200% to all and 4 x 32%, counts as a Skill, is free with A2 and costs a use without it', () => {

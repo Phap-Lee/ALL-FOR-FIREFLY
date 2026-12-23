@@ -238,10 +238,9 @@ export const himekoNova: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Upraise_the_Vanward_Cresset',
       'https://honkai-star-rail.fandom.com/wiki/We,_Too,_Stride_the_Stars',
     ],
-    guesses: [
-      "Order when somebody uses it: that turn ends first, with all its countdowns, then Starblazer attacks, then the user gets the extra turn from A4. Both cut in front of everything that waits. So a buff on Himeko that lasts until the end of her turn (Bronya's Skill) is already gone when her own Assist Skill hits.",
-    ],
+    // TODO: if somebody posts a test of an E0 Bronya's Skill on Himeko's own Assist Skill, check the order note below against it.
     notes: [
+      "Confirmed by lee 2026-12-23: Order when somebody uses it: that turn ends first, with all its countdowns, then Starblazer attacks, then the user gets the extra turn from A4. Both cut in front of everything that waits. So a buff on Himeko that lasts until the end of her turn (Bronya's Skill) is already gone when her own Assist Skill hits. Bronya's needs E6 (1 more turn) to cover it; Sunday's 2 turns and Sparkle's Skill do.",
       "Confirmed by lee 2026-12-23: Assist Skill uses are ONE pool for the whole team: 1 use (E2: at most 2). The battle starts with 1, also at E2.",
       "Confirmed by lee 2026-12-23: Navigator's Semaphore, \"at the start of every turn\": the start of HIMEKO's own real turns, not everyone's. The use comes back before the 3 turns count down, so one Skill gives 3 of them. The same for E2's extra use.",
       "Confirmed by lee 2026-12-23: Whoever uses it, the attack is ONE action of Himeko: her ATK and buffs, her damage in the results, Skill DMG. Her \"after using a Skill\" effects (light cones, relics) trigger every time, on free ones too. For the user it is no Skill and no attack.",

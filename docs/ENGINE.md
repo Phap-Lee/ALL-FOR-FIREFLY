@@ -722,9 +722,10 @@ Elation Skill in the team.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open, one guess of the 4.4 batch (`meta.guesses` of Himeko • Nova): does the turn end before or after the attack of an Assist Skill?
+Open: nothing. One order to check again if a test turns up: an Assist Skill hits after its user's turn has ended, so an E0 Bronya's 1-turn Skill does not
+cover Himeko • Nova's own one (see the TODO in `himekonova.ts`).
 
-Confirmed by lee on 2026-12-23 (the 4.4 batch): all other guesses of Himeko • Nova, Rin Tohsaka, Gilgamesh, their light cones and the two
+Confirmed by lee on 2026-12-23 (the 4.4 batch): all guesses of Himeko • Nova, Rin Tohsaka, Gilgamesh, their light cones and the two
 planar sets, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-4.test.ts`.
 
 One line to watch: Trailblazer (Elation)'s A6 adds up without a maximum, because its text names none (see `meta.notes`).
