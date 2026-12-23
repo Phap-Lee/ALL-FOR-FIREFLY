@@ -779,10 +779,10 @@ export const reforgedInHellfire: LightConeDef = {
   name: 'Reforged in Hellfire',
   rarity: 5,
   path: 'nihility',
-  meta: lcMeta(23059, '4.3', [
-    "Purgatory lands after the Skill attack is over, so it does not help that attack. Mortenax Blade's extra Skill puts it on too.",
-    "All allies, memosprites included, deal 30% more CRIT DMG to the target, the wearer 60%. Hits with a fixed CRIT DMG (Robin's Concerto) do not change. An enemy has one Purgatory at a time, from whoever put it on last.",
-    "The 20 Energy ignore Energy Regeneration Rate and come at the wearer's first real turn of a wave (extra turns do not count).",
+  meta: lcMeta(23059, '4.3', [], [
+    "Confirmed by lee 2026-12-23: Purgatory lands after the Skill attack is over, so it does not help that attack. Mortenax Blade's extra Skill puts it on too. Every enemy the Skill hit gets it, always (no chance is listed), as a debuff.",
+    "Confirmed by lee 2026-12-23: All allies, memosprites included, deal 30% more CRIT DMG to the target, the wearer 60%. Hits with a fixed CRIT DMG (Robin's Concerto) do not change. An enemy has one Purgatory at a time, from whoever put it on last.",
+    "Confirmed by lee 2026-12-23: The 20 Energy ignore Energy Regeneration Rate and come at the wearer's first real turn of a wave (extra turns do not count).",
   ]),
   baseStats: { hp: 1375.92, atk: 423.36, def: 463.05 },
   passive: {

@@ -118,39 +118,47 @@ function taunt(ctx: KitContext, target: UnitState, turns: number): void {
 
 // ───────────── Charge and the extra Skill ─────────────
 
+/** 9 (E2: 7) is both what an extra Skill costs and "the upper limit of Charge" (E2's text): Charge past it is lost. */
 function changeCharge(ctx: KitContext, delta: number): void {
-  const n = furyCharge(ctx.self) + delta;
+  const max = chargeNeeded(ctx);
+  const n = Math.min(max, furyCharge(ctx.self) + delta);
   ctx.api.removeBuff(ctx.self, FURY_CHARGE);
-  if (n > 0) ctx.api.addBuff(ctx.self, { id: FURY_CHARGE, name: 'Charge', kind: 'neutral', dispellable: false, maxStacks: 99 }, { source: ctx.self, stacks: n });
+  if (n > 0) ctx.api.addBuff(ctx.self, { id: FURY_CHARGE, name: 'Charge', kind: 'neutral', dispellable: false, maxStacks: max }, { source: ctx.self, stacks: n });
 }
 
 /**
- * Enough Charge: the extra Skill joins the queue. It is paid when it plays, and only one waits at a time, so Charge gained in between
- * adds up for the next one.
+ * Full Charge: it is consumed right away and the extra Skill joins the queue, so new Charge can build up while it waits. Only one waits
+ * at a time.
  */
 function checkCharge(ctx: KitContext): void {
   const { api, self } = ctx;
-  if (self.data[EXTRA_WAITING] || !canUseSkill(self) || furyCharge(self) < chargeNeeded(ctx)) return;
+  const cost = chargeNeeded(ctx);
+  if (self.data[EXTRA_WAITING] || !canUseSkill(self) || furyCharge(self) < cost) return;
   self.data[EXTRA_WAITING] = true;
-  let paid = false;
+  changeCharge(ctx, -cost);
+  let started = false;
   api.queueFollowUp(self, {
     label: EXTRA_SKILL,
     tags: ['skill', 'followUp'],
     uses: 'skill',
     cancelled: () => {
       const dropped = !canUseSkill(self);
-      // Nothing was paid yet: the Charge stays for the next Zone.
-      if (dropped) self.data[EXTRA_WAITING] = false;
+      // It never played: the Charge comes back, for a heal or the next Zone.
+      if (dropped) {
+        self.data[EXTRA_WAITING] = false;
+        changeCharge(ctx, cost);
+      }
       return dropped;
     },
     run: () => {
       // A Coup de Main (Cerydra) plays this twice for one payment.
-      const first = !paid;
+      const first = !started;
       if (first) {
-        paid = true;
+        started = true;
         self.data[EXTRA_WAITING] = false;
-        changeCharge(ctx, -chargeNeeded(ctx));
         api.gainEnergy(self, ctx.param('talent', 'energy'));
+        // The bar may have filled up again while this one waited.
+        checkCharge(ctx);
       }
       rainOfBlades(ctx, ['skill', 'followUp'], EXTRA_SKILL);
       api.gainEnergy(self, 30);
@@ -203,35 +211,38 @@ export const mortenaxBlade: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Soul,_Tempered_ad_Mortem',
     ],
     guesses: [
-      'Auto-play: in the Zone he uses his Skill every turn (it is free) and the Enhanced Basic ATK only at 1 HP. Outside the Zone he uses his Basic ATK. Both Ultimates go off as soon as they are ready: no saving for low HP, no holding.',
-      "Targets: both Basic ATKs hit the team's focus target. Each of the Skill's 4 extra hits picks a random living enemy of its own; if nobody is left, the remaining hits are lost.",
-      "Balefire Bind and Taunt always land, without a chance roll. Balefire Bind is a normal debuff that can be dispelled. Its 2 turns are the enemy's own turns, every new one restarts them, and the numbers always come from his Ultimate level, whoever triggers it.",
-      'Charge, "after an ally target attacks": every attack counts, his own included (Basic ATK, Skill, extra Skill, Tenax Per Ignem), and so do attacks of memosprites and summons. One attack is 1 Charge however many enemies it hits, a joint attack is 2, and an attack that kills still counts. DoTs and Additional DMG alone are no attack.',
-      'Balefire Bind from the Talent lands after the attack is over, so it does not help that attack itself.',
-      'Charge above 9 is kept. The 9 Charge are taken and the 25 Energy given when the extra Skill really plays. Only one extra Skill waits at a time (at the back of the action queue), and the rest is checked again afterwards.',
-      'Charge left when the Zone ends stays for the next Zone, and can start an extra Skill the moment that one opens.',
-      'If the Zone is over or he is at 1 HP when the waiting extra Skill comes up, it is cancelled and the Charge is kept. At 1 HP he starts it again as soon as he is healed.',
-      "The extra Skill also gives the Skill's normal 30 Energy on top of the 25, both raised by Energy Regeneration Rate. It costs 10% HP, counts as using a Skill (light cones, relics, Coup de Main), and its damage is Skill DMG and Follow-Up ATK DMG at the same time.",
-      "With Cerydra's Coup de Main the Skill plays twice: HP cost and 30 Energy twice, and each copy gives 1 Charge. The 9 Charge, the 25 Energy and E1's delay count only once.",
-      'HP costs are a share of his Max HP, are paid before the damage, and never take him below 1 HP.',
-      'Hit splits: the wiki only lists the Enhanced Basic ATK (5 x 20%). The Skill is 1 hit on everyone plus 4 random hits, Tenax Per Ignem and the Basic ATK are 1 hit each.',
-      'Fornax Ex Corpore: first Balefire Bind, then the 20% HP cost, then the Zone opens. It counts as using an Ultimate but is no attack, so it gives no Charge.',
-      "Killing blow: only an enemy's hit counts. The Zone closes first, then he heals 50% of his Max HP, so without A4's +50% healing, and that hit gives no Charge and no Balefire Bind. Outside the Zone his HP simply stops at 1, like everybody's in this simulator.",
-      'A2: overflow Energy is stored after Energy Regeneration Rate and comes back as fixed Energy after either Ultimate. The raise to 75% (120 Energy) is fixed too, and also happens when a killing blow ends the Zone.',
-      'A4: the aggro bonus is +1300% (the wiki lists it but marks it as not verified). The attacker gets Balefire Bind after its attack.',
-      'A6: both parts only work while the Zone is active and reach memosprites. "Another Nihility character" also counts one who is off the field. Both are normal DMG Boost, so they do nothing for Elation DMG.',
-      "While he is off the field (Phainon's Territory) the Zone stays and its countdown is frozen. Attacks of teammates still give Charge, and one extra Skill waits for his return.",
-      "E1: the RES reduction is a debuff that cannot be dispelled, on every enemy while the Zone is active, new ones included (as you ruled for Ashveil's E1). The 15% delay comes once per extra Skill.",
-      "E2: always on, no Zone needed, and only for damage of the Ultimate itself (hits of a memosprite during its owner's Ultimate included). That damage is Ultimate DMG and Follow-Up ATK DMG at the same time, so Topaz, Aventurine, relic sets and so on react to it. The +75% Follow-Up ATK DMG reaches memosprites. Jade's Ultimate still gives her Charge.",
-      'E4: the extra 50% goes to all allies and only while the Zone is active (100% in total).',
-      'E6: "DMG taken" also counts hits a Shield soaks up completely and shared damage. The 1 Charge comes once until any unit\'s turn ends (characters, enemies, memosprites, summons and countdowns, but not extra turns), on top of A4\'s Charge. The HP cost of Fornax Ex Corpore gives none, because the Zone is not open yet. "150%" multiplies the multiplier of Tenax Per Ignem (350% becomes 525%).',
-      'Technique: 20 Toughness on every enemy if he starts the fight, no damage. The Taunt lasts 1 turn of the enemy, the 90% DMG reduction 2 of his own turns.',
+      'The 9 Charge are consumed the moment he reaches them, as the text says, so new Charge builds up while the extra Skill waits. The 25 Energy still come when it plays.',
+      'If a waiting extra Skill is cancelled (1 HP, or the Zone is over), its Charge comes back, up to the limit.',
+      'E6: turns of summons that cannot be targeted (Numby, the Lightning-Lord, Fuyuan) do not count as "any target\'s turn", like countdowns.',
     ],
     notes: [
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',
       'Toughness (nanoka show_stance_list / 3, wiki): both Basic ATKs 10, Skill 10 to all + 5 per random hit, Tenax Per Ignem 20, Technique 20.',
       'Energy (nanoka sp_base): both Basic ATKs 20, Skill 30, both Ultimates 5. The Skill uses and gives no Skill Point; both Basic ATKs give 1.',
       'Hit split (wiki): Enhanced Basic ATK 5 x 20%.',
+      'Confirmed by lee 2026-12-23: Auto-play: in the Zone he uses his Skill every turn (it is free) and the Enhanced Basic ATK only at 1 HP. Outside the Zone he uses his Basic ATK. Both Ultimates go off as soon as they are ready: no saving for low HP, no holding.',
+      "Confirmed by lee 2026-12-23: Targets: both Basic ATKs hit the team's focus target. Each of the Skill's 4 extra hits picks a random living enemy of its own; if nobody is left, the remaining hits are lost.",
+      "Confirmed by lee 2026-12-23: Balefire Bind and Taunt always land, without a chance roll. Balefire Bind is a normal debuff that can be dispelled. Its 2 turns are the enemy's own turns, every new one restarts them, and the numbers always come from his Ultimate level, whoever triggers it.",
+      'Confirmed by lee 2026-12-23: Charge, "after an ally target attacks": every attack counts, his own included (Basic ATK, Skill, extra Skill, Tenax Per Ignem), and so do attacks of memosprites and summons. One attack is 1 Charge however many enemies it hits, a joint attack is 2, and an attack that kills still counts. DoTs and Additional DMG alone are no attack.',
+      'Confirmed by lee 2026-12-23: Balefire Bind from the Talent lands after the attack is over, so it does not help that attack itself.',
+      'Confirmed by lee 2026-12-23: 9 Charge (7 at E2) is a hard limit, as E2 calls it "the upper limit": Charge past it is lost, for example while he sits at 1 HP. Only one extra Skill waits at a time, at the back of the action queue.',
+      'Confirmed by lee 2026-12-23: Charge left when the Zone ends stays for the next Zone, and can start an extra Skill the moment that one opens.',
+      'Confirmed by lee 2026-12-23: If the Zone is over or he is at 1 HP when the waiting extra Skill comes up, it is cancelled and the Charge is kept. At 1 HP he starts it again as soon as he is healed.',
+      "Confirmed by lee 2026-12-23: The extra Skill also gives the Skill's normal 30 Energy on top of the 25, both raised by Energy Regeneration Rate. It costs 10% HP, counts as using a Skill (light cones, relics, Coup de Main), and its damage is Skill DMG and Follow-Up ATK DMG at the same time.",
+      "Confirmed by lee 2026-12-23: With Cerydra's Coup de Main the Skill plays twice: HP cost and 30 Energy twice, and each copy gives 1 Charge. Cerydra's own Charge does not go up. The 9 Charge, the 25 Energy and E1's delay count only once.",
+      'Confirmed by lee 2026-12-23: HP costs are a share of his Max HP, are paid before the damage, and never take him below 1 HP.',
+      'Confirmed by lee 2026-12-23: Hit splits: the wiki only lists the Enhanced Basic ATK (5 x 20%). The Skill is 1 hit on everyone plus 4 random hits, Tenax Per Ignem and the Basic ATK are 1 hit each.',
+      'Confirmed by lee 2026-12-23: Fornax Ex Corpore: first Balefire Bind, then the 20% HP cost, then the Zone opens. It counts as using an Ultimate but is no attack, so it gives no Charge.',
+      "Confirmed by lee 2026-12-23: Killing blow: only an enemy's hit counts. The Zone closes first, then he heals 50% of his Max HP, so without A4's +50% healing, and that hit gives no Charge and no Balefire Bind. Outside the Zone his HP simply stops at 1, like everybody's in this simulator.",
+      'Confirmed by lee 2026-12-23: A2: overflow Energy is stored after Energy Regeneration Rate and comes back as fixed Energy after either Ultimate. The raise to 75% (120 Energy) is fixed too, and also happens when a killing blow ends the Zone. At full Energy all his debuffs are dispelled.',
+      'Confirmed by lee 2026-12-23: A4: the aggro bonus is +1300% (the wiki lists it but marks it as not verified). The attacker gets Balefire Bind after its attack.',
+      'Confirmed by lee 2026-12-23: A6: both parts only work while the Zone is active and reach memosprites. "Another Nihility character" also counts one who is off the field. Both are normal DMG Boost, so they do nothing for Elation DMG.',
+      "Confirmed by lee 2026-12-23: While he is off the field (Phainon's Territory) the Zone stays and its countdown is frozen. Attacks of teammates still give Charge, and one extra Skill waits for his return.",
+      "Confirmed by lee 2026-12-23: E1: the RES reduction is a debuff that cannot be dispelled, on every enemy while the Zone is active, new ones included (as you ruled for Ashveil's E1). The 15% delay comes once per extra Skill.",
+      "Confirmed by lee 2026-12-23: E2: always on, no Zone needed, and only for damage of the Ultimate itself (hits of a memosprite during its owner's Ultimate included). That damage is Ultimate DMG and Follow-Up ATK DMG at the same time, so Topaz, Aventurine, relic sets and so on react to it. The +75% Follow-Up ATK DMG reaches memosprites. The Charge limit goes down to 7 with it. Jade's Ultimate still gives her Charge.",
+      'Confirmed by lee 2026-12-23: E4: the extra 50% goes to all allies and only while the Zone is active (100% in total).',
+      'Confirmed by lee 2026-12-23: E6: "DMG taken" needs HP really lost (shared damage of Fu Xuan included). A hit that a Shield soaks up completely gives none, but A4 still gives its Charge for it. The 1 Charge comes once until the turn of a character, memosprite or enemy ends (not a countdown\'s, not an extra turn), on top of A4\'s Charge. The HP cost of Fornax Ex Corpore gives none, because the Zone is not open yet. "150%" multiplies the multiplier of Tenax Per Ignem (350% becomes 525%).',
+      'Confirmed by lee 2026-12-23: Technique: 20 Toughness on every enemy if he starts the fight, no damage. The Taunt lasts 1 turn of the enemy, the 90% DMG reduction 2 of his own turns.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -363,13 +374,13 @@ export const mortenaxBlade: CharacterKit = {
 
   eidolons: {
     1: { name: 'Ere My Death, I Stood Unmade', text: "While the Zone is active, all enemies' All-Type RES -20%. After the Talent's extra Skill, the Infinite Fury countdown is delayed by 15%." },
-    2: { name: 'Ash Was My Heart, Yet the Flame Stayed', text: "Ally characters' Ultimates that deal DMG also count as Follow-Up ATKs. Allies' Follow-Up ATK DMG +75%. The extra Skill needs only 7 Charge." },
+    2: { name: 'Ash Was My Heart, Yet the Flame Stayed', text: "Ally characters' Ultimates that deal DMG also count as Follow-Up ATKs. Allies' Follow-Up ATK DMG +75%. The Charge limit becomes 7, and the extra Skill needs only 7." },
     3: { name: 'Across the Shore, Wrath Laid Bare', text: 'Ultimate +2, Talent +2.', levelBoosts: { ult: 2, talent: 2 } },
     4: { name: "Odium I've Smitten, Thence Came the Blade", text: '"Heart, Refined ad Infinitum" gives allies 50% more DMG.' },
     5: { name: 'I Severed My Woes, Knowing Death Begets Life', text: 'Skill +2, Basic ATK +1.', levelBoosts: { skill: 2, basic: 1 } },
     6: {
       name: 'If Immortality Could Die, I Swore THEM Slain',
-      text: 'While the Zone is active, taking DMG or consuming HP gives 1 Charge, once until any unit\'s turn ends. The multiplier of Tenax Per Ignem becomes 150% of the original.',
+      text: 'While the Zone is active, taking DMG or consuming HP gives 1 Charge, once until any target\'s turn ends. The multiplier of Tenax Per Ignem becomes 150% of the original.',
     },
   },
 
@@ -470,7 +481,7 @@ export const mortenaxBlade: CharacterKit = {
 
     if (ctx.eidolon >= 2) api.addAura(self, 'mortenaxblade.e2', team, [{ stat: 'dmgBoost', value: E2.followUp, when: { tags: ['followUp'] } }]);
 
-    // E6: 1 Charge for DMG taken or HP consumed, then not again until some unit's turn ends.
+    // E6: 1 Charge for HP lost to DMG or consumed, then not again until the turn of some character, memosprite or enemy ends.
     if (ctx.eidolon >= 6) {
       let ready = true;
       const hurt = () => {
@@ -478,10 +489,8 @@ export const mortenaxBlade: CharacterKit = {
         ready = false;
         gainCharge();
       };
-      const reset = () => { ready = true; };
-      ctx.on('turnEnd', reset);
-      ctx.on('summonTurnEnd', reset);
-      ctx.on('attacked', ({ target, damage }) => { if (me(target) && damage > 0) hurt(); });
+      ctx.on('turnEnd', () => { ready = true; });
+      ctx.on('attacked', ({ target, hpLost }) => { if (me(target) && hpLost > 0) hurt(); });
       ctx.on('hpReduced', ({ unit, cause }) => { if (me(unit) && cause === 'distributed') hurt(); });
       ctx.on('hpConsumed', ({ unit, amount }) => { if (me(unit) && amount > 0) hurt(); });
     }

@@ -7,6 +7,7 @@ import { COUP_DE_MAIN_FLAG } from '../../core/types';
 import { Battle, type EnemyInput, type TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { aglaea } from '../characters/aglaea';
+import { ashveil } from '../characters/ashveil';
 import { jade } from '../characters/jade';
 import { pela } from '../characters/pela';
 import { BALEFIRE, E1_RES, EXTRA_SKILL, FURY, furyCharge, inFury, mortenaxBlade, OVERFLOW } from '../characters/mortenaxblade';
@@ -222,7 +223,33 @@ describe('Mortenax Blade: Charge', () => {
     b.heal(mate, self, 500, 'test');
     internals(b).resolveQueue();
     expect(extras(actions)).toBe(1);
+    // The 10th attack was past the limit of 9: only the extra Skill's own Charge is left.
+    expect(furyCharge(self)).toBe(1);
+  });
+
+  it('9 is a hard limit, 7 at E2', () => {
+    for (const [eidolon, max] of [[0, 9], [2, 7]] as const) {
+      const { b, self, mate, foe } = setup([member(mortenaxBlade, { eidolon }), ally('a')]);
+      use(b, self, 'ult');
+      self.hp = 1;
+      for (let i = 0; i < 12; i++) use(b, mate, 'basic', foe);
+      expect(furyCharge(self)).toBe(max);
+    }
+  });
+
+  it('while the extra Skill waits: its 9 are gone already, up to 9 new ones build up, and those start the next one', () => {
+    const { b, self, foe, actions } = setup([member(mortenaxBlade, { traces: only('a4') })]);
+    use(b, self, 'ult');
+    self.energy = 0;
+    const hits = (n: number) => { for (let i = 0; i < n; i++) internals(b).emit('attacked', { attacker: foe, target: self, damage: 1, hpLost: 1 }); };
+    hits(9);
+    expect([furyCharge(self), self.energy]).toEqual([0, 0]);
+    hits(12);
+    expect(furyCharge(self)).toBe(9);
+    internals(b).resolveQueue();
+    expect(extras(actions)).toBe(2);
     expect(furyCharge(self)).toBe(2);
+    expect(self.energy).toBeCloseTo(110);
   });
 
   it('leftover Charge stays for the next Zone, also when the Zone ends before the extra Skill plays', () => {
@@ -369,9 +396,22 @@ describe('Mortenax Blade: Eidolons', () => {
     expect(furyCharge(self)).toBe(2);
     hitBy(b, foe, self);
     expect(furyCharge(self)).toBe(2);
+    internals(b).emit('summonTurnEnd', { unit: countdown(b)! });
+    hitBy(b, foe, self);
+    expect(furyCharge(self)).toBe(2);
     internals(b).emit('turnEnd', { unit: foe });
     hitBy(b, foe, self);
     expect(furyCharge(self)).toBe(3);
+  });
+
+  it('E6: a hit that a Shield soaks up completely gives none, A4 still gives its own', () => {
+    for (const [traces, want] of [[NO_TRACES, 0], [only('a4'), 1]] as const) {
+      const { b, self, foe } = setup([member(mortenaxBlade, { eidolon: 6, traces })]);
+      use(b, self, 'ult');
+      internals(b).emit('attacked', { attacker: foe, target: self, damage: 500, hpLost: 0, wouldKill: false });
+      internals(b).resolveQueue();
+      expect(furyCharge(self)).toBe(want);
+    }
   });
 });
 
@@ -397,13 +437,27 @@ describe('Reforged in Hellfire', () => {
     const before = [cd(mate, 'basic'), cd(self, 'enhancedBasic')];
     expect(b.getBuff(foe, PURGATORY)).toBeUndefined();
     use(b, self, 'skill');
-    expect(b.getBuff(foe, PURGATORY)?.remaining).toBe(2);
+    expect(b.getBuff(foe, PURGATORY)).toMatchObject({ remaining: 2, def: { kind: 'debuff' } });
     expect(cd(mate, 'basic') - before[0]!).toBeCloseTo(0.05 * 0.3);
     expect(cd(self, 'enhancedBasic') - before[1]!).toBeCloseTo(0.37 * 0.6);
   });
 });
 
+it('Purgatory lands on every enemy the Skill hit', () => {
+  const { b, self, foes } = setup([withLc(member(mortenaxBlade), reforgedInHellfire)], line(5));
+  use(b, self, 'ult');
+  use(b, self, 'skill');
+  expect(foes.every((e) => !!b.getBuff(e, PURGATORY))).toBe(true);
+});
+
 describe('As Navigator Isee Sees It', () => {
+  it('an Ultimate without damage takes a stack too', () => {
+    const { b, self } = setup([withSet(member(mortenaxBlade), asNavigatorIseeSeesIt)]);
+    expect(b.getBuff(self, NAVIGATOR)?.stacks).toBe(1);
+    use(b, self, 'ult');
+    expect(b.getBuff(self, NAVIGATOR)).toBeUndefined();
+  });
+
   it('1 stack at the start, 1 per Skill before its damage, max 3; 1 less at the turn start and after an Ultimate', () => {
     const { b, mate, foe } = setup([ally('x'), withSet(ally('a'), asNavigatorIseeSeesIt)]);
     const stacks = () => b.getBuff(mate, NAVIGATOR)?.stacks ?? 0;
@@ -447,6 +501,15 @@ describe('Divine-Querying Master Smith', () => {
     expect(b.getBuff(mate, COMBURENT)).toBeUndefined();
     use(b, mate, 'basic', foe);
     expect(b.getBuff(mate, COMBURENT)?.remaining).toBe(2);
+  });
+
+  it.each([['Pela', pela, 'ult'], ['Ashveil', ashveil, 'skill']] as const)('%s lowers DEF inside their own attacks: every one refreshes it, back to back', (_name, kit, slot) => {
+    const { b, self, mate, foe } = setup([withSet(member(kit), divineQueryingMasterSmith), ally('a')]);
+    for (let i = 0; i < 3; i++) {
+      use(b, self, slot, foe);
+      expect(b.getBuff(mate, COMBURENT)?.remaining).toBe(2);
+      b.removeBuff(mate, COMBURENT);
+    }
   });
 
   it('other debuffs do not count; two wearers give it once', () => {

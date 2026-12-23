@@ -782,10 +782,10 @@ export const asNavigatorIseeSeesIt: RelicSetDef = {
   id: 'as-navigator-isee-sees-it',
   name: 'As Navigator Isee Sees It',
   kind: 'relic',
-  meta: relicMeta(131, '4.3', [
-    "The stack comes the moment a Skill starts, so that Skill already gets it. Extra and copied Skills (Mortenax Blade's Follow-Up, Coup de Main) give one each.",
-    'A stack goes away at the start of real turns only, not of extra turns. After an Ultimate it goes away once the damage is dealt, so the Ultimate still gets the full bonus.',
-    '"Enters combat" is 1 stack at the start of the battle, not one per wave. It is gone again when the wearer\'s first turn starts, unless something came before.',
+  meta: relicMeta(131, '4.3', [], [
+    "Confirmed by lee 2026-12-23: The stack comes the moment a Skill starts, so that Skill already gets it. Extra and copied Skills (Mortenax Blade's Follow-Up, Coup de Main) give one each.",
+    'Confirmed by lee 2026-12-23: A stack goes away at the start of real turns only, not of extra turns. After an Ultimate it goes away once the damage is dealt, so the Ultimate still gets the full bonus. An Ultimate without damage (Fornax Ex Corpore) takes one too.',
+    'Confirmed by lee 2026-12-23: "Enters combat" is 1 stack at the start of the battle, not one per wave. It is gone again when the wearer\'s first turn starts, unless something came before.',
   ]),
   bonuses: {
     2: { text: 'Increases ATK by 12%.', modifiers: [{ stat: 'atkPct', value: 0.12 }] },
@@ -812,11 +812,11 @@ export const divineQueryingMasterSmith: RelicSetDef = {
   id: 'divine-querying-master-smith',
   name: 'Divine-Querying Master Smith',
   kind: 'relic',
-  meta: relicMeta(132, '4.3', [
-    'Every debuff that lowers DEF counts as the DEF reduction state, and refreshing one counts as inflicting it.',
-    "Comburent reaches memosprites, lasts 2 of each holder's own turns and does not add up between two wearers.",
-    "It is ready at the start of the battle and gets ready again after the wearer's attack is over. DEF reduction from that same attack still comes too early, the next one triggers it.",
-    "The 28% CRIT DMG counts for every hit of the wearer while the enemy has the debuff at that moment, not for the wearer's memosprite.",
+  meta: relicMeta(132, '4.3', [], [
+    'Confirmed by lee 2026-12-23: Every debuff that lowers DEF counts as the DEF reduction state, and refreshing one counts as inflicting it.',
+    "Confirmed by lee 2026-12-23: Comburent reaches memosprites, lasts 2 of each holder's own turns and does not add up between two wearers.",
+    'Confirmed by lee 2026-12-23: It is ready at the start of the battle and gets ready again after every attack of the wearer. So a wearer who lowers DEF inside their own attacks (Pela, Silver Wolf, Ashveil putting the Bait on again) refreshes it with every one of them. For Mortenax Blade it is his next Balefire Bind after an attack of his own.',
+    "Confirmed by lee 2026-12-23: The 28% CRIT DMG counts for every hit of the wearer while the enemy has the debuff at that moment, not for the wearer's memosprite.",
   ]),
   bonuses: {
     2: { text: 'Increases Max HP by 12%.', modifiers: [{ stat: 'hpPct', value: 0.12 }] },
