@@ -309,7 +309,8 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
 ## 5k. Skill Point maximum, overflow and stacking DoTs (2.0 batch)
 
 - `api.addMaxSp(n)` changes the team's Skill Point maximum (Sparkle's Talent: +2, E4 +3, from the
-  start of the fight). `maxSp` is now a getter on Battle. Lowering it cuts current Skill Points.
+  start of the fight). `maxSp` is now a getter on Battle. Lowering it cuts current Skill Points
+  without an event: nobody consumed them. "While X is on the field" maxima use `maxSpWhileOnField` (helpers.ts, lee 2026-12-23).
 - `gainSP` puts `overflow` on the `spChanged` event: points recovered past the maximum and lost. The
   event now also fires when the whole recovery overflowed (`delta: 0`), so "including Skill Points
   that exceed the limit" (Earthly Escapade) sees a Basic ATK at full Skill Points.
@@ -629,9 +630,51 @@ The Dahlia (3.8) changes how Toughness is used:
 - Event `openingAttack { unit, hits }`: once, after the first `waveStart`, when `unit` started the fight with an attack Technique. `hits`
   is what that attack really took off each Toughness bar. The Dahlia's Technique, her Talent and Fugue's Talent convert it.
 
+## 5z. Punchline, Aha and Elation DMG (4.0 batch, the Path of Elation)
+
+All of it lives in one block of `battle.ts` ("Punchline, Aha and Certified Banger") and starts only when somebody on the team has an
+`elationSkill`. The rules come from the wiki pages Punchline, Aha Instant, Certified Banger and Elation DMG.
+
+**Elation DMG** (`elationDamage` in `core/damage.ts`) has its own formula. A hit with the tag `'elation'` uses it:
+
+```
+7535.107 (Lv80) x ability multiplier x CRIT x (1 + Elation) x (1 + 5P / (P + 240)) x (1 + merrymake) x DEF x RES x Vulnerability x mitigation x Broken
+```
+
+- No ATK, no DMG Boost and no Weaken. `P` is the Punchline taken into account: 20 = x1.38, 60 = x2, 240 = x3.5, never above x6.
+- Elation Skills use the team's Punchline (or Aha's fixed amount), everything else the holder's Certified Banger.
+- `DamageRequest`: `punchline`, `elationFrom` (use this unit's Elation: Great Boon), `notAnAttack` (no Entanglement stack).
+
+**The loop of a fight:**
+
+1. `enterElation()`, before `battleStart`: 1 Punchline and 20 Certified Banger per Elation character, and Aha joins the timeline.
+   Aha is a countdown unit with the id `aha`. SPD (`ahaSpd`, live) = 80 + 1/5, 1/10, 1/20, 1/40 of the Elation characters' SPD, fastest first.
+2. Kits add Punchline with `gainPunchline`. The team shares one number (`api.punchline`).
+3. Aha's turn is an **Aha Instant** (`playAhaInstant`): crowd control on the Elation characters goes away, then every Elation Skill
+   plays, by `CharacterKit.participantId`. Ultimates, follow-ups and extra turns wait in the queue until it is over.
+4. Every Elation character on the field (not in someone's Territory) gets **Certified Banger** with the Punchline taken into account. Each one is its own buff (flag
+   `CERTIFIED_BANGER_FLAG`, amount in `data.punchline`) with its own 2 turns; helper `certifiedBanger(unit)` adds them up.
+5. All Punchline is consumed. Then the team gains 1 per Elation character in the team again, on the field or not, and that counts as
+   gained Punchline (Ever-Glorious Magical Girl).
+
+- Aha's turn fires no `turnStart` / `turnEnd`. It is nobody's turn, so "once per turn" and "in the same turn" effects do not reset.
+- `queueAhaExtraTurn(by, fixed)` (Yao Guang's Ultimate): an Aha Instant at the back of the action queue with a fixed Punchline. Step 4
+  runs with that amount, step 5 does not. `api.ahaInstant` tells a kit which Instant is going on (`{ fixedPunchline, by }`).
+- Events: `punchlineChanged`, `ahaInstantStart`, `ahaInstantEnd`.
+- `countAsSpSpent(by, n)`: a payment that counts as consumed Skill Points without taking any (Sparxie's Thrill). `spChanged` carries
+  `offset: true`.
+- `AbilityDef.notCounted`: "not considered as using a Skill". The action events carry no `slot`, so nothing that looks for a Skill reacts.
+- Phainon's Territory (5v) holds Aha back while every Elation character is away.
+
+Not built: the "Faces of Elation ★" Traces (they need Aeon ★ Aha, 4.8), and "Let There Be Laughter", what Aha does without any
+Elation Skill in the team.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Nothing is open.
+
+Confirmed by lee on 2026-12-23 (the 4.0 batch): all guesses of Yao Guang, Sparxie, the 6 light cones, the 2 cavern sets and the
+engine, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-0.test.ts`.
 
 Confirmed by lee on 2026-12-23 (the 3.7 and 3.8 batch): all guesses of Cyrene, The Dahlia, their light cones and the two planar
 sets, now in their `meta.notes`. Tests are in `src/kits/__tests__/v3-7.test.ts` and `v3-8.test.ts`.

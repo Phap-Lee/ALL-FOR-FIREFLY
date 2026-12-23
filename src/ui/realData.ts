@@ -138,6 +138,7 @@ export function realStats(slot: SlotConfig): FinalStats | null {
     effectRes: sum("effectRes"),
     energyRegen: 1 + sum("energyRegen"),
     outgoingHeal: sum("healBoost"),
+    elation: sum("elation"),
   };
 }
 

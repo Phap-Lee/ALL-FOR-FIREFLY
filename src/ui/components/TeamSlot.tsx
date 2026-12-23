@@ -21,6 +21,7 @@ import {
   SUBSTAT_KEYS,
   substatValue,
   totalRolls,
+  withMainStat,
   type MainSlot,
   type SlotConfig,
   type StatKey,
@@ -78,6 +79,7 @@ export function TeamSlot({ index, color, slot, catalog, team, onChange, presets,
                 <Stat label="CR" value={pct(stats.critRate)} />
                 <Stat label="CD" value={pct(stats.critDmg)} />
                 <Stat label="ER" value={pct(stats.energyRegen)} />
+                {char.path === "Elation" && <Stat label="Elation" value={pct(stats.elation)} />}
               </div>
             </div>
           </div>
@@ -258,20 +260,6 @@ function SubstatRolls({ stat, rolls, max, onChange }: { stat: SubstatKey; rolls:
       <span className="roll-value">{rolls ? `+${formatStat(stat, substatValue(stat, rolls))}` : "\u00a0"}</span>
     </div>
   );
-}
-
-/**
- * Change one main stat. A relic can't have its main stat as a substat, so a
- * substat that now fits on fewer relics is cut down to its new maximum.
- */
-function withMainStat(slot: SlotConfig, piece: MainSlot, stat: StatKey): SlotConfig {
-  const mainStats = { ...slot.mainStats, [piece]: stat };
-  const substatRolls = { ...slot.substatRolls };
-  for (const k of SUBSTAT_KEYS) {
-    const n = substatRolls[k];
-    if (n !== undefined) substatRolls[k] = Math.min(n, maxRollsFor(k, mainStats));
-  }
-  return { ...slot, mainStats, substatRolls };
 }
 
 /** "16 / 54 rolls used": a +15 5★ relic has at most 9 rolls (4 starting + 5 upgrades). */

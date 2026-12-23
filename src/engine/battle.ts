@@ -14,10 +14,14 @@
 
 import {
   ACTION_GAUGE,
+  AHA_BASE_SPD,
+  AHA_SPD_SHARES,
   BREAK_DEBUFF_BASE_CHANCE,
   BREAK_DELAY,
   BREAK_EFFECT_DURATION,
   BREAK_EFFICIENCY_MULT_CAP,
+  CERTIFIED_BANGER_START,
+  CERTIFIED_BANGER_TURNS,
   ENEMY_BASE_RES,
   ENERGY_BASIC,
   ENERGY_KILL,
@@ -39,6 +43,7 @@ import {
   breakDamage,
   breakDotDamage,
   computeHit,
+  elationDamage,
   superBreakDamage,
   weakenMultiplier,
   type CritMode,
@@ -51,6 +56,7 @@ import type {
   AbilitySlot,
   ActionInfo,
   ActionKind,
+  AhaInstant,
   AddBuffOptions,
   BaseStats,
   BattleApi,
@@ -86,7 +92,7 @@ import type {
   UnitState,
   SummonDef,
 } from '../core/types';
-import { CANNOT_ACT_FLAG, cannotAct, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, isDeparted, PATH_TAUNT, ZERO_DEF_FLAG } from '../core/types';
+import { CANNOT_ACT_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, isDeparted, PATH_TAUNT, ZERO_DEF_FLAG } from '../core/types';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
 import type { HpEvent, SimAction, SimEvent } from './sim-types';
@@ -239,7 +245,9 @@ type QueuedEntry =
   /** `during` = the action that was playing when it was queued (QueueFollowUpOptions.oncePerAction). */
   | { type: 'followUp'; unit: UnitState; action: QueuedAction; during?: ActionRecord }
   | { type: 'extraTurn'; unit: UnitState; label?: string; allowUlt: boolean; sameTurn?: boolean }
-  | { type: 'ult'; unit: UnitState };
+  | { type: 'ult'; unit: UnitState }
+  /** An extra turn of Aha (4.0). `unit` = Aha. */
+  | { type: 'aha'; unit: UnitState; instant: AhaInstant };
 
 export class Battle implements BattleApi {
   readonly timeline = new Timeline();
@@ -272,6 +280,12 @@ export class Battle implements BattleApi {
   private copying: UnitState | undefined;
   /** Skill Points paid for a Coup de Main when the Skill was pressed (before the copy), and by whom; the original pays nothing more. */
   private coupPaid: { unit: UnitState; sp: number } | undefined;
+  /** 4.0, the Path of Elation: Aha's unit on the timeline (only with an Elation Skill in the team) and the team's Punchline. */
+  private aha: UnitState | undefined;
+  private _punchline = 0;
+  private _ahaInstant: AhaInstant | undefined;
+  /** Numbers the Certified Banger buffs, so each one keeps its own duration. */
+  private bangers = 0;
   private readonly random: () => number;
   private readonly critMode: CritMode;
   private readonly maxAv: number;
@@ -491,6 +505,7 @@ export class Battle implements BattleApi {
         m.enemy.setup(this.enemyContext(u));
       }
     }
+    this.enterElation();
     this.emit('battleStart', {});
     this.emit('waveStart', { wave: 1 });
     const starter = this.units.find((u) => u.alive && u.side === 'ally' && u.kind === 'character' && this.startsFight(u));
@@ -546,7 +561,7 @@ export class Battle implements BattleApi {
       // Ultimates that became ready during the action that just ended join the line now.
       this.queueReadyUlts();
       // Teammates a Territory sent away (3.4, Phainon) cannot act: their entries stay in line until they are back.
-      const at = this.actionQueue.findIndex((x) => !cannotAct(x.unit));
+      const at = this.actionQueue.findIndex((x) => (x.type === 'aha' ? this.elationCast().length > 0 : !cannotAct(x.unit)));
       if (at < 0) return;
       const next = this.actionQueue.splice(at, 1)[0]!;
       if (next.type === 'followUp') {
@@ -563,6 +578,8 @@ export class Battle implements BattleApi {
           this.takeTurn(next.unit, true);
           this.ultLockedBy = prevLock;
         }
+      } else if (next.type === 'aha') {
+        this.playAhaInstant(next.instant);
       } else {
         this.castQueuedUlt(next.unit);
       }
@@ -577,6 +594,11 @@ export class Battle implements BattleApi {
    * Toughness recovery). Kits that need to know about them listen to extraTurnStart/extraTurnEnd.
    */
   private takeTurn(unit: UnitState, extra: boolean): void {
+    if (unit === this.aha) {
+      this.timeline.resetGauge(unit.id);
+      this.playAhaInstant({});
+      return;
+    }
     if (unit.kind === 'summon') {
       this.summonTurn(unit);
       return;
@@ -737,6 +759,7 @@ export class Battle implements BattleApi {
     if (slot === 'basic' || slot === 'enhancedBasic') return 'basic';
     if (slot === 'skill' || slot === 'enhancedSkill') return 'skill';
     if (slot === 'ult') return 'ult';
+    if (slot === 'elationSkill') return 'elation';
     return 'other';
   }
 
@@ -835,12 +858,13 @@ export class Battle implements BattleApi {
     // displayName (3.1): one slot that plays two abilities (Mydei's Kingslayer / Godslayer) names the one used.
     const shownName = ability.displayName?.(m.ctx!) ?? ability.name;
     const copy = this.isCopy(unit);
-    const info: ActionInfo = { unit, kind, slot, label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}) };
+    const info: ActionInfo = { unit, kind, ...(ability.notCounted ? {} : { slot }), label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}), ...(ability.spentSpBefore?.(m.ctx!) ? { spentSpBefore: true } : {}) };
 
     const prev = this.current;
     this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target, {
       tags: ability.tags,
-      extraTurn: kind === 'extraTurn',
+      // An Elation Skill in an extra turn of Aha (4.0) is marked the same way.
+      extraTurn: kind === 'extraTurn' || (kind === 'ahaInstant' && this._ahaInstant?.fixedPunchline !== undefined),
     });
     this.logAction(unit, kind, slot, info.label);
 
@@ -1629,6 +1653,37 @@ export class Battle implements BattleApi {
           breakDmgBonus: this.getStat(source, 'breakDmgBoost', hit),
         }) *
         this.finalDmgFactor(source, hit, req);
+    } else if (req.tags.includes('elation')) {
+      const critRate = this.getStat(source, 'critRate', hit);
+      let critMode: CritMode = this.critMode;
+      if (critMode === 'crit') critMode = this.random() < critRate ? 'crit' : 'noCrit';
+      const e = elationDamage({
+        ...zones,
+        multiplier: req.multiplier,
+        critRate,
+        critDmg: this.getStat(source, 'critDmg', hit),
+        critMode,
+        elation: this.getStat(req.elationFrom ?? source, 'elation', hit),
+        punchline: req.punchline ?? 0,
+        merrymake: this.getStat(source, 'merrymake', hit),
+      });
+      const finalMult = this.finalDmgFactor(source, hit, req);
+      result.damage = e.damage * finalMult;
+      result.isCrit = critMode === 'expected' ? 'expected' : critMode === 'crit';
+      result.breakdown = {
+        base: e.zones.base,
+        dmgBoostMult: 1,
+        critMult: e.zones.crit,
+        defMult: e.zones.def,
+        resMult: e.zones.res,
+        vulnMult: e.zones.vulnerability,
+        dmgReductionMult: e.zones.mitigation,
+        brokenMult: e.zones.broken,
+        elationMult: e.zones.elation,
+        punchlineMult: e.zones.punchline,
+        merrymakeMult: e.zones.merrymake,
+        ...(finalMult !== 1 ? { finalMult } : {}),
+      };
     } else {
       const isDot = req.tags.includes('dot');
       // Fixed CRIT Rate / CRIT DMG (Robin's Concerto, 2.2) replace the attacker's own.
@@ -1898,7 +1953,7 @@ export class Battle implements BattleApi {
    * the same attack do. Only hits of attacks count, not DoTs, Break / Super Break, Additional or True DMG.
    */
   private bumpEntanglement(req: DamageRequest): void {
-    if (req.source.side === req.target.side || req.tags.some((t) => NOT_AN_ATTACK_HIT.has(t))) return;
+    if (req.source.side === req.target.side || req.notAnAttack || req.tags.some((t) => NOT_AN_ATTACK_HIT.has(t))) return;
     const b = req.target.buffs.find((x) => x.def.id === BREAK_BUFF.quantum);
     if (b) b.stacks = Math.min(ENTANGLEMENT_MAX_STACKS, b.stacks + 1);
   }
@@ -2013,6 +2068,10 @@ export class Battle implements BattleApi {
   private refreshSpeeds(): void {
     for (const u of this.units) {
       if (!u.alive || !this.timeline.has(u.id)) continue;
+      if (u === this.aha) {
+        this.timeline.setSpeed(u.id, this.ahaSpd());
+        continue;
+      }
       const summon = this.internal.get(u.id)?.summon?.def;
       if (summon?.liveSpd) {
         this.timeline.setSpeed(u.id, summon.liveSpd());
@@ -2107,7 +2166,13 @@ export class Battle implements BattleApi {
   /** BattleApi.addMaxSp: see types.ts (Sparkle's Talent). */
   addMaxSp(amount: number): void {
     this._maxSp = Math.max(0, this._maxSp + amount);
-    if (this._sp > this._maxSp) this.gainSP(this._maxSp - this._sp);
+    // Points that no longer fit are gone, but nobody consumed them: no spChanged.
+    this._sp = Math.min(this._sp, this._maxSp);
+  }
+
+  /** BattleApi.countAsSpSpent (4.0): see types.ts (Sparxie's Thrill). */
+  countAsSpSpent(by: UnitState, amount: number): void {
+    if (amount > 0) this.emit('spChanged', { delta: -amount, sp: this._sp, by, offset: true });
   }
 
   queueFollowUp(unit: UnitState, action: QueuedAction, opts?: QueueFollowUpOptions): boolean {
@@ -2213,7 +2278,7 @@ export class Battle implements BattleApi {
     if (distance === undefined || !u.alive || this.timeline.has(u.id)) return;
     const m = this.meta(u);
     const def = m.summon?.def;
-    const speed = def?.liveSpd ? def.liveSpd() : def?.fixedSpd ? def.spd : this.total(u, 'spd');
+    const speed = u === this.aha ? this.ahaSpd() : def?.liveSpd ? def.liveSpd() : def?.fixedSpd ? def.spd : this.total(u, 'spd');
     this.timeline.add(u.id, speed, m.slot + (u.kind === 'character' ? 0 : 0.5), distance);
   }
 
@@ -2320,6 +2385,107 @@ export class Battle implements BattleApi {
     this.emit('summonTurnEnd', { unit, owner: s.owner });
     this.tickBuffs('holderTurnEnd', unit);
     this.actingUnit = prevActing;
+  }
+
+  // =====================================================================
+  // Punchline, Aha and Certified Banger (4.0, the Path of Elation). Rules from the wiki pages of the same names.
+  // =====================================================================
+
+  get punchline(): number {
+    return this._punchline;
+  }
+
+  get ahaInstant(): AhaInstant | undefined {
+    return this._ahaInstant;
+  }
+
+  gainPunchline(amount: number, by?: UnitState): void {
+    this.setPunchline(this._punchline + amount, by);
+  }
+
+  private setPunchline(value: number, by?: UnitState): void {
+    const before = this._punchline;
+    this._punchline = Math.max(0, value);
+    const delta = this._punchline - before;
+    if (delta !== 0) this.emit('punchlineChanged', { delta, punchline: this._punchline, by });
+  }
+
+  queueAhaExtraTurn(by: UnitState, fixedPunchline: number): void {
+    if (!this.aha) return;
+    this.queueReadyUlts();
+    this.actionQueue.push({ type: 'aha', unit: this.aha, instant: { fixedPunchline, by } });
+  }
+
+  /** Every Elation character on the team. */
+  private elationCharacters(): UnitState[] {
+    return this.units.filter((u) => u.alive && u.side === 'ally' && u.kind === 'character' && u.path === 'elation');
+  }
+
+  /** Who uses an Elation Skill in an Aha Instant right now, in Participant ID order. */
+  private elationCast(): UnitState[] {
+    const id = (u: UnitState) => this.meta(u).kit?.participantId ?? Infinity;
+    return this.units
+      .filter((u) => u.alive && u.side === 'ally' && this.meta(u).kit?.abilities.elationSkill && !cannotAct(u))
+      .sort((a, b) => id(a) - id(b));
+  }
+
+  private ahaSpd(): number {
+    const spd = this.elationCharacters().map((u) => this.total(u, 'spd')).sort((a, b) => b - a);
+    return AHA_SPD_SHARES.reduce((sum, share, i) => sum + share * (spd[i] ?? 0), AHA_BASE_SPD);
+  }
+
+  /** Battle start with an Elation character: 1 Punchline and 20 Certified Banger for each, and Aha joins the Action Order. */
+  private enterElation(): void {
+    if (this.elationCast().length === 0) return;
+    const aha: UnitState = {
+      id: this.uniqueId('aha'), defId: 'aha', name: 'Aha', side: 'ally', kind: 'summon', countdown: true, level: 80,
+      hp: 1, energy: 0, resources: {}, toughness: 0, maxToughness: 0, broken: false, weaknesses: [], alive: true, buffs: [], data: {},
+    };
+    this.internal.set(aha.id, { slot: 50, level: 80, base: { hp: 1, atk: 0, def: 0, spd: AHA_BASE_SPD }, modifiers: [], taunt: 0, freshBuffs: new Set() });
+    this.units.push(aha);
+    this.aha = aha;
+    // Slot 50: on an exact tie Aha goes after the allies and before the enemies.
+    this.timeline.add(aha.id, this.ahaSpd(), 50);
+    this.gainPunchline(this.elationCharacters().length);
+    for (const u of this.elationCharacters()) this.giveCertifiedBanger(u, CERTIFIED_BANGER_START);
+  }
+
+  private giveCertifiedBanger(u: UnitState, punchline: number): void {
+    if (punchline <= 0) return;
+    const def: BuffDef = { id: `elation.certifiedBanger.${++this.bangers}`, name: 'Certified Banger', kind: 'buff', dispellable: false, duration: CERTIFIED_BANGER_TURNS, flags: [CERTIFIED_BANGER_FLAG] };
+    this.addBuff(u, def, { source: u, data: { punchline } });
+  }
+
+  /**
+   * One Aha Instant. The Elation Skills play back to back: Ultimates, follow-ups and extra turns that become ready wait in the
+   * queue until it is over; only reinforcements may enter in between. Then every Elation character gets Certified Banger for the
+   * Punchline taken into account, and Aha's own turn resets the team's Punchline to 1 per Elation character.
+   * Aha fires no turnStart / turnEnd: nobody's "turn" effects count THEIR turn.
+   */
+  private playAhaInstant(instant: AhaInstant): void {
+    const cast = this.elationCast();
+    if (!this.aha || cast.length === 0) return;
+    for (const u of cast) for (const b of [...u.buffs]) if (b.def.kind === 'debuff' && b.def.flags?.some((f) => f === 'cc' || f === 'skipTurn')) this.dropBuff(u, b.def.id, 'dispelled');
+    this._ahaInstant = instant;
+    this.emit('ahaInstantStart', instant);
+    for (const u of cast) {
+      this.flushRespawns();
+      if (this.enemiesOf('ally').length === 0) break;
+      if (u.alive && !cannotAct(u)) this.performAbility(u, 'elationSkill', undefined, 'ahaInstant');
+    }
+    const fixed = instant.fixedPunchline;
+    const taken = fixed ?? this._punchline;
+    // "Characters participating in the Aha Instant": not the ones a Territory sent away (lee 2026-12-23).
+    for (const u of this.elationCharacters()) if (!cannotAct(u)) this.giveCertifiedBanger(u, taken);
+    this._ahaInstant = undefined;
+    if (fixed === undefined) {
+      // Everything is consumed, then the team gains 1 per Elation character again, as at the start of the battle (wiki "Punchline" and
+      // "Aha Instant"). "In the team": also for one who is off the field.
+      this.setPunchline(0);
+      this.gainPunchline(this.elationCharacters().length);
+    }
+    this.note(this.aha, `Aha Instant ends (${taken} Punchline taken into account${fixed === undefined ? '' : ', fixed'})`);
+    this.emit('ahaInstantEnd', instant);
   }
 
   // =====================================================================

@@ -53,7 +53,8 @@ From `BattleEvents` in `types.ts`: `battleStart`, `waveStart`, `turnStart`,
 `attacked` (an enemy attack landed on an ally: "when the wearer is hit"), `healed` (someone was
 healed; the amount already includes Outgoing Healing and overheal), `hpConsumed` (a unit paid HP
 as a cost; `by` is who made it pay, `amount` can be 0 at 1 HP), `hpReduced` (an ally's HP went down:
-hit, distributed DMG or cost), `dotDamage` (a DoT dealt damage, Break DoTs and detonations included).
+hit, distributed DMG or cost), `dotDamage` (a DoT dealt damage, Break DoTs and detonations included),
+`punchlineChanged`, `ahaInstantStart` and `ahaInstantEnd` (the Path of Elation, 3y).
 
 Most kits only need four: `battleStart` (opening buffs), `afterAttack`
 ("after an ally attacks..."), `unitDefeated` ("after defeating an enemy...")
@@ -256,7 +257,8 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
 
 ## 3h. Skill Point economy, Arcana and Ultimate hit counters (added with the 2.0 batch)
 
-- **More Skill Points** (Sparkle's Talent): call `api.addMaxSp(2)` in `setup`.
+- **More Skill Points** (Sparkle's Talent): call `maxSpWhileOnField(ctx, () => 2)` (`helpers.ts`) in `setup` for "while she is on the
+  field", or `api.addMaxSp(2)` for a bonus that never leaves.
 - **"Whenever an ally consumes 1 Skill Point"** (Sparkle, Misha): listen to `spChanged`; spending is
   `delta < 0` and `by` is the ally who paid. Count `-delta` points (Imbibitor Lunae pays 3 at once).
 - **Skill Points that overflow** (Sparkle's record, Earthly Escapade): `spChanged.overflow` is what was
@@ -812,11 +814,38 @@ Engine side: ENGINE.md 5y. Kit side, with Cyrene (`cyrene.ts`, `odes.ts`) and Th
 - **"The teammate who triggered combat"**: `combatStarter(ctx)` in `helpers.ts`: Buff target, then the attack Technique that starts the
   fight, then the highest Break Effect.
 
+## 3y. The Path of Elation (added with the 4.0 batch)
+
+Engine side: ENGINE.md 5z. Kit side, with Yao Guang (`yaoguang.ts`), Sparxie (`sparxie.ts`) and the helpers in `src/kits/elation.ts`:
+
+- **An Elation character** needs `path: 'elation'`, an ability in the slot `elationSkill` and a `participantId` (the wiki lists it; it
+  decides the order in an Aha Instant). That is all: Aha, Punchline and Certified Banger then come from the engine.
+- **One hit of Elation DMG**: `dealElation(ctx, target, 0.5, { label, punchline, toughness })` for "50% Elation DMG". Inside an Elation Skill
+  pass `punchline: elationSkillPunchline(api)`, everywhere else `certifiedBanger(self)`. "While holding Certified Banger" is
+  `certifiedBanger(self) > 0`.
+- **Gaining Punchline**: `api.gainPunchline(3, self)`. "For every Punchline the team owns" reads `api.punchline` in an aura with
+  `value: () => ...`, so it follows the number live (Sparxie's A6).
+- **Stats**: `elation`, and `merrymake` for the rare "Elation DMG merrymakes by X%", which is its own multiplier. "Elation DMG ignores DEF" is
+  `defIgnore` with `when: { tags: ['elation'] }`.
+- **Elation converted from Elation** (Yao Guang's Zone): give the modifier `conversion: true` and read the source with
+  `{ excludeConversion: true }`, or it feeds itself.
+- **After an Aha Instant**: `ctx.on('ahaInstantEnd', ({ by, fixedPunchline }) => ...)`. An extra turn of Aha has a `fixedPunchline`.
+- **A Skill that is not a Skill**: `notCounted: true` with `endsTurn: false` (Sparxie's livestream).
+- **A currency that counts as Skill Points**: take it from `self.resources` yourself, then call `api.countAsSpSpent(self, 1)`.
+
+- **"If this attack consumes Skill Points"** when an earlier ability of the turn paid: `spentSpBefore: (ctx) => ...` on the ability. Its events
+  then carry `spentSpBefore: true`, and Yao Guang's Great Boon triggers twice.
+- **A draw without putting back** (`farm` in `sparxie.ts`): the chance is what is left of it divided by what is left in the pool.
+- **Default Planar Sphere**: `DEFAULT_SPHERE` in `src/ui/rarityDefaults.ts`, for characters a DMG Boost Sphere does nothing for.
+
+Things to play with in `sparxie.ts`: `GIFT_POOL` and `STRAIGHT_FIRES_IN_POOL` (how lucky she is) and `farmsOn` (how many Skill Points
+she leaves).
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
 `atkPct`, `atkFlat`, `critRate`, `critDmg`, `dmgBoost`, `quantumDmgBoost`,
-`resPen`, `windResPen`, `defIgnore`, `breakEffect`, `energyRegen`, and the
+`resPen`, `windResPen`, `defIgnore`, `breakEffect`, `energyRegen`, `elation`, and the
 debuffs read off a target: `vulnerability`, `defReduction`, `resReduction`.
 
 A `StatModifier` can be conditional with `when`:
@@ -896,6 +925,8 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    (stacking team Shields, a summon that belongs to a teammate).
    From the 3.7 and 3.8 batch: `cyrene.ts` (a memosprite nobody can select, effects inside other kits), `thedahlia.ts` (Super Break
    before the Break, a Follow-Up ATK whose every hit converts).
+   From the 4.0 batch: `yaoguang.ts` (extra turns of Aha, Elation DMG on every ally attack), `sparxie.ts` (a Skill that spends
+   any number of Skill Points, a second currency, chances with pity).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

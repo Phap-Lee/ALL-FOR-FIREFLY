@@ -13,8 +13,8 @@
  * so it is unit tested in __tests__/presets.test.ts. App.tsx keeps the store in
  * React state and writes it to localStorage under PRESET_STORAGE_KEY.
  */
-import { upgradeSlot, type MainSlot, type SlotConfig, type SubstatKey } from "./gear";
-import { defaultEidolon, defaultSuperimposition } from "./rarityDefaults";
+import { emptySlot, upgradeSlot, withMainStat, type MainSlot, type SlotConfig, type SubstatKey } from "./gear";
+import { DEFAULT_SPHERE, defaultEidolon, defaultSuperimposition } from "./rarityDefaults";
 
 export const PRESET_STORAGE_KEY = "hsr-sim.presets.v1";
 
@@ -101,7 +101,8 @@ export interface PickedCharacter {
  *     other 5★ = E0, see rarityDefaults.ts), unless the character names its own
  *     (CharacterKit.defaultEidolon: the Trailblazer kits start at E6);
  *   - a character with a signature light cone gets it equipped, at the light cone's
- *     rarity default (5★ = S1). If the signature is not in the sim, the cone stays.
+ *     rarity default (5★ = S1). If the signature is not in the sim, the cone stays;
+ *   - a character in DEFAULT_SPHERE (rarityDefaults.ts) gets that Planar Sphere.
  */
 export function switchCharacter(slot: SlotConfig, characterId: string | null, store: PresetStore, picked?: PickedCharacter): SlotConfig {
   const base: SlotConfig = { ...slot, characterId, presetId: undefined };
@@ -110,8 +111,17 @@ export function switchCharacter(slot: SlotConfig, characterId: string | null, st
   if (preset) return applyPreset(base, preset);
   if (!picked) return base;
   const withEidolon: SlotConfig = { ...base, eidolon: picked.defaultEidolon ?? defaultEidolon(picked.rarity, characterId) };
+  const withSphere = switchSphere(withEidolon, slot.characterId, characterId);
   // Signature cones are all 5★, so this lands on S1 (defaultSuperimposition(5)).
-  return picked.signatureLightCone ? switchLightCone(withEidolon, picked.signatureLightCone, 5) : withEidolon;
+  return picked.signatureLightCone ? switchLightCone(withSphere, picked.signatureLightCone, 5) : withSphere;
+}
+
+/** The Sphere follows DEFAULT_SPHERE, and the one the previous character brought along goes back to the usual start. */
+function switchSphere(slot: SlotConfig, from: string | null, to: string): SlotConfig {
+  const own = DEFAULT_SPHERE[to];
+  if (own) return withMainStat(slot, "sphere", own);
+  const left = from ? DEFAULT_SPHERE[from] : undefined;
+  return left && slot.mainStats.sphere === left ? withMainStat(slot, "sphere", emptySlot().mainStats.sphere) : slot;
 }
 
 /** Picking a light cone: it starts at the rarity default (3★/4★ = S5, 5★ = S1). */

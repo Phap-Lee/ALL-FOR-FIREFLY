@@ -22,8 +22,11 @@ import {
   BREAK_ELEMENT_MULTIPLIER,
   BROKEN_MULTIPLIER,
   BURN_MULT,
+  ELATION_LEVEL_MULTIPLIER,
   ENTANGLEMENT_MULT_PER_STACK,
   FREEZE_MULT,
+  PUNCHLINE_HALF,
+  PUNCHLINE_MAX_BONUS,
   RES_MAX,
   RES_MIN,
   SHOCK_MULT,
@@ -197,6 +200,50 @@ export function computeHit(h: HitInput): HitResult {
     damage: base * crit * dmgBonus * weaken * d.total,
     zones: { base, crit, dmgBonus, weaken, ...d },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Elation DMG (4.0)
+// ---------------------------------------------------------------------------
+
+/** 1 + 5P / (P + 240): 20 Punchline = x1.38, 60 = x2, 240 = x3.5, never more than x6. */
+export function punchlineMultiplier(punchline: number): number {
+  const p = Math.max(0, punchline);
+  return 1 + (PUNCHLINE_MAX_BONUS * p) / (p + PUNCHLINE_HALF);
+}
+
+export interface ElationInput extends DefenderZones {
+  /** The ability's Elation DMG multiplier, e.g. 0.5 for "50% Elation DMG". */
+  multiplier: number;
+  critRate: number;
+  critDmg: number;
+  critMode?: CritMode;
+  /** The Elation stat, 0.4 = 40%. */
+  elation: number;
+  /** Punchline (or Certified Banger) taken into account. */
+  punchline: number;
+  merrymake?: number;
+}
+
+export interface ElationResult {
+  damage: number;
+  zones: { base: number; crit: number; elation: number; punchline: number; merrymake: number } & DefenderBreakdown;
+}
+
+/**
+ * Elation DMG = level multiplier x ability multiplier x CRIT x (1 + Elation) x Punchline x (1 + merrymake) x the enemy-side zones.
+ * No ATK, no DMG Boost, no Weaken.
+ */
+export function elationDamage(e: ElationInput): ElationResult {
+  const level = ELATION_LEVEL_MULTIPLIER[e.attackerLevel];
+  if (level === undefined) throw new Error(`No Elation level multiplier for level ${e.attackerLevel}. Add it to ELATION_LEVEL_MULTIPLIER in src/core/constants.ts.`);
+  const base = level * e.multiplier;
+  const crit = critMultiplier(e.critRate, e.critDmg, e.critMode ?? 'expected');
+  const elation = 1 + e.elation;
+  const punchline = punchlineMultiplier(e.punchline);
+  const merrymake = 1 + (e.merrymake ?? 0);
+  const d = defenderMultipliers(e);
+  return { damage: base * crit * elation * punchline * merrymake * d.total, zones: { base, crit, elation, punchline, merrymake, ...d } };
 }
 
 // ---------------------------------------------------------------------------

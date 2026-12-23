@@ -115,6 +115,25 @@ export function breakLevelMultiplier(level: number): number {
   return v;
 }
 
+// ---------------------------------------------------------------------------
+// Elation DMG and Aha (4.0, wiki "Elation DMG", "Punchline", "Aha Instant", "Certified Banger")
+// ---------------------------------------------------------------------------
+
+/** Elation DMG level multiplier by attacker level (about twice the Break one). Characters are level 80 in practice. */
+export const ELATION_LEVEL_MULTIPLIER: Record<number, number> = { 1: 108, 20: 279.54068, 50: 1549.8082, 80: 7535.107 };
+
+/** Punchline multiplier = 1 + 5 x Punchline / (Punchline + 240). */
+export const PUNCHLINE_MAX_BONUS = 5;
+export const PUNCHLINE_HALF = 240;
+
+/** Aha's SPD = 80 + 1/5 of the fastest Elation character's SPD + 1/10 of the 2nd, 1/20 of the 3rd and 1/40 of the 4th. */
+export const AHA_BASE_SPD = 80;
+export const AHA_SPD_SHARES = [1 / 5, 1 / 10, 1 / 20, 1 / 40] as const;
+
+/** Certified Banger every Elation character has when the battle starts, and how long each instance lasts. */
+export const CERTIFIED_BANGER_START = 20;
+export const CERTIFIED_BANGER_TURNS = 2;
+
 /** Break effect durations, in the enemy's own turns. */
 /**
  * Base chance of the Break debuff (Bleed, Burn, Freeze, ...). lee 2026-12-20 (replaces the 2026-12-16 "always

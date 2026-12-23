@@ -80,7 +80,7 @@ export interface FightSummary {
 
 /** Kinds that are "a unit taking a turn" for the action counter. */
 // A memosprite's action (3.0) counts as an action of its memomaster, like a summon's follow-up.
-const TURN_KINDS = new Set<ActionKind>(["basic", "skill", "ult", "followup", "memosprite"]);
+const TURN_KINDS = new Set<ActionKind>(["basic", "skill", "ult", "followup", "memosprite", "elation"]);
 
 export function summarize(result: SimResult): FightSummary {
   const maxAv = result.maxAv;

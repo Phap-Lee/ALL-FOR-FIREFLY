@@ -215,6 +215,20 @@ export function emptySlot(): SlotConfig {
   };
 }
 
+/**
+ * Change one main stat. A relic can't have its main stat as a substat, so a
+ * substat that now fits on fewer relics is cut down to its new maximum.
+ */
+export function withMainStat(slot: SlotConfig, piece: MainSlot, stat: StatKey): SlotConfig {
+  const mainStats = { ...slot.mainStats, [piece]: stat };
+  const substatRolls = { ...slot.substatRolls };
+  for (const k of SUBSTAT_KEYS) {
+    const n = substatRolls[k];
+    if (n !== undefined) substatRolls[k] = Math.min(n, maxRollsFor(k, mainStats));
+  }
+  return { ...slot, mainStats, substatRolls };
+}
+
 export type StatBlock = Record<StatKey, number>;
 
 function zeroStats(): StatBlock {
@@ -244,6 +258,8 @@ export interface FinalStats {
   effectRes: number;
   energyRegen: number;
   outgoingHeal: number;
+  /** Elation (4.0): only from traces, light cones and sets, no relic stat gives it. */
+  elation: number;
 }
 
 /**
@@ -272,6 +288,7 @@ export function finalStats(
     effectRes: bonus.effect_res,
     energyRegen: 1 + bonus.energy_regen,
     outgoingHeal: bonus.outgoing_heal,
+    elation: 0,
   };
 }
 

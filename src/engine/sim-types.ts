@@ -23,8 +23,11 @@ export interface SimInput {
   ultOrder?: number[];
 }
 
-/** 'memosprite' (3.0): a memosprite's own action, logged under its memomaster (actorId = the memomaster). */
-export type SimAction = 'basic' | 'skill' | 'ult' | 'followup' | 'dot' | 'break' | 'superbreak' | 'memosprite' | 'enemy' | 'other';
+/**
+ * 'memosprite' (3.0): a memosprite's own action, logged under its memomaster (actorId = the memomaster).
+ * 'elation' (4.0): an Elation Skill. Elation DMG inside another ability counts for that ability.
+ */
+export type SimAction = 'basic' | 'skill' | 'ult' | 'followup' | 'dot' | 'break' | 'superbreak' | 'memosprite' | 'elation' | 'enemy' | 'other';
 
 export interface SimEvent {
   av: number;

@@ -717,6 +717,62 @@ export const selfEnshroudedRecluse: RelicSetDef = {
   },
 };
 
+// ───────────── Version 4.0 ─────────────
+
+export const DIVINER = 'relic.divinerOfDistantReach';
+
+export const everGloriousMagicalGirl: RelicSetDef = {
+  id: 'ever-glorious-magical-girl',
+  name: 'Ever-Glorious Magical Girl',
+  kind: 'relic',
+  meta: relicMeta(129, '4.0', [], [
+    'Confirmed by lee 2026-12-23: Accumulated Punchline: everything the team has gained since the start of the battle, the first ones for having Elation characters included. Spending it in an Aha Instant takes no stack away, and the new Punchline right after it (1 per Elation character) counts too.',
+    'Confirmed by lee 2026-12-23: Aha\'s fixed 20 or 40 Punchline is not Punchline the team gained, and an extra turn of Aha gives no new 1 per Elation character. The 5 from Sparxie\'s E1 after it do count.',
+    'Confirmed by lee 2026-12-23: The DEF ignore counts for every Elation DMG the wearer deals, Great Boon on the wearer\'s attacks included.',
+  ]),
+  bonuses: {
+    2: { text: 'Increases CRIT DMG by 16%.', modifiers: [{ stat: 'critDmg', value: 0.16 }] },
+    4: {
+      text:
+        "The Elation DMG dealt by the wearer and their memosprites ignores 10% of the targets' DEF. For every 5 accumulated Punchline allies gain, it ignores 1% more, up to 10 stacks.",
+      setup(ctx) {
+        const { api, self } = ctx;
+        let gained = 0;
+        ctx.on('punchlineChanged', ({ delta }) => { if (delta > 0) gained += delta; });
+        api.addAura(self, 'relic.everGloriousMagicalGirl', (u) => u.id === self.id || isMemospriteOf(u, self), [
+          { stat: 'defIgnore', value: () => 0.1 + 0.01 * Math.min(10, Math.floor(gained / 5 + 1e-9)), when: { tags: ['elation'] } },
+        ]);
+      },
+    },
+  },
+};
+
+export const divinerOfDistantReach: RelicSetDef = {
+  id: 'diviner-of-distant-reach',
+  name: 'Diviner of Distant Reach',
+  kind: 'relic',
+  meta: relicMeta(130, '4.0', [], [
+    'Confirmed by lee 2026-12-23: SPD "before entering combat" is the stat sheet with this set\'s own 6% (as for Poet of Mourning Collapse). 160 SPD gives +18% CRIT Rate, not +10% and +18%. It stays for the whole battle.',
+    'Confirmed by lee 2026-12-23: The Elation for all allies comes when the first Elation Skill starts, so it already counts for its damage, and stays for the whole battle. It reaches memosprites. Several wearers give it once.',
+  ]),
+  bonuses: {
+    2: { text: 'Increases SPD by 6%.', modifiers: [{ stat: 'spdPct', value: 0.06 }] },
+    4: {
+      text:
+        "Before entering combat, if the wearer's SPD is 120/160 or higher, their CRIT Rate +10%/18%. When the wearer uses their Elation Skill for the first time in a battle, all allies' Elation +10%. This effect cannot stack.",
+      setup(ctx) {
+        const { api, self } = ctx;
+        const spd = api.sheetTotal(self, 'spd') + 1e-9;
+        const cr = spd >= 160 ? 0.18 : spd >= 120 ? 0.1 : 0;
+        if (cr > 0) api.addAura(self, `${DIVINER}.crit`, (u) => u.id === self.id, [{ stat: 'critRate', value: cr }]);
+        ctx.on('beforeAction', ({ unit, slot }) => { if (unit.id === self.id && slot === 'elationSkill') self.data[DIVINER] = true; });
+        const leads = () => api.allies(self, { includeDeparted: true }).find((u) => u.data[DIVINER])?.id === self.id;
+        api.addAura(self, `${DIVINER}.${self.id}`, (u) => u.side === self.side && isTeamUnit(u) && leads(), [{ stat: 'elation', value: 0.1 }]);
+      },
+    },
+  },
+};
+
 export const CAVERN_RELICS: RelicSetDef[] = [
   passerbyOfWanderingCloud,
   musketeerOfWildWheat,
@@ -746,4 +802,6 @@ export const CAVERN_RELICS: RelicSetDef[] = [
   wavestriderCaptain,
   worldRemakingDeliverer,
   selfEnshroudedRecluse,
+  everGloriousMagicalGirl,
+  divinerOfDistantReach,
 ];

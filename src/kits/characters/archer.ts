@@ -12,7 +12,7 @@
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { cannotAct } from '../../core/types';
-import { isTeamUnit, pickRandom, primaryTarget } from '../helpers';
+import { isTeamUnit, maxSpWhileOnField, pickRandom, primaryTarget } from '../helpers';
 import { autoTargetEnemy, openingToughness } from '../runtime';
 import { implantWeakness, trackImplants } from '../weakness';
 
@@ -208,7 +208,7 @@ export const archer: CharacterKit = {
     self.data[SKILLS] = 0;
     self.data[PLAYED] = 0;
     trackImplants(ctx, E2_WEAKNESS);
-    if (ctx.traces.a2) api.addMaxSp(2);
+    if (ctx.traces.a2) maxSpWhileOnField(ctx, () => 2);
     const passives = [
       ...(ctx.eidolon >= 4 ? [{ stat: 'dmgBoost' as const, value: 1.5, when: { tags: ['ult' as const] } }] : []),
       ...(ctx.eidolon >= 6 ? [{ stat: 'defIgnore' as const, value: 0.2, when: { tags: ['skill' as const] } }] : []),
