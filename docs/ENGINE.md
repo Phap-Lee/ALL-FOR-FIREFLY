@@ -768,6 +768,26 @@ Two names that are easy to mix up: **Aha** is the unit on the Action Order that 
 - **Elation Debt** needs nothing from the engine: the kit keeps it in `enemy.data.elationDebt` and calls `setHp` when current HP is above what is left of
   Max HP. It is no DMG and never shows in the results.
 
+## 5zg. A chain of abilities, an Ultimate inside an extra turn, who buffs whom (4.8 batch)
+
+Built for Ellen and Astra Yao (`ellen.ts`, `astrayao.ts`, their joint effect in `src/kits/zonedInOnZero.ts`):
+
+- **`queueAbilities(steps, { front })`**: units use abilities of their own one after the other, outside their turns. A step is
+  `{ unit, slot, target?, cause?, before?, after? }`. It is a normal use of that ability (`beforeAction`, `afterAttack` ... and its Energy) with the new
+  action kind `'linked'`, which moves no Skill Points. `cause` is shown on the timeline in brackets.
+  - Every step is an entry of its own in the action queue. So what a step puts at the front plays before the next step (Ellen's E2: Sharkboo attacks right
+    after Ice Sea Diving), and fresh enemies can enter in between.
+  - It does not ask `canUse`: Ice Sea Diving works without points and Cadenza Cascade without the Skill.
+  - `useAbility` (3.5) stays the tool for "uses the Skill once at the start of the battle". It runs at once and must not be called during an action.
+- **Slot `linkBasic`**: a Basic ATK that only such a chain uses (Minuet Pianissimo). Level = the Basic ATK's. `countsAs: 'enhancedBasic'` makes "after a Basic
+  ATK" effects see it.
+- **`queueExtraTurn(unit, { ultFirst: true })`**: "1 extra turn in which the Ultimate can be used". When that extra turn comes up and the Ultimate is ready and
+  wanted, it is cast first and the extra turn stays right behind it. Normally an Ultimate that is ready waits behind an extra turn that was queued before it.
+- **`buffProviders(unit, hit?)`**: the other allies, memosprites too, whose buff is on the unit right now: buffs (kind `buff`) and auras with a value that is not
+  0. While the list is being made the function answers with an empty list, so an aura that asks for it (Ellen's A2) cannot start an endless loop.
+- Helpers in `src/kits/helpers.ts`: `tallyAttacks` (the total DMG of one attack, taken out of Tribbie's E1 so Astra Yao's E1 can use it), `onTeamAttack` (once
+  for every attack of the team, follow-ups too), `notCountingItself` (a buff made from its giver's own live stat) and `dispelCrowdControl`.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Confirmed by lee on 2026-12-23 (the 4.7 batch): all guesses of Aeon ★ Aha, the two light cones and planar sets, and the "Faces of Elation" lines in the 7 other

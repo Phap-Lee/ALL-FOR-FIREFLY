@@ -976,6 +976,23 @@ the team planner). `const MAX_BANGER = 50` is her limit.
 Things to play with: `ahaPolicy` (when to use the Skill), `emanatorPick` (who becomes the Emanator without a pick in the team planner), and `DEBT_SHARE`,
 `DEBT_CAP`, `DEBT_FLOOR_E6` at the top of the file.
 
+## 3zg. Two characters with one joint effect (added with the 4.8 batch)
+
+`ellen.ts`, `astrayao.ts` and `src/kits/zonedInOnZero.ts`:
+
+- **A joint effect gets a file of its own.** Both kits have the same Talent text, so the two chains are written once. A kit only says "my Ultimate is over":
+  `const astra = linkPartner(ctx, ASTRA_YAO); if (astra) linkAfterEllen(api, self, astra);`. `linkPartner` answers nothing when the other one is missing or
+  cannot act.
+- **A chain is a list of steps** for `api.queueAbilities([...], { front: true })`. To change the order, move a line. What belongs to exactly one step goes
+  into its `before` / `after` (Ellen's `LINKED_DIVE`: "this Ice Sea Diving consumes nothing").
+- **A counter with an overflow effect**: every gain goes through one function (`gainBite`), which decides point by point whether it fits or advances her.
+- **Bonuses for one single attack** ("this use of Ice Sea Diving"): `extraModifiers` on its hits, built once per use (`diveModifiers`), not a buff.
+- **A mark that is always on somebody**: `ensureMark` in `turnStart` and `beforeAction`, like Topaz's Proof of Debt.
+- **Team buffs that live on the giver**: Astra Yao only holds `SONG`, `ZONE` and `SYNCOPATION` herself. Auras read them, so allies summoned later get the
+  effect too, and one buff has to count down instead of four.
+
+Things to play with: `ellenPolicy` (from how many points she dives), `astraPolicy`, the lists in `zonedInOnZero.ts`, and `markedTarget` (who the chain aims at).
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -1066,6 +1083,7 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    and Certified Banger that feed each other), `trailblazer-elation.ts` (a teammate's Elation Skill on demand).
    From the 4.3 batch: `mortenaxblade.ts` (a Zone on a countdown, two Ultimates on one bar, an extra Skill paid with Charge).
    From the 4.7 batch: `aeonaha.ts` (a state that switches on Traces in other kits, True DMG from a team total).
+   From the 4.8 batch: `ellen.ts` and `astrayao.ts` (two characters with one joint effect, see 3zg).
    From the 4.4 batch: `himekonova.ts` (Assist Skill), `rintohsaka.ts` (a resource that switches the Skill), `gilgamesh.ts` (SPD per ally action).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
