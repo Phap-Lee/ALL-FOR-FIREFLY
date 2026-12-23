@@ -164,9 +164,6 @@ export const ellen: CharacterKit = {
       'https://static.nanoka.cc/hsr/4.8/en/character/1514.json',
       'https://honkai-star-rail.fandom.com/wiki/Ellen',
     ],
-    guesses: [
-      'Technique: as everywhere in the sim, the first character in lineup order with an attack Technique starts the fight, so Ellen has to stand in front of the others who have one.',
-    ],
     notes: [
       'No Rework and no EX Eidolon. Numbers from nanoka 4.8; the wiki has the same.',
       'Zoned In on Zero is in src/kits/zonedInOnZero.ts, because both characters have it.',
@@ -189,6 +186,7 @@ export const ellen: CharacterKit = {
       'Confirmed by lee 2026-12-23: Technique: "after actively attacking an enemy to enter combat": the 3 points, the 10 Energy (boosted by Energy Regeneration Rate) and the DMG all need Ellen to start the fight. After a teammate\'s attack Technique nothing of it happens; support Techniques do not get in the way.',
       'Confirmed by lee 2026-12-23: Auto-play: Ice Sea Diving as soon as she has 3 Shark\'s Gotta Bite, else Skill when there is a Skill Point, else Basic ATK. Waiting for 4, 5 or 6 points was sometimes better, sometimes worse (-14% to +16%), and never better in every test fight.',
       'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as it is ready. Waiting until Astra Yao\'s Zone is up changed almost nothing (+3% to -10%).',
+      'Confirmed by lee 2026-12-23: Technique: as everywhere in the sim, the first character in lineup order with an attack Technique starts the fight, so Ellen has to stand in front of the others who have one.',
     ],
   },
   baseStats: { hp: 1203.048, atk: 756.756, def: 533.61, spd: 96 },

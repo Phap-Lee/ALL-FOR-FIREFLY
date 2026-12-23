@@ -62,10 +62,6 @@ export const astraYao: CharacterKit = {
       'https://static.nanoka.cc/hsr/4.8/en/character/1515.json',
       'https://honkai-star-rail.fandom.com/wiki/Astra_Yao',
     ],
-    guesses: [
-      'The fixed 300 ATK of her Skill counts as converted ATK as well, so it does not feed her A2 either (like the fixed part of Robin\'s Concerto).',
-      'Tingyun\'s Benediction counts as a normal ATK buff for her Skill and A2, because it is a share of the holder\'s own ATK.',
-    ],
     notes: [
       'No Rework and no EX Eidolon. Numbers from nanoka 4.8; the wiki has the same.',
       'Zoned In on Zero is in src/kits/zonedInOnZero.ts, because both characters have it.',
@@ -88,6 +84,8 @@ export const astraYao: CharacterKit = {
       'Confirmed by lee 2026-12-23: Auto-play: Skill when its buff has run out and there is a Skill Point, else Cadenza Cascade, Basic ATK only without the buff and without a Skill Point. Never using the Skill was up to 54% worse.',
       'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as it is ready. Waiting until the Zone runs out was 5% to 57% worse in every test fight, because each Ultimate also starts Zoned In on Zero.',
       'Confirmed by lee 2026-12-23: The app starts her with a Quantum DMG Sphere like everyone else. ATK% on the Sphere was about 4% better for the team with Ellen, but then supports that buff the highest ATK (Sparkle, Trailblazer (Remembrance), Bronya) pick Astra Yao even more often.',
+      'Confirmed by lee 2026-12-23: The fixed 300 ATK of her Skill counts as converted ATK as well, so it does not feed her A2 either (like the fixed part of Robin\'s Concerto).',
+      'Confirmed by lee 2026-12-23: Tingyun\'s Benediction counts as a normal ATK buff for her Skill and A2, because it is a share of the holder\'s own ATK (tested live, the same as for Firefly\'s Trace).',
     ],
   },
   baseStats: { hp: 1241.856, atk: 659.736, def: 460.845, spd: 99 },

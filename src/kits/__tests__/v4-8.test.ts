@@ -9,6 +9,8 @@ import { Battle, type TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { SONG, SYNCOPATION, ZONE, astraYao, syncopation } from '../characters/astrayao';
 import { BITE, E2_CRIT, REVELRY, ellen } from '../characters/ellen';
+import { gilgamesh } from '../characters/gilgamesh';
+import { robinSummeretto } from '../characters/robinsummeretto';
 import { V4_8_CHARACTERS } from '../characters/v4-8';
 import { CHARACTERS } from '../index';
 import { LIGHT_CONES } from '../lightcones';
@@ -295,9 +297,11 @@ describe('Ellen', () => {
     expect(late.mate.resources[BITE] ?? 0).toBe(0);
     expect(late.mate.energy).toBeCloseTo(120, 6);
     expect(hitsSince(late.b, 0, 'Technique')).toHaveLength(0);
-    // In front of the other attacker she starts it, and a support Technique (Astra Yao's) never takes that from her.
+    // In front of the other attacker she starts it, and a support Technique (Astra Yao's, Robin • Summeretto's, Gilgamesh's) never takes that from her.
     expect(setup([member(ellen, { technique: true }), attacker()]).self.resources[BITE]).toBe(3);
-    expect(setup([member(astraYao, { technique: true }), member(ellen, { technique: true })]).mate.resources[BITE]).toBe(3);
+    for (const support of [astraYao, robinSummeretto, gilgamesh]) {
+      expect(setup([member(support, { technique: true }), member(ellen, { technique: true })]).mate.resources[BITE], support.id).toBe(3);
+    }
   });
 
   it('E1: 4 points at the start of a turn, RES PEN, 25% advance after 6 points', () => {
