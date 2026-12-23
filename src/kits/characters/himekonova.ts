@@ -16,7 +16,7 @@ import { basic, flat, skill, table } from '../../core/scaling';
 import type { AbilityContext, CharacterKit, DamageRequest, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
 import { isCompanion, protocolOf, type Protocol } from '../companions';
-import { attackedEnemies, isTeamUnit, TERRITORY } from '../helpers';
+import { attackedEnemies, isTeamUnit, OWN_TURN_FIRST, TERRITORY } from '../helpers';
 import { autoTargetEnemy, randomEnemy, splitHits } from '../runtime';
 
 const NAME = 'Himeko • Nova';
@@ -65,7 +65,8 @@ const sourceCap = (ctx: KitContext): number => (ctx.eidolon >= 6 ? E6.cap : ctx.
 /**
  * Auto-play. She: Skill first, and the Assist Skill in every turn while Navigator's Semaphore is up (or without a Skill Point).
  * Teammates: only the one picked in the team planner, else every Trailblaze Companion (A4 gives their turn back). Without another Companion
- * in the team everybody uses it. From E2 on everybody gets the turn back, so the others help too, but leave the last use to a Companion.
+ * in the team everybody uses it, except who needs their own turns (OWN_TURN_FIRST, Robin • Summeretto). From E2 on everybody gets the turn
+ * back, so the others help too, but leave the last use to a Companion.
  */
 function wantsAssist(ctx: KitContext, user: UnitState, extraTurn: boolean): boolean {
   const { api, self } = ctx;
@@ -77,7 +78,9 @@ function wantsAssist(ctx: KitContext, user: UnitState, extraTurn: boolean): bool
   if (picked) return user.id === picked;
   if (isCompanion(user)) return true;
   const others = api.allies(self).filter((u) => u.id !== self.id && isCompanion(u));
-  return others.length === 0 || (ctx.eidolon >= 2 && ctx.traces.a4 && uses > 1);
+  const turnBack = ctx.eidolon >= 2 && ctx.traces.a4;
+  if (others.length === 0) return turnBack || !user.data[OWN_TURN_FIRST];
+  return turnBack && uses > 1;
 }
 
 function useAssist(ctx: KitContext, user: UnitState, extraTurn: boolean): void {

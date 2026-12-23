@@ -7,7 +7,7 @@
  */
 import type { LightConeDef, UnitState } from '../../core/types';
 import { attackedEnemies, buffWithMemosprite, isMemospriteOf, isTeamUnit, memospriteAttacked } from '../helpers';
-import { BASIC_SLOTS, SKILL_SLOTS, lcMeta } from './common';
+import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta } from './common';
 
 // ───────────── 3 stars ─────────────
 
@@ -495,4 +495,40 @@ export const flyIntoAPinkTomorrow: LightConeDef = {
   },
 };
 
-export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold, memorysCurtainNeverFalls, makeFarewellsMoreBeautiful, longMayRainbowsAdornTheSky, theStorysNextPage, theFlowerRemembers, toEvernightsStars, thisLoveForever, flyIntoAPinkTomorrow];
+// ───────────── Version 4.5 ─────────────
+
+/** Buff id on the wearer of Rise and Sing */
+export const NEW_MELODY = 'lc.riseAndSing.newMelody';
+
+export const riseAndSing: LightConeDef = {
+  id: 'rise-and-sing',
+  name: 'Rise and Sing',
+  rarity: 5,
+  path: 'remembrance',
+  meta: lcMeta(23063, '4.5', [], [
+    'Confirmed by lee 2026-12-23: Entering combat gives "New Melody" first, then the advance. The 2 turns are the wearer\'s own, so with Robin • Summeretto it lasts through the whole first Fever.',
+    'Confirmed by lee 2026-12-23: The SPD reaches memosprites. Several wearers add up (the text has no "cannot stack" line).',
+    'Confirmed by lee 2026-12-23: The Skill Point comes after the Ultimate has done its work.',
+  ]),
+  baseStats: { hp: 1164.24, atk: 582.12, def: 396.9 },
+  passive: {
+    name: 'Improvisation',
+    text:
+      'Increases the wearer\'s Max HP by 30%. After the wearer uses their Ultimate, recovers 1 Skill Point. When entering combat, advances the wearer\'s action by 30% and gains "New Melody" for 2 turns: all allies\' SPD +20%.',
+    params: { hp: [0.3, 0.375, 0.45, 0.525, 0.6], sp: [1, 1, 1, 1, 1], advance: [0.3, 0.325, 0.35, 0.375, 0.4], spd: [0.2, 0.25, 0.3, 0.35, 0.4], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'hpPct', value: lc('hp') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id === self.id && slot === 'ult') api.gainSP(ctx.lc('sp'), self);
+      });
+      api.addAura(self, `${NEW_MELODY}.${self.id}`, (u) => u.side === self.side && isTeamUnit(u) && !!api.getBuff(self, NEW_MELODY), [{ stat: 'spdPct', value: ctx.lc('spd') }]);
+      ctx.on('battleStart', () => {
+        buffSelf(ctx, { id: NEW_MELODY, name: 'New Melody', kind: 'buff', duration: ctx.lc('turns') });
+        api.advanceAction(self, ctx.lc('advance'), self);
+      });
+    },
+  },
+};
+
+export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold, memorysCurtainNeverFalls, makeFarewellsMoreBeautiful, longMayRainbowsAdornTheSky, theStorysNextPage, theFlowerRemembers, toEvernightsStars, thisLoveForever, flyIntoAPinkTomorrow, riseAndSing];

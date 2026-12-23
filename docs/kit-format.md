@@ -925,6 +925,22 @@ Engine side: ENGINE.md 5zc. Kits: `himekonova.ts`, `rintohsaka.ts`, `gilgamesh.t
 Things to play with: `wantsAssist` in `himekonova.ts` (who uses the Assist Skill), the `3` in `rinPolicy` (how many Skill Points she leaves
 Archer), and the constants `A2` to `E6` at the top of each file.
 
+## 3zd. A band that plays until the Vibes run out, a trace with two versions (added with the 4.5 batch)
+
+`robinsummeretto.ts` and `aventurinewaveflair.ts`:
+
+- **One door for a counter.** All Vibes go through `gainVibes(ctx, n, by)`. That one function applies the cap, the "first time in this turn"
+  effects (A4, E2), the buff for whoever caused it (A2) and the thresholds. To change one of these rules you change one place.
+- **A state that ends when a resource is empty.** Fever = a buff on her, the Songbirds on the timeline, and a countdown summon. The countdown's turn
+  (`summonTurnStart`) takes the Vibes, and `endFever` undoes everything in the reverse order.
+- **"In any target's turn"**: reset on every `turnStart`, not only the owner's (`oncePerTurn` in runtime.ts is only for the owner's turn).
+- **Live or fixed?** An aura with `value: () => ...` follows the number live (the Zone's DEF ignore). A buff whose value is worked out when you add it
+  stays as it is (A2's ATK).
+- **Thresholds crossed upwards**: `before < t && after >= t` (`gainFervor`), so staying above 10 triggers nothing.
+- **A trace with two versions**: decide once in `battleStart`, save it in `self.data`, and let auras and handlers read it (A4 of Aventurine • Waveflair).
+- **Two abilities in one slot**: one function decides which one it is (`allInNow`), and both `run` and `displayName` ask it. Light cones tell them apart by
+  the label (Summer Rides the Surf).
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:

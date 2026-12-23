@@ -720,9 +720,27 @@ Elation Skill in the team.
   the Ultimates of Phainon and Castorice.
 - `ultEnergySpent(ctx)` (helpers.ts): the Energy an Ultimate really consumed.
 
+## 5zd. Songbirds, Special Guest and a faster Aha (4.5 batch)
+
+- **A memosprite that waits** (Robin • Summeretto's Songbirds): the kit takes it off the timeline right after `summonMemosprite`
+  (`leaveTimeline`), so it stands on the field without turns, and brings it back with `rejoinTimeline(memo, 1)` when Fever starts. A memosprite
+  that rejoins keeps its place on ties, right after its memomaster.
+- `MemospriteDef.spdFlat`: bonus SPD next to the base `spd`. SPD% buffs multiply only `spd` (wiki: the Songbirds have a base SPD of 171).
+- `NO_ALLY_ADVANCE_FLAG` (`core/types.ts`): while a character has a buff with this flag, `advanceAction` does nothing when it, its memosprite or its
+  summon is the `source` and the target belongs to another character of the same side. No `actionAdvanced` event is sent. So always pass `source`.
+- `UltResource.maxNow` works for Energy too, and `maxEnergy(unit)` returns the maximum of this moment. Energy above a maximum that has dropped is
+  kept but does not grow (her E6: 280 in Fever, 140 outside).
+- `addAhaSpd(amount)`: more SPD for Aha until the next Aha Instant ends. Several calls add up.
+- `queueElationSkill(unit, { after })`: runs right after that Elation Skill. Aventurine • Waveflair prepares "All In!" only after his own ones.
+- `dealElation(..., { followUp: true })`: the hit has the tags `elation` and `followUp`, and so does the attack in `afterAttack`.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open: nothing. One order to check again if a test turns up: an Assist Skill hits after its user's turn has ended, so an E0 Bronya's 1-turn Skill does not
+Confirmed by lee on 2026-12-23 (the 4.5 batch): all guesses of Robin • Summeretto, Aventurine • Waveflair and their light cones, now in
+their `meta.notes`. Tests are in `src/kits/__tests__/v4-5.test.ts`. Two readings to check again if a clip or test turns up: her Skill gives no Vibes
+when it summons Bessie, and the SPD bonus of her E4 stays the same during a Fever.
+
+One order to check again if a test turns up: an Assist Skill hits after its user's turn has ended, so an E0 Bronya's 1-turn Skill does not
 cover Himeko • Nova's own one (see the TODO in `himekonova.ts`).
 
 Confirmed by lee on 2026-12-23 (the 4.4 batch): all guesses of Himeko • Nova, Rin Tohsaka, Gilgamesh, their light cones and the two

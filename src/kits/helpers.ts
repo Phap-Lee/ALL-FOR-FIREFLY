@@ -412,3 +412,9 @@ export function ultEnergySpent(ctx: Pick<KitContext, 'on'>): (u: UnitState) => n
   ctx.on('afterAction', ({ unit }) => { over.add(unit.id); });
   return (u) => spent.get(u.id) ?? 0;
 }
+
+/**
+ * Auto-play (4.5): `self.data` key of a character whose own turns are worth more than an Assist Skill of Himeko • Nova (Robin • Summeretto needs
+ * hers to start Fever). It only changes who uses it without a pick in the team planner.
+ */
+export const OWN_TURN_FIRST = 'ownTurnFirst';

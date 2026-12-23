@@ -94,7 +94,7 @@ import type {
   AssistOffer,
   AssistUse,
 } from '../core/types';
-import { CANNOT_ACT_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, isDeparted, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, ZERO_DEF_FLAG } from '../core/types';
+import { CANNOT_ACT_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, isDeparted, NO_ALLY_ADVANCE_FLAG, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, ZERO_DEF_FLAG } from '../core/types';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
 import type { HpEvent, SimAction, SimEvent } from './sim-types';
@@ -260,7 +260,7 @@ type QueuedEntry =
   /** An extra turn of Aha (4.0). `unit` = Aha. */
   | { type: 'aha'; unit: UnitState; instant: AhaInstant }
   /** One Elation Skill without Aha (4.2). */
-  | { type: 'elationSkill'; unit: UnitState; fixedPunchline?: number }
+  | { type: 'elationSkill'; unit: UnitState; fixedPunchline?: number; after?: () => void }
   /** An Assist Skill (4.4). `unit` = its owner. */
   | { type: 'assist'; unit: UnitState; use: AssistUse };
 
@@ -300,6 +300,8 @@ export class Battle implements BattleApi {
   private _assistSkill: AssistUse | undefined;
   /** 4.0, the Path of Elation: Aha's unit on the timeline (only with an Elation Skill in the team) and the team's Punchline. */
   private aha: UnitState | undefined;
+  /** addAhaSpd: more SPD for Aha until the next Aha Instant ends. */
+  private ahaSpdBoost = 0;
   private _punchline = 0;
   private _ahaInstant: AhaInstant | undefined;
   /** Fixed Punchline of a single Elation Skill without Aha (queueElationSkill). */
@@ -611,6 +613,7 @@ export class Battle implements BattleApi {
         this.playAhaInstant(next.instant);
       } else if (next.type === 'elationSkill') {
         this.playElationSkill(next.unit, next.fixedPunchline);
+        if (next.unit.alive) next.after?.();
       } else if (next.type === 'assist') {
         this.playAssistSkill(next.unit, next.use);
       } else {
@@ -1620,8 +1623,10 @@ export class Battle implements BattleApi {
   }
 
   maxEnergy(unit: UnitState): number {
-    const r = this.internal.get(unit.id)?.kit?.ultResource;
-    return r && r.key === 'energy' ? r.max : 0;
+    const m = this.internal.get(unit.id);
+    const r = m?.kit?.ultResource;
+    if (!r || r.key !== 'energy') return 0;
+    return m.ctx && r.maxNow ? r.maxNow(m.ctx) : r.max;
   }
 
   abilityTargets(unit: UnitState): TargetType[] {
@@ -2198,9 +2203,16 @@ export class Battle implements BattleApi {
 
   advanceAction(unit: UnitState, pct: number, source?: UnitState): void {
     const id = this.gaugeOf(unit);
-    if (!id) return;
+    if (!id || (source && this.mayNotAdvance(source, unit))) return;
     this.timeline.advance(id, pct);
     this.emit('actionAdvanced', { unit, pct, source });
+  }
+
+  /** NO_ALLY_ADVANCE_FLAG (4.5): the character, its memosprites and its summons move nobody but themselves. */
+  private mayNotAdvance(source: UnitState, unit: UnitState): boolean {
+    const character = (u: UnitState) => u.ownerId ?? u.id;
+    if (source.side !== unit.side || character(source) === character(unit)) return false;
+    return !!this.unit(character(source))?.buffs.some((b) => b.def.flags?.includes(NO_ALLY_ADVANCE_FLAG));
   }
 
   delayAction(unit: UnitState, pct: number, source?: UnitState): void {
@@ -2219,13 +2231,14 @@ export class Battle implements BattleApi {
     if (giver && (amount > 0 || (r && r.key !== 'energy'))) this.emit('energyReceived', { unit, amount, by: giver });
     // Units without an Energy bar (enemies, Feixiao-style custom resources) ignore Energy.
     if (!r || r.key !== 'energy') return;
-    const max = r.max;
+    const max = this.maxEnergy(unit);
     const gain = opts?.fixed ? amount : amount * (1 + this.getStat(unit, 'energyRegen'));
     const before = unit.energy;
-    unit.energy = Math.min(max, Math.max(0, unit.energy + gain));
+    // Energy above a maximum that has dropped since (Robin • Summeretto's E6) is kept, but does not grow.
+    unit.energy = Math.min(r.maxNow ? Math.max(max, before) : max, Math.max(0, unit.energy + gain));
     const delta = unit.energy - before;
     if (delta !== 0) this.emit('energyChanged', { unit, delta });
-    if (before + gain - max > 1e-9) this.emit('energyOverflow', { unit, amount: before + gain - max });
+    if (before + gain - unit.energy > 1e-9) this.emit('energyOverflow', { unit, amount: before + gain - unit.energy });
   }
 
   gainResource(unit: UnitState, key: string, amount: number): void {
@@ -2239,7 +2252,7 @@ export class Battle implements BattleApi {
   activateUlt(unit: UnitState): void {
     const r = this.meta(unit).kit?.ultResource;
     if (!r || !unit.alive) return;
-    if (r.key === 'energy') this.gainEnergy(unit, Math.max(0, r.max - unit.energy), { fixed: true });
+    if (r.key === 'energy') this.gainEnergy(unit, Math.max(0, this.maxEnergy(unit) - unit.energy), { fixed: true });
     else unit.resources[r.key] = Math.max(unit.resources[r.key] ?? 0, r.cost);
     this.note(unit, 'Ultimate activated');
   }
@@ -2362,7 +2375,7 @@ export class Battle implements BattleApi {
       return;
     }
     // Same tie-break order as when the unit was first put on the timeline (lineup slot).
-    this.timeline.add(unit.id, this.total(unit, 'spd'), this.meta(unit).slot, Math.max(0, gauge) * ACTION_GAUGE);
+    this.timeline.add(unit.id, this.total(unit, 'spd'), this.meta(unit).slot + (unit.kind === 'memosprite' ? 0.5 : 0), Math.max(0, gauge) * ACTION_GAUGE);
     this.note(unit, `${unit.name} returns to the Action Order`);
   }
 
@@ -2532,7 +2545,13 @@ export class Battle implements BattleApi {
 
   private ahaSpd(): number {
     const spd = this.elationCharacters().map((u) => this.total(u, 'spd')).sort((a, b) => b - a);
-    return AHA_SPD_SHARES.reduce((sum, share, i) => sum + share * (spd[i] ?? 0), AHA_BASE_SPD);
+    return AHA_SPD_SHARES.reduce((sum, share, i) => sum + share * (spd[i] ?? 0), AHA_BASE_SPD + this.ahaSpdBoost);
+  }
+
+  addAhaSpd(amount: number): void {
+    if (!this.aha) return;
+    this.ahaSpdBoost += amount;
+    this.refreshSpeeds();
   }
 
   /** Battle start with an Elation character: 1 Punchline and 20 Certified Banger for each, and Aha joins the Action Order. */
@@ -2555,10 +2574,10 @@ export class Battle implements BattleApi {
     return this._ahaInstant ? this._ahaInstant.fixedPunchline : this.soloPunchline;
   }
 
-  queueElationSkill(unit: UnitState, opts?: { fixedPunchline?: number }): void {
+  queueElationSkill(unit: UnitState, opts?: { fixedPunchline?: number; after?: () => void }): void {
     if (!this.meta(unit).kit?.abilities.elationSkill) return;
     this.queueReadyUlts();
-    this.actionQueue.push({ type: 'elationSkill', unit, fixedPunchline: opts?.fixedPunchline });
+    this.actionQueue.push({ type: 'elationSkill', unit, fixedPunchline: opts?.fixedPunchline, after: opts?.after });
   }
 
   private playElationSkill(unit: UnitState, fixedPunchline: number | undefined): void {
@@ -2606,6 +2625,9 @@ export class Battle implements BattleApi {
       this.setPunchline(0);
       this.gainPunchline(this.elationCharacters().length);
     }
+    // "The SPD Boost effect lasts until the end of Aha Instant" (4.5, Aventurine • Waveflair).
+    this.ahaSpdBoost = 0;
+    this.refreshSpeeds();
     this.note(this.aha, `Aha Instant ends (${taken} Punchline taken into account${fixed === undefined ? '' : ', fixed'})`);
     this.emit('ahaInstantEnd', instant);
   }
@@ -2661,7 +2683,7 @@ export class Battle implements BattleApi {
       slot: om.slot,
       level: owner.level ?? 80,
       base: { hp: def.maxHp, atk: om.base.atk, def: om.base.def, spd: def.spd },
-      modifiers: this.inheritedModifiers(om),
+      modifiers: [...this.inheritedModifiers(om), ...(def.spdFlat ? [{ stat: 'spdFlat' as const, value: def.spdFlat }] : [])],
       taunt: def.taunt,
       memo: { def, owner },
       freshBuffs: new Set(),
