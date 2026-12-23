@@ -11,7 +11,7 @@
  *  - His Skill gives its Skill Point back when it is used on the current Bait, so he can use it every turn.
  */
 import { flat, table } from '../../core/scaling';
-import type { CharacterKit, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
+import type { CharacterKit, DamageRequest, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
 import { hpPct, isTeamUnit } from '../helpers';
 import { autoTargetEnemy, multiHit } from '../runtime';
@@ -19,7 +19,6 @@ import { autoTargetEnemy, multiHit } from '../runtime';
 export const BAIT = 'ashveil.bait';
 /** The debuff every enemy has: less DEF (and with E6 less RES) while a Bait exists. */
 export const BAITED_FIELD = 'ashveil.baitedField';
-export const E1_VULN = 'ashveil.e1';
 export const GLUTTONY = 'ashveil.gluttony';
 export const CHARGE = 'ashveil.charge';
 export const E6_DMG = 'ashveil.e6';
@@ -112,7 +111,11 @@ function strike(ctx: KitContext, target: UnitState, multiplier: number, toughnes
 function followUp(ctx: KitContext, enhanced: boolean): void {
   const { api, self } = ctx;
   const bait = baitOf(ctx);
-  if (!bait) return;
+  if (!bait) {
+    // Nobody left to hit: the Charge comes back (the enhanced one used none).
+    if (!enhanced) changeCharge(ctx, 1);
+    return;
+  }
   let eaten = 0;
   self.data[IN_FOLLOW_UP] = true;
   strike(ctx, bait, ctx.param('talent', 'dmg'), 5, enhanced ? ENHANCED_FOLLOW_UP : FOLLOW_UP);
@@ -165,40 +168,38 @@ export const ashveil: CharacterKit = {
       'Energy (wiki): Basic ATK 20, Skill 30, Ultimate 5, Follow-Up ATK 5. The 8 Energy of the Talent is fixed (on the wiki list of Energy that ERR does not boost).',
       'Hit splits (wiki): Skill 60/40, Ultimate 20 x 5%, Follow-Up ATK 10 x 10%.',
       'Wiki: the extra instances of the enhanced Follow-Up ATK do not count as more attacks, reduce no Toughness and give no Energy.',
-    ],
-    guesses: [
-      'Auto-play policy, Skill: whenever there is at least 1 Skill Point, also when it costs one because the target is not the Bait yet. Basic ATK only at 0 Skill Points.',
-      'Auto-play policy, target: Skill and Ultimate aim at the enemy the whole team focuses (the fight\'s "Single-target focus"), so the Bait moves to where the teammates attack. He does not stay on the current Bait to save the Skill Point.',
-      'Auto-play policy, Ultimate: as soon as it is ready. He does not hold it for more Gluttony or until his Charge is used up.',
-      '"Lowest HP" for the automatic Bait is the amount of HP left, not the HP %. On a tie the first enemy in line.',
-      'A new Bait is picked the moment the old one falls, also in the middle of an attack, and when an enemy enters while there is none.',
-      'The Bait mark, the DEF reduction, E1\'s DMG taken and E6\'s RES reduction are debuffs on the enemies that cannot be dispelled. They count for "debuffed enemy" effects and debuff counts.',
-      'Every Skill and Ultimate puts the mark on again, also on the current Bait, and that counts as inflicting a debuff (Pioneer Diver, Acheron).',
-      'While Ashveil is off the field (Phainon\'s Territory) the Bait, the DEF reduction and E6\'s RES reduction stay, because their text only asks for the Bait. A6 and E1 ("while Ashveil is on the field") stop.',
-      'The 8 Energy comes with every teammate attack on the Bait, also at 0 Charge. Two Chinese guides disagree here: one says "whether or not the Follow-Up ATK triggers", another "when he has Charge".',
-      '"Other ally targets" includes memosprites and summons. DoT, Additional DMG and True DMG alone are not an attack on the Bait.',
-      'If the attack itself defeats the Bait there is no Energy and no Follow-Up ATK for it, unless it also hit the enemy that is the new Bait (as for Cipher\'s Patron).',
-      'The Charge is spent when the Follow-Up ATK joins the queue. It hits whoever is the Bait when it plays. If no enemy is left by then it is cancelled: the Charge is gone, no Energy and no Gluttony.',
-      'A joint attack (memomaster + memosprite) is two attacks: 8 Energy twice, but one Follow-Up ATK and one Charge.',
-      'While he is off the field, teammate attacks on the Bait still give him the 8 Energy, and one Follow-Up ATK waits until he is back; Charge is only spent on that one (as for Kafka and Dr. Ratio).',
-      'Skill on the Bait: the extra 100% is Skill DMG inside the same 2 hits (300% split 60/40), not a separate hit. The Toughness stays 20 in total.',
-      'Coup de Main (Cerydra): the free copy of the Skill and the real one both give Gluttony, and each one that hits the Bait gives 1 Skill Point.',
-      'A2: the Gluttony of the Skill and the Ultimate comes before their damage, so the 2 from the Ultimate already count for its own Follow-Up ATK.',
-      'A2: every enemy that falls while his Follow-Up ATK deals damage gives 1 Gluttony, Weakness Break DMG of its hits included. A kill by the Ultimate\'s own 400% gives none.',
-      'Ultimate: the enhanced Follow-Up ATK is an action of its own right after the Ultimate, in front of everything that is already waiting in the queue.',
-      'Ultimate: if its own 400% defeats the last enemy and new ones enter, the enhanced Follow-Up ATK hits the new Bait. If nobody enters, it is lost and he keeps his Gluttony.',
-      'Ultimate: the 3 Charge comes after its 400% and before the enhanced Follow-Up ATK. Charge above 3 is lost.',
-      'Enhanced Follow-Up ATK: the 4 Gluttony are removed before the hits of the extra instance. A4 counts the stacks he still has, so every extra instance has 40% less DMG Boost than the one before.',
-      'Enhanced Follow-Up ATK: it also gives the Talent\'s 2 Gluttony. They come at the very end, after all the extra instances, so they never pay for one.',
-      'Enhanced Follow-Up ATK: every extra instance has 10 hits of 10%, like the normal one. When its target falls, the hits left in that instance are lost and the next instance goes to the new Bait.',
-      'Ultimate: 20 hits of 5% (wiki ability page). The wiki\'s hit table also says 20 hits, but lists 10 x 10%.',
-      'A4 only boosts the Follow-Up ATKs, not the Ultimate\'s own 400%.',
-      'A6 reaches Ashveil himself and memosprites. Follow-Up ATKs get 40% + 80% = 120%.',
-      'E1: 36% replaces the 24%. It is checked before every hit.',
-      'E2: 35% of the consumed stacks is rounded down (16 gives 5, 12 gives 4, 8 gives 2, 4 gives 1). They come back at the end, after the Talent\'s 2.',
-      'E4: the ATK already counts for the Ultimate that gives it. The 3 turns are his own.',
-      'E6: counts every Gluttony he really got, the ones E2 gives back included; what does not fit under the maximum does not count. It boosts all his DMG and stays for the whole battle.',
-      'Technique: the fight always starts on a Dazed enemy (no Toughness reduction, as for Argenti and Mydei). The first Bait is chosen before its damage, so the DEF reduction already counts.',
+      'Confirmed by lee 2026-12-23: Auto-play policy, Skill: whenever there is at least 1 Skill Point, also when it costs one because the target is not the Bait yet. Basic ATK only at 0 Skill Points.',
+      'Confirmed by lee 2026-12-23: Auto-play policy, target: Skill and Ultimate aim at the enemy the whole team focuses (the fight\'s "Single-target focus"), so the Bait moves to where the teammates attack. He does not stay on the current Bait to save the Skill Point.',
+      'Confirmed by lee 2026-12-23: Auto-play policy, Ultimate: as soon as it is ready. He does not hold it for more Gluttony or until his Charge is used up.',
+      'Confirmed by lee 2026-12-23: "Lowest HP" for the automatic Bait is the amount of HP left, not the HP %. On a tie the first enemy in line.',
+      'Confirmed by lee 2026-12-23: A new Bait is picked the moment the old one falls, also in the middle of an attack, and when an enemy enters while there is none.',
+      'Confirmed by lee 2026-12-23: The Bait mark, the DEF reduction and E6\'s RES reduction are debuffs on the enemies that cannot be dispelled. They count for "debuffed enemy" effects and debuff counts. E1\'s DMG taken ("while Ashveil is on the field") is a state of the field, not a debuff, so it does not count.',
+      'Confirmed by lee 2026-12-23: Every Skill and Ultimate puts the mark on again, also on the current Bait, and that counts as inflicting a debuff (Pioneer Diver, Acheron).',
+      'Confirmed by lee 2026-12-23: While Ashveil is off the field (Phainon\'s Territory) the Bait, the DEF reduction and E6\'s RES reduction stay, because their text only asks for the Bait. A6 and E1 ("while Ashveil is on the field") stop.',
+      'Confirmed by lee 2026-12-23: The 8 Energy comes with every teammate attack on the Bait, also at 0 Charge.',
+      'Confirmed by lee 2026-12-23: "Other ally targets" includes memosprites and summons. DoT, Additional DMG and True DMG alone are not an attack on the Bait.',
+      'Confirmed by lee 2026-12-23: An attack that defeats the Bait still gives the 8 Energy. The Follow-Up ATK then goes to the new Bait; if no enemy is left there is none, and the Charge is not spent.',
+      'Confirmed by lee 2026-12-23: The Charge is spent when the Follow-Up ATK joins the queue. It hits whoever is the Bait when it plays. If no enemy is left by then it is cancelled and the Charge comes back, no Energy and no Gluttony.',
+      'Confirmed by lee 2026-12-23: A joint attack (memomaster + memosprite) is two attacks: 8 Energy twice, but one Follow-Up ATK and one Charge.',
+      'Confirmed by lee 2026-12-23: While he is off the field, teammate attacks on the Bait still give him the 8 Energy, and one Follow-Up ATK waits until he is back; Charge is only spent on that one (as for Kafka and Dr. Ratio).',
+      'Confirmed by lee 2026-12-23: Skill on the Bait: the extra 100% is Skill DMG inside the same 2 hits (300% split 60/40), not a separate hit. The Toughness stays 20 in total.',
+      'Confirmed by lee 2026-12-23: Coup de Main (Cerydra): the free copy of the Skill and the real one both give Gluttony, and each one that hits the Bait gives 1 Skill Point.',
+      'Confirmed by lee 2026-12-23: A2: the Gluttony of the Skill and the Ultimate comes before their damage, so the 2 from the Ultimate already count for its own Follow-Up ATK.',
+      'Confirmed by lee 2026-12-23: A2: every enemy that falls while his Follow-Up ATK deals damage gives 1 Gluttony, Weakness Break DMG of its hits included. A kill by the Ultimate\'s own 400% gives none.',
+      'Confirmed by lee 2026-12-23: Ultimate: the enhanced Follow-Up ATK is an action of its own right after the Ultimate, in front of everything that is already waiting in the queue.',
+      'Confirmed by lee 2026-12-23: Ultimate: if its own 400% defeats the last enemy and new ones enter, the enhanced Follow-Up ATK hits the new Bait. If nobody enters, it is lost and he keeps his Gluttony.',
+      'Confirmed by lee 2026-12-23: Ultimate: the 3 Charge comes after its 400% and before the enhanced Follow-Up ATK. Charge above 3 is lost.',
+      'Confirmed by lee 2026-12-23: Enhanced Follow-Up ATK: the 4 Gluttony are removed before the hits of the extra instance. A4 counts the stacks he still has, so every extra instance has 40% less DMG Boost than the one before.',
+      'Confirmed by lee 2026-12-23: Enhanced Follow-Up ATK: it also gives the Talent\'s 2 Gluttony. They come at the very end, after all the extra instances, so they never pay for one.',
+      'Confirmed by lee 2026-12-23: Enhanced Follow-Up ATK: every extra instance has 10 hits of 10%, like the normal one. When its target falls, the hits left in that instance are lost and the next instance goes to the new Bait.',
+      'Confirmed by lee 2026-12-23: Ultimate: 20 hits of 5% (wiki ability page). The wiki\'s hit table also says 20 hits, but lists 10 x 10%.',
+      'Confirmed by lee 2026-12-23: A4 only boosts the Follow-Up ATKs, not the Ultimate\'s own 400%.',
+      'Confirmed by lee 2026-12-23: A6 reaches Ashveil himself and memosprites. Follow-Up ATKs get 40% + 80% = 120%.',
+      'Confirmed by lee 2026-12-23: E1: 36% replaces the 24%. It is checked before every hit.',
+      'Confirmed by lee 2026-12-23: E2: 35% of the consumed stacks is rounded down (16 gives 5, 12 gives 4, 8 gives 2, 4 gives 1). They come back at the end, after the Talent\'s 2.',
+      'Confirmed by lee 2026-12-23: E4: the ATK already counts for the Ultimate that gives it. The 3 turns are his own.',
+      'Confirmed by lee 2026-12-23: E6: counts every Gluttony he really got, the ones E2 gives back included; what does not fit under the maximum does not count. It boosts all his DMG and stays for the whole battle.',
+      'Confirmed by lee 2026-12-23: Technique: the fight always starts on a Dazed enemy (no Toughness reduction, as for Argenti and Mydei). The first Bait is chosen before its damage, so the DEF reduction already counts.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -315,12 +316,6 @@ export const ashveil: CharacterKit = {
     if (ctx.eidolon >= 6) field.push({ stat: 'resReduction', value: () => (baitOf(ctx) ? 0.2 : 0) });
     const enter = (e: UnitState): void => {
       api.addBuff(e, { id: BAITED_FIELD, name: 'Flog: Smite Evil', kind: 'debuff', dispellable: false, modifiers: field }, { source: self });
-      if (ctx.eidolon >= 1) {
-        api.addBuff(e, {
-          id: E1_VULN, name: 'Beware: Venture Not at Full Moon', kind: 'debuff', dispellable: false,
-          modifiers: [{ stat: 'vulnerability', value: (q) => (!onField() ? 0 : hpPct(api, q.holder) <= 0.5 ? 0.36 : 0.24) }],
-        }, { source: self });
-      }
     };
 
     ctx.on('battleStart', () => {
@@ -347,15 +342,23 @@ export const ashveil: CharacterKit = {
     });
 
     // Talent: another ally (memosprites and summons included) attacked the Bait.
+    // The hits are marked while they land, because the one that defeats the Bait moves the mark to another enemy.
+    const onBait = new WeakSet<DamageRequest>();
+    ctx.on('beforeHit', ({ req }) => {
+      if (req.target.id === baitOf(ctx)?.id && !req.tags.some((t) => t === 'dot' || t === 'additional' || t === 'trueDmg')) onBait.add(req);
+    });
     ctx.on('afterAttack', ({ unit, hits }) => {
-      if (unit.side !== self.side || unit.id === self.id || !self.alive) return;
-      const bait = baitOf(ctx);
-      if (!bait || !hits.some((h) => h.request.target.id === bait.id && !h.request.tags.some((t) => t === 'dot' || t === 'additional' || t === 'trueDmg'))) return;
+      if (unit.side !== self.side || unit.id === self.id || !self.alive || !hits.some((h) => onBait.has(h.request))) return;
       api.gainEnergy(self, ctx.param('talent', 'energy'), { fixed: true });
-      // A joint attack is two attacks, but only one Follow-Up ATK may wait per action; the Charge is only spent when it does.
-      if (chargeOf(self) > 0 && api.queueFollowUp(self, { label: FOLLOW_UP, tags: ['followUp'], run: () => followUp(ctx, false) }, { oncePerAction: true })) changeCharge(ctx, -1);
+      // No enemy left: only the Energy. A joint attack is two attacks, but only one Follow-Up ATK may wait per action; the Charge is only
+      // spent when it does.
+      if (chargeOf(self) > 0 && baitOf(ctx) && api.queueFollowUp(self, { label: FOLLOW_UP, tags: ['followUp'], run: () => followUp(ctx, false) }, { oncePerAction: true })) changeCharge(ctx, -1);
     });
 
+    // E1 is a state of the field, not a debuff on the enemies, so an aura (lee 2026-12-23).
+    if (ctx.eidolon >= 1) {
+      api.addAura(self, 'ashveil.e1', (u) => u.side !== self.side && onField(), [{ stat: 'vulnerability', value: (q) => (hpPct(api, q.holder) <= 0.5 ? 0.36 : 0.24) }]);
+    }
     if (ctx.traces.a4) {
       api.addAura(self, 'ashveil.a4', (u) => u.id === self.id, [{ stat: 'dmgBoost', value: () => 0.8 + 0.1 * gluttonyOf(self), when: { tags: ['followUp'] } }]);
     }

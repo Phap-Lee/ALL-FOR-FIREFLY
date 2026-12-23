@@ -7,7 +7,7 @@ import { COUP_DE_MAIN_FLAG, DEPARTED_FLAG } from '../../core/types';
 import { Battle, type EnemyInput, type TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { aglaea } from '../characters/aglaea';
-import { ashveil, BAIT, BAITED_FIELD, baitOf, CHARGE, chargeOf, E1_VULN, E6_DMG, gluttonyOf, GLUTTONY } from '../characters/ashveil';
+import { ashveil, BAIT, BAITED_FIELD, baitOf, CHARGE, chargeOf, E6_DMG, gluttonyOf, GLUTTONY } from '../characters/ashveil';
 import { sparxie } from '../characters/sparxie';
 import { V4_1_CHARACTERS } from '../characters/v4-1';
 import { CHARACTERS, PLANAR_SETS } from '../index';
@@ -213,11 +213,42 @@ describe('Ashveil: Ultimate', () => {
 });
 
 describe('Ashveil: edge cases', () => {
-  it('an attack that defeats the Bait gives nothing, unless it also hit the new Bait', () => {
+  it('an attack that defeats the Bait still gives 8 Energy, and the Follow-Up ATK goes to the new Bait', () => {
     const { b, self, mate, foes } = setup([member(ashveil), ally('a')], [withHp('small', 10), withHp('big', 1e9)]);
+    const n = b.log.length;
     use(b, mate, 'basic', foes[0]);
-    expect([self.energy, chargeOf(self)]).toEqual([0, 2]);
-    expect(bait(b, self)).toBe('big');
+    expect([self.energy, chargeOf(self)]).toEqual([8 + 5, 1]);
+    expect(hitsSince(b, n).filter((h) => h.label.includes('Rancor')).map((h) => h.targetId)).toEqual(Array(10).fill('big'));
+  });
+
+  it('an attack that defeats the last enemy gives the 8 Energy but spends no Charge, also when another one enters', () => {
+    for (const respawn of [false, true]) {
+      const { b, self, mate, foe, attacks } = setup([member(ashveil), ally('a')], [withHp('small', 10, respawn)]);
+      use(b, mate, 'basic', foe);
+      expect([self.energy, chargeOf(self)]).toEqual([8, 2]);
+      expect(attacks.some((l) => l.includes('Rancor'))).toBe(false);
+    }
+  });
+
+  it('a waiting Follow-Up ATK with nobody left to hit gives its Charge back', () => {
+    const { b, self, mate, foe } = setup([member(ashveil), ally('a')]);
+    internals(b).performAbility(mate, 'basic', foe, 'turn');
+    expect(chargeOf(self)).toBe(1);
+    const waiting = (b as unknown as { actionQueue: { action: { run(): void } }[] }).actionQueue[0]!;
+    foe.alive = false;
+    waiting.action.run();
+    expect([self.energy, chargeOf(self), gluttonyOf(self)]).toEqual([8, 2, 0]);
+  });
+
+  it('A2: the Gluttony of a kill during the enhanced Follow-Up ATK pays for one more instance at once', () => {
+    const { b, self, foes } = setup([member(ashveil, { traces: only('a2') })], [withHp('big', 1e12), withHp('s1', 10), withHp('s2', 11)]);
+    stacks(b, self, 1);
+    const n = b.log.length;
+    use(b, self, 'ult', foes[1]);
+    // 1 + 2 = 3 is not enough; the first instance defeats s2 (+1 = 4), so one more goes to the big one. Then +2.
+    const extra = hitsSince(b, n).filter((h) => h.label.includes('Gluttony'));
+    expect(extra.map((h) => h.targetId)).toEqual(Array(10).fill('big'));
+    expect(gluttonyOf(self)).toBe(2);
   });
 
   it('Additional DMG alone is not an attack on the Bait', () => {
@@ -315,7 +346,8 @@ describe('Ashveil: traces and Eidolons', () => {
 
   it('E1: enemies take 24% more DMG, 36% (not 60%) at half HP or lower', () => {
     const { b, foe } = setup([member(ashveil, { eidolon: 1 })]);
-    expect(foe.buffs.some((x) => x.def.id === E1_VULN)).toBe(true);
+    // A state of the field, not a debuff: the enemy only has the mark and the DEF reduction.
+    expect(foe.buffs.filter((x) => x.def.kind === 'debuff').map((x) => x.def.id).sort()).toEqual([BAIT, BAITED_FIELD].sort());
     expect(stat(b, foe, 'vulnerability')).toBeCloseTo(0.24, 12);
     foe.hp = 0.5 * b.maxHp(foe);
     expect(stat(b, foe, 'vulnerability')).toBeCloseTo(0.36, 12);

@@ -560,10 +560,10 @@ export const punklordeStageZero: RelicSetDef = {
   id: 'punklorde-stage-zero',
   name: 'Punklorde Stage Zero',
   kind: 'planar',
-  meta: relicMeta(325, '4.1', [
-    'The two steps do not add up: 40% Elation gives 20% CRIT DMG, 80% makes it 32% (not 52%).',
-    'Once reached, the CRIT DMG stays for the whole battle, also when the Elation drops again.',
-    'Every source of Elation counts, temporary ones included (Yao Guang\'s Zone, Sneering during an Aha Instant). Elation from before the battle counts at the start.',
+  meta: relicMeta(325, '4.1', [], [
+    'Confirmed by lee 2026-12-23: The two steps do not add up: 40% Elation gives 20% CRIT DMG, 80% makes it 32% (not 52%).',
+    'Confirmed by lee 2026-12-23: Once reached, the CRIT DMG stays for the whole battle, also when the Elation drops again.',
+    'Confirmed by lee 2026-12-23: Every source of Elation counts, temporary ones included (Yao Guang\'s Zone, Sneering during an Aha Instant). Elation from before the battle counts at the start.',
   ]),
   bonuses: {
     2: {
@@ -600,11 +600,11 @@ export const cityOfConvergingStars: RelicSetDef = {
   id: 'city-of-converging-stars',
   name: 'City of Converging Stars',
   kind: 'planar',
-  meta: relicMeta(326, '4.1', [
-    'The ATK comes when the Follow-Up ATK starts, so it already counts for that attack. The 2 turns are the wearer\'s own, and every Follow-Up ATK restarts them.',
-    'Every attack that is a Follow-Up ATK counts, e.g. Topaz\'s Skill and Numby\'s turns.',
-    '"When an enemy is defeated": by anyone, the wearer does not have to do it. The CRIT DMG counts from the next hit on.',
-    'The CRIT DMG reaches memosprites. "Cannot stack": 12% once, however many enemies fall and however many wearers there are. The ATK is each wearer\'s own.',
+  meta: relicMeta(326, '4.1', [], [
+    'Confirmed by lee 2026-12-23: The ATK comes when the Follow-Up ATK starts, so it already counts for that attack. The 2 turns are the wearer\'s own, and every Follow-Up ATK restarts them.',
+    'Confirmed by lee 2026-12-23: Every attack that is a Follow-Up ATK counts, e.g. Topaz\'s Skill and Numby\'s turns.',
+    'Confirmed by lee 2026-12-23: "When an enemy is defeated": by anyone, the wearer does not have to do it. The CRIT DMG counts from the next hit on.',
+    'Confirmed by lee 2026-12-23: The CRIT DMG reaches memosprites. "Cannot stack": 12% once, however many enemies fall and however many wearers there are. The ATK is each wearer\'s own.',
   ]),
   bonuses: {
     2: {

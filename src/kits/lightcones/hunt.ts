@@ -667,14 +667,15 @@ export const theFinaleOfALie: LightConeDef = {
   name: 'The Finale of a Lie',
   rarity: 5,
   path: 'hunt',
-  meta: lcMeta(23056, '4.1', [
-    'A Follow-Up ATK counts when it is over. The enhanced one of Ashveil\'s Ultimate counts as 1, however many instances it has.',
-    'Every attack that is a Follow-Up ATK counts, e.g. Topaz\'s Skill and Numby\'s turns.',
-    'The count goes on for the whole battle (4th, 8th, 12th ...), also while "Umbra Devourer" is active; a new one only restarts its 3 turns, which are the wearer\'s own.',
-    '"Effects of the same type cannot stack": with several wearers the DMG taken counts once (the biggest one). CRIT Rate and ATK are each wearer\'s own.',
-    'The DMG taken is not a debuff on the enemies: it does not count for debuff counts and stops together with "Umbra Devourer".',
-    '"At the start of battle" comes after the battle-start damage of the wearer\'s own Technique, so that damage does not get it (as with every light cone in the sim).',
-  ], ['The S2 and S4 DMG taken are 22.5% and 27.5% (nanoka); the wiki rounds them to 23% and 28%.']),
+  meta: lcMeta(23056, '4.1', [], [
+    'The S2 and S4 DMG taken are 22.5% and 27.5% (nanoka); the wiki rounds them to 23% and 28%.',
+    'Confirmed by lee 2026-12-23: A Follow-Up ATK counts when it is over. The enhanced one of Ashveil\'s Ultimate counts as 1, however many instances it has.',
+    'Confirmed by lee 2026-12-23: Every attack that is a Follow-Up ATK counts, e.g. Topaz\'s Skill and Numby\'s turns.',
+    'Confirmed by lee 2026-12-23: The count goes on for the whole battle (4th, 8th, 12th ...), also while "Umbra Devourer" is active; a new one only restarts its 3 turns, which are the wearer\'s own.',
+    'Confirmed by lee 2026-12-23: "Effects of the same type cannot stack": with several wearers the DMG taken counts once (the biggest one). CRIT Rate and ATK are each wearer\'s own.',
+    'Confirmed by lee 2026-12-23: The DMG taken is not a debuff on the enemies: it does not count for debuff counts and stops together with "Umbra Devourer".',
+    'Confirmed by lee 2026-12-23: "At the start of battle" comes after the battle-start damage of the wearer\'s own Technique, so that damage does not get it (as with every light cone in the sim).',
+  ]),
   baseStats: { hp: 846.72, atk: 635.04, def: 529.2 },
   passive: {
     name: 'Subsume',

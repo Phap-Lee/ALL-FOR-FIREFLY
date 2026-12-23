@@ -673,8 +673,10 @@ Elation Skill in the team.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open since the 4.1 batch: the `guesses` of Ashveil, The Finale of a Lie, Elation Brimming With Blessings, Punklorde Stage Zero and City of
-Converging Stars (in their `meta`, 48 lines). Tests are in `src/kits/__tests__/v4-1.test.ts`. Everything older is settled.
+Nothing is open.
+
+Confirmed by lee on 2026-12-23 (the 4.1 batch): all guesses of Ashveil, The Finale of a Lie, Elation Brimming With Blessings, Punklorde
+Stage Zero and City of Converging Stars, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-1.test.ts`.
 
 Confirmed by lee on 2026-12-23 (the 4.0 batch): all guesses of Yao Guang, Sparxie, the 6 light cones, the 2 cavern sets and the
 engine, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-0.test.ts`.

@@ -196,12 +196,11 @@ export const elationBrimmingWithBlessings: LightConeDef = {
   name: 'Elation Brimming With Blessings',
   rarity: 5,
   path: 'elation',
-  meta: lcMeta(24006, '4.1', [
-    'The Elation comes after the Skill or Ultimate has done its work, so it does not count for that ability itself.',
-    '"One ally character": the ability has to aim at a single ally. Abilities for the whole team and memosprites as the target do not count; the wearer as the target does.',
-    'The 2 turns are the target\'s own. Several wearers add up (the text has no "cannot stack" line).',
-  ], [
+  meta: lcMeta(24006, '4.1', [], [
     'No Elation character in the sim uses a Skill or Ultimate on ONE ally yet (Yao Guang\'s reach the whole team), so for now only the ATK works.',
+    'Confirmed by lee 2026-12-23: The Elation comes after the Skill or Ultimate has done its work, so it does not count for that ability itself.',
+    'Confirmed by lee 2026-12-23: "One ally character": the ability has to aim at a single ally. Abilities for the whole team and memosprites as the target do not count; the wearer as the target does.',
+    'Confirmed by lee 2026-12-23: The 2 turns are the target\'s own. Several wearers add up (the text has no "cannot stack" line).',
   ]),
   baseStats: { hp: 952.56, atk: 529.2, def: 463.05 },
   passive: {

@@ -848,7 +848,9 @@ Kit side, with Ashveil (`ashveil.ts`). The only engine addition is `front: true`
 - **"When there is no Bait, the enemy with the lowest HP becomes it"**: `setBait` moves the mark, `ensureBait` picks a new one. Call it from
   `battleStart`, `unitDefeated` and `unitSpawned`, as for Cipher's Patron (3t). Nothing else in the kit has to think about it.
 - **"While the Bait exists, all enemies' DEF is reduced"**: one debuff on every enemy whose `value` is a function that asks for the Bait. It
-  switches itself on and off, and E1's "at 50% HP or lower" works the same way.
+  switches itself on and off. E1 ("while Ashveil is on the field") is an aura instead, so it does not count as a debuff (lee 2026-12-23).
+- **"After the Bait gets attacked" when that attack defeats it**: the kill moves the mark, so asking for the Bait in `afterAttack` is too
+  late. `beforeHit` remembers each request that lands on it, and `afterAttack` looks for one of those among its `hits`.
 - **Counters the player should see** (Charge, Gluttony): stacks of a neutral buff, changed by one function each. `gainGluttony` holds the
   maximum and E6's "for every stack gained", so no caller can forget them.
 - **A follow-up that repeats while it can pay**: a loop inside one `run`. It reads the target and the stacks again for every instance, because
