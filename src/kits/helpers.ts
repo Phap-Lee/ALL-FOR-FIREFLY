@@ -366,3 +366,14 @@ export function attacksOnMark(ctx: KitContext, markOf: () => UnitState | undefin
   });
   return (hits, on) => hits.some((h) => landed.has(h.request) && (!on || h.request.target.id === on.id));
 }
+
+/**
+ * "Extends the duration of all buffs on this unit by 1 turn" (4.2, Silver Wolf LV.999): every buff that counts down on the unit's own
+ * turns. Buffs without a duration, debuffs, and Zones that count down on somebody else's turns stay as they are.
+ */
+export function extendBuffs(u: UnitState, turns = 1): void {
+  for (const b of u.buffs) {
+    const ownTurns = b.def.tick === undefined || b.def.tick === 'holderTurnEnd' || b.def.tick === 'holderTurnStart';
+    if (b.def.kind === 'buff' && b.remaining !== undefined && ownTurns) b.remaining += turns;
+  }
+}

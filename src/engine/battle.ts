@@ -240,6 +240,13 @@ const BREAK_BUFF = {
 /** The buff BattleApi.departTeammates puts on every teammate (3.4). */
 const OFF_FIELD_BUFF = 'engine.departedByTeammate';
 
+/**
+ * How many steps of the action queue may meet fresh respawns while no Action Value passes. After that the replacements wait for the next
+ * turn. Endless fodder plus Energy for every kill can otherwise pay for the next Ultimate forever (4.2, Evanescia E6 against 5 respawning
+ * mobs). Every normal fight stays far below it.
+ */
+const MAX_RESPAWN_CHAIN = 50;
+
 /** One entry of Battle.actionQueue. */
 type QueuedEntry =
   /** `during` = the action that was playing when it was queued (QueueFollowUpOptions.oncePerAction). */
@@ -247,7 +254,9 @@ type QueuedEntry =
   | { type: 'extraTurn'; unit: UnitState; label?: string; allowUlt: boolean; sameTurn?: boolean }
   | { type: 'ult'; unit: UnitState }
   /** An extra turn of Aha (4.0). `unit` = Aha. */
-  | { type: 'aha'; unit: UnitState; instant: AhaInstant };
+  | { type: 'aha'; unit: UnitState; instant: AhaInstant }
+  /** One Elation Skill without Aha (4.2). */
+  | { type: 'elationSkill'; unit: UnitState; fixedPunchline?: number };
 
 export class Battle implements BattleApi {
   readonly timeline = new Timeline();
@@ -284,6 +293,8 @@ export class Battle implements BattleApi {
   private aha: UnitState | undefined;
   private _punchline = 0;
   private _ahaInstant: AhaInstant | undefined;
+  /** Fixed Punchline of a single Elation Skill without Aha (queueElationSkill). */
+  private soloPunchline: number | undefined;
   /** Numbers the Certified Banger buffs, so each one keeps its own duration. */
   private bangers = 0;
   private readonly random: () => number;
@@ -294,6 +305,7 @@ export class Battle implements BattleApi {
   private started = false;
   /** Enemies that died and will come back once the current action has finished. */
   private readonly pendingRespawns: UnitState[] = [];
+  private chain = { av: 0, steps: 0 };
 
   constructor(opts: BattleOptions) {
     this._maxSp = opts.maxSp ?? SP_MAX_DEFAULT;
@@ -323,6 +335,7 @@ export class Battle implements BattleApi {
       element: m.kit.element,
       path: m.kit.path,
       level: 80,
+      ...(m.kit.participantId !== undefined ? { participantId: m.kit.participantId } : {}),
       hp: 0,
       energy: 0,
       resources: {},
@@ -450,6 +463,12 @@ export class Battle implements BattleApi {
     if (entered.length > 0) this.emit('enemiesEntered', { units: entered });
   }
 
+  /** Counts the queue's steps at one moment of the timeline (see MAX_RESPAWN_CHAIN). */
+  private respawnsMayEnter(): boolean {
+    if (this.chain.av !== this.av) this.chain = { av: this.av, steps: 0 };
+    return ++this.chain.steps <= MAX_RESPAWN_CHAIN;
+  }
+
   private uniqueId(base: string): string {
     let id = base;
     let n = 2;
@@ -531,6 +550,7 @@ export class Battle implements BattleApi {
   run(): void {
     this.start();
     for (let guard = 0; guard < 100_000; guard++) {
+      this.flushRespawns(); // the ones MAX_RESPAWN_CHAIN held back
       if (this.enemiesOf('ally').length === 0) return;
       const next = this.timeline.peek();
       if (!next) return;
@@ -556,7 +576,7 @@ export class Battle implements BattleApi {
   private resolveQueue(goOn?: () => boolean): void {
     for (let guard = 0; guard < 1000; guard++) {
       if (goOn && !goOn()) return;
-      this.flushRespawns();
+      if (this.respawnsMayEnter()) this.flushRespawns();
       if (this.enemiesOf('ally').length === 0) return;
       // Ultimates that became ready during the action that just ended join the line now.
       this.queueReadyUlts();
@@ -580,6 +600,8 @@ export class Battle implements BattleApi {
         }
       } else if (next.type === 'aha') {
         this.playAhaInstant(next.instant);
+      } else if (next.type === 'elationSkill') {
+        this.playElationSkill(next.unit, next.fixedPunchline);
       } else {
         this.castQueuedUlt(next.unit);
       }
@@ -858,13 +880,13 @@ export class Battle implements BattleApi {
     // displayName (3.1): one slot that plays two abilities (Mydei's Kingslayer / Godslayer) names the one used.
     const shownName = ability.displayName?.(m.ctx!) ?? ability.name;
     const copy = this.isCopy(unit);
-    const info: ActionInfo = { unit, kind, ...(ability.notCounted ? {} : { slot }), label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}), ...(ability.spentSpBefore?.(m.ctx!) ? { spentSpBefore: true } : {}) };
+    const info: ActionInfo = { unit, kind, ...((typeof ability.notCounted === 'function' ? ability.notCounted(m.ctx!) : ability.notCounted) ? {} : { slot }), label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}), ...(ability.spentSpBefore?.(m.ctx!) ? { spentSpBefore: true } : {}) };
 
     const prev = this.current;
     this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target, {
       tags: ability.tags,
-      // An Elation Skill in an extra turn of Aha (4.0) is marked the same way.
-      extraTurn: kind === 'extraTurn' || (kind === 'ahaInstant' && this._ahaInstant?.fixedPunchline !== undefined),
+      // An Elation Skill in an extra turn of Aha (4.0) or without Aha (4.2) is marked the same way.
+      extraTurn: kind === 'extraTurn' || (kind === 'ahaInstant' && (!this._ahaInstant || this._ahaInstant.fixedPunchline !== undefined)),
     });
     this.logAction(unit, kind, slot, info.label);
 
@@ -949,8 +971,9 @@ export class Battle implements BattleApi {
     // A follow-up that hit an enemy is an attack: "after the wearer attacks" / "after a
     // Follow-up ATK" effects (Wind-Soaring Valorous, Duran, Feixiao's Flying Aureus, ...) see it.
     // Added by the kit thread 2026-12-17: before this, follow-ups never fired afterAttack.
+    // Hits that are "not considered as launching an attack" (4.2, Silver Wolf LV.999's Top Loot Box) do not make it one.
     const hits = this.current.hits;
-    const hitFoes = [...this.current.hitTargets];
+    const hitFoes = [...this.current.hitTargets].filter((t) => hits.some((h) => h.request.target === t && !h.request.notAnAttack));
     if (hitFoes.length > 0) {
       const tags = [...new Set([...(action.tags ?? []), ...hits.flatMap((h) => h.request.tags)])];
       this.emit('afterAttack', { ...info, targets: hitFoes, tags, hits });
@@ -1464,23 +1487,23 @@ export class Battle implements BattleApi {
     return [row[i - 1], row[i + 1]].filter((u): u is UnitState => u !== undefined);
   }
 
-  private allModifiers(u: UnitState): StatModifier[] {
-    const m = this.meta(u);
-    const mods: StatModifier[] = [...m.modifiers];
+  private allModifiers(u: UnitState, stat: StatKey): StatModifier[] {
+    // Read thousands of times per fight, so anything without this stat is skipped as early as possible (4.2).
+    const about = (list: readonly StatModifier[] | undefined): list is StatModifier[] => !!list?.some((x) => x.stat === stat);
+    const mods: StatModifier[] = [...this.meta(u).modifiers];
     for (const b of u.buffs) {
-      const list = b.modifiers ?? b.def.modifiers ?? [];
-      mods.push(...scaleModifiers(list, b.stacks));
+      const list = b.modifiers ?? b.def.modifiers;
+      if (about(list)) mods.push(...scaleModifiers(list, b.stacks));
     }
     for (const a of this.auras) {
-      const src = this.unit(a.sourceId);
-      if (src?.alive && a.appliesTo(u)) mods.push(...a.modifiers);
+      if (about(a.modifiers) && this.unit(a.sourceId)?.alive && a.appliesTo(u)) mods.push(...a.modifiers);
     }
     return mods;
   }
 
   getStat(unit: UnitState, stat: StatKey, hit?: HitInfo, opts?: StatReadOptions): number {
     const q: StatQuery = { api: this, holder: unit, hit };
-    let mods = opts?.sheetOnly ? [...this.meta(unit).modifiers] : this.allModifiers(unit);
+    let mods = opts?.sheetOnly ? [...this.meta(unit).modifiers] : this.allModifiers(unit, stat);
     if (opts?.excludeConversion) mods = mods.filter((m) => !m.conversion);
     if (hit && this.currentRequest && hit.attacker === unit && this.currentRequest.extraModifiers) {
       mods = mods.concat(this.currentRequest.extraModifiers);
@@ -1549,16 +1572,20 @@ export class Battle implements BattleApi {
    * the element reduce Toughness, which is why her Skill also lowers that RES by 20% (confirmed by lee 2026-12-19).
    */
   private resistance(target: UnitState, element: Element, hit: HitInfo): number {
-    const def = this.meta(target).enemy;
-    const listed = def?.res?.[element];
-    const native = target.nativeWeaknesses ?? target.weaknesses;
-    const base = listed !== undefined ? listed : native.includes(element) ? 0 : target.side === 'enemy' ? ENEMY_BASE_RES : 0;
     return (
-      base +
+      this.baseRes(target, element) +
       this.getStat(target, 'allRes', hit) +
       this.getStat(target, `${element}Res`, hit) -
       this.getStat(target, 'resReduction', hit)
     );
+  }
+
+  /** BattleApi.baseRes (4.2): the RES a target entered combat with. */
+  baseRes(target: UnitState, element: Element): number {
+    const listed = this.meta(target).enemy?.res?.[element];
+    if (listed !== undefined) return listed;
+    const native = target.nativeWeaknesses ?? target.weaknesses;
+    return target.side === 'enemy' && !native.includes(element) ? ENEMY_BASE_RES : 0;
   }
 
   private defenderZones(source: UnitState, target: UnitState, element: Element, hit: HitInfo): DefenderZones {
@@ -2449,6 +2476,27 @@ export class Battle implements BattleApi {
     this.timeline.add(aha.id, this.ahaSpd(), 50);
     this.gainPunchline(this.elationCharacters().length);
     for (const u of this.elationCharacters()) this.giveCertifiedBanger(u, CERTIFIED_BANGER_START);
+  }
+
+  get fixedPunchline(): number | undefined {
+    return this._ahaInstant ? this._ahaInstant.fixedPunchline : this.soloPunchline;
+  }
+
+  queueElationSkill(unit: UnitState, opts?: { fixedPunchline?: number }): void {
+    if (!this.meta(unit).kit?.abilities.elationSkill) return;
+    this.queueReadyUlts();
+    this.actionQueue.push({ type: 'elationSkill', unit, fixedPunchline: opts?.fixedPunchline });
+  }
+
+  private playElationSkill(unit: UnitState, fixedPunchline: number | undefined): void {
+    if (!unit.alive) return;
+    this.soloPunchline = fixedPunchline;
+    this.performAbility(unit, 'elationSkill', undefined, 'ahaInstant');
+    this.soloPunchline = undefined;
+  }
+
+  gainCertifiedBanger(unit: UnitState, amount: number): void {
+    this.giveCertifiedBanger(unit, amount);
   }
 
   private giveCertifiedBanger(u: UnitState, punchline: number): void {

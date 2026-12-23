@@ -5,6 +5,7 @@
  *   certifiedBanger(unit)             the unit's Certified Banger total (0 = not in that state)
  *   elationSkillPunchline(api)        the Punchline an Elation Skill takes into account right now
  *   dealElation(ctx, target, mult, o) one hit of Elation DMG
+ *   hasElationSkill(unit)             can this unit use an Elation Skill?
  */
 import type { BattleApi, BuffInstance, DamageRequest, DamageResult, KitContext, UnitState } from '../core/types';
 import { CERTIFIED_BANGER_FLAG } from '../core/types';
@@ -14,6 +15,9 @@ export function elationCharacters(api: BattleApi, of: UnitState): UnitState[] {
   return api.allies(of, { includeDeparted: true }).filter((u) => u.kind === 'character' && u.path === 'elation');
 }
 
+/** Every character with an Elation Skill has a Participant ID. */
+export const hasElationSkill = (u: UnitState): boolean => u.participantId !== undefined;
+
 export const isCertifiedBanger = (b: BuffInstance): boolean => !!b.def.flags?.includes(CERTIFIED_BANGER_FLAG);
 
 /** All Certified Banger instances of the unit added up. */
@@ -21,9 +25,9 @@ export function certifiedBanger(u: UnitState): number {
   return u.buffs.filter(isCertifiedBanger).reduce((sum, b) => sum + (b.data.punchline ?? 0), 0);
 }
 
-/** For an Elation Skill: Aha's fixed amount in an extra turn, else the team's Punchline at this moment (it can grow during the Instant). */
+/** For an Elation Skill: the fixed amount (extra turn of Aha, or an Elation Skill used without Aha), else the team's Punchline at this moment. */
 export function elationSkillPunchline(api: BattleApi): number {
-  return api.ahaInstant?.fixedPunchline ?? api.punchline;
+  return api.fixedPunchline ?? api.punchline;
 }
 
 /**

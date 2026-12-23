@@ -39,6 +39,9 @@ export const STANDARD_FIVE_STARS: ReadonlySet<string> = new Set([
 export const DEFAULT_SPHERE: Readonly<Record<string, StatKey>> = {
   sparxie: "atk_pct",
   yaoguang: "hp_pct",
+  "silverwolf-lv999": "atk_pct",
+  evanescia: "atk_pct",
+  "trailblazer-elation": "atk_pct",
 };
 
 /** Eidolon a character starts at when picked (0–6). */
