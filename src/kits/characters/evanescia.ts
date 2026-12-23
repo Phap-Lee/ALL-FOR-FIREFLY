@@ -85,29 +85,27 @@ export const evanescia: CharacterKit = {
       'Participant ID 146 (wiki): Yao Guang (116), Trailblazer (Elation) (120) and Sparxie (144) are lower, Silver Wolf LV.999 (999) is not.',
       'E1 (wiki): the additional Elation Skill is an extra turn and uses the team\'s Punchline for its damage.',
       'Her Innate Trace "Faces of Elation ★ Pages to Petals" only works with Aeon ★ Aha (4.8) in the team and is not built yet.',
-    ],
-    guesses: [
-      'Talent: Certified Banger that came from Energy gives no Energy back, and Energy that came from Certified Banger gives no Certified Banger back.',
-      'Talent: the 100 point limit is only for Certified Banger turning into Energy. Energy turns into Certified Banger without a limit.',
-      'Talent: Energy counts after Energy Regeneration Rate, and only what fits under 480. Energy that overflows gives no Certified Banger and does not count for Master Fox.',
-      'Talent: every Energy gain is its own Certified Banger state with its own 2 turns. Fractions are kept (19.4 Energy = 19.4 points).',
-      'Talent: the 20 Certified Banger from the start of the battle and from the Technique already give Energy. The half bar she starts with is no "gain": no Certified Banger, no count toward Master Fox.',
-      'Talent: every Energy gain counts toward Master Fox, also Energy from Certified Banger and Master Fox\'s own 10. Points above 240 carry over to the next one.',
-      'Talent: Elation = 20% of her CRIT DMG, read live. CRIT DMG that a teammate converts from a stat (Bronya\'s, Sunday\'s, Sparkle\'s buffs) does not count, as for the Traces of Yao Guang and Sparxie. Flat CRIT DMG buffs do.',
-      'Talent: Master Fox\'s attack waits at the back of the action queue like every Follow-Up ATK.',
-      'Talent: the Elation DMG comes right after the ATK damage it belongs to, inside the same attack, and is only Elation DMG (not Skill, Ultimate or Follow-Up ATK DMG).',
-      'Skill: the adjacent enemies are hit together with the last hit on the main target. The 10 Punchline come after the damage.',
-      'Ultimate: every bounce is an ATK hit followed by its 28% Elation DMG on the same enemy. She has to hold some Certified Banger for the 480 minimum to work.',
-      'A2: the number of bounces is set when the Ultimate starts (enemies on the field at that moment), not after kills.',
-      'A2 and A6: "converts 50%" copies it: the teammate keeps their Certified Banger. What she gets this way also gives her Energy.',
-      'A2: also for the 20 Certified Banger every Elation character gets at the start of the battle.',
-      'A6: counts every way a teammate\'s Certified Banger can end, for every Participant ID, and takes the amount it had.',
-      'A4: the Vulnerability lands before the damage of the same attack and always lands (the text names no chance).',
-      'E1: the additional Elation Skill joins the back of the queue. It takes the team\'s Punchline into account without using it up, gives no Certified Banger beyond its own 15, and counts as using an Elation Skill (her light cone).',
-      'E2: "additionally 50% / 100% of the Certified Banger gained this time" is a separate gain: A2 gives 50% + 25%, A6 gives 50% + 50% of the teammate\'s amount.',
-      'E6: the merrymake grows in full steps of 100 Certified Banger (250 held = +4%). The 120 Energy come after the 1st, 5th, 9th ... Ultimate.',
-      'Technique: 100% ATK to all enemies, 20 Toughness if she starts the fight, then the 20 Certified Banger.',
-      'Auto-play: Ultimate as soon as she has 240 Energy, Skill whenever there is a Skill Point, else Basic ATK.',
+      'Confirmed by lee 2026-12-23: Talent: Certified Banger that came from Energy gives no Energy back, and Energy that came from Certified Banger gives no Certified Banger back.',
+      'Confirmed by lee 2026-12-23: Talent: the 100 point limit is only for Certified Banger turning into Energy. Energy Regeneration Rate then applies on top (at 20%, 100 points give 120 Energy). Energy turns into Certified Banger without a limit.',
+      'Confirmed by lee 2026-12-23: Talent: Energy counts after Energy Regeneration Rate, and only what fits under 480. Energy that overflows gives no Certified Banger and does not count for Master Fox.',
+      'Confirmed by lee 2026-12-23: Talent: every Energy gain is its own Certified Banger state with its own 2 turns. Fractions are kept (19.4 Energy = 19.4 points).',
+      'Confirmed by lee 2026-12-23: Talent: the 20 Certified Banger from the start of the battle and from the Technique already give Energy. The half bar she starts with is no "gain": no Certified Banger, no count toward Master Fox.',
+      'Confirmed by lee 2026-12-23: Talent: every Energy gain counts toward Master Fox, also Energy from Certified Banger and Master Fox\'s own 10. Points above 240 carry over to the next one.',
+      'Confirmed by lee 2026-12-23: Talent: Elation = 20% of her CRIT DMG, read live. CRIT DMG that a teammate converts from a stat (Bronya\'s, Sunday\'s, Sparkle\'s buffs) does not count, as for the Traces of Yao Guang and Sparxie. Flat CRIT DMG buffs do.',
+      'Confirmed by lee 2026-12-23: Talent: Master Fox\'s attack waits at the back of the action queue like every Follow-Up ATK.',
+      'Confirmed by lee 2026-12-23: Talent: the Elation DMG comes right after the ATK damage it belongs to, inside the same attack, and is only Elation DMG (not Skill, Ultimate or Follow-Up ATK DMG).',
+      'Confirmed by lee 2026-12-23: Skill: the adjacent enemies are hit together with the last hit on the main target. The 10 Punchline come after the damage.',
+      'Confirmed by lee 2026-12-23: Ultimate: every bounce is an ATK hit followed by its 28% Elation DMG on the same enemy. She has to hold some Certified Banger for the 480 minimum to work.',
+      'Confirmed by lee 2026-12-23: A2: the number of bounces is set when the Ultimate starts (enemies on the field at that moment), not after kills.',
+      'Confirmed by lee 2026-12-23: A2: "converts 50%" takes it away: the teammate keeps only half of the Certified Banger just gained (live player testing). Teammates with a higher Participant ID keep all of theirs. What she gets from A2 and A6 also gives her Energy.',
+      'Confirmed by lee 2026-12-23: A2: also for the 20 Certified Banger every Elation character gets at the start of the battle.',
+      'Confirmed by lee 2026-12-23: A6: counts every way a teammate\'s Certified Banger can end, for every Participant ID, and takes the amount it still had: after A2 that is half of the original.',
+      'Confirmed by lee 2026-12-23: A4: the Vulnerability lands before the damage of the same attack and always lands (the text names no chance).',
+      'Confirmed by lee 2026-12-23: E1: the additional Elation Skill joins the back of the queue. It takes the team\'s Punchline into account without using it up, gives no Certified Banger beyond its own 15, and counts as using an Elation Skill (her light cone).',
+      'Confirmed by lee 2026-12-23: E2: "additionally 50% / 100% of the Certified Banger gained this time" is a separate gain that costs the teammate nothing. For a lower Participant ID: 50% + 25% of the original on gain, then 25% + 25% when it ends (125% in total, 75% without E2). For a higher one: 50% + 50% when it ends.',
+      'Confirmed by lee 2026-12-23: E6: the merrymake grows in full steps of 100 Certified Banger (250 held = +4%). The 120 Energy come after the 1st, 5th, 9th ... Ultimate.',
+      'Confirmed by lee 2026-12-23: Technique: 100% ATK to all enemies, 20 Toughness if she starts the fight, then the 20 Certified Banger.',
+      'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as she has 240 Energy, Skill whenever there is a Skill Point, else Basic ATK.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -206,7 +204,7 @@ export const evanescia: CharacterKit = {
     minor: { critRate: 0.187, elation: 0.18, spdFlat: 5 },
     a2: {
       name: 'Watch All Revels',
-      text: 'CRIT Rate +30%. With 3 or more / 2 / 1 enemies on the field, the Ultimate has 1 / 2 / 4 more random hits. When a teammate with a lower Participant ID gains "Certified Banger", Evanescia gains 50% of it.',
+      text: 'CRIT Rate +30%. With 3 or more / 2 / 1 enemies on the field, the Ultimate has 1 / 2 / 4 more random hits. When a teammate with a lower Participant ID gains "Certified Banger", 50% of it goes to Evanescia instead.',
     },
     a4: { name: 'Weigh All Truths', text: 'Master Fox\'s attack makes its targets take 12% more DMG for 3 turns.' },
     a6: { name: 'Best All Blooms', text: 'When a teammate\'s "Certified Banger" ends, Evanescia gains 50% of it.' },
@@ -257,9 +255,11 @@ export const evanescia: CharacterKit = {
       if (!converting) convert(() => api.gainEnergy(self, Math.min(ctx.param('talent', 'cap'), buff.data.punchline ?? 0)));
     });
 
-    // A2 / A6: a share of the teammates' Certified Banger.
+    // A2 / A6: half of the teammates' Certified Banger. It is taken away from them (lee 2026-12-23), so after A2 only the other half is
+    // left for A6. `again` (E2) comes on top and costs them nothing.
     const takeShare = (buff: BuffInstance, again: number) => {
       const amount = 0.5 * (buff.data.punchline ?? 0);
+      buff.data.punchline = amount;
       api.gainCertifiedBanger(self, amount);
       if (ctx.eidolon >= 2) api.gainCertifiedBanger(self, again * amount);
     };

@@ -336,6 +336,24 @@ describe('Silver Wolf LV.999', () => {
     expect(self.buffs.find(isCertifiedBanger)!.remaining).toBe(duration + 1);
   });
 
+  it('the extra turn of a stopped Bonus Stage: a full Ultimate of a teammate waits until it is over', () => {
+    let ready = false;
+    const m = ally('mate');
+    const waiting = { ...m, kit: { ...m.kit, policy: { ...defaultPolicy, wantsUlt: () => ready } } };
+    const { b, self, mate, actions } = setup([sw(), waiting], [withHp('mob', 4_000, true)], () => 0.99);
+    godmode(b, self);
+    actions.length = 0;
+    b.on('extraTurnStart', () => {
+      ready = true;
+      mate.energy = 1e6;
+    });
+    use(b, self, 'enhancedBasic');
+    // Every part of the stage comes first; the Ultimate has to wait for the last extra turn.
+    const order = actions.filter((a) => a.unit.id === self.id || a.slot === 'ult').map((a) => (a.slot === 'ult' ? 'ult' : 'stage'));
+    expect(order.length).toBeGreaterThan(2);
+    expect(order.indexOf('ult')).toBe(order.length - 1);
+  });
+
   it('A2: Elation from SPD, whole points above 160', () => {
     const at = (spd: number) => {
       const { b, self } = setup([sw({ traces: only('a2'), relicStats: { spdFlat: spd - 119 } })]);
@@ -502,7 +520,7 @@ describe('Evanescia', () => {
     expect(hitsSince(none.b, from, '(Elation)')).toEqual([]);
   });
 
-  it('A2: half of the Certified Banger a teammate with a lower Participant ID gains (E2: another half of that)', () => {
+  it('A2: takes half of the Certified Banger a teammate with a lower Participant ID gains (E2: another quarter on top)', () => {
     for (const [eidolon, share] of [[0, 0.5], [2, 0.75]] as const) {
       const { b, units } = setup([eva({ traces: only('a2'), eidolon }), member(yaoGuang), member(silverWolfLv999)]);
       const self = units[0]!;
@@ -513,7 +531,8 @@ describe('Evanescia', () => {
       b.gainCertifiedBanger(units[1]!, 40);
       expect(certifiedBanger(self)).toBeCloseTo(40 * share, 9);
       expect(self.energy).toBeCloseTo(40 * share, 9);
-      expect(certifiedBanger(units[1]!)).toBe(60);
+      expect(certifiedBanger(units[1]!)).toBe(10 + 20); // half of the 20 from the start and of the 40
+      expect(certifiedBanger(units[2]!)).toBe(20 + 40);
     }
   });
 
@@ -531,6 +550,29 @@ describe('Evanescia', () => {
       // Her own ending gives nothing.
       loseBanger(b, self);
       expect(certifiedBanger(self)).toBe(0);
+    }
+  });
+
+  it('A2 and A6 together: 75% of a lower Participant ID (E2: 125%), 50% of a higher one (E2: 100%)', () => {
+    for (const [eidolon, kit, onGain, total] of [[0, yaoGuang, 20, 30], [2, yaoGuang, 30, 50], [0, silverWolfLv999, 0, 20], [2, silverWolfLv999, 0, 40]] as const) {
+      const { b, units } = setup([eva({ traces: { a2: true, a4: false, a6: true }, eidolon }), member(kit)]);
+      const [self, mate] = [units[0]!, units[1]!];
+      loseBanger(b, mate);
+      reset(b, self);
+      b.gainCertifiedBanger(mate, 40);
+      expect(certifiedBanger(self)).toBeCloseTo(onGain, 9);
+      loseBanger(b, mate);
+      expect(certifiedBanger(self)).toBeCloseTo(total, 9);
+      expect(self.energy).toBeCloseTo(total, 9);
+    }
+  });
+
+  it('E1: her Elation Skill gives 15 Certified Banger in an Aha Instant too', () => {
+    for (const [eidolon, own] of [[0, 5], [1, 15]] as const) {
+      const { b, self, aha } = setup([eva({ eidolon })]);
+      reset(b, self);
+      turn(b, aha);
+      expect(self.buffs.filter(isCertifiedBanger).some((x) => x.data.punchline === own)).toBe(true);
     }
   });
 
@@ -705,6 +747,28 @@ describe('light cones', () => {
     expect(ult()).toBe(0);
     use(b, self, 'enhancedBasic');
     expect(ult()).toBe(20);
+  });
+
+  it('Welcome to the Cosmic City: the 60 are paid first, so 290 Hidden MMR lose nothing', () => {
+    const m = withLc(member(silverWolfLv999, { traces: only('a6') }), welcomeToTheCosmicCity);
+    const team = [{ ...m, kit: silverWolfLv999 }];
+    for (const [before, after] of [[60, 40], [290, 270]] as const) {
+      const { b, self } = setup(team, line(1), () => 0.99);
+      self.resources[MMR] = before;
+      (b as unknown as { castQueuedUlt(u: UnitState): void }).castQueuedUlt(self);
+      expect(hiddenMmr(self)).toBe(after);
+    }
+  });
+
+  it('Until the Flowers Bloom Again: a lower Superimposition starts the turns again but keeps the higher value', () => {
+    const { b, self, mate, foe } = setup([withLc(member(evanescia), untilTheFlowersBloomAgain, 5), withLc(member(sparxie), untilTheFlowersBloomAgain, 1)]);
+    b.queueElationSkill(self);
+    internals(b).resolveQueue();
+    b.getBuff(foe, DAYDREAM)!.remaining = 1;
+    b.queueElationSkill(mate);
+    internals(b).resolveQueue();
+    expect(stat(b, foe, 'vulnerability')).toBeCloseTo(0.3, 12);
+    expect(b.getBuff(foe, DAYDREAM)!.remaining).toBe(2);
   });
 
   it('Until the Flowers Bloom Again: ERR from Max Energy, and 15% DMG taken that already counts for the Elation Skill', () => {

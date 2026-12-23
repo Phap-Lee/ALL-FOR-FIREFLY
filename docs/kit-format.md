@@ -878,6 +878,7 @@ Engine side: ENGINE.md 5za. Kits: `silverwolf-lv999.ts`, `evanescia.ts`, `trailb
 - **Two resources that feed each other** (Evanescia: Energy and Certified Banger): the `converting` flag marks a gain that is already the
   result of a conversion, so it does not turn back.
 - **A teammate's Certified Banger**: `buffApplied` / `buffRemoved` with `isCertifiedBanger(buff)`; the amount is `buff.data.punchline`.
+  "Converts 50%" (Evanescia's A2) takes it away from the teammate: write the rest back into `buff.data.punchline`.
 - **Let a teammate use their Elation Skill**: `api.queueElationSkill(target, { fixedPunchline: 20 })`.
 - **"All buffs last 1 turn longer"**: `extendBuffs(unit)` in `helpers.ts`.
 

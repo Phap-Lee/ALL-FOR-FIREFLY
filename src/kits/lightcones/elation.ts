@@ -226,11 +226,11 @@ export const welcomeToTheCosmicCity: LightConeDef = {
   name: 'Welcome to the Cosmic City',
   rarity: 5,
   path: 'elation',
-  meta: lcMeta(23057, '4.2', [
-    'The Punchline comes when the Ultimate starts, so before it does its work (Silver Wolf LV.999: the Hidden MMR counts as part of what she enters Godmode with).',
-    '"Uses Ultimate on themselves": an Ultimate whose target is the user. Of the Elation characters only Silver Wolf LV.999\'s is one.',
-    'The 3 Basic ATK uses are counted from the trigger on. Enhanced Basic ATKs count.',
-    'The DEF ignore counts for every Elation DMG the wearer deals, the Top Loot Boxes too.',
+  meta: lcMeta(23057, '4.2', [], [
+    'Confirmed by lee 2026-12-23: The Punchline comes when the Ultimate starts, after its cost is paid and before it does its work (so near the maximum of 300 Hidden MMR nothing is lost; Silver Wolf LV.999: the Hidden MMR counts as part of what she enters Godmode with).',
+    'Confirmed by lee 2026-12-23: "Uses Ultimate on themselves": an Ultimate whose target is the user. Of the Elation characters only Silver Wolf LV.999\'s is one.',
+    'Confirmed by lee 2026-12-23: The 3 Basic ATK uses are counted from the trigger on. Enhanced Basic ATKs count.',
+    'Confirmed by lee 2026-12-23: The DEF ignore counts for every Elation DMG the wearer deals, the Top Loot Boxes too.',
   ]),
   baseStats: { hp: 1164.24, atk: 476.28, def: 529.2 },
   passive: {
@@ -262,10 +262,10 @@ export const untilTheFlowersBloomAgain: LightConeDef = {
   name: 'Until the Flowers Bloom Again',
   rarity: 5,
   path: 'elation',
-  meta: lcMeta(23058, '4.2', [
-    'The debuff lands when the Elation Skill starts, so it already counts for its damage. It always lands (the text names no chance) and raises all DMG taken.',
-    '"Effects of the same type cannot stack": several wearers share one debuff, the newest one counts.',
-    'Max Energy above 120 counts in full steps of 10. Evanescia (480) gets the maximum of 36 steps.',
+  meta: lcMeta(23058, '4.2', [], [
+    'Confirmed by lee 2026-12-23: The debuff lands when the Elation Skill starts, so it already counts for its damage. It always lands (the text names no chance) and raises all DMG taken.',
+    'Confirmed by lee 2026-12-23: "Effects of the same type cannot stack": several wearers share one debuff. The highest DMG taken stays, and every use starts its 2 turns again.',
+    'Confirmed by lee 2026-12-23: Max Energy above 120 counts in full steps of 10. Evanescia (480) gets the maximum of 36 steps.',
   ]),
   baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
   passive: {
@@ -281,7 +281,9 @@ export const untilTheFlowersBloomAgain: LightConeDef = {
       ctx.on('beforeAction', ({ unit, slot }) => {
         if (unit.id !== self.id || slot !== 'elationSkill') return;
         for (const e of api.enemies(self)) {
-          api.addBuff(e, { id: DAYDREAM, name: 'Daydream', kind: 'debuff', duration: ctx.lc('turns') }, { source: self, modifiers: [{ stat: 'vulnerability', value: ctx.lc('vuln') }] });
+          // A wearer with a lower Superimposition starts the turns again but does not lower the value.
+          const value = Math.max(ctx.lc('vuln'), Number(api.getBuff(e, DAYDREAM)?.data.vuln ?? 0));
+          api.addBuff(e, { id: DAYDREAM, name: 'Daydream', kind: 'debuff', duration: ctx.lc('turns') }, { source: self, data: { vuln: value }, modifiers: [{ stat: 'vulnerability', value }] });
         }
       });
     },
@@ -293,10 +295,10 @@ export const tomorrowTogether: LightConeDef = {
   name: 'Tomorrow, Together',
   rarity: 4,
   path: 'elation',
-  meta: lcMeta(22007, '4.2', [
-    'The Elation comes after the Ultimate has done its work, so it does not count for the Ultimate\'s own damage. It does count for the Elation Skill that Trailblazer (Elation)\'s Ultimate lets an ally use.',
-    'The turn is each ally\'s own (for the wearer: it survives a turn the Ultimate was used in). It reaches memosprites.',
-    'Several wearers add up (the text has no "cannot stack" line).',
+  meta: lcMeta(22007, '4.2', [], [
+    'Confirmed by lee 2026-12-23: The Elation comes after the Ultimate has done its work, so it does not count for the Ultimate\'s own damage. It does count for the Elation Skill that Trailblazer (Elation)\'s Ultimate lets an ally use.',
+    'Confirmed by lee 2026-12-23: The turn is each ally\'s own (for the wearer: it survives a turn the Ultimate was used in). It reaches memosprites.',
+    'Confirmed by lee 2026-12-23: Several wearers add up (the text has no "cannot stack" line).',
   ]),
   baseStats: { hp: 952.56, atk: 476.28, def: 330.75 },
   passive: {

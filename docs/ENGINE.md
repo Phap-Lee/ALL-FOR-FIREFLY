@@ -692,8 +692,7 @@ Elation Skill in the team.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open: the guesses of the 4.2 batch (Silver Wolf LV.999, Evanescia, Trailblazer (Elation) and their 3 light cones), listed in their
-`meta.guesses`.
+Nothing is open. One line to watch: Trailblazer (Elation)'s A6 adds up without a maximum, because its text names none (see `meta.notes`).
 
 Confirmed by lee on 2026-12-23 (the 4.1 batch): all guesses of Ashveil, The Finale of a Lie, Elation Brimming With Blessings, Punklorde
 Stage Zero and City of Converging Stars, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-1.test.ts`.
