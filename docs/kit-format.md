@@ -864,6 +864,27 @@ Kit side, with Ashveil (`ashveil.ts`). The only engine addition is `front: true`
 Things to play with in `ashveil.ts`: the target line in `ashveilPolicy` (follow the team or stay on the Bait), and `wantsUlt`, for example
 `(ctx) => gluttonyOf(ctx.self) >= 8` to save the Ultimate for more Gluttony (in test fights that was usually worse).
 
+## 3za. A resource the team fills, two resources that feed each other (added with the 4.2 batch)
+
+Engine side: ENGINE.md 5za. Kits: `silverwolf-lv999.ts`, `evanescia.ts`, `trailblazer-elation.ts`.
+
+- **An Ultimate without Energy that the team pays for**: `ultResource: { key: 'hiddenMmr', cost: 60, max: 300 }` and a
+  `punchlineChanged` handler that calls `api.gainResource`. The engine takes the 60 away when the Ultimate is used.
+- **A stat that spills over into another one** (Silver Wolf LV.999: CRIT Rate, past 100% CRIT DMG): an aura whose value reads the stat it
+  changes would call itself forever. `reading = true` while it looks up the rest (`setup` of `silverwolf-lv999.ts`).
+- **An attack that goes on later**: `playStage` returns false when the field is empty, keeps its progress in `self.data` and queues an
+  extra turn with `front: true`. The queue waits by itself until an enemy is there.
+- **Damage that is no attack**: `queueFollowUp` with hits marked `notAnAttack: true`.
+- **Two resources that feed each other** (Evanescia: Energy and Certified Banger): the `converting` flag marks a gain that is already the
+  result of a conversion, so it does not turn back.
+- **A teammate's Certified Banger**: `buffApplied` / `buffRemoved` with `isCertifiedBanger(buff)`; the amount is `buff.data.punchline`.
+- **Let a teammate use their Elation Skill**: `api.queueElationSkill(target, { fixedPunchline: 20 })`.
+- **"All buffs last 1 turn longer"**: `extendBuffs(unit)` in `helpers.ts`.
+
+Things to play with: `giftWeights` in `silverwolf-lv999.ts` (odds of the three Loot Box effects), `HEARTY_LAUGHTER_CHANCE` in
+`trailblazer-elation.ts`, and `wantsUlt` of Silver Wolf LV.999, for example `(ctx) => hiddenMmr(ctx.self) >= 120` to start with both DMG
+steps.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -950,6 +971,8 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    before the Break, a Follow-Up ATK whose every hit converts).
    From the 4.0 batch: `yaoguang.ts` (extra turns of Aha, Elation DMG on every ally attack), `sparxie.ts` (a Skill that spends
    any number of Skill Points, a second currency, chances with pity).
+   From the 4.2 batch: `silverwolf-lv999.ts` (an Ultimate paid with Punchline, an attack that continues later), `evanescia.ts` (Energy
+   and Certified Banger that feed each other), `trailblazer-elation.ts` (a teammate's Elation Skill on demand).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

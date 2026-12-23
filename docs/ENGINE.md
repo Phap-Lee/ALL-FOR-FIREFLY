@@ -671,9 +671,29 @@ All of it lives in one block of `battle.ts` ("Punchline, Aha and Certified Bange
 Not built: the "Faces of Elation ★" Traces (they need Aeon ★ Aha, 4.8), and "Let There Be Laughter", what Aha does without any
 Elation Skill in the team.
 
+## 5za. Elation Skills without Aha, Base RES and the respawn brake (4.2 batch)
+
+- `queueElationSkill(unit, { fixedPunchline? })`: one unit uses its own Elation Skill once, without Aha (Trailblazer (Elation)'s
+  Ultimate, Evanescia's E1). A new entry type of the action queue (5a): it goes to the back of the line and waits while no enemy is on the
+  field. It is no Aha Instant: no `ahaInstantStart` / `ahaInstantEnd`, no Certified Banger for the team, and the Punchline stays.
+- `api.fixedPunchline`: the fixed amount of the Elation Skill going on, from an extra turn of Aha or from `queueElationSkill`. Kits
+  read it with `elationSkillPunchline(api)`.
+- `gainCertifiedBanger(unit, amount)`: a kit gives Certified Banger. Every gain is a state of its own with its own 2 turns.
+- `UnitState.participantId`: copied from the kit, for "a teammate with a lower Participant ID" (Evanescia's A2). Only characters with an
+  Elation Skill have one (`hasElationSkill` in `src/kits/elation.ts`).
+- `baseRes(unit, element)`: the RES before every buff and debuff (Silver Wolf LV.999's E6 sets it to 0).
+- `notAnAttack` hits no longer turn a queued action into an attack. If an action has only such hits, there is no `afterAttack` (Top Loot
+  Box).
+- `AbilityDef.notCounted` can be a function: the second half of an interrupted Enhanced Basic ATK is not a second use.
+- **Respawn brake** (`MAX_RESPAWN_CHAIN` = 50): kills give Energy, and respawning mobs come back at once. A character whose attacks pay for
+  the next attack (Evanescia E6 against 5 mobs) would never stop. After 50 steps of the queue without any Action Value passing, the
+  replacements wait for the next turn. Normal fights stay far below that (Silver Wolf LV.999 with Sparxie reaches about 20).
+- `getStat` skips every buff and aura that has nothing to do with the stat it reads. Same numbers, about 4 times faster in long fights.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
-Nothing is open.
+Open: the guesses of the 4.2 batch (Silver Wolf LV.999, Evanescia, Trailblazer (Elation) and their 3 light cones), listed in their
+`meta.guesses`.
 
 Confirmed by lee on 2026-12-23 (the 4.1 batch): all guesses of Ashveil, The Finale of a Lie, Elation Brimming With Blessings, Punklorde
 Stage Zero and City of Converging Stars, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-1.test.ts`.
