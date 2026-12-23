@@ -701,11 +701,9 @@ Elation Skill in the team.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open: 3 lines in the `meta.guesses` of Mortenax Blade (when the Charge is paid, what comes back, whose turns count for E6).
+Nothing is open. One line to watch: Trailblazer (Elation)'s A6 adds up without a maximum, because its text names none (see `meta.notes`).
 
-One line to watch: Trailblazer (Elation)'s A6 adds up without a maximum, because its text names none (see `meta.notes`).
-
-Confirmed by lee on 2026-12-23 (the 4.3 batch): the other guesses of Mortenax Blade, Reforged in Hellfire, As Navigator Isee Sees It and
+Confirmed by lee on 2026-12-23 (the 4.3 batch): all guesses of Mortenax Blade, Reforged in Hellfire, As Navigator Isee Sees It and
 Divine-Querying Master Smith, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-3.test.ts`.
 
 Confirmed by lee on 2026-12-23 (the 4.1 batch): all guesses of Ashveil, The Finale of a Lie, Elation Brimming With Blessings, Punklorde

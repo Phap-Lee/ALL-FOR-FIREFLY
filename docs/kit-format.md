@@ -896,7 +896,7 @@ Engine side: ENGINE.md 5zb. Kit: `mortenaxblade.ts`.
   both away. Everything that is "while the Zone is active" is an aura whose value asks `zone()`, so nothing has to be cleaned up.
 - **A killing blow that ends a state**: the `attacked` event with `wouldKill`. The engine keeps every ally at 1 HP, the kit does the rest.
 - **An extra Skill that costs Charge**: `queueFollowUp` with `uses: 'skill'`. The Charge is taken when the Skill joins the queue, so new Charge
-  can build up under the hard limit while it waits; `cancelled` gives it back when the Skill must not play (as for Ashveil and Kafka). A Coup
+  can build up under the hard limit while it waits; `cancelled` gives it back when the Skill must not play (as for Ashveil and Kafka), and `closeZone` does so at once. A Coup
   de Main calls `run` twice, so what happens once sits behind `if (first)`. The engine gives a queued action no Energy: the Skill's own 30
   are a line in `run`.
 - **"Can trigger again after any target's turn ends"** (E6): a `ready` flag that `turnEnd` sets back. Countdowns and summons send

@@ -237,7 +237,36 @@ describe('Mortenax Blade: Charge', () => {
     }
   });
 
-  it('while the extra Skill waits: its 9 are gone already, up to 9 new ones build up, and those start the next one', () => {
+  it('at 1 HP nothing is queued and nothing consumed: the bar stays full until a heal', () => {
+    const { b, self, mate, foe, actions } = setup([member(mortenaxBlade), ally('a')]);
+    use(b, self, 'ult');
+    self.hp = 1;
+    for (let i = 0; i < 9; i++) use(b, mate, 'basic', foe);
+    expect([extras(actions), furyCharge(self)]).toEqual([0, 9]);
+    b.heal(mate, self, 500, 'test');
+    expect(furyCharge(self)).toBe(0); // queued and paid at once
+    internals(b).resolveQueue();
+    expect(extras(actions)).toBe(1);
+  });
+
+  it('killing blow with an extra Skill waiting: Zone over, Charge back, then the heal, and the next Zone needs no new Charge', () => {
+    const { b, self, foe, actions } = setup([member(mortenaxBlade, { traces: only('a4') })]);
+    use(b, self, 'ult');
+    for (let i = 0; i < 11; i++) internals(b).emit('attacked', { attacker: foe, target: self, damage: 1, hpLost: 1 });
+    expect(furyCharge(self)).toBe(2);
+    const seen: [boolean, number][] = [];
+    b.on('healed', ({ target }) => { if (target === self) seen.push([inFury(self), furyCharge(self)]); });
+    self.hp = 1;
+    // No resolveQueue yet: the refund does not wait for the queue.
+    internals(b).emit('attacked', { attacker: foe, target: self, damage: 1, hpLost: 0, wouldKill: true });
+    expect(seen).toEqual([[false, 9]]);
+    // The next Zone opens while the old entry is still in line: it must not play for free.
+    use(b, self, 'ult');
+    expect(extras(actions)).toBe(1);
+    expect(furyCharge(self)).toBe(1);
+  });
+
+  it('while the extra Skill waits: its 9 are gone already, up to 9 new ones build up, and those start the next one after it', () => {
     const { b, self, foe, actions } = setup([member(mortenaxBlade, { traces: only('a4') })]);
     use(b, self, 'ult');
     self.energy = 0;
@@ -247,8 +276,9 @@ describe('Mortenax Blade: Charge', () => {
     hits(12);
     expect(furyCharge(self)).toBe(9);
     internals(b).resolveQueue();
+    // The first one's own Charge finds the bar full; the second one's own is the 1 that is left.
     expect(extras(actions)).toBe(2);
-    expect(furyCharge(self)).toBe(2);
+    expect(furyCharge(self)).toBe(1);
     expect(self.energy).toBeCloseTo(110);
   });
 
@@ -397,6 +427,7 @@ describe('Mortenax Blade: Eidolons', () => {
     hitBy(b, foe, self);
     expect(furyCharge(self)).toBe(2);
     internals(b).emit('summonTurnEnd', { unit: countdown(b)! });
+    internals(b).emit('extraTurnEnd', { unit: self });
     hitBy(b, foe, self);
     expect(furyCharge(self)).toBe(2);
     internals(b).emit('turnEnd', { unit: foe });

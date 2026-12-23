@@ -30,7 +30,7 @@ export const EXTRA_SKILL = `${NAME} A Rain of Blades Seals Fate (All Karma Comes
 export const OVERFLOW = 'mortenaxOverflow';
 /** self.data keys */
 const COUNTDOWN_ID = 'mortenaxCountdownId';
-const EXTRA_WAITING = 'mortenaxExtraWaiting';
+const EXTRA = 'mortenaxExtraSkill';
 
 const A2 = { overflow: 80, floor: 0.75 };
 /** +1300% aggro (wiki gameplay note, marked "verify" there): 100 becomes 1,400. */
@@ -78,6 +78,8 @@ function closeZone(ctx: KitContext): void {
   self.data[COUNTDOWN_ID] = undefined;
   if (countdown) api.removeSummon(countdown);
   api.removeBuff(self, FURY);
+  // Before any heal, so a waiting extra Skill never plays in a Zone that is over, nor in the next one.
+  refundExtraSkill(ctx);
   for (const e of api.enemies(self)) api.removeBuff(e, E1_RES);
   if (ctx.traces.a2) fillToFloor(ctx);
 }
@@ -126,46 +128,50 @@ function changeCharge(ctx: KitContext, delta: number): void {
   if (n > 0) ctx.api.addBuff(ctx.self, { id: FURY_CHARGE, name: 'Charge', kind: 'neutral', dispellable: false, maxStacks: max }, { source: ctx.self, stacks: n });
 }
 
+/** The one extra Skill that is paid for: it waits in the queue, or it is playing (`started`). */
+interface ExtraSkill { started: boolean }
+const extraSkill = (self: UnitState): ExtraSkill | undefined => self.data[EXTRA] as ExtraSkill | undefined;
+
 /**
- * Full Charge: it is consumed right away and the extra Skill joins the queue, so new Charge can build up while it waits. Only one waits
- * at a time.
+ * Full Charge: it is consumed right away and the extra Skill joins the queue, so new Charge can build up while it waits. At 1 HP nothing
+ * is queued and nothing consumed. There is one extra Skill at a time: a bar that is full again waits until this one is over (`afterAction`
+ * in setup).
  */
 function checkCharge(ctx: KitContext): void {
   const { api, self } = ctx;
-  const cost = chargeNeeded(ctx);
-  if (self.data[EXTRA_WAITING] || !canUseSkill(self) || furyCharge(self) < cost) return;
-  self.data[EXTRA_WAITING] = true;
-  changeCharge(ctx, -cost);
-  let started = false;
+  if (extraSkill(self) || !canUseSkill(self) || furyCharge(self) < chargeNeeded(ctx)) return;
+  const extra: ExtraSkill = { started: false };
+  self.data[EXTRA] = extra;
+  changeCharge(ctx, -chargeNeeded(ctx));
   api.queueFollowUp(self, {
     label: EXTRA_SKILL,
     tags: ['skill', 'followUp'],
     uses: 'skill',
     cancelled: () => {
-      const dropped = !canUseSkill(self);
-      // It never played: the Charge comes back, for a heal or the next Zone.
-      if (dropped) {
-        self.data[EXTRA_WAITING] = false;
-        changeCharge(ctx, cost);
-      }
-      return dropped;
+      if (extraSkill(self) !== extra) return true; // the Zone it belonged to is over (closeZone)
+      if (canUseSkill(self)) return false;
+      refundExtraSkill(ctx);
+      return true;
     },
     run: () => {
       // A Coup de Main (Cerydra) plays this twice for one payment.
-      const first = !started;
-      if (first) {
-        started = true;
-        self.data[EXTRA_WAITING] = false;
-        api.gainEnergy(self, ctx.param('talent', 'energy'));
-        // The bar may have filled up again while this one waited.
-        checkCharge(ctx);
-      }
+      const first = !extra.started;
+      extra.started = true;
+      if (first) api.gainEnergy(self, ctx.param('talent', 'energy'));
       rainOfBlades(ctx, ['skill', 'followUp'], EXTRA_SKILL);
       api.gainEnergy(self, 30);
       const countdown = countdownOf(ctx);
       if (first && ctx.eidolon >= 1 && countdown) api.delayAction(countdown, E1.delay, self);
     },
   });
+}
+
+/** An extra Skill that never played is cancelled: its Charge comes back, up to the limit, for a heal or the next Zone. */
+function refundExtraSkill(ctx: KitContext): void {
+  const extra = extraSkill(ctx.self);
+  if (!extra || extra.started) return;
+  ctx.self.data[EXTRA] = undefined;
+  changeCharge(ctx, chargeNeeded(ctx));
 }
 
 /** The Skill: HP cost, one hit on everyone, then 4 hits on random enemies. */
@@ -210,11 +216,7 @@ export const mortenaxBlade: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/All_Karma_Comes_Due',
       'https://honkai-star-rail.fandom.com/wiki/Soul,_Tempered_ad_Mortem',
     ],
-    guesses: [
-      'The 9 Charge are consumed the moment he reaches them, as the text says, so new Charge builds up while the extra Skill waits. The 25 Energy still come when it plays.',
-      'If a waiting extra Skill is cancelled (1 HP, or the Zone is over), its Charge comes back, up to the limit.',
-      'E6: turns of summons that cannot be targeted (Numby, the Lightning-Lord, Fuyuan) do not count as "any target\'s turn", like countdowns.',
-    ],
+    guesses: [],
     notes: [
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',
       'Toughness (nanoka show_stance_list / 3, wiki): both Basic ATKs 10, Skill 10 to all + 5 per random hit, Tenax Per Ignem 20, Technique 20.',
@@ -226,6 +228,9 @@ export const mortenaxBlade: CharacterKit = {
       'Confirmed by lee 2026-12-23: Charge, "after an ally target attacks": every attack counts, his own included (Basic ATK, Skill, extra Skill, Tenax Per Ignem), and so do attacks of memosprites and summons. One attack is 1 Charge however many enemies it hits, a joint attack is 2, and an attack that kills still counts. DoTs and Additional DMG alone are no attack.',
       'Confirmed by lee 2026-12-23: Balefire Bind from the Talent lands after the attack is over, so it does not help that attack itself.',
       'Confirmed by lee 2026-12-23: 9 Charge (7 at E2) is a hard limit, as E2 calls it "the upper limit": Charge past it is lost, for example while he sits at 1 HP. Only one extra Skill waits at a time, at the back of the action queue.',
+      'Confirmed by lee 2026-12-23: The 9 Charge are consumed the moment the extra Skill joins the queue, the 25 Energy come when it plays. At 1 HP nothing is queued and the Charge stays at the limit until a heal. If the bar is full again while one extra Skill waits, it stays full and the next one is queued right after the first is over.',
+      'Confirmed by lee 2026-12-23: If a waiting extra Skill is cancelled (1 HP, or the Zone is over), its Charge comes back, up to the limit. Killing blow: the Zone closes, the extra Skill is cancelled, then he heals.',
+      'Confirmed by lee 2026-12-23: E6: "any target\'s turn" means characters, memosprites and enemies. Summons that cannot be targeted (Numby, the Lightning-Lord, Fuyuan, Souldragon), countdowns, Aha and extra turns do not count. Little Ica only acts in extra turns, so it never does either.',
       'Confirmed by lee 2026-12-23: Charge left when the Zone ends stays for the next Zone, and can start an extra Skill the moment that one opens.',
       'Confirmed by lee 2026-12-23: If the Zone is over or he is at 1 HP when the waiting extra Skill comes up, it is cancelled and the Charge is kept. At 1 HP he starts it again as soon as he is healed.',
       "Confirmed by lee 2026-12-23: The extra Skill also gives the Skill's normal 30 Energy on top of the 25, both raised by Energy Regeneration Rate. It costs 10% HP, counts as using a Skill (light cones, relics, Coup de Main), and its damage is Skill DMG and Follow-Up ATK DMG at the same time.",
@@ -441,6 +446,12 @@ export const mortenaxBlade: CharacterKit = {
         balefire(ctx, attacker);
         gainCharge();
       }
+    });
+    // The extra Skill is over (after its own Charge came in): a full bar may start the next one.
+    ctx.on('afterAction', ({ unit }) => {
+      if (!me(unit) || !extraSkill(self)?.started) return;
+      self.data[EXTRA] = undefined;
+      checkCharge(ctx);
     });
     // At 1 HP the extra Skill has to wait for a heal.
     ctx.on('healed', ({ target }) => {
