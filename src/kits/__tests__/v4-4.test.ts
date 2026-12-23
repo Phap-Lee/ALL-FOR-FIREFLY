@@ -156,17 +156,20 @@ describe('Himeko • Nova: the Assist Skill', () => {
     }
   });
 
-  it('RES PEN, CRIT DMG and Weakness ignore from the first Assist Skill on; E4 gives the RES PEN to everyone', () => {
+  it('RES PEN, CRIT DMG and Weakness ignore from the start of the battle; E4 gives the RES PEN to the others from the first Assist Skill on', () => {
     for (const eidolon of [0, 4] as const) {
       const { b, self, mate, foe } = setup([member(himekoNova, { eidolon }), ally('danheng')], [{ id: 'e', def: sleepy({ weaknesses: ['ice'], toughness: 60 }) }]);
-      const [pen, cd] = [stat(b, self, 'resPen'), stat(b, self, 'critDmg')];
+      const mine = () => {
+        expect(stat(b, self, 'resPen')).toBeCloseTo(eidolon >= 4 ? 0.3 : 0.2);
+        expect(stat(b, self, 'critDmg')).toBeCloseTo(0.5 + 0.8);
+      };
+      mine();
+      expect(stat(b, mate, 'resPen')).toBe(0);
       use(b, self, 'basic', foe);
-      expect(foe.toughness).toBe(60);
+      expect(foe.toughness).toBe(50);
       turn(b, mate);
-      expect(foe.toughness).toBe(60 - 10 - 15);
-      expect(b.getBuff(self, VISIOSCAPE)?.remaining).toBeUndefined();
-      expect(stat(b, self, 'resPen') - pen).toBeCloseTo(eidolon >= 4 ? 0.3 : 0.2);
-      expect(stat(b, self, 'critDmg') - cd).toBeCloseTo(0.8);
+      expect(foe.toughness).toBe(50 - 10 - 15);
+      mine();
       expect(stat(b, mate, 'resPen')).toBeCloseTo(eidolon >= 4 ? 0.2 : 0);
     }
   });
@@ -241,7 +244,7 @@ describe('Himeko • Nova: the Assist Skill', () => {
 describe('Himeko • Nova: Companion Protocols', () => {
   const team = (id: string, eidolon: 0 | 1 = 0) => setup([member(himekoNova, { eidolon }), ally(id), ally('x')], line(3));
 
-  it('Verdict: DMG +100%, Ultimate DMG +200%, a free strong Assist Skill after 2 Ultimates of teammates, 2 per Ultimate of hers', () => {
+  it('Verdict: DMG +100%, Ultimate DMG +200%, a free Assist Skill (the 160% version) after 2 Ultimates of teammates, 2 per Ultimate of hers', () => {
     const { b, self, mate, units, actions } = team('sunday');
     turn(b, mate);
     expect(protocolNow(self)).toBe('verdict');
@@ -253,7 +256,7 @@ describe('Himeko • Nova: Companion Protocols', () => {
     const n = b.log.length;
     paidUlt(b, units[2]!);
     expect(assists(actions)).toEqual([`${ASSIST} (free)`]);
-    expect(mults(b, hitsSince(b, n).filter((h) => h.label.startsWith('Himeko')), self)).toEqual([2, 2, 2, 0.32, 0.32, 0.32, 0.32]);
+    expect(mults(b, hitsSince(b, n).filter((h) => h.label.startsWith('Himeko')), self)).toEqual([1.6, 1.6, 1.6, 0.24, 0.24, 0.24]);
     for (let i = 0; i < 6; i++) paidUlt(b, mate);
     expect(assists(actions)).toHaveLength(2);
     expect(self.data[VERDICT_ULTS]).toBe(2);
@@ -263,14 +266,14 @@ describe('Himeko • Nova: Companion Protocols', () => {
     expect(self.data[FREE_USED]).toBe(1);
   });
 
-  it('Verdict at E1: every Ultimate launches one, 3 in total, with 5 random hits', () => {
+  it('Verdict at E1: every Ultimate launches one, 3 in total, with 4 random hits', () => {
     const { b, self, mate, actions } = team('sunday', 1);
     turn(b, mate);
     actions.length = 0;
     const n = b.log.length;
     for (let i = 0; i < 5; i++) paidUlt(b, mate);
     expect(assists(actions)).toHaveLength(3);
-    expect(hitsSince(b, n).filter((h) => h.label.startsWith('Himeko'))).toHaveLength(3 * 8);
+    expect(hitsSince(b, n).filter((h) => h.label.startsWith('Himeko'))).toHaveLength(3 * 7);
     expect(self.data[VERDICT_ULTS]).toBe(1);
   });
 
@@ -346,6 +349,35 @@ describe('Himeko • Nova: the Ultimate', () => {
     const m = mults(b, hitsSince(b, n), self);
     expect(m).toEqual([0.32, 0.08, 0.32, 0.3, 0.32, 0.08, 0.32]);
     expect(b.events.filter((e) => e.actorId === self.id && e.action === 'ult')).toHaveLength(7);
+  });
+
+  it('one Ultimate never has two Final Hits, however often the field is cleared', () => {
+    // The Pulses and beams of a full Ultimate do about 3.5 x ATK to everyone: with this HP the field is cleared in the middle of it.
+    for (const share of [0.3, 0.6, 1, 1.5, 2.5, 4]) {
+      const probe = setup([member(himekoNova, { traces: only('a6') })]);
+      const n0 = probe.b.log.length;
+      use(probe.b, probe.self, 'ult');
+      const perAtk = hitsSince(probe.b, n0)[0]!.damage / 0.6;
+      const { b, self } = setup([member(himekoNova, { traces: only('a6') })], [withHp('e', perAtk * share, true)]);
+      const n = b.log.length;
+      use(b, self, 'ult');
+      const m = mults(b, hitsSince(b, n), self);
+      expect(m.filter((x) => x === 0.8).length, String(share)).toBeLessThanOrEqual(3);
+      expect(sum(m.filter((x) => x === 0.32 || x === 0.08))).toBeLessThanOrEqual(6 * 0.32);
+    }
+  });
+
+  it('Technique: her Skill at the start of every wave: 3 turns of Semaphore, all uses, 30 Energy', () => {
+    const { b, self } = setup([member(himekoNova, { technique: true, eidolon: 2 })]);
+    self.resources[ASSIST_USES] = 0;
+    turn(b, self);
+    self.resources[ASSIST_USES] = 0;
+    self.energy = 0;
+    const [sp, energy] = [b.sp, self.energy];
+    // The sim has no second wave yet, so the event is sent by hand.
+    (b as unknown as { emit(e: string, p: unknown): void }).emit('waveStart', { wave: 2 });
+    expect(b.getBuff(self, SEMAPHORE)?.remaining).toBe(3);
+    expect([assistUses(self), b.sp - sp, self.energy - energy]).toEqual([2, 0, 30]);
   });
 
   it('Technique: her Skill at the start, without a Skill Point', () => {
@@ -475,6 +507,24 @@ describe('Rin Tohsaka', () => {
     actions.length = 0;
     turn(b, mate);
     expect(actions.filter((l) => l.includes('Freeform'))).toHaveLength(1);
+  });
+
+  it("it plays before Archer's chain is checked for Skill Points, so it saves a chain that is down to 1 or 0", () => {
+    const eager: CharacterKit = { ...archer, policy: { chooseAction: () => ({ slot: 'skill' }), wantsUlt: () => false } };
+    for (const [sp, left] of [[3, [1, 5, 3, 1]], [2, [0, 4, 2, 0]]] as const) {
+      const { b, self, mate } = setup([member(rinTohsaka), member(eager)]);
+      b.gainSP(sp - 3, undefined);
+      const seen: number[] = [];
+      b.on('afterAttack', ({ unit, slot }) => { if (unit === mate && slot === 'skill') seen.push(b.sp); });
+      turn(b, mate);
+      // With the trigger used up the same turn is one Skill long.
+      expect(seen).toEqual([left[0], left[2], left[3]]);
+      expect(self.data.rintohsakaJointUsed).toBe(true);
+      b.gainSP(sp - b.sp, undefined);
+      seen.length = 0;
+      turn(b, mate);
+      expect(seen).toEqual([left[0]]);
+    }
   });
 
   it('300% of the ATK of each', () => {

@@ -714,13 +714,18 @@ Elation Skill in the team.
 - **Joint Follow-Up ATK** (`QueuedAction.joint`, Archer + Rin, Saber + Gilgamesh): several attacks of different characters in one follow-up
   action. Every part has its own `afterAttack`, timeline entry and damage credit; `beforeAction` / `afterAction` fire once, for the unit
   that queued it, and `oncePerAction` follow-ups still queue only once.
+- **Rin saves Archer's chain**: her Joint Follow-Up ATK sets `CIRCUIT_HOLD` on Archer, which skips his next check for Skill Points once. The attack
+  plays, gives its 4 Skill Points, and the check after the queue decides whether Circuit Connection goes on.
 - **Territories**: a kit whose Territory is up all the time sets `self.data[TERRITORY]`; `permanentTerritory(ctx)` (helpers.ts) is the check in
   the Ultimates of Phainon and Castorice.
 - `ultEnergySpent(ctx)` (helpers.ts): the Energy an Ultimate really consumed.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open: the guesses of the 4.4 batch, in `meta.guesses` of Himeko • Nova, Rin Tohsaka, Gilgamesh, their light cones and the two planar sets.
+Open, one guess of the 4.4 batch (`meta.guesses` of Himeko • Nova): does the turn end before or after the attack of an Assist Skill?
+
+Confirmed by lee on 2026-12-23 (the 4.4 batch): all other guesses of Himeko • Nova, Rin Tohsaka, Gilgamesh, their light cones and the two
+planar sets, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-4.test.ts`.
 
 One line to watch: Trailblazer (Elation)'s A6 adds up without a maximum, because its text names none (see `meta.notes`).
 

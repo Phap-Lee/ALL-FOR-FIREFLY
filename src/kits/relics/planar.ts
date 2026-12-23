@@ -640,8 +640,8 @@ export const fallenStarAnchorage: RelicSetDef = {
   id: 'fallen-star-anchorage',
   name: 'Fallen Star Anchorage',
   kind: 'planar',
-  meta: relicMeta(327, '4.4', [
-    "Checked once when the battle starts. The CRIT DMG stays for the whole battle, for the wearer only.",
+  meta: relicMeta(327, '4.4', [], [
+    "Confirmed by lee 2026-12-23: Checked once when the battle starts. The CRIT DMG stays for the whole battle, for the wearer only.",
   ]),
   bonuses: {
     2: {
@@ -664,8 +664,8 @@ export const cosmicLifeSciencesInstitute: RelicSetDef = {
   id: 'cosmic-life-sciences-institute',
   name: 'Cosmic Life Sciences Institute',
   kind: 'planar',
-  meta: relicMeta(328, '4.4', [
-    "Checked once when the battle starts. Characters without an Energy bar get nothing.",
+  meta: relicMeta(328, '4.4', [], [
+    "Confirmed by lee 2026-12-23: Checked once when the battle starts. Characters without an Energy bar get nothing.",
   ]),
   bonuses: {
     2: {

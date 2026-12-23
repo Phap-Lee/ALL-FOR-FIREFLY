@@ -13,6 +13,7 @@ import { basic, flat, skill } from '../../core/scaling';
 import type { CharacterKit, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { cannotAct, isDeparted } from '../../core/types';
 import { isTeamUnit, maxSpWhileOnField } from '../helpers';
+import { CIRCUIT_HOLD } from './archer';
 import { autoTargetEnemy, multiHit, randomEnemy, splitHits } from '../runtime';
 
 const NAME = 'Rin Tohsaka';
@@ -83,24 +84,22 @@ export const rinTohsaka: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Gem_Magecraft',
       'https://honkai-star-rail.fandom.com/wiki/Freeform_Tohsaka_Style',
     ],
-    guesses: [
-      "Gem Energy: every Skill Point that really moves counts, whoever does it. Points lost because the bar is full do not. Sparxie's Thrill counts as consumed. Gem Energy has no maximum.",
-      "The Talent's CRIT DMG lands when the Skill Points move, so a Skill that costs Skill Points already has it. Memosprites can get it too.",
-      "The Enhanced Skill's own conversion counts as consuming Skill Points: every point above 2 is worth 3 Gem Energy (2 + 1 from the Talent), and light cones see it.",
-      "Joint Follow-Up ATK: checked after each of Archer's Skill attacks, played before his next Skill, so the 4 Skill Points can make his chain longer. If that Skill left fewer than 2 Skill Points, his chain is already over and does not start again.",
-      "The Joint Follow-Up ATK is one action of Rin with two attacks, Archer first. Each one's damage is his or her own. The 10 Energy and the 4 recovered Skill Points are Rin's. Her half is a teammate's attack for Archer, so it can trigger his own Follow-Up ATK.",
-      "\"Once until Rin's turn ends\": her real turn. E6's extra turn does not reset it.",
-      "\"Actively used 5 times\": the free copy of Cerydra's Coup de Main is not counted as one of the 5, but it can trigger the attack at 3 or fewer Skill Points.",
-      "Cerydra's Coup de Main on the Enhanced Skill: the Skill Points are converted once, before the copy. The copy consumes no Gem Energy, so both attacks repeat with the full amount.",
-      "E1: Shadow Gem replaces the Gem Energy cost completely. All of it is gone after that Enhanced Skill, also a rest that was not enough for a hit, and that Skill gives no new Shadow Gem.",
-      "Ultimate: the Skill Point and the +20% DMG taken come before the hits, so they already count. The debuff always lands and can be dispelled; its 3 turns are the enemy's.",
-      "A2: ATK +150% and Quantum RES PEN +15% last the whole battle. The +2 maximum Skill Points add up with Archer's own +2 (9 in total), only while she is on the field. The battle still starts with 3.",
-      "E2's 130% and the DMG bonuses reach every hit that is Skill DMG, memosprites' too. E6's extra turn waits at the back of the action queue.",
-      "Auto-play: Enhanced Skill as soon as she has it, else Basic ATK. She never uses her normal Skill: in test fights a saved Skill Point was worth more in the Enhanced Skill. Ultimate as soon as it is ready.",
-      "Auto-play next to Archer: she uses the Enhanced Skill only at 3 or fewer Skill Points or when no more fit, else Basic ATK, so that she does not eat the Skill Points for his chain (about 5 to 35% more team damage in test fights).",
-      "Technique: only the 10 Gem Energy, no attack.",
-    ],
     notes: [
+      "Confirmed by lee 2026-12-23: Gem Energy: every Skill Point that really moves counts, whoever does it. Points lost because the bar is full do not. Sparxie's Thrill counts as consumed. Gem Energy has no maximum.",
+      "Confirmed by lee 2026-12-23: The Talent's CRIT DMG lands when the Skill Points move, so a Skill that costs Skill Points already has it. Memosprites can get it too.",
+      "Confirmed by lee 2026-12-23: The Enhanced Skill's own conversion counts as consuming Skill Points: every point above 2 is worth 3 Gem Energy (2 + 1 from the Talent), and light cones see it.",
+      "Confirmed by lee 2026-12-23: Joint Follow-Up ATK: checked after each of Archer's Skill attacks and played before his chain (Circuit Connection) is checked for enough Skill Points. So its 4 Skill Points save a chain that is down to 0 or 1 and make it longer. After his 5th Skill the chain is over anyway.",
+      "Confirmed by lee 2026-12-23: The Joint Follow-Up ATK is one action of Rin with two attacks, Archer first. Each one's damage is his or her own. The 10 Energy and the 4 recovered Skill Points are Rin's. Her half is a teammate's attack for Archer, so it can trigger his own Follow-Up ATK.",
+      "Confirmed by lee 2026-12-23: \"Once until Rin's turn ends\": her real turn. E6's extra turn does not reset it.",
+      "Confirmed by lee 2026-12-23: \"Actively used 5 times\": the free copy of Cerydra's Coup de Main is not counted as one of the 5, but it can trigger the attack at 3 or fewer Skill Points.",
+      "Confirmed by lee 2026-12-23: Cerydra's Coup de Main on the Enhanced Skill: the Skill Points are converted once, before the copy. The copy consumes no Gem Energy, so both attacks repeat with the full amount. That is how 4.4 to 4.7 play it. The 4.8 update notes fix an \"abnormal\" launch of her Enhanced Skill with Coup de Main \"in certain situations\" without saying what changed: check it when somebody has tested it.",
+      "Confirmed by lee 2026-12-23: E1: Shadow Gem replaces the Gem Energy cost completely. All of it is gone after that Enhanced Skill, also a rest that was not enough for a hit, and that Skill gives no new Shadow Gem.",
+      "Confirmed by lee 2026-12-23: Ultimate: the Skill Point and the +20% DMG taken come before the hits, so they already count. The debuff always lands and can be dispelled; its 3 turns are the enemy's.",
+      "Confirmed by lee 2026-12-23: A2: ATK +150% and Quantum RES PEN +15% last the whole battle. The +2 maximum Skill Points add up with Archer's own +2 (9 in total), only while she is on the field. The battle still starts with 3.",
+      "Confirmed by lee 2026-12-23: E2's 130% and the DMG bonuses reach every hit that is Skill DMG, memosprites' too. E6's extra turn waits at the back of the action queue.",
+      "Confirmed by lee 2026-12-23: Auto-play: Enhanced Skill as soon as she has it, else Basic ATK. She never uses her normal Skill: in test fights a saved Skill Point was worth more in the Enhanced Skill. Ultimate as soon as it is ready.",
+      "Confirmed by lee 2026-12-23: Auto-play next to Archer: she uses the Enhanced Skill only at 3 or fewer Skill Points or when no more fit, else Basic ATK, so that she does not eat the Skill Points for his chain (about 5 to 35% more team damage in test fights).",
+      "Confirmed by lee 2026-12-23: Technique: only the 10 Gem Energy, no attack.",
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 and 4.8 have the same numbers.',
       'Energy (nanoka sp_base): Basic ATK 20, both Skills 30, Ultimate 5, Joint Follow-Up ATK 10 (for her).',
       'Toughness (nanoka show_stance_list / 3, wiki): Basic ATK 10, Skill 20, Enhanced Skill 20 to all + 2 per repeated hit, Ultimate 30 + 20 to the others, Joint Follow-Up ATK 10 per character.',
@@ -291,6 +290,8 @@ export const rinTohsaka: CharacterKit = {
       if (self.data[JOINT_USED] || !self.alive || cannotAct(self)) return;
       if (api.sp > ctx.param('talent', 'maxSpLeft') && skills < ctx.param('talent', 'uses')) return;
       self.data[JOINT_USED] = true;
+      // Its Skill Points come before his chain is checked for enough of them (lee 2026-12-23).
+      archer.data[CIRCUIT_HOLD] = true;
       queueJoint(ctx, archer);
     });
   },

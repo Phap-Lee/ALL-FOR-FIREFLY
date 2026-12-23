@@ -560,8 +560,8 @@ export const aStarThatLightsTheNight: LightConeDef = {
   name: 'A Star That Lights the Night',
   rarity: 5,
   path: 'erudition',
-  meta: lcMeta(23060, '4.4', [
-    "Every Assist Skill counts for Himeko • Nova as the wearer: her own, teammates' and free ones. Sail comes before the hits, so the new stack counts for that attack. Energy Regeneration Rate raises the 6 Energy. Every new stack starts the 2 turns again.",
+  meta: lcMeta(23060, '4.4', [], [
+    "Confirmed by lee 2026-12-23: Every Assist Skill counts for Himeko • Nova as the wearer: her own, teammates' and free ones. Sail comes before the hits, so the new stack counts for that attack. Energy Regeneration Rate raises the 6 Energy. Every new stack starts the 2 turns again.",
   ]),
   baseStats: { hp: 846.72, atk: 635.04, def: 529.2 },
   passive: {
@@ -595,10 +595,10 @@ export const flickeringStars: LightConeDef = {
   name: 'Flickering Stars',
   rarity: 5,
   path: 'erudition',
-  meta: lcMeta(23061, '4.4', [
-    "\"In a single turn\": one character's own turn (the Chinese text says so), an extra turn counts as a turn of its own. Skill Points that Rin's Enhanced Skill converts and Sparxie's Thrill count.",
-    "Radiant Crown comes the moment the 4th Skill Point is consumed, so the rest of that Skill already has it. The DEF ignore reaches memosprites.",
-    "\"Effects of the same type cannot stack\": with several wearers the highest DEF ignore counts once. The CRIT Rate and the Skill DMG are each wearer's own.",
+  meta: lcMeta(23061, '4.4', [], [
+    "Confirmed by lee 2026-12-23: \"In a single turn\": one character's own turn (the Chinese text says so), an extra turn counts as a turn of its own. Skill Points that Rin's Enhanced Skill converts and Sparxie's Thrill count.",
+    "Confirmed by lee 2026-12-23: Radiant Crown comes the moment the 4th Skill Point is consumed, so the rest of that Skill already has it. The DEF ignore reaches memosprites.",
+    "Confirmed by lee 2026-12-23: \"Effects of the same type cannot stack\": with several wearers the highest DEF ignore counts once. The CRIT Rate and the Skill DMG are each wearer's own.",
   ]),
   baseStats: { hp: 846.72, atk: 635.04, def: 529.2 },
   passive: {

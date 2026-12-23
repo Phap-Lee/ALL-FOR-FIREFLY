@@ -31,6 +31,8 @@ export const SOURCE = 'sourceEnergy';
 export const FREE_USED = 'himekonovaFreeAssists';
 export const VERDICT_ULTS = 'himekonovaVerdictUlts';
 export const DECIMATION_CHARGE = 'himekonovaDecimationCharge';
+/** An Assist Skill was used in this battle (E4). */
+const ASSISTED = 'himekonovaAssisted';
 export const ULT_LABEL = `${NAME} We, Too, Stride the Stars`;
 
 const A2_ENERGY = 5;
@@ -93,31 +95,25 @@ function useAssist(ctx: KitContext, user: UnitState, extraTurn: boolean): void {
 
 // ───────────── The attack ─────────────
 
-/** From the first Assist Skill on she ignores Weakness Types. */
-const strikeOpts = (self: UnitState): Partial<DamageRequest> => (hasBuff(self, VISIOSCAPE) ? { ignoreWeakness: true } : {});
+/** Talent: all her attacks ignore Weakness Types. */
+const STRIKE: Partial<DamageRequest> = { ignoreWeakness: true };
 
 function assistAttack(a: AbilityContext): void {
   const { api, self } = a;
   const user = api.assistSkill?.user;
-  const own = !user || user.id === self.id;
+  // Only the one she uses in her own turn is the strong version, a free one is not (lee 2026-12-23).
+  const own = user?.id === self.id;
   const next = user ? protocolOf(user) : undefined;
   if (next) enterProtocol(a, next);
-  api.addBuff(
-    self,
-    {
-      id: VISIOSCAPE, name: 'Starblazer Visioscape', kind: 'buff', dispellable: false,
-      modifiers: [{ stat: 'critDmg', value: a.param('talent', 'critDmg') }, ...(a.eidolon >= 4 ? [{ stat: 'resPen' as const, value: E4_SELF }] : [])],
-    },
-    { source: self },
-  );
+  self.data[ASSISTED] = true;
   // A Coup de Main (Cerydra) plays the attack twice, but it was used once.
   if (a.eidolon >= 6 && !api.isCopy(self)) gainSource(a, 1);
-  for (const e of api.enemies(self)) a.hit(e, a.param('assistSkill', own ? 'dmgOwn' : 'dmg'), { toughness: 10, ...strikeOpts(self) });
-  const bounces = a.param('assistSkill', own ? 'bouncesOwn' : 'bounces') + (own && a.eidolon >= 1 ? E1.bounces : 0);
+  for (const e of api.enemies(self)) a.hit(e, a.param('assistSkill', own ? 'dmgOwn' : 'dmg'), { toughness: 10, ...STRIKE });
+  const bounces = a.param('assistSkill', own ? 'bouncesOwn' : 'bounces') + ((own || !user) && a.eidolon >= 1 ? E1.bounces : 0);
   for (let i = 0; i < bounces; i++) {
     const target = randomEnemy(a);
     if (!target) break;
-    a.hit(target, a.param('assistSkill', own ? 'bounceOwn' : 'bounce'), { toughness: 5, ...strikeOpts(self) });
+    a.hit(target, a.param('assistSkill', own ? 'bounceOwn' : 'bounce'), { toughness: 5, ...STRIKE });
   }
 }
 
@@ -197,7 +193,7 @@ function starblazer(ctx: KitContext, beams: number, strike: Strike): void {
     kind: 'ult',
     run: () =>
       starblazer(ctx, beams, (target, multiplier, opts) =>
-        api.dealDamage({ source: self, target, label: ULT_LABEL, slot: 'ult', tags: ['ult'], element: 'fire', scaling: 'atk', multiplier, ...strikeOpts(self), ...opts })),
+        api.dealDamage({ source: self, target, label: ULT_LABEL, slot: 'ult', tags: ['ult'], element: 'fire', scaling: 'atk', multiplier, ...STRIKE, ...opts })),
   }, { front: true });
 }
 
@@ -243,29 +239,29 @@ export const himekoNova: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/We,_Too,_Stride_the_Stars',
     ],
     guesses: [
-      "Assist Skill uses are ONE pool for the whole team: 1 use (E2: at most 2). The battle starts with 1, also at E2.",
-      "Navigator's Semaphore, \"at the start of every turn\": the start of HIMEKO's own real turns, not everyone's. The use comes back before the 3 turns count down, so one Skill gives 3 of them. The same for E2's extra use.",
       "Order when somebody uses it: that turn ends first, with all its countdowns, then Starblazer attacks, then the user gets the extra turn from A4. Both cut in front of everything that waits. So a buff on Himeko that lasts until the end of her turn (Bronya's Skill) is already gone when her own Assist Skill hits.",
-      "Whoever uses it, the attack is ONE action of Himeko: her ATK and buffs, her damage in the results, Skill DMG. Her \"after using a Skill\" effects (light cones, relics) trigger every time, on free ones too. For the user it is no Skill and no attack.",
-      "Himeko gets the 18 Energy from every Assist Skill, also from teammates' and free ones. The user gets 4. Energy Regeneration Rate raises both.",
-      "With A2 she can use her own Assist Skill even when the pool is empty.",
-      "Talent: RES PEN +20%, CRIT DMG +80% and ignoring Weakness Types start with the first Assist Skill of the battle and then stay for all her attacks, the Ultimate included.",
-      "A free Assist Skill is the strong version (200% + 4 x 32%), because she launches it herself. E1's extra random hit is for her own and the free ones, not for those a teammate uses.",
-      "A Companion's protocol is on before the attack, so that attack already profits. It has no end: it stays until the other protocol replaces it. Verdict's two DMG bonuses add up to +200% for her Ultimate.",
-      "Verdict counts Ultimates of the other characters, when they are over. Decimation counts every enemy an ally attack hits, once per attack and enemy, killed ones too: her attacks, follow-ups, memosprites and summons all count, DoTs and Additional DMG alone do not. Only the active protocol counts, the other counter waits.",
-      "When the 2 free ones are used up, the counter stops at its maximum and the next free one starts right after her Ultimate. Free ones wait at the back of the action queue. Counter points past the maximum are lost.",
-      "Cerydra's Coup de Main works on the Assist Skill if Himeko has Peerage, whoever uses it and also on a free one: the attack plays twice, with 18 Energy and one Sail each. The use, the user's 4 Energy and E6's Source Energy count once.",
-      "Her Territory is always up while she is on the field, and only one can exist: Phainon cannot transform and Castorice cannot summon Netherwing in her team.",
-      "Characters who act by themselves cannot use the Assist Skill: Gilgamesh always, Mydei in Vendetta. Memosprites cannot use it either.",
-      "Auto-play, Himeko: Skill when Navigator's Semaphore is not up (and there is a Skill Point), else the Assist Skill in every turn. She never uses her Basic ATK as long as A2 is on. Ultimate as soon as it is ready.",
-      "Auto-play, teammates: the one picked as \"Buff target\" uses every use. Without a pick, every Trailblaze Companion whose turn comes while a use is left. With no other Companion in the team, every teammate does. At E2 the others help too, but leave the last use to a Companion. Only in real turns, never in an extra turn.",
-      "Auto-play, Ultimate: a Pulse as soon as Source Energy is full (3, E6: 6), else a beam: Pulse, 3 beams, Pulse, 3 beams, Pulse, Final Hit. Source Energy left over stays for the next Ultimate.",
-      "If a beam or Pulse defeats everyone, the Final Hit is lost (nobody is there). The beams that are left are fired at the next enemies as soon as they arrive, before anything else, with a Pulse and a Final Hit of their own.",
-      "A2's 5 Energy are checked after Semaphore gave its use back, so she gets them in nearly every turn with Semaphore. Energy Regeneration Rate raises them.",
-      "\"All allies\" (Semaphore's DMG, Decimation's CRIT DMG, E4's RES PEN) includes memosprites. E6's +75% Assist Skill DMG is always on.",
-      "Technique: her Skill at the start of the battle costs no Skill Point and gives its 30 Energy.",
     ],
     notes: [
+      "Confirmed by lee 2026-12-23: Assist Skill uses are ONE pool for the whole team: 1 use (E2: at most 2). The battle starts with 1, also at E2.",
+      "Confirmed by lee 2026-12-23: Navigator's Semaphore, \"at the start of every turn\": the start of HIMEKO's own real turns, not everyone's. The use comes back before the 3 turns count down, so one Skill gives 3 of them. The same for E2's extra use.",
+      "Confirmed by lee 2026-12-23: Whoever uses it, the attack is ONE action of Himeko: her ATK and buffs, her damage in the results, Skill DMG. Her \"after using a Skill\" effects (light cones, relics) trigger every time, on free ones too. For the user it is no Skill and no attack.",
+      "Confirmed by lee 2026-12-23: Himeko gets the 18 Energy from every Assist Skill, also from teammates' and free ones. The user gets 4. Energy Regeneration Rate raises both: neither is on the wiki's list of effects it does not raise, and the text does not say \"a fixed 4\".",
+      "Confirmed by lee 2026-12-23: With A2 she can use her own Assist Skill even when the pool is empty.",
+      "Confirmed by lee 2026-12-23: Talent: RES PEN +20%, CRIT DMG +80% and ignoring Weakness Types are on from the start of the battle, for all her attacks. Only E4's RES PEN for the others waits for the first Assist Skill. (nanoka's short text ties the Talent to the Assist Skill; in test fights it makes no difference, because she uses one before her first attack.)",
+      "Confirmed by lee 2026-12-23: A free Assist Skill is the weaker version (160% + 3 x 24%): only the one Himeko • Nova uses in her own turn is 200% + 4 x 32%. E1's extra random hit is for her own and the free ones, because she launches them, not for those a teammate uses.",
+      "Confirmed by lee 2026-12-23: A Companion's protocol is on before the attack, so that attack already profits. It has no end: it stays until the other protocol replaces it. Verdict's two DMG bonuses add up to +200% for her Ultimate.",
+      "Confirmed by lee 2026-12-23: Verdict counts Ultimates of the other characters, when they are over. Decimation counts every enemy an ally attack hits, once per attack and enemy, killed ones too: her attacks, follow-ups, memosprites and summons all count, DoTs and Additional DMG alone do not. Only the active protocol counts, the other counter waits.",
+      "Confirmed by lee 2026-12-23: When the 2 free ones are used up, the counter stops at its maximum and the next free one starts right after her Ultimate. Free ones wait at the back of the action queue. Counter points past the maximum are lost.",
+      "Confirmed by lee 2026-12-23: Cerydra's Coup de Main works on the Assist Skill if Himeko has Peerage, whoever uses it and also on a free one: the attack plays twice, with 18 Energy and one Sail each. The use, the user's 4 Energy and E6's Source Energy count once.",
+      "Confirmed by lee 2026-12-23: Her Territory is always up while she is on the field, and only one can exist: Phainon cannot transform and Castorice cannot summon Netherwing in her team.",
+      "Confirmed by lee 2026-12-23: Characters who act by themselves cannot use the Assist Skill: Gilgamesh always, Mydei in Vendetta. Memosprites cannot use it either.",
+      "Confirmed by lee 2026-12-23: Auto-play, Himeko: Skill when Navigator's Semaphore is not up (and there is a Skill Point), else the Assist Skill in every turn. She never uses her Basic ATK as long as A2 is on. Ultimate as soon as it is ready.",
+      "Confirmed by lee 2026-12-23: Auto-play, teammates: the one picked as \"Buff target\" uses every use. Without a pick, every Trailblaze Companion whose turn comes while a use is left. With no other Companion in the team, every teammate does. At E2 the others help too, but leave the last use to a Companion. Only in real turns, never in an extra turn.",
+      "Confirmed by lee 2026-12-23: Auto-play, Ultimate: a Pulse as soon as Source Energy is full (3, E6: 6), else a beam: Pulse, 3 beams, Pulse, 3 beams, Pulse, Final Hit. Source Energy left over stays for the next Ultimate.",
+      "Confirmed by lee 2026-12-23: If a beam or Pulse defeats everyone, no Final Hit is spent on the empty field. The beams that are left are fired at the next enemies as soon as they arrive, before anything else, with a Pulse and the one Final Hit of this Ultimate. With no beam left the Final Hit is lost.",
+      "Confirmed by lee 2026-12-23: A2's 5 Energy are checked after Semaphore gave its use back, so she gets them in nearly every turn with Semaphore. Energy Regeneration Rate raises them.",
+      "Confirmed by lee 2026-12-23: \"All allies\" (Semaphore's DMG, Decimation's CRIT DMG, E4's RES PEN) includes memosprites. E6's +75% Assist Skill DMG is always on.",
+      "Confirmed by lee 2026-12-23: Technique: her Skill at the start of EVERY wave costs no Skill Point, refills all uses, starts Semaphore again and gives its 30 Energy. The sim has one wave so far; respawning enemies are no new wave.",
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 and 4.8 have the same numbers.',
       'Energy (nanoka sp_base): Basic ATK 20, Skill 30, Ultimate 5, Assist Skill 18 for her, whoever uses it. The teammate who uses it gets 4.',
       'Toughness (nanoka show_stance_list / 3, wiki): Basic ATK 10; Assist Skill 10 to all + 5 per random hit; Ultimate: beam 2, pulse 2 to all + 2 per random hit, Final Hit 4 per hit. The Skill and the Technique reduce none.',
@@ -287,7 +283,7 @@ export const himekoNova: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1) },
       run(a) {
-        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10, ...strikeOpts(a.self) });
+        a.hit(a.target, a.param('basic', 'dmg'), { toughness: 10, ...STRIKE });
       },
     },
     skill: {
@@ -317,13 +313,13 @@ export const himekoNova: CharacterKit = {
       params: { beams: flat(6), beam: skill(0.32), maxSource: flat(3), pulse: skill(0.2), bounce: skill(0.3), finalHits: flat(3), final: skill(0.8) },
       run(a) {
         if (a.traces.a6) gainSource(a, A6.source);
-        starblazer(a, a.param('ult', 'beams'), (t, multiplier, opts) => a.hit(t, multiplier, { ...strikeOpts(a.self), ...opts }));
+        starblazer(a, a.param('ult', 'beams'), (t, multiplier, opts) => a.hit(t, multiplier, { ...STRIKE, ...opts }));
       },
     },
     assistSkill: {
       name: 'Trailblaze, By Your Side',
       text:
-        "Used by a teammate: Fire DMG equal to 160% of Himeko • Nova's ATK to all enemies and 3 random hits of 24%. Used by Himeko • Nova: 200% and 4 random hits of 32%. " +
+        "Used by a teammate: Fire DMG equal to 160% of Himeko • Nova's ATK to all enemies and 3 random hits of 24%. Used by Himeko • Nova: 200% and 4 random hits of 32%. A free one is the weaker version. " +
         'Another Trailblaze Companion as the user also gives her one Special Effect. "Verdict" (Trailblazer, Dan Heng, Sunday): her DMG +100% and her Ultimate DMG +100% more; after teammates used 2 Ultimates she launches a free Assist Skill. ' +
         '"Decimation" (March 7th, Evernight, Welt, Himeko): all allies\' CRIT DMG +100% and their Skill CRIT DMG +100% more; every enemy hit by allies is 1 Charge, at 9 Charge she launches a free Assist Skill. ' +
         'At most 2 free ones until she uses her Ultimate again.',
@@ -390,6 +386,7 @@ export const himekoNova: CharacterKit = {
     const team = (u: UnitState) => u.side === self.side && isTeamUnit(u) && onField();
     self.data[TERRITORY] = true;
     self.data[FREE_USED] = 0;
+    self.data[ASSISTED] = false;
     self.resources[ASSIST_USES] = 1;
     self.resources[SOURCE] = 0;
 
@@ -398,13 +395,16 @@ export const himekoNova: CharacterKit = {
       use: (user, extraTurn) => useAssist(ctx, user, extraTurn),
     });
 
-    // Auras: Semaphore, Decimation, the Talent's RES PEN (E4: for everyone).
+    // Auras: Semaphore, Decimation, the Talent.
     api.addAura(self, SEMAPHORE, (u) => team(u) && hasBuff(self, SEMAPHORE), [{ stat: 'dmgBoost', value: ctx.param('skill', 'dmg') }]);
     api.addAura(self, PROTOCOL.decimation, (u) => team(u) && hasBuff(self, PROTOCOL.decimation), [
       { stat: 'critDmg', value: ctx.param('assistSkill', 'decimation') },
       { stat: 'critDmg', value: ctx.param('assistSkill', 'decimationSkill'), when: { tags: ['skill'] } },
     ]);
-    api.addAura(self, VISIOSCAPE, (u) => (ctx.eidolon >= 4 ? team(u) : me(u)) && hasBuff(self, VISIOSCAPE), [{ stat: 'resPen', value: ctx.param('talent', 'resPen') }]);
+    // The Talent is on from the start of the battle; E4 shares its RES PEN from the first Assist Skill on (lee 2026-12-23).
+    const resPen = ctx.param('talent', 'resPen');
+    api.addAura(self, VISIOSCAPE, me, [{ stat: 'critDmg', value: ctx.param('talent', 'critDmg') }, { stat: 'resPen', value: resPen + (ctx.eidolon >= 4 ? E4_SELF : 0) }]);
+    if (ctx.eidolon >= 4) api.addAura(self, `${VISIOSCAPE}.e4`, (u) => team(u) && !me(u) && self.data[ASSISTED] === true, [{ stat: 'resPen', value: resPen }]);
     const assistHit = { custom: (q: { hit?: { slot?: string } }) => q.hit?.slot === 'assistSkill' };
     api.addAura(self, 'himekonova.eidolons', me, [
       ...(ctx.eidolon >= 2 ? [{ stat: 'finalDmgBoost' as const, value: E2.final, when: { tags: ['ult' as const] } }, { stat: 'finalDmgBoost' as const, value: E2.final, when: assistHit }] : []),

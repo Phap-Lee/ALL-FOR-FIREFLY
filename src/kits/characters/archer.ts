@@ -28,6 +28,8 @@ export const CHARGE = 'charge';
 const SKILLS = 'archerSkills';
 /** self.data key: the same with the free copies of a Coup de Main (E1). */
 const PLAYED = 'archerSkillsPlayed';
+/** self.data key: something that gives Skill Points is about to play (Rin Tohsaka's Joint Follow-Up ATK), so the next check for enough of them waits. */
+export const CIRCUIT_HOLD = 'archerCircuitHold';
 
 /** Hit splits (wiki): Basic 30% + 35% + 35%; Ultimate 4% x 14 + 44%. */
 const BASIC_SPLIT = [0.3, 0.35, 0.35];
@@ -42,7 +44,10 @@ function gainCharge(ctx: KitContext, n: number): void {
 
 /** Circuit Connection is over: 5 Skills used, no 2 Skill Points left, or no enemy left. */
 function circuitOver(ctx: KitContext): boolean {
-  return skillsUsed(ctx) >= ctx.param('skill', 'maxUses') || ctx.api.sp < 2 || ctx.api.enemies(ctx.self).length === 0;
+  const held = ctx.self.data[CIRCUIT_HOLD] === true;
+  // Only this one check: the next one, after the action queue has played, counts the Skill Points again.
+  ctx.self.data[CIRCUIT_HOLD] = false;
+  return skillsUsed(ctx) >= ctx.param('skill', 'maxUses') || (ctx.api.sp < 2 && !held) || ctx.api.enemies(ctx.self).length === 0;
 }
 
 /** Skill at 4 or more Skill Points (at least 2 Skills in a row), else Basic ATK. In a chain: go on while he can. */
