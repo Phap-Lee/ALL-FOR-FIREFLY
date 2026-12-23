@@ -11,7 +11,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { AbilityContext, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
-import { certifiedBanger, dealElation, elationCharacters, elationSkillPunchline } from '../elation';
+import { byAscension, certifiedBanger, dealElation, elationCharacters, elationSkillPunchline } from '../elation';
 import { isTeamUnit, pickRandom } from '../helpers';
 import { rolls, totalWithoutConversions } from '../runtime';
 
@@ -68,7 +68,9 @@ function farm(ctx: KitContext, straightFires: number): boolean {
   if (straight) {
     self.data[MISSES] = 0;
     self.data[HAD_STRAIGHT_FIRE] = true;
-    api.gainPunchline(ctx.param('skill', 'firePunchline'), self);
+    // Faces of Elation ★ Hat Trick (4.7): 1 more for every 10 Party Trick she holds.
+    const more = Math.min(byAscension(api, self, 8, 12), Math.floor(certifiedBanger(self) / 10 + 1e-9));
+    api.gainPunchline(ctx.param('skill', 'firePunchline') + more, self);
     api.gainSP(ctx.param('skill', 'fireSp'), self);
   } else {
     self.data[MISSES] = misses + 1;
@@ -128,7 +130,7 @@ export const sparxie: CharacterKit = {
       'Participant ID 144 (wiki): she goes after Yao Guang (116) in an Aha Instant.',
       'A2 (wiki): ATK that a teammate converts from another stat (Robin\'s Concerto) does not count for the Elation.',
       'Technique: nanoka lists 0 Toughness for it, so it is not an attack Technique here (someone else can still start the fight).',
-      'Her Innate Trace "Faces of Elation ★ Hat Trick" only works with Aeon ★ Aha (4.8) in the team and is not built yet.',
+      'Her Innate Trace "Faces of Elation ★ Hat Trick" works while Aeon ★ Aha (4.7) holds "Faces of Elation", with higher numbers from Aeon ★ Aha\'s E2 on.',
       'Confirmed by lee 2026-12-23: Engagement Farming draws from a pool of 28 gifts (3 "Straight Fire", 25 "Unreal Banger") without putting them back: 3/28 = 10.7% at first.',
       'Confirmed by lee 2026-12-23: Engagement Farming: once the 3 "Straight Fires" of a livestream are used up, the rest are "Unreal Bangers" and still count toward pity.',
       'Confirmed by lee 2026-12-23: The whole livestream plays as one timeline entry: nothing can cut in between two Engagement Farmings or before the Enhanced Basic ATK. An Ultimate that is ready waits for the end of the turn.',
@@ -149,7 +151,10 @@ export const sparxie: CharacterKit = {
       'Confirmed by lee 2026-12-23: Auto-play: livestream whenever she has a Skill Point or Thrill, and farm until both are gone (at most 20), so she takes every Skill Point. Ultimate as soon as it is ready.',
       'Confirmed by lee 2026-12-23: Engagement Farming: every livestream starts with a full pool. A "Straight Fire" from pity is taken out of the pool too and resets the pity; with all 3 gone, pity gives an "Unreal Banger".',
     ],
-    guesses: [],
+    guesses: [
+      'Faces of Elation ★ Hat Trick: +50% of the original for every hit of her Elation Skill. The DEF ignore is for all DMG of all allies, memosprites too.',
+      'Faces of Elation ★ Hat Trick: full steps of 10 Party Trick, those Sparxie herself holds when the "Straight Fire" comes.',
+    ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1047.816, atk: 640.332, def: 460.845, spd: 107 },
@@ -271,8 +276,9 @@ export const sparxie: CharacterKit = {
       params: { dmg: skill(0.5), bounce: skill(0.25), hits: flat(20), thrill: flat(2) },
       run(a) {
         const { api, self } = a;
+        const ascended = 1 + byAscension(api, self, 0.5, 1.2);
         const hit = (target: UnitState, multiplier: number, toughness: number) =>
-          dealElation(a, target, multiplier, { label: `${NAME} Signal Overflow: The Great Encore!`, slot: 'elationSkill', punchline: elationSkillPunchline(api), toughness });
+          dealElation(a, target, multiplier * ascended, { label: `${NAME} Signal Overflow: The Great Encore!`, slot: 'elationSkill', punchline: elationSkillPunchline(api), toughness });
         const bounces = a.param('elationSkill', 'hits') + (a.eidolon >= 6 ? Math.min(40, elationSkillPunchline(api)) : 0);
         for (const e of api.enemies(self)) hit(e, a.param('elationSkill', 'dmg'), 20 / 3);
         for (let i = 0; i < bounces; i++) {
@@ -316,6 +322,7 @@ export const sparxie: CharacterKit = {
 
     if (ctx.traces.a2) api.addAura(self, 'sparxie.a2', me, [{ stat: 'elation', value: () => elationFromAtk(ctx) }]);
     if (ctx.traces.a6) api.addAura(self, 'sparxie.a6', team, [{ stat: 'critDmg', value: () => Math.min(0.8, 0.08 * api.punchline) }]);
+    api.addAura(self, 'sparxie.faces', team, [{ stat: 'defIgnore', value: () => byAscension(api, self, 0.15, 0.2) }]);
     if (ctx.eidolon >= 1) api.addAura(self, 'sparxie.e1', team, [{ stat: 'resPen', value: () => Math.min(0.15, 0.015 * api.punchline) }]);
     if (ctx.eidolon >= 6) api.addAura(self, 'sparxie.e6', me, [{ stat: 'resPen', value: 0.2 }]);
 

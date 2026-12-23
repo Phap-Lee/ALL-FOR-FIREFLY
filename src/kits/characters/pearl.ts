@@ -13,7 +13,7 @@
 import { basic, flat, skill } from '../../core/scaling';
 import type { AbilityContext, BuffDef, BuffInstance, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
-import { certifiedBanger, dealElation, elationCharacters, isCertifiedBanger } from '../elation';
+import { ascension, byAscension, certifiedBanger, dealElation, elationCharacters, isCertifiedBanger } from '../elation';
 import { attackedEnemies, attackerOf, canBeSelected, hpPct, isTeamUnit, needsHeal } from '../helpers';
 import { totalWithoutConversions } from '../runtime';
 
@@ -30,6 +30,8 @@ export const EXTRA_DMG = `${NAME} Dissolve Reason into Elation`;
 export const REPELLENCY = `${NAME} Repellency`;
 
 const MAX_BANGER = 50;
+/** Faces of Elation ★ Leaping Off the Page (4.7) */
+const MAX_PARTY_TRICK = 75;
 
 type Ctx = Pick<KitContext, 'api' | 'self'>;
 
@@ -119,7 +121,7 @@ export const pearl: CharacterKit = {
   path: 'elation',
   element: 'ice',
   participantId: 104,
-  certifiedBanger: { max: MAX_BANGER },
+  certifiedBanger: { max: MAX_BANGER, maxNow: (ctx) => (ascension(ctx.api, ctx.self) > 0 ? MAX_PARTY_TRICK : MAX_BANGER) },
   meta: {
     gameVersion: '4.8',
     releasedIn: '4.6',
@@ -140,7 +142,7 @@ export const pearl: CharacterKit = {
       'Participant ID 104 (nanoka, wiki): she goes first in an Aha Instant, before Yao Guang (116).',
       '"Calculated with the Aesthetic Archetype\'s stats" (wiki): only their CRIT Rate, CRIT DMG, Elation and RES PEN. DEF ignore, merrymake and the Certified Banger stay Pearl\'s. The guide on gbyhn.com.tw (4.6) says the same: Certified Banger, DEF reduction and DMG increases come from Pearl herself.',
       'Elation Skill (wiki, corrected there on 2026-11-03, and the guide on gbyhn.com.tw): the extra Elation DMG uses the attacker\'s own Certified Banger, not the Punchline of the Elation Skill or of the Aha Instant.',
-      'The Innate Trace "Faces of Elation ★ Leaping Off the Page" only works with Aeon ★ Aha (4.8) in the team and is not built yet.',
+      'Her Innate Trace "Faces of Elation ★ Leaping Off the Page" works while Aeon ★ Aha (4.7) holds "Faces of Elation", with higher numbers from Aeon ★ Aha\'s E2 on.',
       'Confirmed by lee 2026-12-23: Talent, Repellency: it counts after DEF, RES and DMG reductions and before Shields, so a Shield only takes what is left.',
       'Confirmed by lee 2026-12-23: Talent, Repellency: she pays exactly what was blocked, also parts of a point (600 blocked DMG = 3 points), the oldest Certified Banger first. If her points do not cover the whole 60%, they block as much as they can.',
       'Confirmed by lee 2026-12-23: Talent, Repellency: when one attack hits several allies, they are served in the order they are hit, so the last ones may get nothing.',
@@ -177,7 +179,10 @@ export const pearl: CharacterKit = {
       'Confirmed by lee 2026-12-23: Auto-play: Enhanced Basic ATK whenever there is Charge. Otherwise Skill only when an ally is at 50% HP or lower (a memosprite below 60%) and there is a Skill Point, else Basic ATK. With other Elation characters she nearly always has Charge.',
       'Confirmed by lee 2026-12-23: Auto-play, Archetype without a pick in the team planner: the Elation teammate with the highest Participant ID (Silver Wolf LV.999, then Evanescia, Sparxie), else the highest ATK. The guides name the damage dealer too, but in most test fights Yao Guang was 2% to 17% better, because her own Ultimate comes back faster.',
     ],
-    guesses: [],
+    guesses: [
+      'Faces of Elation ★ Leaping Off the Page: when the state ends while she holds more than 50 Certified Banger, she keeps them, but gains no more until she is below 50.',
+      'Faces of Elation ★ Leaping Off the Page: of the 30 Certified Banger and 60 Punchline for the extra turn 3 and 6 stay (E2 of Aeon ★ Aha: 6 and 12; double with her own E2). The kept Certified Banger is a normal one with 2 turns.',
+    ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1203.048, atk: 465.696, def: 727.65, spd: 99 },
@@ -266,16 +271,21 @@ export const pearl: CharacterKit = {
         const times = a.eidolon >= 2 ? 2 : 1;
         const punchline = times * a.param('ult', 'turnPunchline');
         let banger: BuffInstance | undefined;
+        // Faces of Elation ★ Leaping Off the Page (4.7): this share of both stays. It is given as a Certified Banger of its own.
+        let kept = 0;
         api.queueExtraTurn(target, {
           label: "Appraise Soul's Ground",
           allowUlt: false,
           onStart: () => {
-            banger = api.gainCertifiedBanger(target, times * a.param('ult', 'turnBanger'));
+            kept = byAscension(api, self, 0.1, 0.2);
+            const amount = times * a.param('ult', 'turnBanger');
+            banger = api.gainCertifiedBanger(target, (1 - kept) * amount);
+            if (kept > 0) api.gainCertifiedBanger(target, kept * amount);
             api.gainPunchline(punchline, self);
           },
           onEnd: () => {
             if (banger) api.removeBuff(target, banger.def.id);
-            api.gainPunchline(-Math.min(punchline, api.punchline), self);
+            api.gainPunchline(-Math.min((1 - kept) * punchline, api.punchline), self);
           },
         });
       },

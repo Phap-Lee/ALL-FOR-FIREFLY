@@ -12,7 +12,7 @@
 import { basic, flat, skill } from '../../core/scaling';
 import type { AbilityContext, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { ELEMENTS } from '../../core/types';
-import { certifiedBanger, dealElation, elationSkillPunchline } from '../elation';
+import { ascension, byAscension, certifiedBanger, dealElation, elationSkillPunchline, isCertifiedBanger } from '../elation';
 import { extendBuffs, pickRandom } from '../helpers';
 import { rolls, totalWithoutConversions } from '../runtime';
 import { implantWeaknesses, trackImplants } from '../weakness';
@@ -205,7 +205,7 @@ export const silverWolfLv999: CharacterKit = {
       'Hit split (wiki): the 100 bounces come as 34 + 34 + 32, with a Top Loot Box after each set. A box with the Big Flipping Sword lands in 5 x 20% during the Enhanced Basic ATK.',
       'Enhanced Basic ATK (wiki): if every enemy dies during it, the rest waits until new enemies arrive.',
       'Participant ID 999 (wiki): she goes last in an Aha Instant.',
-      'Her Innate Trace "Faces of Elation ★ Holographic Mirage" only works with Aeon ★ Aha (4.8) in the team and is not built yet.',
+      'Her Innate Trace "Faces of Elation ★ Holographic Mirage" works while Aeon ★ Aha (4.7) holds "Faces of Elation", with higher numbers from Aeon ★ Aha\'s E2 on.',
       'Her immunity to Crowd Control does nothing here, because enemies in the sim use none. Same for her "McAwolfee 999" extra.',
       'Confirmed by lee 2026-12-23: Ultimate: it uses up 60 Hidden MMR. nanoka only says "can activate Ultimate after reaching 60"; the HoYoLAB in-depth guide says entering clears 60, of which A6 gives 20 back (40 net, 20 with her light cone).',
       'Confirmed by lee 2026-12-23: Hidden MMR: every Punchline gained counts, whoever gives it: the 1 per Elation character at the start of the battle and after every Aha Instant too.',
@@ -232,10 +232,15 @@ export const silverWolfLv999: CharacterKit = {
       'Confirmed by lee 2026-12-23: Technique: the Loot Box at the start of the wave opens before the first turn of every wave (fights in the sim have one wave so far; a respawned enemy is no new wave), needs no Godmode and always counts 99 Certified Banger.',
       'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as she has 60 Hidden MMR. Outside Godmode Skill whenever there is a Skill Point, else Basic ATK.',
     ],
+    guesses: [
+      'Faces of Elation ★ Holographic Mirage: when the state ends while she holds more than 300 Hidden MMR, she keeps it, but gains no more until she is below 300.',
+      'Faces of Elation ★ Holographic Mirage: every Certified Banger she gets during the state counts, from an Aha Instant or from a teammate.',
+      'Faces of Elation ★ Holographic Mirage: her E2 goes on past 240, one extra turn and one more use for every 120 Hidden MMR (up to 8 with 999). The odds of the Top Loot Box still look at 300 as full.',
+    ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1047.816, atk: 388.08, def: 654.885, spd: 110 },
-  ultResource: { key: MMR, label: 'Hidden MMR', cost: 60, max: MAX_MMR },
+  ultResource: { key: MMR, label: 'Hidden MMR', cost: 60, max: MAX_MMR, maxNow: (ctx) => (ascension(ctx.api, ctx.self) > 0 ? byAscension(ctx.api, ctx.self, 360, 999) : MAX_MMR) },
 
   abilities: {
     basic: {
@@ -379,6 +384,13 @@ export const silverWolfLv999: CharacterKit = {
 
     ctx.on('punchlineChanged', ({ delta }) => {
       if (delta > 0) gainMmr(ctx, delta);
+    });
+
+    // Faces of Elation ★ Holographic Mirage (4.7).
+    api.addAura(self, 'silverwolf-lv999.faces', me, [{ stat: 'critDmg', value: () => byAscension(api, self, 0.4, 0.4) }]);
+    ctx.on('buffApplied', ({ buff }) => {
+      const share = buff.holderId === self.id && isCertifiedBanger(buff) ? byAscension(api, self, 0.2, 0.4) : 0;
+      if (share > 0) gainMmr(ctx, share * (buff.data.punchline ?? 0));
     });
 
     // CRIT from Hidden MMR. `reading` stops the aura from counting itself while it looks up her other CRIT Rate.

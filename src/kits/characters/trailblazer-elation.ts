@@ -11,7 +11,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
-import { certifiedBanger, dealElation, elationSkillPunchline, hasElationSkill } from '../elation';
+import { AEON_AHA, TRUE_DMG_BASE, ascension, byAscension, certifiedBanger, dealElation, elationSkillPunchline, hasElationSkill } from '../elation';
 import { isTeamUnit, pickRandom } from '../helpers';
 import { multiHit, rolls, totalWithoutConversions } from '../runtime';
 
@@ -25,6 +25,9 @@ export const LAUGHTER = 'trailblazer-elation.technique';
 /** self.data keys: Certified Banger waiting for the next Skill (A6) and Skills waiting for the next Ultimate (E1). */
 export const NEXT_SKILL = 'tbeNextSkill';
 export const E1_STACKS = 'tbeE1Stacks';
+/** self.data keys, Faces of Elation ★ Plot Armor (4.7): multiplier of the extra Elation Skill while it plays, and the DMG it dealt. */
+const PLOT_ARMOR = 'tbePlotArmor';
+const PLOT_ARMOR_DMG = 'tbePlotArmorDmg';
 
 /** The Technique's "low chance" of the 30% version. The game names no number. */
 export const HEARTY_LAUGHTER_CHANCE = 0.2;
@@ -38,7 +41,7 @@ function elationFromAtk(ctx: KitContext): number {
 }
 
 /**
- * Ultimate target: the ally in data.skillTargetId (picked in the team planner), else the Elation teammate with the highest Participant ID
+ * Ultimate target: the ally in data.skillTargetId (picked in the team planner), else Aeon ★ Aha while "Faces of Elation" is up (4.7), else the Elation teammate with the highest Participant ID
  * (the damage dealers have the high ones), else the teammate with the highest ATK, else the Trailblazer.
  */
 export function ultTarget(ctx: KitContext): UnitState {
@@ -46,7 +49,25 @@ export function ultTarget(ctx: KitContext): UnitState {
   const others = api.allies(self).filter((u) => u.id !== self.id && u.kind === 'character');
   const preferred = self.data.skillTargetId as string | undefined;
   const highest = (list: UnitState[], value: (u: UnitState) => number) => list.reduce<UnitState | undefined>((b, u) => (!b || value(u) > value(b) ? u : b), undefined);
-  return others.find((u) => u.id === preferred) ?? highest(others.filter(hasElationSkill), (u) => u.participantId!) ?? highest(others, (u) => api.total(u, 'atk')) ?? self;
+  const aeon = ascension(api, self) > 0 ? others.find((u) => u.defId === AEON_AHA) : undefined;
+  return others.find((u) => u.id === preferred) ?? aeon ?? highest(others.filter(hasElationSkill), (u) => u.participantId!) ?? highest(others, (u) => api.total(u, 'atk')) ?? self;
+}
+
+/**
+ * Faces of Elation ★ Plot Armor (4.7): before the Ultimate lets Aeon ★ Aha use the Elation Skill, the Trailblazer uses the own one, stronger and
+ * with the highest Party Trick of the team. Its DMG is what Aeon ★ Aha's True DMG is based on.
+ */
+function queuePlotArmor(ctx: KitContext, aeon: UnitState): void {
+  const { api, self } = ctx;
+  const bonus = byAscension(api, self, 2, 3);
+  api.queueElationSkill(self, {
+    fixedPunchline: () => Math.max(...api.allies(self).map(certifiedBanger)),
+    before: () => Object.assign(self.data, { [PLOT_ARMOR]: bonus, [PLOT_ARMOR_DMG]: 0 }),
+    after: () => {
+      aeon.data[TRUE_DMG_BASE] = count(self, PLOT_ARMOR_DMG);
+      self.data[PLOT_ARMOR] = 0;
+    },
+  });
 }
 
 /** Skill whenever there is a Skill Point (20 Certified Banger), else Basic ATK. Ultimate as soon as it is ready. */
@@ -60,7 +81,7 @@ export const trailblazerElation: CharacterKit = {
   name: NAME,
   rarity: 5,
   defaultEidolon: 6,
-  buffTarget: { uses: 'Ultimate', auto: 'Elation damage dealer first, else highest ATK' },
+  buffTarget: { uses: 'Ultimate', auto: 'Aeon ★ Aha during Faces of Elation, else Elation damage dealer, else highest ATK' },
   path: 'elation',
   element: 'lightning',
   participantId: 120,
@@ -84,7 +105,7 @@ export const trailblazerElation: CharacterKit = {
       'The Ultimate\'s Elation Skill is an extra turn (wiki). If no enemy is left it waits for new ones (kit text).',
       'The Ultimate also dispels Crowd Control, which no enemy in the sim uses.',
       'Starts at E6 like the other Trailblazer kits.',
-      'The Innate Trace "Faces of Elation ★ Plot Armor" only works with Aeon ★ Aha (4.8) in the team and is not built yet.',
+      'The Innate Trace "Faces of Elation ★ Plot Armor" works while Aeon ★ Aha (4.7) holds "Faces of Elation", with higher numbers from Aeon ★ Aha\'s E2 on.',
       'Confirmed by lee 2026-12-23: Skill: order is the 60% ATK damage, then the 20 Certified Banger, then the Talent\'s 30% Elation DMG, which already counts them.',
       'Confirmed by lee 2026-12-23: Talent: "the highest Certified Banger among all allies" is the biggest total of one ally, the Trailblazer included. The Trailblazer\'s own Elation and CRIT are used. It is only Elation DMG, not Skill DMG.',
       'Confirmed by lee 2026-12-23: Talent: "after using an attack" = Basic ATK, Skill and Elation Skill, 10 Energy and 3 Punchline each. The Ultimate is no attack.',
@@ -99,6 +120,12 @@ export const trailblazerElation: CharacterKit = {
       'Confirmed by lee 2026-12-23: E4 and E6: both land before the damage of the same Elation Skill. E4 always lands (the text names no chance) and raises all DMG taken.',
       'Confirmed by lee 2026-12-23: Technique: the game only says "low" and "high" chance. Built as 20% for the 30% Elation and 80% for the 20% Elation (HEARTY_LAUGHTER_CHANCE), rolled once per battle. It reaches memosprites.',
       'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as it is ready, Skill whenever there is a Skill Point, else Basic ATK. Without a pick in the team planner the Ultimate goes to the Elation teammate with the highest Participant ID (Silver Wolf LV.999, then Evanescia, Sparxie, Yao Guang), else to the teammate with the highest ATK.',
+    ],
+    guesses: [
+      'Faces of Elation ★ Plot Armor: every ally gets the whole CRIT DMG of the Ultimate (50% + 20%), memosprites too. E2\'s Elation stays with the target.',
+      'Faces of Elation ★ Plot Armor: the extra Elation Skill only comes when the target is Aeon ★ Aha. +200% of the original = 3 times the DMG (E2 of Aeon ★ Aha: 4 times). It takes the highest Party Trick of one ally at that moment, the Trailblazer included.',
+      'Faces of Elation ★ Plot Armor: the extra Elation Skill counts as a used one (A6, E4, E6, the Talent\'s Energy and Punchline). Great Boon on it does not count for the True DMG. E4 of Aeon ★ Aha raises that True DMG too.',
+      'Auto-play: while Faces of Elation is up the Ultimate goes to Aeon ★ Aha. In test fights that was up to 37% better than the damage dealer (one short fight with Sparxie: 1% worse).',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -148,12 +175,18 @@ export const trailblazerElation: CharacterKit = {
       run(a) {
         const { api, self, target } = a;
         api.gainPunchline(a.param('ult', 'punchline'), self);
-        api.addBuff(target, { id: ULT_CRIT, name: 'May the Trailblaze Fly You Starward', kind: 'buff', duration: a.param('ult', 'turns'), modifiers: [{ stat: 'critDmg', value: a.param('ult', 'critDmg') }] }, { source: self });
+        // Faces of Elation ★ Plot Armor (4.7): more CRIT DMG, and for the whole team.
+        const ascended = ascension(api, self) > 0;
+        const critDmg = a.param('ult', 'critDmg') + byAscension(api, self, 0.2, 0.3);
+        for (const u of ascended ? api.allies(self).filter(isTeamUnit) : [target]) {
+          api.addBuff(u, { id: ULT_CRIT, name: 'May the Trailblaze Fly You Starward', kind: 'buff', duration: a.param('ult', 'turns'), modifiers: [{ stat: 'critDmg', value: critDmg }] }, { source: self });
+        }
         if (a.eidolon >= 2) api.addBuff(target, { id: E2_ELATION, name: 'History in the Making...', kind: 'buff', duration: 2, modifiers: [{ stat: 'elation', value: 0.12 }] }, { source: self });
         const more = 2 * count(self, E1_STACKS);
         self.data[E1_STACKS] = 0;
         if (hasElationSkill(target)) {
           api.gainCertifiedBanger(target, a.param('ult', 'banger') + more);
+          if (ascended && target.defId === AEON_AHA) queuePlotArmor(a, target);
           api.queueElationSkill(target, { fixedPunchline: a.param('ult', 'fixed') });
         } else {
           api.advanceAction(target, a.param('ult', 'advance'), self);
@@ -184,7 +217,7 @@ export const trailblazerElation: CharacterKit = {
         }
         if (a.eidolon >= 6) api.addBuff(self, { id: E6_CRIT, name: 'The Cosmic Legend Cometh!', kind: 'buff', duration: 3, modifiers: [{ stat: 'critDmg', value: 1 }] }, { source: self });
         const hit = (target: UnitState, multiplier: number, toughness = 0) =>
-          dealElation(a, target, multiplier, { label: `${NAME} I Said "Elation," Did I Stutter?`, slot: 'elationSkill', punchline: elationSkillPunchline(api), toughness });
+          dealElation(a, target, multiplier * (1 + count(self, PLOT_ARMOR)), { label: `${NAME} I Said "Elation," Did I Stutter?`, slot: 'elationSkill', punchline: elationSkillPunchline(api), toughness });
         for (let i = 0; i < a.param('elationSkill', 'hits'); i++) {
           const target = pickRandom(api, api.enemies(self));
           if (target) hit(target, a.param('elationSkill', 'bounce'));
@@ -226,6 +259,10 @@ export const trailblazerElation: CharacterKit = {
       if (!me(unit)) return;
       api.gainEnergy(self, ctx.param('talent', 'energy'), { fixed: true });
       api.gainPunchline(ctx.param('talent', 'punchline'), self);
+    });
+
+    ctx.on('damageDealt', ({ result }) => {
+      if (count(self, PLOT_ARMOR) > 0 && me(result.request.source) && result.request.slot === 'elationSkill') self.data[PLOT_ARMOR_DMG] = count(self, PLOT_ARMOR_DMG) + result.damage;
     });
 
     if (ctx.traces.a2) api.addAura(self, 'trailblazer-elation.a2', me, [{ stat: 'elation', value: () => elationFromAtk(ctx) }]);

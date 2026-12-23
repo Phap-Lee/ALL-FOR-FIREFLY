@@ -681,6 +681,54 @@ export const cosmicLifeSciencesInstitute: RelicSetDef = {
   },
 };
 
+// ───────────── Version 4.7 ─────────────
+
+export const godsMomentOfJoy: RelicSetDef = {
+  id: 'gods-moment-of-joy',
+  name: "God's Moment of Joy",
+  kind: 'planar',
+  meta: relicMeta(329, '4.7', [
+    'Checked once when the battle starts, with Elation from Traces and from teammates that is there from the start.',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's SPD by 6%. If the wearer's Elation is 40% or higher, their action advances by 40% when entering combat.",
+      modifiers: [{ stat: 'spdPct', value: 0.06 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        ctx.on('battleStart', () => {
+          if (api.getStat(self, 'elation') >= 0.4 - 1e-9) api.advanceAction(self, 0.4, self);
+        });
+      },
+    },
+  },
+};
+
+export const ASC_CENTER = 'planar.subspaceAscCenter';
+
+export const subspaceAscCenter: RelicSetDef = {
+  id: 'subspace-asc-center',
+  name: 'Subspace ASC Center',
+  kind: 'planar',
+  meta: relicMeta(330, '4.7', [
+    'Checked once when the battle starts. The Break Effect then stays for the whole battle, also when SPD drops below 145 later, and reaches memosprites.',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's SPD by 6%. If the wearer's SPD is 145 or higher, all allies' Break Effect +18% after entering combat. This effect cannot stack.",
+      modifiers: [{ stat: 'spdPct', value: 0.06 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        ctx.on('battleStart', () => {
+          if (api.total(self, 'spd') < 145 - 1e-9) return;
+          // One id for every wearer: it does not add up.
+          for (const u of api.allies(self)) if (isTeamUnit(u)) api.addBuff(u, { id: ASC_CENTER, name: 'Subspace ASC Center', kind: 'buff', dispellable: false, modifiers: [{ stat: 'breakEffect', value: 0.18 }] }, { source: self });
+        });
+      },
+    },
+  },
+};
+
 export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   spaceSealingStation,
   fleetOfTheAgeless,
@@ -710,4 +758,6 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   cityOfConvergingStars,
   fallenStarAnchorage,
   cosmicLifeSciencesInstitute,
+  godsMomentOfJoy,
+  subspaceAscCenter,
 ];

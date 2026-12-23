@@ -11,7 +11,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { BuffDef, BuffInstance, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
-import { certifiedBanger, dealElation, elationSkillPunchline, hasElationSkill, isCertifiedBanger } from '../elation';
+import { ascension, byAscension, certifiedBanger, dealElation, elationSkillPunchline, hasElationSkill, isCertifiedBanger } from '../elation';
 import { pickRandom } from '../helpers';
 import { multiHit, openingToughness } from '../runtime';
 
@@ -25,6 +25,11 @@ export const MASTER_FOX = `${NAME} Master Fox`;
 /** self.data keys: Energy counted toward the next Master Fox attack, Ultimates used. */
 export const ACCUMULATED = 'evanesciaAccumulated';
 const ULTS = 'evanesciaUlts';
+/** Faces of Elation ★ Pages to Petals (4.7): overflow Energy kept, Party Trick counted toward the next 480, bonus of the next Ultimate. */
+export const OVERFLOW = 'evanesciaOverflow';
+export const PARTY_TRICK = 'evanesciaPartyTrick';
+export const NEXT_ULT = 'evanesciaNextUlt';
+const PARTY_TRICK_NEED = 480;
 
 const SKILL_SPLIT = [0.2, 0.2, 0.2, 0.4];
 
@@ -84,7 +89,7 @@ export const evanescia: CharacterKit = {
       'Energy Regeneration Rate does not change the 120 Energy of E6 (wiki list). Energy from Certified Banger is not on that list, and the HoYoLAB guide says it does count there.',
       'Participant ID 146 (wiki): Yao Guang (116), Trailblazer (Elation) (120) and Sparxie (144) are lower, Silver Wolf LV.999 (999) is not.',
       'E1 (wiki): the additional Elation Skill is an extra turn and uses the team\'s Punchline for its damage.',
-      'Her Innate Trace "Faces of Elation ★ Pages to Petals" only works with Aeon ★ Aha (4.8) in the team and is not built yet.',
+      'Her Innate Trace "Faces of Elation ★ Pages to Petals" works while Aeon ★ Aha (4.7) holds "Faces of Elation", with higher numbers from Aeon ★ Aha\'s E2 on.',
       'Confirmed by lee 2026-12-23: Talent: Certified Banger that came from Energy gives no Energy back, and Energy that came from Certified Banger gives no Certified Banger back.',
       'Confirmed by lee 2026-12-23: Talent: the 100 point limit is only for Certified Banger turning into Energy. Energy Regeneration Rate then applies on top (at 20%, 100 points give 120 Energy). Energy turns into Certified Banger without a limit.',
       'Confirmed by lee 2026-12-23: Talent: Energy counts after Energy Regeneration Rate, and only what fits under 480. Energy that overflows gives no Certified Banger and does not count for Master Fox.',
@@ -106,6 +111,11 @@ export const evanescia: CharacterKit = {
       'Confirmed by lee 2026-12-23: E6: the merrymake grows in full steps of 100 Certified Banger (250 held = +4%). The 120 Energy come after the 1st, 5th, 9th ... Ultimate.',
       'Confirmed by lee 2026-12-23: Technique: 100% ATK to all enemies, 20 Toughness if she starts the fight, then the 20 Certified Banger.',
       'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as she has 240 Energy, Skill whenever there is a Skill Point, else Basic ATK.',
+    ],
+    guesses: [
+      'Faces of Elation ★ Pages to Petals: overflow Energy is counted after Energy Regeneration Rate and only collected during Faces of Elation. It comes back after her Ultimate if the state is up then, else it waits for a later Ultimate. It counts toward Master Fox.',
+      'Faces of Elation ★ Pages to Petals: "every 480 Party Trick accumulated" adds up everything she gains during Faces of Elation, over several of them. What is above 480 carries over. While the bonus waits, a second one is lost.',
+      'Faces of Elation ★ Pages to Petals: once she has the bonus it stays until her next Ultimate, also when Faces of Elation is over. It is for all hits of that Ultimate, the ATK part and the Elation part.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -153,14 +163,16 @@ export const evanescia: CharacterKit = {
         const foes = api.enemies(self);
         // "The amount taken into account is at least equal to Max Energy", while she holds any.
         const punchline = () => (certifiedBanger(self) > 0 ? Math.max(MAX_ENERGY, certifiedBanger(self)) : 0);
+        const boost = 1 + Number(self.data[NEXT_ULT] ?? 0);
+        self.data[NEXT_ULT] = 0;
         const more = a.traces.a2 ? (foes.length >= 3 ? 1 : foes.length === 2 ? 2 : 4) : 0;
-        for (const t of foes) a.hit(t, a.param('ult', 'dmg'), { toughness: 20 });
-        if (punchline() > 0) elationOn(a, foes, a.param('talent', 'ult'), name, punchline());
+        for (const t of foes) a.hit(t, a.param('ult', 'dmg') * boost, { toughness: 20 });
+        if (punchline() > 0) elationOn(a, foes, a.param('talent', 'ult') * boost, name, punchline());
         for (let i = 0; i < a.param('ult', 'hits') + more; i++) {
           const target = pickRandom(api, api.enemies(self));
           if (!target) break;
-          a.hit(target, a.param('ult', 'bounce'), { toughness: 5 });
-          if (punchline() > 0) elationOn(a, [target], a.param('talent', 'bounce'), name, punchline());
+          a.hit(target, a.param('ult', 'bounce') * boost, { toughness: 5 });
+          if (punchline() > 0) elationOn(a, [target], a.param('talent', 'bounce') * boost, name, punchline());
         }
       },
     },
@@ -279,6 +291,26 @@ export const evanescia: CharacterKit = {
         if (teammateOf(buff)) takeShare(buff, 1);
       });
     }
+
+    // Faces of Elation ★ Pages to Petals (4.7).
+    api.addAura(self, 'evanescia.faces', me, [{ stat: 'defIgnore', value: () => byAscension(api, self, 0.1, 0.24) }]);
+    ctx.on('energyOverflow', ({ unit, amount }) => {
+      const cap = byAscension(api, self, 60, 240);
+      const held = Number(self.data[OVERFLOW] ?? 0);
+      if (me(unit) && cap > held) self.data[OVERFLOW] = Math.min(cap, held + amount);
+    });
+    ctx.on('buffApplied', ({ buff }) => {
+      if (buff.holderId !== self.id || !isCertifiedBanger(buff) || ascension(api, self) === 0) return;
+      const total = Number(self.data[PARTY_TRICK] ?? 0) + (buff.data.punchline ?? 0);
+      self.data[PARTY_TRICK] = total % PARTY_TRICK_NEED;
+      if (total + 1e-9 >= PARTY_TRICK_NEED) self.data[NEXT_ULT] = byAscension(api, self, 0.75, 1.5);
+    });
+    ctx.on('afterAction', ({ unit, slot }) => {
+      const stored = Number(self.data[OVERFLOW] ?? 0);
+      if (!me(unit) || slot !== 'ult' || stored <= 0 || ascension(api, self) === 0) return;
+      self.data[OVERFLOW] = 0;
+      convert(() => api.gainEnergy(self, stored, { fixed: true }));
+    });
 
     if (ctx.eidolon >= 1) api.addAura(self, 'evanescia.e1', me, [{ stat: 'resPen', value: 0.2 }]);
     if (ctx.eidolon >= 2) api.addAura(self, 'evanescia.e2', me, [{ stat: 'critDmg', value: 0.36 }]);

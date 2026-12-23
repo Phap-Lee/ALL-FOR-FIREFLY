@@ -11,7 +11,7 @@
  */
 import { basic, flat, skill } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
-import { certifiedBanger, dealElation, elationSkillPunchline, isCertifiedBanger } from '../elation';
+import { ascension, byAscension, certifiedBanger, dealElation, elationSkillPunchline, isCertifiedBanger } from '../elation';
 import { attackedEnemies, attackerOf, isTeamUnit, pickRandom } from '../helpers';
 import { splitHits, totalWithoutConversions } from '../runtime';
 
@@ -70,7 +70,7 @@ export const yaoGuang: CharacterKit = {
       'Hit split (wiki): Basic ATK 4 x 25%.',
       'Participant ID 116 (wiki): she goes before Sparxie (144) in an Aha Instant.',
       'A2 (wiki): SPD that a teammate converts from another stat (Hanya\'s Ultimate) does not count for the Elation.',
-      'Her Innate Trace "Faces of Elation ★ Mind Reading" only works with Aeon ★ Aha (4.8) in the team and is not built yet.',
+      'Her Innate Trace "Faces of Elation ★ Mind Reading" works while Aeon ★ Aha (4.7) holds "Faces of Elation", with higher numbers from Aeon ★ Aha\'s E2 on.',
       'Confirmed by lee 2026-12-23: Skill, "After Yao Guang uses Basic ATK or Skill, gains 3 Punchline": always, also when the Zone is not up.',
       'Confirmed by lee 2026-12-23: Zone: the Elation follows hers live (relics, A2, light cones and flat Elation buffs count; Elation somebody converts from a stat does not). It reaches every ally, herself and memosprites too.',
       'Confirmed by lee 2026-12-23: Zone: counts down at the start of her turns, so a Skill covers 3 of her turns (cast, next, next) and runs out as the 4th begins.',
@@ -92,7 +92,9 @@ export const yaoGuang: CharacterKit = {
       'Confirmed by lee 2026-12-23: E6: both multipliers of the Elation Skill double (100% to 200%, 20% to 40%).',
       'Confirmed by lee 2026-12-23: Auto-play: Skill only when the Zone is not up and there is a Skill Point, else Basic ATK. Ultimate as soon as it is ready.',
     ],
-    guesses: [],
+    guesses: [
+      'Faces of Elation ★ Mind Reading: the 12 / 30 Energy and 10 Punchline come after her Ultimate is over, before the extra turn of Aha it gives.',
+    ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1241.856, atk: 465.696, def: 654.885, spd: 101 },
@@ -215,6 +217,11 @@ export const yaoGuang: CharacterKit = {
     }
     ctx.on('afterAction', ({ unit, slot }) => {
       if (me(unit) && (slot === 'basic' || slot === 'skill')) api.gainPunchline(ctx.param('skill', 'punchline'), self);
+      // Faces of Elation ★ Mind Reading (4.7).
+      if (me(unit) && slot === 'ult' && ascension(api, self) > 0) {
+        api.gainEnergy(self, byAscension(api, self, 12, 30), { fixed: true });
+        api.gainPunchline(10, self);
+      }
     });
 
     // Talent: Great Boon. `paid` = who consumed Skill Points for the ability going on. The free copy of a Coup de Main never counts,
@@ -238,7 +245,7 @@ export const yaoGuang: CharacterKit = {
         const target = pickRandom(api, struck.filter((e) => e.alive));
         if (!target) return;
         const elationFrom = api.getStat(attacker, 'elation') < api.getStat(self, 'elation') ? self : attacker;
-        dealElation(ctx, target, ctx.param('talent', 'dmg'), { label: GREAT_BOON, source: attacker, elationFrom, punchline, notAnAttack: true });
+        dealElation(ctx, target, ctx.param('talent', 'dmg') * (1 + byAscension(api, self, 0.2, 0.4)), { label: GREAT_BOON, source: attacker, elationFrom, punchline, notAnAttack: true });
       }
     });
 
