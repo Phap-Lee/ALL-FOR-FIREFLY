@@ -940,6 +940,13 @@ export const UNBROKEN_SUPER_BREAK_FLAG = 'unbrokenSuperBreak';
  */
 export const ULT_AS_FOLLOW_UP_FLAG = 'ultAsFollowUp';
 
+/**
+ * Buff flag (4.5, Robin • Summeretto's "Special Guest": "cannot make other friendly targets gain the action advance effect"). While a character has
+ * a buff with it, `advanceAction` does nothing when that character (or its memosprite / summon) is the `source` and an ally of another
+ * character is the target. Its own advances, those of its own memosprite and delays on enemies still work.
+ */
+export const NO_ALLY_ADVANCE_FLAG = 'noAllyAdvance';
+
 /** Buff flag (3.1, Mydei's Vendetta "DEF remains at 0"): the holder's DEF is 0 while it has the buff. */
 export const ZERO_DEF_FLAG = 'zeroDef';
 
@@ -984,6 +991,11 @@ export interface MemospriteDef {
   name: string;
   /** SPD when summoned. SPD buffs on the memosprite change it like any unit. */
   spd: number;
+  /**
+   * 4.5 (Robin • Summeretto's Songbirds: base SPD 171, "and they will permanently have bonus SPD equal to 180% of Robin's out-of-combat
+   * bonus SPD", wiki): SPD on top of `spd` that SPD% buffs do not multiply.
+   */
+  spdFlat?: number;
   /** Max HP when summoned (e.g. 66% of Aglaea's Max HP + 720). */
   /**
    * Base Max HP. "X% of the memomaster's Max HP" = X% of `api.sheetTotal(owner, 'hp')`, the Max HP before the battle, never
@@ -1171,6 +1183,11 @@ export interface BattleApi {
   readonly punchline: number;
   /** Give the team Punchline (fires `punchlineChanged`). */
   gainPunchline(amount: number, by?: UnitState): void;
+  /**
+   * 4.5 (Aventurine • Waveflair's A4): Aha's SPD goes up by `amount` until the next Aha Instant ends, extra ones included. Adds up. Does nothing
+   * without Aha.
+   */
+  addAhaSpd(amount: number): void;
   /** The Aha Instant going on right now, if any (see AhaInstant). */
   readonly ahaInstant: AhaInstant | undefined;
   /**
@@ -1182,8 +1199,9 @@ export interface BattleApi {
    * 4.2: one unit uses its own Elation Skill once, without Aha (Trailblazer (Elation)'s Ultimate, Evanescia's E1). Joins the back of the
    * action queue like an extra turn and waits there while no enemy is on the field. It is no Aha Instant: no ahaInstantStart / End, no
    * Certified Banger is handed out and the team's Punchline stays. `fixedPunchline` = the amount taken into account, else the team's.
+   * `after` (4.5): runs right after that Elation Skill, so a kit can tell its own ones from those a teammate gives it.
    */
-  queueElationSkill(unit: UnitState, opts?: { fixedPunchline?: number }): void;
+  queueElationSkill(unit: UnitState, opts?: { fixedPunchline?: number; after?: () => void }): void;
   /**
    * The fixed Punchline the Elation Skill going on right now takes into account (an extra turn of Aha or queueElationSkill), undefined =
    * the team's. Kits read it through `elationSkillPunchline` (src/kits/elation.ts).
@@ -1485,7 +1503,7 @@ export interface UltResource {
   max: number;
   /** Amount at battle start before kit effects. Energy defaults to 50% of max. */
   start?: number;
-  /** 3.7 (Castorice with Cyrene's Ode: "Newbud can overflow up to 200%"): the maximum right now, when it can change during the fight. Not for Energy. */
+  /** 3.7 (Castorice with Cyrene's Ode: "Newbud can overflow up to 200%"): the maximum right now, when it can change during the fight. 4.5: for Energy too (Robin • Summeretto's E6). */
   maxNow?: (ctx: KitContext) => number;
 }
 

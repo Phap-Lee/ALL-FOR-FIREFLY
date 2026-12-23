@@ -233,6 +233,7 @@ export class MockBattle implements BattleApi {
   offerAssistSkill(owner: UnitState) { this.calls.push({ fn: 'offerAssistSkill', args: [owner.id] }); }
   queueAssistSkill(owner: UnitState) { this.calls.push({ fn: 'queueAssistSkill', args: [owner.id] }); }
   readonly assistSkill = undefined;
+  addAhaSpd(n: number) { this.calls.push({ fn: 'addAhaSpd', args: [n] }); }
   gainCertifiedBanger(unit: UnitState, amount: number) { this.calls.push({ fn: 'gainCertifiedBanger', args: [unit.id, amount] }); }
   queueFollowUp(unit: UnitState, action: QueuedAction) { this.calls.push({ fn: 'queueFollowUp', args: [unit.id, action.label] }); this.queue.push({ unit, action }); return true; }
   queueExtraTurn(unit: UnitState, opts?: { label?: string }) { this.calls.push({ fn: 'queueExtraTurn', args: [unit.id, opts?.label] }); }
