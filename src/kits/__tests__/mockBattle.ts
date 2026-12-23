@@ -14,6 +14,7 @@ import type {
   CharacterKit,
   DamageRequest,
   DamageResult,
+  Element,
   EventHandler,
   KitContext,
   MemospriteAction,
@@ -226,6 +227,10 @@ export class MockBattle implements BattleApi {
   gainPunchline(n: number, by?: UnitState) { this.punchline += n; this.emit('punchlineChanged', { delta: n, punchline: this.punchline, by }); }
   ahaInstant: AhaInstant | undefined = undefined;
   queueAhaExtraTurn(by: UnitState, fixed: number) { this.calls.push({ fn: 'queueAhaExtraTurn', args: [by.id, fixed] }); }
+  get fixedPunchline() { return this.ahaInstant?.fixedPunchline; }
+  queueElationSkill(unit: UnitState, opts?: { fixedPunchline?: number }) { this.calls.push({ fn: 'queueElationSkill', args: [unit.id, opts?.fixedPunchline] }); }
+  baseRes(u: UnitState, element: Element) { return u.weaknesses.includes(element) ? 0 : 0.2; }
+  gainCertifiedBanger(unit: UnitState, amount: number) { this.calls.push({ fn: 'gainCertifiedBanger', args: [unit.id, amount] }); }
   queueFollowUp(unit: UnitState, action: QueuedAction) { this.calls.push({ fn: 'queueFollowUp', args: [unit.id, action.label] }); this.queue.push({ unit, action }); return true; }
   queueExtraTurn(unit: UnitState, opts?: { label?: string }) { this.calls.push({ fn: 'queueExtraTurn', args: [unit.id, opts?.label] }); }
   addSummon(owner: UnitState, def: SummonDef): UnitState {

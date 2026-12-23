@@ -263,6 +263,8 @@ export interface UnitState {
   readonly outOfBounds?: boolean;
   /** Character level (80) or enemy level. Used by the DEF and Break formulas. */
   readonly level?: number;
+  /** Characters with an Elation Skill (4.2): CharacterKit.participantId, for "a teammate with a lower Participant ID" (Evanescia). */
+  readonly participantId?: number;
 
   hp: number;
   energy: number;
@@ -538,7 +540,7 @@ export interface DamageResult {
 
 // ───────────────────────────── Events ─────────────────────────────
 
-/** 'ahaInstant' (4.0): an Elation Skill, used because Aha took action. */
+/** 'ahaInstant' (4.0): an Elation Skill, used because Aha took action, or by itself (4.2, BattleApi.queueElationSkill). */
 export type ActionKind = 'turn' | 'extraTurn' | 'followUp' | 'ult' | 'counter' | 'technique' | 'ahaInstant';
 
 export interface ActionInfo {
@@ -1134,6 +1136,21 @@ export interface BattleApi {
    * the back of the action queue like every extra turn.
    */
   queueAhaExtraTurn(by: UnitState, fixedPunchline: number): void;
+  /**
+   * 4.2: one unit uses its own Elation Skill once, without Aha (Trailblazer (Elation)'s Ultimate, Evanescia's E1). Joins the back of the
+   * action queue like an extra turn and waits there while no enemy is on the field. It is no Aha Instant: no ahaInstantStart / End, no
+   * Certified Banger is handed out and the team's Punchline stays. `fixedPunchline` = the amount taken into account, else the team's.
+   */
+  queueElationSkill(unit: UnitState, opts?: { fixedPunchline?: number }): void;
+  /**
+   * The fixed Punchline the Elation Skill going on right now takes into account (an extra turn of Aha or queueElationSkill), undefined =
+   * the team's. Kits read it through `elationSkillPunchline` (src/kits/elation.ts).
+   */
+  readonly fixedPunchline: number | undefined;
+  /** 4.2: "Base RES", the RES of that Type the unit entered combat with, before every buff and debuff (Silver Wolf LV.999's E6). */
+  baseRes(target: UnitState, element: Element): number;
+  /** 4.2: "gains X points of Certified Banger" outside an Aha Instant. A new state of its own that lasts 2 turns. */
+  gainCertifiedBanger(unit: UnitState, amount: number): void;
 
   /**
    * 3.5: use one of the unit's own abilities right now, outside its turn and without Skill Points, for "automatically uses
@@ -1360,9 +1377,10 @@ export interface AbilityDef {
   adjacentAllies?: boolean;
   /**
    * 4.0 (Sparxie: "Using this ability is not considered as using a Skill"): events carry no `slot`, so "after using a Skill"
-   * effects do not see it. The timeline still shows the slot.
+   * effects do not see it. The timeline still shows the slot. A function (4.2, Silver Wolf LV.999's Bonus Stage that goes on after a
+   * break) is asked for every use.
    */
-  notCounted?: boolean;
+  notCounted?: boolean | ((ctx: KitContext) => boolean);
   /**
    * 4.0 (Sparxie's Enhanced Basic ATK, lee 2026-12-23): the Skill Points for this ability were paid by an earlier ability of the same
    * turn. "If this attack consumes Skill Points" effects count it (ActionInfo.spentSpBefore).
