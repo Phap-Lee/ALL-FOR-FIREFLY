@@ -841,6 +841,27 @@ Engine side: ENGINE.md 5z. Kit side, with Yao Guang (`yaoguang.ts`), Sparxie (`s
 Things to play with in `sparxie.ts`: `GIFT_POOL` and `STRAIGHT_FIRES_IN_POOL` (how lucky she is) and `farmsOn` (how many Skill Points
 she leaves).
 
+## 3z. A mark that is always somewhere, a follow-up that eats stacks (added with the 4.1 batch)
+
+Kit side, with Ashveil (`ashveil.ts`). The only engine addition is `front: true` for `queueFollowUp` (ENGINE.md 5a).
+
+- **"When there is no Bait, the enemy with the lowest HP becomes it"**: `setBait` moves the mark, `ensureBait` picks a new one. Call it from
+  `battleStart`, `unitDefeated` and `unitSpawned`, as for Cipher's Patron (3t). Nothing else in the kit has to think about it.
+- **"While the Bait exists, all enemies' DEF is reduced"**: one debuff on every enemy whose `value` is a function that asks for the Bait. It
+  switches itself on and off, and E1's "at 50% HP or lower" works the same way.
+- **Counters the player should see** (Charge, Gluttony): stacks of a neutral buff, changed by one function each. `gainGluttony` holds the
+  maximum and E6's "for every stack gained", so no caller can forget them.
+- **A follow-up that repeats while it can pay**: a loop inside one `run`. It reads the target and the stacks again for every instance, because
+  a kill moves the Bait and gives a stack. One `run` = one attack, however many instances it has.
+- **"Then, immediately launches a Follow-Up ATK"**: `api.queueFollowUp(self, action, { front: true })` at the end of the Ultimate.
+- **"When the wearer uses a Follow-Up ATK" in time for that attack** (City of Converging Stars): `beforeHit`, once per action. The first hit
+  is the earliest moment where a Skill that counts as a Follow-Up ATK, or Numby's turn, can be recognised.
+- **"Reaches 40% for the first time in battle"** (Punklorde Stage Zero): keep the best step reached in a variable of `setup` and check it
+  whenever the stat can have changed.
+
+Things to play with in `ashveil.ts`: the target line in `ashveilPolicy` (follow the team or stay on the Bait), and `wantsUlt`, for example
+`(ctx) => gluttonyOf(ctx.self) >= 8` to save the Ultimate for more Gluttony (in test fights that was usually worse).
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:

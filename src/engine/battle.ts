@@ -2187,7 +2187,8 @@ export class Battle implements BattleApi {
     const entry: QueuedEntry = { type: 'followUp', unit, action, during: this.current };
     const owner = opts?.beforeExtraTurnsOf;
     const at = owner ? this.actionQueue.findIndex((x) => x.type === 'extraTurn' && x.unit === owner) : -1;
-    if (at >= 0) this.actionQueue.splice(at, 0, entry);
+    if (opts?.front) this.actionQueue.unshift(entry);
+    else if (at >= 0) this.actionQueue.splice(at, 0, entry);
     else this.actionQueue.push(entry);
     return true;
   }

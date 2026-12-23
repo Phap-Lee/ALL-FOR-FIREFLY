@@ -175,6 +175,8 @@ A follow-up counts as an automatic attack in an extra turn.
 - One exception to "back of the line": `queueFollowUp(unit, action, { beforeExtraTurnsOf: X })`
   puts the follow-up in front of X's first extra turn that is still waiting (everything else
   stays ahead). Seele's auto-Skill uses it to cut in front of any waiting Resurgence.
+- A second exception (4.1): `queueFollowUp(unit, action, { front: true })` puts the follow-up at the very front, right after the
+  current action. Ashveil's Ultimate uses it ("then, immediately launches ..."). It is the same as `front` of `queueExtraTurn`.
 - Seele's Resurgence: a kill queues it at the back of the line at the moment of the kill; her
   auto-Skill cuts in front of any waiting Resurgence, and its kill queues another Resurgence.
   Skill kill -> Ult kill -> auto-Skill kill plays as Skill, Ult, auto-Skill, then the
@@ -671,7 +673,8 @@ Elation Skill in the team.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Nothing is open.
+Open since the 4.1 batch: the `guesses` of Ashveil, The Finale of a Lie, Elation Brimming With Blessings, Punklorde Stage Zero and City of
+Converging Stars (in their `meta`, 48 lines). Tests are in `src/kits/__tests__/v4-1.test.ts`. Everything older is settled.
 
 Confirmed by lee on 2026-12-23 (the 4.0 batch): all guesses of Yao Guang, Sparxie, the 6 light cones, the 2 cavern sets and the
 engine, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-0.test.ts`.

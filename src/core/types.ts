@@ -800,6 +800,11 @@ export interface QueueFollowUpOptions {
    * out when one action really gives several (Herta: one for each enemy that drops to 50% HP).
    */
   oncePerAction?: boolean;
+  /**
+   * 4.1 (Ashveil's Ultimate: "then, immediately launches ..."): to the FRONT of the queue, so it plays right after the current action,
+   * ahead of anything already waiting. The same as `front` of queueExtraTurn.
+   */
+  front?: boolean;
 }
 
 /**

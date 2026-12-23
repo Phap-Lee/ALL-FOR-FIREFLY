@@ -552,6 +552,85 @@ export const tengokuLivestream: RelicSetDef = {
   },
 };
 
+// ───────────── Version 4.1 ─────────────
+
+export const PUNKLORDE = 'planar.punklorde';
+
+export const punklordeStageZero: RelicSetDef = {
+  id: 'punklorde-stage-zero',
+  name: 'Punklorde Stage Zero',
+  kind: 'planar',
+  meta: relicMeta(325, '4.1', [
+    'The two steps do not add up: 40% Elation gives 20% CRIT DMG, 80% makes it 32% (not 52%).',
+    'Once reached, the CRIT DMG stays for the whole battle, also when the Elation drops again.',
+    'Every source of Elation counts, temporary ones included (Yao Guang\'s Zone, Sneering during an Aha Instant). Elation from before the battle counts at the start.',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's Elation by 8%. When their Elation reaches 40%/80% for the first time in battle, increases their CRIT DMG by 20%/32%.",
+      modifiers: [{ stat: 'elation', value: 0.08 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        let reached = 0;
+        const check = () => {
+          const elation = api.getStat(self, 'elation') + 1e-9;
+          const now = elation >= 0.8 ? 0.32 : elation >= 0.4 ? 0.2 : 0;
+          if (now <= reached) return;
+          reached = now;
+          api.removeBuff(self, PUNKLORDE);
+          api.addBuff(self, { id: PUNKLORDE, name: 'Punklorde Stage Zero', kind: 'buff', dispellable: false, modifiers: [{ stat: 'critDmg', value: now }] }, { source: self });
+        };
+        // Elation can rise through a buff, an aura or the start of an Aha Instant: look at each of these and right before the wearer's hits.
+        ctx.on('battleStart', check);
+        ctx.on('waveStart', check);
+        ctx.on('turnStart', check);
+        ctx.on('ahaInstantStart', check);
+        ctx.on('buffApplied', check);
+        ctx.on('beforeHit', ({ req }) => {
+          if (req.source.id === self.id) check();
+        });
+      },
+    },
+  },
+};
+
+export const CONVERGING_STARS = 'planar.convergingStars';
+
+export const cityOfConvergingStars: RelicSetDef = {
+  id: 'city-of-converging-stars',
+  name: 'City of Converging Stars',
+  kind: 'planar',
+  meta: relicMeta(326, '4.1', [
+    'The ATK comes when the Follow-Up ATK starts, so it already counts for that attack. The 2 turns are the wearer\'s own, and every Follow-Up ATK restarts them.',
+    'Every attack that is a Follow-Up ATK counts, e.g. Topaz\'s Skill and Numby\'s turns.',
+    '"When an enemy is defeated": by anyone, the wearer does not have to do it. The CRIT DMG counts from the next hit on.',
+    'The CRIT DMG reaches memosprites. "Cannot stack": 12% once, however many enemies fall and however many wearers there are. The ATK is each wearer\'s own.',
+  ]),
+  bonuses: {
+    2: {
+      text: "When the wearer uses a Follow-Up ATK, their ATK +24% for 2 turns. When an enemy is defeated, all allies' CRIT DMG +12% for the rest of the battle. This effect cannot stack.",
+      setup(ctx) {
+        const { api, self } = ctx;
+        // Given before the first hit of the Follow-Up ATK. A hit is where every kind of Follow-Up ATK can be told apart
+        // (queued ones, Skills that count as one, summons such as Numby).
+        let given = false;
+        ctx.on('beforeAction', () => { given = false; });
+        ctx.on('beforeHit', ({ req }) => {
+          if (given || req.source.id !== self.id || !req.tags.includes('followUp') || req.tags.includes('additional')) return;
+          given = true;
+          api.addBuff(self, { id: CONVERGING_STARS, name: 'City of Converging Stars', kind: 'buff', duration: 2, modifiers: [{ stat: 'atkPct', value: 0.24 }] }, { source: self });
+        });
+        // Marked on the wearer, so that with several wearers only the first one gives the CRIT DMG.
+        ctx.on('unitDefeated', ({ unit }) => {
+          if (unit.side !== self.side) self.data[CONVERGING_STARS] = true;
+        });
+        const leads = () => api.allies(self, { includeDeparted: true }).find((u) => u.data[CONVERGING_STARS])?.id === self.id;
+        api.addAura(self, `${CONVERGING_STARS}.${self.id}`, (u) => u.side === self.side && isTeamUnit(u) && leads(), [{ stat: 'critDmg', value: 0.12 }]);
+      },
+    },
+  },
+};
+
 export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   spaceSealingStation,
   fleetOfTheAgeless,
@@ -577,4 +656,6 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   revelryByTheSea,
   amphoreusTheEternalLand,
   tengokuLivestream,
+  punklordeStageZero,
+  cityOfConvergingStars,
 ];
