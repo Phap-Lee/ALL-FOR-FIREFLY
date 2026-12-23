@@ -97,7 +97,7 @@ export const evanescia: CharacterKit = {
       'Confirmed by lee 2026-12-23: Skill: the adjacent enemies are hit together with the last hit on the main target. The 10 Punchline come after the damage.',
       'Confirmed by lee 2026-12-23: Ultimate: every bounce is an ATK hit followed by its 28% Elation DMG on the same enemy. She has to hold some Certified Banger for the 480 minimum to work.',
       'Confirmed by lee 2026-12-23: A2: the number of bounces is set when the Ultimate starts (enemies on the field at that moment), not after kills.',
-      'Confirmed by lee 2026-12-23: A2: "converts 50%" takes it away: the teammate keeps only half of the Certified Banger just gained (live player testing). Teammates with a higher Participant ID keep all of theirs. What she gets from A2 and A6 also gives her Energy.',
+      'Confirmed by lee 2026-12-23: A2: "converts 50%" takes it away: the teammate keeps only half of the Certified Banger just gained (live player testing). It counts who receives the Certified Banger, not who gives it, and every source counts. Teammates with a higher Participant ID keep all of theirs. Her share has her own fresh turns (2, at E6 3), and arrives before anything else reads the totals. What she gets from A2 and A6 also gives her Energy.',
       'Confirmed by lee 2026-12-23: A2: also for the 20 Certified Banger every Elation character gets at the start of the battle.',
       'Confirmed by lee 2026-12-23: A6: counts every way a teammate\'s Certified Banger can end, for every Participant ID, and takes the amount it still had: after A2 that is half of the original.',
       'Confirmed by lee 2026-12-23: A4: the Vulnerability lands before the damage of the same attack and always lands (the text names no chance).',

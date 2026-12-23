@@ -567,6 +567,44 @@ describe('Evanescia', () => {
     }
   });
 
+  it("A2 looks at who gets the Certified Banger, not at who gives it: Trailblazer (Elation)'s Ultimate", () => {
+    const team = () => setup([eva({ traces: only('a2') }), member(trailblazerElation, { eidolon: 1 }), member(sparxie), member(silverWolfLv999)]);
+    // [slot of the target, what the target gets, what she takes]
+    for (const [at, given, taken] of [[1, 5, 5], [2, 5, 5], [3, 10, 0], [0, 10, 0]] as const) {
+      const { b, units } = team();
+      units.forEach((u) => loseBanger(b, u));
+      units[0]!.energy = 480; // full: no Energy gain, so no Certified Banger from Energy
+      internals(b).performAbility(units[1]!, 'ult', units[at], 'ult');
+      expect(certifiedBanger(units[at]!)).toBe(given);
+      if (at !== 0) expect(certifiedBanger(units[0]!)).toBe(taken);
+    }
+    const { b, units, self } = setup([eva({ traces: only('a2') }), member(trailblazerElation), ally('nobody')]);
+    reset(b, self);
+    internals(b).performAbility(units[1]!, 'ult', units[2], 'ult');
+    expect(certifiedBanger(self)).toBe(0);
+  });
+
+  it('A2: what she takes has her own turns: 2, or 3 at E6, the E2 part too', () => {
+    for (const [eidolon, turns, parts] of [[0, 2, 1], [2, 2, 2], [6, 3, 2]] as const) {
+      const { b, self, mate } = setup([eva({ traces: only('a2'), eidolon }), member(yaoGuang, { traces: only('a6') })]);
+      loseBanger(b, self);
+      self.energy = 480;
+      b.gainCertifiedBanger(mate, 40);
+      expect(self.buffs.filter(isCertifiedBanger).map((x) => x.remaining)).toEqual(Array(parts).fill(turns));
+    }
+  });
+
+  it("Trailblazer's Skill: she takes her half first, then the Talent counts the highest total", () => {
+    const { b, units, self } = setup([eva({ traces: only('a2') }), member(trailblazerElation)]);
+    units.forEach((u) => loseBanger(b, u));
+    self.energy = 480;
+    b.gainCertifiedBanger(self, 100);
+    const n = b.log.length;
+    use(b, units[1]!, 'skill');
+    expect(certifiedBanger(units[1]!)).toBe(10);
+    expect(hitsSince(b, n, 'That Smile')[0]!.breakdown.punchlineMult).toBeCloseTo(punchlineMultiplier(110), 12);
+  });
+
   it('E1: her Elation Skill gives 15 Certified Banger in an Aha Instant too', () => {
     for (const [eidolon, own] of [[0, 5], [1, 15]] as const) {
       const { b, self, aha } = setup([eva({ eidolon })]);
