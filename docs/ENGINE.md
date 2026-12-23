@@ -734,7 +734,24 @@ Elation Skill in the team.
 - `queueElationSkill(unit, { after })`: runs right after that Elation Skill. Aventurine • Waveflair prepares "All In!" only after his own ones.
 - `dealElation(..., { followUp: true })`: the hit has the tags `elation` and `followUp`, and so does the attack in `afterAttack`.
 
+## 5ze. Repellency, an extra turn with its own rules, a teammate's stats (4.6 batch)
+
+- **Blocking part of a hit** (`damageIncoming`, Pearl's Repellency): fires in `takeEnemyDamage` after DEF, RES and DMG reduction and before Shields, for
+  hits and for the DMG Fu Xuan's Matrix moves to her. A handler calls `block(source, amount, label)`; it returns what was really blocked. The
+  survival results count it as absorbed by `source`. `damage` in `attacked` stays the full hit. HP costs never come here.
+- **`queueExtraTurn(unit, { onStart, onEnd })`**: runs right before and right after exactly this extra turn. `extraTurnStart` / `extraTurnEnd` fire for
+  every extra turn, so they cannot tell Pearl's from Seele's.
+- **`gainCertifiedBanger` returns the new state**, so a kit can take exactly that one away again (`removeBuff(unit, buff.def.id)`). Punchline is taken
+  away with a negative `gainPunchline`; "for every Punchline gained" effects only look at `delta > 0`.
+- **`CharacterKit.certifiedBanger: { max }`**: this character's Certified Banger has no duration and stops at `max`. The engine cuts the gain before the
+  buff exists, so Evanescia can only take half of what was really gained.
+- **`DamageRequest.statsFrom`** (Elation DMG only, `dealElation(..., { statsFrom })`): CRIT Rate, CRIT DMG, Elation and RES PEN of another unit. DEF
+  ignore, merrymake, Punchline and the credit stay the source's. `elationFrom` (Great Boon) still changes only the Elation.
+
 ## 6. Things to verify (search the code for `GUESS`)
+
+Open (the 4.6 batch): the guesses of Pearl, Colors for Tomorrow, Dreamlit Actor and The Edacious Heretic are in their `meta.guesses`. Tests are in
+`src/kits/__tests__/v4-6.test.ts`.
 
 Confirmed by lee on 2026-12-23 (the 4.5 batch): all guesses of Robin • Summeretto, Aventurine • Waveflair and their light cones, now in
 their `meta.notes`. Tests are in `src/kits/__tests__/v4-5.test.ts`. Two readings to check again if a clip or test turns up: her Skill gives no Vibes

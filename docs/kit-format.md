@@ -941,6 +941,23 @@ Archer), and the constants `A2` to `E6` at the top of each file.
 - **Two abilities in one slot**: one function decides which one it is (`allInNow`), and both `run` and `displayName` ask it. Light cones tell them apart by
   the label (Summer Rides the Surf).
 
+## 3ze. Paying with a buff, a state on a teammate (added with the 4.6 batch)
+
+`pearl.ts`:
+
+- **A buff that is also a wallet.** Her Certified Banger is Repellency. The `damageIncoming` handler works out how much she can block, calls `block`, and
+  hands the result to `spendBanger`, which empties the oldest states first. `block` returns what was really used, so she never pays too much.
+- **A state on somebody else that belongs to her.** Deep Learning is a buff on the Aesthetic Archetype, its stacks are the Charge. `archetype(ctx)` finds
+  the holder, and the policy, the Enhanced Basic ATK, A6 and E6 all ask it. `startDeepLearning` is the only place that moves it.
+- **Something that lasts exactly one extra turn**: give it in `onStart`, keep what `gainCertifiedBanger` returned, take it away in `onEnd`.
+- **"After your next attack"**: a buff without modifiers whose number sits in `data.multiplier`. The `afterAttack` handler removes it first and then
+  deals the damage. With `notAnAttack: true` it does not count as an attack.
+- **A number on another curve**: the 15% of her Enhanced Basic ATK follow the Skill curve but are read at the Basic ATK's level: `skill(0.2)` in the
+  `enhancedBasic` params (Lv6 = 15%, Lv7 = 16.25%).
+
+Things to play with: `pearlPolicy` (the `0.5` = from which HP on she uses her Skill) and `archetypePick` (who gets the Ultimate without a pick in
+the team planner). `const MAX_BANGER = 50` is her limit.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
