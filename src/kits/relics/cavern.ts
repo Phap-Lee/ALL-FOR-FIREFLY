@@ -727,7 +727,7 @@ export const everGloriousMagicalGirl: RelicSetDef = {
   kind: 'relic',
   meta: relicMeta(129, '4.0', [], [
     'Confirmed by lee 2026-12-23: Accumulated Punchline: everything the team has gained since the start of the battle, the first ones for having Elation characters included. Spending it in an Aha Instant takes no stack away, and the new Punchline right after it (1 per Elation character) counts too.',
-    'Confirmed by lee 2026-12-23: Aha\'s fixed 20 or 40 Punchline is not Punchline the team gained.',
+    'Confirmed by lee 2026-12-23: Aha\'s fixed 20 or 40 Punchline is not Punchline the team gained, and an extra turn of Aha gives no new 1 per Elation character. The 5 from Sparxie\'s E1 after it do count.',
     'Confirmed by lee 2026-12-23: The DEF ignore counts for every Elation DMG the wearer deals, Great Boon on the wearer\'s attacks included.',
   ]),
   bonuses: {

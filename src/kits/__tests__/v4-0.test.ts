@@ -614,6 +614,14 @@ describe('light cones', () => {
     expect(b.getBuff(units[2]!, FLOWERY)).toBeUndefined();
   });
 
+  it('the on-field Skill Point maximum ends when its holder is defeated', () => {
+    const { b, units } = setup([member(sparkle), ally('p')]);
+    b.gainSP(9);
+    units[0]!.alive = false;
+    (b as unknown as { emit(e: 'unitDefeated', p: BattleEvents['unitDefeated']): void }).emit('unitDefeated', { unit: units[0]!, tags: [] });
+    expect([b.sp, b.maxSp]).toEqual([5, 5]);
+  });
+
   it('Dazzled by a Flowery World: Skill Points of different turns do not add up', () => {
     const { b, self, units } = setup([withLc(member(yaoGuang), dazzledByAFloweryWorld), ally('a')]);
     b.gainSP(-2, units[1]!);
@@ -682,6 +690,17 @@ describe('relic sets', () => {
     expect(b.punchline).toBe(2);
     // 2 + 1 + 2 gained = 5: one stack.
     expect(stat(b, self, 'defIgnore', 'elation')).toBeCloseTo(0.11, 9);
+  });
+
+  it("Ever-Glorious Magical Girl: after Aha's extra turn only Sparxie's E1 gives Punchline, and it counts", () => {
+    const { b, units } = setup([withSet(member(yaoGuang), everGloriousMagicalGirl), member(sparxie, { eidolon: 1 })]);
+    const gained: number[] = [];
+    b.on('punchlineChanged', ({ delta }) => gained.push(delta));
+    b.queueAhaExtraTurn(units[0]!, 20);
+    internals(b).resolveQueue();
+    expect(gained).toEqual([5]);
+    expect(b.punchline).toBe(7);
+    expect(stat(b, units[0]!, 'defIgnore', 'elation')).toBeCloseTo(0.11, 9);
   });
 
   it('Diviner of Distant Reach: CRIT Rate from pre-battle SPD, 10% Elation for the team once', () => {

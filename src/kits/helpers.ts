@@ -331,7 +331,7 @@ export function highestBreakEffect(api: BattleApi, units: readonly UnitState[]):
 
 /**
  * "While X is on the field, the maximum number of Skill Points increases by N" (Sparkle, Archer, Dazzled by a Flowery World; lee
- * 2026-12-23). `amount` is asked again whenever somebody leaves the field or comes back, and counts as 0 while the owner is away.
+ * 2026-12-23). `amount` is asked again whenever somebody leaves the field, comes back or is defeated, and counts as 0 while the owner is away.
  * Skill Points that no longer fit are gone, and nobody consumed them (BattleApi.addMaxSp).
  */
 export function maxSpWhileOnField(ctx: Pick<KitContext, 'api' | 'self' | 'on'>, amount: () => number): void {
@@ -347,5 +347,7 @@ export function maxSpWhileOnField(ctx: Pick<KitContext, 'api' | 'self' | 'on'>, 
   };
   ctx.on('buffApplied', moved);
   ctx.on('buffRemoved', moved);
+  // Allies cannot be downed yet (their HP stops at 1). The rule is ready for the day they can (lee 2026-12-23).
+  ctx.on('unitDefeated', update);
   update();
 }
