@@ -10,7 +10,7 @@
  *  - Additional DMG that an ally deals because of his ability (`source` = the Bondmate, their Type, `ownRecord`).
  *  - An ATK bonus that follows his live ATK, with a guard for the case that he is his own Bondmate (as Cerydra).
  */
-import { basic, flat, table, ult } from '../../core/scaling';
+import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
 import { canBeSelected, attackerOf, biggestShield, isTeamUnit } from '../helpers';
@@ -291,7 +291,7 @@ export const permansorTerrae: CharacterKit = {
       target: 'allEnemies',
       energy: 5,
       toughness: { main: 20, all: 20 },
-      params: { dmg: ult(3), atk: table(SHIELD_ATK), flat: table(SHIELD_FLAT), actions: flat(2), dragon: ult(0.8), bondmate: ult(0.8) },
+      params: { dmg: skill(3), atk: table(SHIELD_ATK), flat: table(SHIELD_FLAT), actions: flat(2), dragon: skill(0.8), bondmate: skill(0.8) },
       run(a) {
         const { api, self } = a;
         const bondmate = bondmateOf(a);

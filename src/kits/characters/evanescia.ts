@@ -182,7 +182,7 @@ export const evanescia: CharacterKit = {
       tags: ['followUp'],
       target: 'allEnemies',
       toughness: { main: 10, all: 10 },
-      params: { share: skill(0.2), fox: skill(1), foxElation: skill(0.25), foxEnergy: flat(10), per: flat(240), cap: flat(100), skill: skill(0.16), ult: skill(0.24), bounce: skill(0.28) },
+      params: { share: flat(0.2), fox: skill(1), foxElation: skill(0.25), foxEnergy: flat(10), per: flat(240), cap: flat(100), skill: skill(0.16), ult: skill(0.24), bounce: skill(0.28) },
     },
     elationSkill: {
       name: 'Scarlet: Elation or Execution',

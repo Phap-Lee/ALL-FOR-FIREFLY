@@ -567,6 +567,15 @@ describe('Aventurine • Waveflair', () => {
     expect(hitsSince(b, n, 'Kill Shot')[0]!.breakdown.defMult).toBeGreaterThan(1000 / (1000 + def + 200));
   });
 
+  it('E5: the Ultimate gives 33.6% SPD instead of 30% (Lv12, nanoka)', () => {
+    for (const [eidolon, spd] of [[4, 0.3], [5, 0.336]] as const) {
+      const { b, self } = setup([aw({ eidolon })]);
+      const before = stat(b, self, 'spdPct');
+      use(b, self, 'ult');
+      expect(stat(b, self, 'spdPct') - before).toBeCloseTo(spd, 9);
+    }
+  });
+
   it('E6: after 2 Elation Skills only "All In!", which keeps the Fervor outside an Aha Instant', () => {
     const { b, self, mate, foe, aha } = setup([aw({ eidolon: 6 }), ally('a')]);
     expect(stat(b, self, 'merrymake')).toBeCloseTo(0.25, 9);
