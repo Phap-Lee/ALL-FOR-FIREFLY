@@ -505,10 +505,10 @@ export const riseAndSing: LightConeDef = {
   name: 'Rise and Sing',
   rarity: 5,
   path: 'remembrance',
-  meta: lcMeta(23063, '4.5', [
-    'Entering combat gives "New Melody" first, then the advance. The 2 turns are the wearer\'s own, so with Robin • Summeretto it lasts through the whole first Fever.',
-    'The SPD reaches memosprites. Several wearers add up (the text has no "cannot stack" line).',
-    'The Skill Point comes after the Ultimate has done its work.',
+  meta: lcMeta(23063, '4.5', [], [
+    'Confirmed by lee 2026-12-23: Entering combat gives "New Melody" first, then the advance. The 2 turns are the wearer\'s own, so with Robin • Summeretto it lasts through the whole first Fever.',
+    'Confirmed by lee 2026-12-23: The SPD reaches memosprites. Several wearers add up (the text has no "cannot stack" line).',
+    'Confirmed by lee 2026-12-23: The Skill Point comes after the Ultimate has done its work.',
   ]),
   baseStats: { hp: 1164.24, atk: 582.12, def: 396.9 },
   passive: {

@@ -8,6 +8,7 @@ import { Battle, type EnemyInput, type TeamMemberInput } from '../../engine/batt
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { ALONE, A6_CRIT, E4_DEF, FERVOR, NEXT_ALL_IN, ULT_SPD, aventurineWaveflair, fervor } from '../characters/aventurinewaveflair';
 import { A2_ATK, A2_CRIT, E4_SPD, FEVER, GROOVE, MEMBERS, SONGBIRDS, SPECIAL_GUEST, TALLY, TECHNIQUE_DMG, VIBES, guestFor, robinSummeretto, vibes } from '../characters/robinsummeretto';
+import { GODMODE, silverWolfLv999 } from '../characters/silverwolf-lv999';
 import { trailblazerElation } from '../characters/trailblazer-elation';
 import { V4_5_CHARACTERS } from '../characters/v4-5';
 import { yaoGuang } from '../characters/yaoguang';
@@ -103,7 +104,7 @@ describe('engine additions', () => {
 
 describe('Robin • Summeretto', () => {
   const HP = robinSummeretto.baseStats.hp;
-  /** Bessie on the field and `n` Vibes, without Fever. */
+  /** Bessie on the field, without Fever. */
   const start = (team: TeamMemberInput[], enemies = 1) => {
     const s = setup(team, enemies);
     use(s.b, s.self, 'skill');
@@ -112,26 +113,60 @@ describe('Robin • Summeretto', () => {
   /** In Fever with exactly `n` Vibes. */
   const fever = (team: TeamMemberInput[], n = 20, enemies = 1) => {
     const s = setup(team, enemies);
-    s.self.resources[VIBES] = 6;
+    s.self.resources[VIBES] = 12;
     use(s.b, s.self, 'skill');
     s.self.resources[VIBES] = n;
     return { ...s, birds: birdsOf(s.b, s.self) };
   };
 
-  it('Skill: Bessie, 6 Vibes, 20 + 30 Energy; the Songbirds take no turns yet', () => {
+  it('Skill: Bessie, no Vibes, 20 + 30 Energy; the Songbirds take no turns yet', () => {
     const { b, self, foe } = setup([member(robinSummeretto, { relicStats: { spdFlat: 10 } })]);
     const energy = self.energy;
     use(b, self, 'skill');
+    expect([vibes(self), self.data[MEMBERS]]).toEqual([0, 1]);
+    expect(stat(b, foe, 'vulnerability')).toBeCloseTo(0.08, 9);
     const birds = birdsOf(b, self);
     expect(birds.defId).toBe(SONGBIRDS);
-    expect(vibes(self)).toBe(6);
     expect(self.energy - energy).toBeCloseTo(50, 9);
     expect(b.total(birds, 'spd')).toBeCloseTo(1.8 * 95 + 1.8 * (b.sheetTotal(self, 'spd') - 95), 6);
     expect(b.maxHp(birds)).toBeCloseTo(0.7 * b.sheetTotal(self, 'hp'), 6);
     expect(onOrder(b, birds)).toBe(false);
-    // 6 Vibes: Drummie is there too.
-    expect(self.data[MEMBERS]).toBe(2);
+  });
+
+  it('Technique 6 + first Skill: Bessie and Drummie, Fever only with 6 more Vibes from the team or a second Skill', () => {
+    const { b, self, mate, foe } = setup([member(robinSummeretto, { technique: true }), ally('a')]);
+    use(b, self, 'skill');
+    expect([vibes(self), self.data[MEMBERS]]).toEqual([6, 2]);
     expect(stat(b, foe, 'vulnerability')).toBeCloseTo(0.12, 9);
+    for (let i = 0; i < 5; i++) use(b, mate, 'basic', foe);
+    expect(b.getBuff(self, FEVER)).toBeUndefined();
+    use(b, mate, 'basic', foe);
+    expect(b.getBuff(self, FEVER)).toBeTruthy();
+
+    const again = setup([member(robinSummeretto, { technique: true })]);
+    use(again.b, again.self, 'skill');
+    use(again.b, again.self, 'skill');
+    expect(again.b.getBuff(again.self, FEVER)).toBeTruthy();
+  });
+
+  it('Energy Regeneration Rate boosts the 20 Energy for the Songbirds', () => {
+    const { b, self } = setup([member(robinSummeretto, { relicStats: { energyRegen: 0.2 } })]);
+    const energy = self.energy;
+    use(b, self, 'skill');
+    expect(self.energy - energy).toBeCloseTo(50 * 1.2, 9);
+  });
+
+  it('SPD buffs on her do not reach the Songbirds, before or after the summon', () => {
+    const spd = (before: boolean, after: boolean) => {
+      const { b, self } = setup([member(robinSummeretto)]);
+      const buff = () => b.addBuff(self, { id: 'x', name: 'x', kind: 'buff', modifiers: [{ stat: 'spdPct', value: 0.5 }] }, { source: self });
+      if (before) buff();
+      use(b, self, 'skill');
+      if (after) buff();
+      return b.total(birdsOf(b, self), 'spd');
+    };
+    expect(spd(true, false)).toBeCloseTo(1.8 * 109, 9);
+    expect(spd(false, true)).toBeCloseTo(1.8 * 109, 9);
   });
 
   it("SPD% buffs count on the Songbirds' base SPD only", () => {
@@ -268,8 +303,9 @@ describe('Robin • Summeretto', () => {
     expect(stat(b, mate, 'dmgBoost')).toBeCloseTo(0.3, 9);
     expect(b.getBuff(mate, TECHNIQUE_DMG)?.remaining).toBe(2);
     const cr = stat(b, self, 'critRate');
-    use(b, self, 'skill'); // 6 + 6 = 12
-    expect(b.getBuff(self, FEVER)).toBeTruthy();
+    // 100% - 20% of the way to her first turn.
+    expect((b as unknown as { timeline: { distanceOf(id: string): number } }).timeline.distanceOf(self.id)).toBeCloseTo(8000, 6);
+    use(b, self, 'skill');
     expect(stat(b, birdsOf(b, self), 'critRate')).toBeCloseTo(cr, 9);
     expect(cr).toBeCloseTo(0.05 + 0.067 + 0.5, 9);
   });
@@ -304,7 +340,7 @@ describe('Robin • Summeretto', () => {
 
   it('E4: 12 Vibes and SPD for the Songbirds when Fever starts', () => {
     const { b, self } = setup([member(robinSummeretto, { eidolon: 4 })]);
-    self.resources[VIBES] = 6;
+    self.resources[VIBES] = 12;
     use(b, self, 'skill');
     expect(vibes(self)).toBe(24);
     const birds = birdsOf(b, self);
@@ -341,6 +377,17 @@ describe('Robin • Summeretto', () => {
     expect(kit.policy!.wantsUlt!(ctx)).toBe(false);
     b.delayAction(units[2]!, 1);
     expect(kit.policy!.wantsUlt!(ctx)).toBe(units[2]);
+  });
+
+  it('auto-play: next to Himeko • Nova without Companions she uses her own Skill first, unless she is the pick in the team planner', () => {
+    const first = (buffTarget?: number) => {
+      const { b, self, actions } = setup([member(robinSummeretto), { ...member(CHARACTERS['himekonova']!), buffTarget }]);
+      actions.length = 0;
+      turn(b, self);
+      return actions[0]!.label;
+    };
+    expect(first()).toContain('Summer Strums the Soul');
+    expect(first(0)).toContain('Himeko');
   });
 
   it('base stats', () => {
@@ -498,6 +545,18 @@ describe('Aventurine • Waveflair', () => {
     expect(uses(2)).toEqual([5, 50]);
   });
 
+  it('E2: the 4 Fervor after an Elation Skill can cross the next number, and that "Cheers!" comes after the current one', () => {
+    const { b, self, mate, foe, actions } = setup([aw({ eidolon: 2 }), ally('a')]);
+    actions.length = 0;
+    self.resources[FERVOR] = 9;
+    use(b, mate, 'basic', foe); // 10: Cheers!, then 14
+    self.resources[FERVOR] = 17;
+    b.queueElationSkill(self, { fixedPunchline: 20 }); // 21: one more, then 25
+    internals(b).resolveQueue();
+    expect(actions.filter((a) => a.unit === self).map((a) => a.slot)).toEqual(['elationSkill', 'elationSkill', 'elationSkill']);
+    expect(fervor(self)).toBe(25);
+  });
+
   it('E4: all allies ignore 18% DEF after his Skill, his own hits included', () => {
     const { b, self, mate } = setup([aw({ eidolon: 4 }), ally('a')]);
     const n = b.log.length;
@@ -553,6 +612,15 @@ describe('light cones', () => {
     expect(b.sp).toBe(5);
   });
 
+  it('Summer Rides the Surf: the two Elation Skills of Silver Wolf LV.999 count as different', () => {
+    const { b, self, aha } = setup([withLc(member(silverWolfLv999), summerRidesTheSurf)]);
+    turn(b, aha);
+    expect(b.getBuff(self, UPTREND)).toBeUndefined();
+    b.addBuff(self, { id: GODMODE, name: 'Godmode Player', kind: 'buff' }, { source: self });
+    turn(b, aha);
+    expect(b.getBuff(self, UPTREND)).toBeTruthy();
+  });
+
   it('A Little Getaway: DEF ignore only for the Elation Skill', () => {
     const { b, self, aha } = setup([withLc(member(aventurineWaveflair), aLittleGetaway, 5)]);
     let n = b.log.length;
@@ -590,7 +658,7 @@ describe('whole fights', () => {
     b.run();
     const uses = (text: string) => b.log.filter((l) => l.type === 'action' && l.label.includes(text)).length;
     expect(uses('Summer Strums the Soul')).toBeLessThan(4);
-    expect(uses('Chirrup Quartet')).toBeGreaterThan(8);
+    expect(uses('Chirrup Quartet')).toBeGreaterThan(5);
     expect(uses('All In!')).toBeGreaterThan(5);
   });
 });

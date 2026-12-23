@@ -736,8 +736,11 @@ Elation Skill in the team.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open: the guesses of the 4.5 batch (Robin • Summeretto, Aventurine • Waveflair and their light cones), listed in `meta.guesses` of each kit. Tests are in
-`src/kits/__tests__/v4-5.test.ts`.
+Open: one auto-play rule of Robin • Summeretto next to Himeko • Nova (`OWN_TURN_FIRST` in helpers.ts), listed in her `meta.guesses`.
+
+Confirmed by lee on 2026-12-23 (the 4.5 batch): all other guesses of Robin • Summeretto, Aventurine • Waveflair and their light cones, now in
+their `meta.notes`. Tests are in `src/kits/__tests__/v4-5.test.ts`. Two readings to check again if a clip or test turns up: her Skill gives no Vibes
+when it summons Bessie, and the SPD bonus of her E4 stays the same during a Fever.
 
 One order to check again if a test turns up: an Assist Skill hits after its user's turn has ended, so an E0 Bronya's 1-turn Skill does not
 cover Himeko • Nova's own one (see the TODO in `himekonova.ts`).

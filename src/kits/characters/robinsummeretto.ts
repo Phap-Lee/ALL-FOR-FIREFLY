@@ -15,7 +15,7 @@
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
 import { isDeparted, NO_ALLY_ADVANCE_FLAG } from '../../core/types';
-import { isMemospriteOf, isTeamUnit } from '../helpers';
+import { isMemospriteOf, isTeamUnit, OWN_TURN_FIRST } from '../helpers';
 import { autoTargetEnemy } from '../runtime';
 
 const NAME = 'Robin • Summeretto';
@@ -239,48 +239,51 @@ export const robinSummeretto: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Robin_%E2%80%A2_Summeretto',
       'https://honkai-star-rail.fandom.com/wiki/Energy',
       'https://starguide.gg/character/robin-summeretto',
+      'https://www.hoyolab.com/article/46494259',
+      'https://www.sdwyzx.com/view/3116.html',
     ],
     guesses: [
-      'Skill: it always gives 6 Vibes, also when it summons Bessie. The text can be read as "only when a Songbird is already on the field". Technique 6 + Skill 6 = 12, so Fever starts with her first Skill.',
-      'Vibes past the maximum (50, E2: 70) are lost. A gain at the maximum still counts as a gain (A2 buff, Groove, E2).',
-      'Each attack of an ally target (characters and memosprites, herself and the Songbirds included) gives 1 Vibe, with no limit per turn. Attacks of summons (Numby, Lightning-Lord) count for their owner. A Technique that hits at the start of the battle gives none.',
-      'Heals and Shields: 1 Vibe for every ally the first time they heal or shield anyone in the turn of any unit (healing and Shields share that one use). Heals from light cones and relics count, overheal counts, heals before the first turn do not. Her own Skill healing the Songbirds counts too.',
-      '"In any target\'s turn" (Talent, A4, E2) starts again with every real turn of a character, a memosprite or an enemy. Extra turns, Aha, summons and the countdown start no new one.',
-      'Vibes gained without Songbirds on the field stay, so Drummie and Paddie can appear together with Bessie.',
-      'Fever starts the moment she reaches 12 Vibes with Bessie on the field, also in the middle of her own turn, whose end then still counts. The "Follow-Up Action" the wiki mentions is only the animation: it is no Follow-Up ATK.',
-      'The Songbirds take no turns before Fever. Before that they are on the field: enemies can hit them, buffs reach them, and Bessie alone already makes enemies take 8% more DMG (12% with Drummie).',
-      'When Fever starts, the Songbirds and the countdown both start with a full Action Gauge. The countdown always has 140 SPD: SPD buffs do not reach it.',
-      'When Fever ends she comes back with a full Action Gauge and then advances by 50%. Where she was on the Action Order before Fever is forgotten.',
-      'While she has no turns in Fever, buffs on her that count her turns do not run out (New Melody of her light cone, the Technique). The same goes for the Songbirds before Fever.',
-      'Order on the countdown\'s turn: E6 Energy, then the Vibes are taken. The Vibes it takes are not "consumed" by anyone.',
-      'The Zone (DEF ignore for all allies, memosprites included) and the DMG bonus of Fever follow the current Vibes live. The DMG taken is a field effect on all enemies, late arrivals included.',
-      'A2: the buff goes to the one unit that caused the Vibes (a memosprite for its own attack, not its memomaster), after the gain is added. ATK or CRIT DMG is fixed at that moment and a new gain refreshes it for 2 turns of the holder.',
-      'A2: total ATK in battle is compared, all buffs included. Equal ATK means CRIT DMG, so she and the Songbirds always get CRIT DMG from their own gains. An ally who changes sides keeps the other buff until it runs out.',
-      'A2: the ATK counts as converted from another stat, so effects that leave such ATK out (Trailblazer (Elation), Sparxie, Tingyun) do not see it. Her Max HP includes all buffs.',
-      'A4: Groove comes back to 12 with every heal or Shield from a teammate (never from herself or the Songbirds) and stays until it is used. 1 Groove per turn of any unit at most.',
-      'Ultimate: "Special Guest" reaches attacks of the guest, their memosprite and their summons. Several guests at once are possible.',
-      'Ultimate: a Special Guest (and their memosprite and summons) cannot advance other characters or the memosprites and summons of others, light cone effects (Dance! Dance! Dance!) included. They can still advance themselves and their own memosprite or summon.',
-      'Ultimate: order is 100% advance, then Energy, then "Special Guest". She can use it during Fever.',
-      'The 20 Energy for summoning the Songbirds come once per Fever cycle, with Bessie. Drummie and Paddie give none.',
-      'The Songbirds stand on her right, have 100 Aggro and stay on the field at 1 HP like other memosprites.',
-      'Technique: the 6 Vibes count as given by herself (she gets the A2 buff), and the DMG bonus also reaches memosprites that are there at the start.',
-      'Territory of a teammate (Phainon): the Zone stays and the countdown is frozen, her Vibes still grow, but Fever cannot start until she is back, and the DMG taken pauses.',
-      'E1: the tally starts when Bessie appears and is gone when the Songbirds disappear. DMG with overkill, DoT, Break and Additional DMG of all characters, memosprites and summons count, the Memosprite Skill itself too (it lands before the True DMG).',
-      'E1: "highest HP" is current HP, not a percentage. The True DMG is no attack of its own and halves the tally afterwards.',
-      'E2: the 2 extra Vibes come once in the turn of any unit, for the first ally target of the team that gives Vibes (not once per ally).',
-      'E4: the 12 Vibes come first, then the SPD bonus is worked out once and stays the same until this Fever ends. It is a SPD% bonus, so it counts on the base 171 SPD only.',
-      'E6: the maximum Energy is 280 during Fever and 140 outside of it. Energy above 140 is kept when Fever ends, but does not grow. She starts the battle with 70 Energy as at E0. "20% of Max Energy" effects of teammates read the maximum of that moment.',
-      'E6: +100% of the original multiplier: 150% becomes 300% (E5: 165% becomes 330%).',
-      'Auto-play: Skill in every turn she has if there is a Skill Point, else Basic ATK.',
-      'Auto-play, Ultimate: as soon as it is ready, but it waits while its target is the next one to act (that would waste the advance). In test fights this was between 2% worse and 7% better than using it at once.',
-      'Auto-play, Ultimate target: the ally picked in the team planner, else the teammate with the highest ATK who is not Harmony, Abundance or Preservation. A teammate who attacks more often can be better: next to Himeko • Nova and Mortenax Blade, Blade was 25% better than Himeko against 1 enemy and 7% against 3.',
-      'The app starts her with an HP% Planar Sphere, because her DMG and the A2 ATK both come from Max HP.',
+      'Auto-play, next to Himeko • Nova without a Trailblaze Companion: she uses her own turns for her Skill and leaves the Assist Skill to the others, unless she is the pick in the team planner. In test fights her own Skill first was 42% better against 1 enemy and 15% against 3 (with Hyacine and Feixiao 4% and 7%).',
     ],
     notes: [
       'Numbers from nanoka 4.8 (the same as in 4.7).',
       "Songbirds' SPD (wiki): base 171 = 180% of her base SPD, plus 180% of her SPD bonuses before the battle. SPD changes on her during the battle do not reach them.",
       'Energy not boosted by Energy Regeneration Rate (wiki list): the 20% Max Energy of the Ultimate, the 3 of Improvised Blues, the 140 of E6. The 20 for summoning the Songbirds is not on the list, so it is boosted.',
       'The countdown rounds the Vibes it takes up, a joint attack counts as two attacks, and Chirrup Quartet gives 1 Vibe itself (starguide.gg).',
+      'Confirmed by lee 2026-12-23: Skill: summoning Bessie gives no Vibes, the 6 are only for a Skill used while a Songbird is already on the field. With the 6 of the Technique, Bessie and Drummie appear together, and attacks and heals of the team bring Paddie and Fever. Several guides read it this way (HoYoLAB 46494259, sdwyzx.com), a few others give 6 on the summon too. If a clip of a first turn shows 12 Vibes, call gainVibes in both branches of the Skill.',
+      'Confirmed by lee 2026-12-23: Vibes past the maximum (50, E2: 70) are lost. A gain at the maximum still counts as a gain (A2 buff, Groove, E2).',
+      'Confirmed by lee 2026-12-23: Each attack of an ally target (characters and memosprites, herself and the Songbirds included) gives 1 Vibe, with no limit per turn. Attacks of summons (Numby, Lightning-Lord) count for their owner. A Technique that hits at the start of the battle gives none.',
+      'Confirmed by lee 2026-12-23: Heals and Shields: 1 Vibe for every ally the first time they heal or shield anyone in the turn of any unit (healing and Shields share that one use). Heals from light cones and relics count, overheal counts, heals before the first turn do not. Her own Skill healing the Songbirds counts too.',
+      'Confirmed by lee 2026-12-23: "In any target\'s turn" (Talent, A4, E2) starts again with every real turn of a character, a memosprite or an enemy. Extra turns, Aha, summons and the countdown start no new one.',
+      'Confirmed by lee 2026-12-23: Vibes gained without Songbirds on the field stay, so Drummie and Paddie can appear together with Bessie.',
+      'Confirmed by lee 2026-12-23: Fever starts the moment she reaches 12 Vibes with Bessie on the field, also in the middle of her own turn, whose end then still counts. The "Follow-Up Action" the wiki mentions is only the animation: it is no Follow-Up ATK.',
+      'Confirmed by lee 2026-12-23: The Songbirds take no turns before Fever. Before that they are on the field: enemies can hit them, buffs reach them, and Bessie alone already makes enemies take 8% more DMG (12% with Drummie).',
+      'Confirmed by lee 2026-12-23: When Fever starts, the Songbirds and the countdown both start with a full Action Gauge. The countdown always has 140 SPD: SPD buffs do not reach it.',
+      'Confirmed by lee 2026-12-23: When Fever ends she comes back with a full Action Gauge and then advances by 50%. Where she was on the Action Order before Fever is forgotten.',
+      'Confirmed by lee 2026-12-23: While she has no turns in Fever, buffs on her that count her turns do not run out (New Melody of her light cone, the Technique). The same goes for the Songbirds before Fever.',
+      'Confirmed by lee 2026-12-23: Order on the countdown\'s turn: E6 Energy, then the Vibes are taken. The Vibes it takes are not "consumed" by anyone.',
+      'Confirmed by lee 2026-12-23: The Zone (DEF ignore for all allies, memosprites included) and the DMG bonus of Fever follow the current Vibes live. The DMG taken is a field effect on all enemies, late arrivals included.',
+      'Confirmed by lee 2026-12-23: A2: the buff goes to the one unit that caused the Vibes (a memosprite for its own attack, not its memomaster), after the gain is added. ATK or CRIT DMG is fixed at that moment and a new gain refreshes it for 2 turns of the holder.',
+      'Confirmed by lee 2026-12-23: A2: total ATK in battle is compared, all buffs included. Equal ATK means CRIT DMG, so she and the Songbirds always get CRIT DMG from their own gains. An ally who changes sides keeps the other buff until it runs out.',
+      'Confirmed by lee 2026-12-23: A2: the ATK counts as converted from another stat, so effects that leave such ATK out (Trailblazer (Elation), Sparxie, Tingyun) do not see it. Her Max HP includes all buffs.',
+      'Confirmed by lee 2026-12-23: A4: Groove comes back to 12 with every heal or Shield from a teammate (never from herself or the Songbirds) and stays until it is used. 1 Groove per turn of any unit at most.',
+      'Confirmed by lee 2026-12-23: Ultimate: "Special Guest" reaches attacks of the guest, their memosprite and their summons. Several guests at once are possible.',
+      'Confirmed by lee 2026-12-23: Ultimate: a Special Guest (and their memosprite and summons) cannot advance other characters or the memosprites and summons of others, light cone effects (Dance! Dance! Dance!) included. They can still advance themselves and their own memosprite or summon.',
+      'Confirmed by lee 2026-12-23: Ultimate: order is 100% advance, then Energy, then "Special Guest". She can use it during Fever.',
+      'Confirmed by lee 2026-12-23: The 20 Energy for summoning the Songbirds come once per Fever cycle, with Bessie. Drummie and Paddie give none.',
+      'Confirmed by lee 2026-12-23: The Songbirds stand on her right, have 100 Aggro and stay on the field at 1 HP like other memosprites.',
+      'Confirmed by lee 2026-12-23: Technique: the 6 Vibes count as given by herself (she gets the A2 buff), and the DMG bonus also reaches memosprites that are there at the start.',
+      'Confirmed by lee 2026-12-23: Territory of a teammate (Phainon): the Zone stays and the countdown is frozen, her Vibes still grow, but Fever cannot start until she is back, and the DMG taken pauses.',
+      'Confirmed by lee 2026-12-23: E1: the tally starts when Bessie appears and is gone when the Songbirds disappear. DMG with overkill, DoT, Break and Additional DMG of all characters, memosprites and summons count, the Memosprite Skill itself too (it lands before the True DMG).',
+      'Confirmed by lee 2026-12-23: E1: "highest HP" is current HP, not a percentage. The True DMG is no attack of its own and halves the tally afterwards.',
+      'Confirmed by lee 2026-12-23: E2: the 2 extra Vibes come once in the turn of any unit, for the first ally target of the team that gives Vibes (not once per ally).',
+      'Confirmed by lee 2026-12-23: E4: the 12 Vibes come first, then the SPD bonus is worked out once and stays the same until this Fever ends (if a test shows it changing during Fever, make the value a function). It is a SPD% bonus, so it counts on the base 171 SPD only.',
+      'Confirmed by lee 2026-12-23: E6: the maximum Energy is 280 during Fever and 140 outside of it. Energy above 140 is kept when Fever ends, but does not grow. She starts the battle with 70 Energy as at E0. "20% of Max Energy" effects of teammates read the maximum of that moment.',
+      'Confirmed by lee 2026-12-23: E6: +100% of the original multiplier: 150% becomes 300% (E5: 165% becomes 330%).',
+      'Confirmed by lee 2026-12-23: Auto-play: Skill in every turn she has if there is a Skill Point, else Basic ATK.',
+      'Confirmed by lee 2026-12-23: Auto-play, Ultimate: as soon as it is ready, but it waits while its target is the next one to act (that would waste the advance). In test fights this was between equal and 22% better than using it at once.',
+      'Confirmed by lee 2026-12-23: Auto-play, Ultimate target: the ally picked in the team planner, else the teammate with the highest ATK who is not Harmony, Abundance or Preservation. Next to Himeko • Nova and Mortenax Blade that is Himeko: 19% better than Blade against 1 enemy, 2% against 3.',
+      'Confirmed by lee 2026-12-23: The app starts her with an HP% Planar Sphere, because her DMG and the A2 ATK both come from Max HP.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -302,7 +305,7 @@ export const robinSummeretto: CharacterKit = {
     },
     skill: {
       name: 'Summer Strums the Soul',
-      text: 'Summons the memosprite "Summer Songbirds" Bessie. If any of the Songbirds is already on the field, restores their HP by 100% of their Max HP instead. Gains 6 Vibes.',
+      text: 'Summons the memosprite "Summer Songbirds" Bessie. If any of the Songbirds is already on the field, restores their HP by 100% of their Max HP and gains 6 Vibes instead.',
       tags: [],
       target: 'self',
       energy: 30,
@@ -310,8 +313,13 @@ export const robinSummeretto: CharacterKit = {
       run(a) {
         const { api, self } = a;
         const birds = songbirdsOf(a);
-        if (birds) api.heal(self, birds, a.param('skill', 'heal') * api.maxHp(birds), `${NAME} Summer Strums the Soul`);
-        else summonSongbirds(a);
+        if (!birds) {
+          // Summoning gives no Vibes, but the ones she has may bring Drummie and Paddie at once.
+          summonSongbirds(a);
+          bandTakesStage(a);
+          return;
+        }
+        api.heal(self, birds, a.param('skill', 'heal') * api.maxHp(birds), `${NAME} Summer Strums the Soul`);
         gainVibes(a, a.param('skill', 'vibes'), self);
       },
     },
@@ -406,6 +414,7 @@ export const robinSummeretto: CharacterKit = {
     const enemy = (u: UnitState) => u.side !== self.side;
     self.resources[VIBES] = 0;
     self.resources[GROOVE] = 0;
+    self.data[OWN_TURN_FIRST] = true;
 
     // Vibes: every attack, and the first heal or Shield of each ally in anyone's turn.
     ctx.on('afterAttack', ({ unit }) => {

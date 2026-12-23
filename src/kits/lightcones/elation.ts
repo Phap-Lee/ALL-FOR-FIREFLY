@@ -329,11 +329,11 @@ export const summerRidesTheSurf: LightConeDef = {
   name: 'Summer Rides the Surf',
   rarity: 5,
   path: 'elation',
-  meta: lcMeta(23064, '4.5', [
-    '"Updraft" and "Uptrend" stay for the whole battle once they are there (the text gives no duration), and neither adds up.',
-    'They come when the Elation Skill starts, so they count for its own DMG.',
-    'The first Elation Skill of the battle is not "different from the last one". Among the characters built so far only Aventurine • Waveflair has two different ones, so only he gets "Uptrend".',
-    'Every Elation Skill counts for the Skill Point (in an Aha Instant or not). The count goes on for the whole battle.',
+  meta: lcMeta(23064, '4.5', [], [
+    'Confirmed by lee 2026-12-23: "Updraft" and "Uptrend" stay for the whole battle once they are there (the text gives no duration), and neither adds up.',
+    'Confirmed by lee 2026-12-23: They come when the Elation Skill starts, so they count for its own DMG.',
+    'Confirmed by lee 2026-12-23: The first Elation Skill of the battle is not "different from the last one". Among the characters built so far Aventurine • Waveflair ("Cheers!", "All In!") and Silver Wolf LV.999 (the normal one, Honkai-DMG Demo) have two different ones, so only they get "Uptrend".',
+    'Confirmed by lee 2026-12-23: Every Elation Skill counts for the Skill Point (in an Aha Instant or not). The count goes on for the whole battle.',
   ]),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
   passive: {
@@ -369,8 +369,8 @@ export const aLittleGetaway: LightConeDef = {
   name: 'A Little Getaway',
   rarity: 4,
   path: 'elation',
-  meta: lcMeta(21066, '4.5', [
-    'The DEF ignore is only for the DMG of the wearer\'s Elation Skill itself.',
+  meta: lcMeta(21066, '4.5', [], [
+    'Confirmed by lee 2026-12-23: The DEF ignore is only for the DMG of the wearer\'s Elation Skill itself.',
   ]),
   baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
   passive: {

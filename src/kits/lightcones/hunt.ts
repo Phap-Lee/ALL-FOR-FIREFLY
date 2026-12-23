@@ -714,8 +714,8 @@ export const raceToTheHorizon: LightConeDef = {
   name: 'Race to the Horizon',
   rarity: 4,
   path: 'hunt',
-  meta: lcMeta(22008, '4.5', [
-    'One stack per Follow-Up ATK, after its DMG. A new stack restarts the 2 turns of all of them.',
+  meta: lcMeta(22008, '4.5', [], [
+    'Confirmed by lee 2026-12-23: One stack per Follow-Up ATK, after its DMG. A new stack restarts the 2 turns of all of them.',
   ]),
   baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
   passive: {
