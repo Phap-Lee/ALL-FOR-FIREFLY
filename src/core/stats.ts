@@ -51,13 +51,15 @@ export function matchesFilter(f: HitFilter | undefined, q: StatQuery): boolean {
   return true;
 }
 
-/** Sum all modifiers for `stat` that apply to this query (HitFilter honored). */
+/** Add up all modifiers for `stat` that apply to this query (HitFilter honored). DMG reductions multiply instead. */
 export function sumStat(mods: readonly StatModifier[], stat: StatKey, q: StatQuery): number {
   let total = 0;
   for (const m of mods) {
     if (m.stat !== stat) continue;
     if (!matchesFilter(m.when, q)) continue;
-    total += typeof m.value === 'function' ? m.value(q) : m.value;
+    const value = typeof m.value === 'function' ? m.value(q) : m.value;
+    // DMG reductions multiply (wiki, "DMG Mitigation"): 90% and 50% leave 0.1 x 0.5 = 5% of the DMG.
+    total = stat === 'dmgReduction' ? 1 - (1 - total) * (1 - Math.min(1, value)) : total + value;
   }
   return total;
 }

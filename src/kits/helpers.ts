@@ -154,11 +154,14 @@ export function primaryTarget(ctx: KitContext, info: AttackInfo): UnitState | un
  * Mission Starts).
  */
 export function isDefReduced(u: UnitState): boolean {
-  return u.buffs.some((b) => {
-    if (!isDebuff(b)) return false;
-    const mods = b.modifiers ?? b.def.modifiers ?? [];
-    return mods.some((m) => m.stat === 'defReduction' && (typeof m.value !== 'number' || m.value > 0));
-  });
+  return u.buffs.some(lowersDef);
+}
+
+/** Is this one debuff a "DEF reduction state" (4.3, Divine-Querying Master Smith)? */
+export function lowersDef(b: BuffInstance): boolean {
+  if (!isDebuff(b)) return false;
+  const mods = b.modifiers ?? b.def.modifiers ?? [];
+  return mods.some((m) => m.stat === 'defReduction' && (typeof m.value !== 'number' || m.value > 0));
 }
 
 /**

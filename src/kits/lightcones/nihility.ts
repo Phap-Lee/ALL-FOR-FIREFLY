@@ -769,6 +769,52 @@ export const neverForgetHerFlame: LightConeDef = {
   },
 };
 
+// ───────────── Version 4.3 ─────────────
+
+/** Debuff id of Reforged in Hellfire. */
+export const PURGATORY = 'lc.purgatory';
+
+export const reforgedInHellfire: LightConeDef = {
+  id: 'reforged-in-hellfire',
+  name: 'Reforged in Hellfire',
+  rarity: 5,
+  path: 'nihility',
+  meta: lcMeta(23059, '4.3', [], [
+    "Confirmed by lee 2026-12-23: Purgatory lands after the Skill attack is over, so it does not help that attack. Mortenax Blade's extra Skill puts it on too. Every enemy the Skill hit gets it, always (no chance is listed), as a debuff.",
+    "Confirmed by lee 2026-12-23: All allies, memosprites included, deal 30% more CRIT DMG to the target, the wearer 60%. Hits with a fixed CRIT DMG (Robin's Concerto) do not change. An enemy has one Purgatory at a time, from whoever put it on last.",
+    "Confirmed by lee 2026-12-23: The 20 Energy ignore Energy Regeneration Rate and come at the wearer's first real turn of a wave (extra turns do not count).",
+  ]),
+  baseStats: { hp: 1375.92, atk: 423.36, def: 463.05 },
+  passive: {
+    name: 'Tempering',
+    text:
+      "Increases the wearer's Max HP by 30%. At the start of the wearer's turn, regenerates a fixed 20 Energy, 1 time each wave. After the wearer attacks with their Skill, the targets are in \"Purgatory\" for 2 turn(s): " +
+      'they receive 30% more CRIT DMG, and another 30% more from the wearer.',
+    params: { hp: [0.3, 0.375, 0.45, 0.525, 0.6], energy: [20, 20, 20, 20, 20], turns: [2, 2, 2, 2, 2], cd: [0.3, 0.375, 0.45, 0.525, 0.6], ownCd: [0.3, 0.375, 0.45, 0.525, 0.6] },
+    stats: (lc) => [{ stat: 'hpPct', value: lc('hp') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      let ready = true;
+      ctx.on('waveStart', () => { ready = true; });
+      ctx.on('turnStart', ({ unit }) => {
+        if (unit.id !== self.id || !ready) return;
+        ready = false;
+        api.gainEnergy(self, ctx.lc('energy'), { fixed: true });
+      });
+      ctx.on('afterAttack', ({ unit, slot, hits }) => {
+        if (unit.id !== self.id || !slot || !SKILL_SLOTS.includes(slot)) return;
+        for (const e of attackedEnemies(self, hits)) {
+          if (e.alive) api.addBuff(e, { id: PURGATORY, name: 'Purgatory', kind: 'debuff', duration: ctx.lc('turns') }, { source: self });
+        }
+      });
+      ctx.on('beforeHit', ({ req }) => {
+        if (req.source.side !== self.side || !req.target.buffs.some((b) => b.def.id === PURGATORY && b.sourceId === self.id)) return;
+        (req.extraModifiers ??= []).push({ stat: 'critDmg', value: ctx.lc('cd') + (req.source.id === self.id ? ctx.lc('ownCd') : 0) });
+      });
+    },
+  },
+};
+
 export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   voidLightCone,
   loop,
@@ -793,4 +839,5 @@ export const NIHILITY_LIGHT_CONES: LightConeDef[] = [
   holidayThermaeEscapade,
   whyDoesTheOceanSing,
   neverForgetHerFlame,
+  reforgedInHellfire,
 ];

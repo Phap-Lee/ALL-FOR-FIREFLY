@@ -275,7 +275,7 @@ export const jade: CharacterKit = {
       if (ctx.traces.a2 && collector()?.id === unit.id) gainPawned(ctx, 3);
     });
 
-    ctx.on('afterAttack', ({ unit, hits, tags }) => {
+    ctx.on('afterAttack', ({ unit, hits, kind }) => {
       if (!self.alive) return;
       const dc = collector();
       const fromJade = me(unit);
@@ -288,8 +288,8 @@ export const jade: CharacterKit = {
         for (const e of foes) if (e.alive) additionalDamage(ctx, e, ctx.param('skill', 'dmg'), 'Jade Acquisition Surety', { element: 'quantum' });
         if (!fromJade) api.consumeHp(unit, ctx.param('skill', 'hpCost') * api.maxHp(unit), 'Jade Debt Collector', self);
       }
-      // Talent Charge (her own Follow-up ATK gives none).
-      if (fromJade && tags.includes('followUp')) return;
+      // Talent Charge (her own Follow-up ATK gives none; an Ultimate that only counts as one, Mortenax Blade E2, still does).
+      if (fromJade && kind === 'followUp') return;
       let charge = foes.length;
       if (ctx.eidolon >= 1 && fromCollector && !fromJade) charge += foes.length === 1 ? 2 : foes.length === 2 ? 1 : 0;
       addCharge(ctx, charge);

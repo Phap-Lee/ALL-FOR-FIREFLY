@@ -690,9 +690,21 @@ Elation Skill in the team.
   replacements wait for the next turn. Normal fights stay far below that (Silver Wolf LV.999 with Sparxie reaches about 20).
 - `getStat` skips every buff and aura that has nothing to do with the stat it reads. Same numbers, about 4 times faster in long fights.
 
+## 5zb. Ultimates that count as Follow-Up ATKs, DMG reductions multiply (4.3 batch)
+
+- `ULT_AS_FOLLOW_UP_FLAG` (`core/types.ts`): while a character has a buff with this flag, the Ultimate DMG of its Ultimates also gets the
+  tag `followUp` (Mortenax Blade's E2). `dealDamage` adds it before the first `beforeHit` handler, so the order of the team does not
+  matter, and `afterAttack` lists both tags. `info.kind` stays `'ult'`: a kit that means "my own Follow-Up ATK and nothing else" checks
+  `kind === 'followUp'` instead of the tag (Jade's Charge).
+- **DMG reductions multiply** (wiki, "DMG Mitigation"): `sumStat` combines `dmgReduction` as `1 - (1 - a) x (1 - b)`, for enemies and
+  for allies. Before 4.3 they were added up, so 90% and 50% meant no damage at all; now 5% gets through.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
 Nothing is open. One line to watch: Trailblazer (Elation)'s A6 adds up without a maximum, because its text names none (see `meta.notes`).
+
+Confirmed by lee on 2026-12-23 (the 4.3 batch): all guesses of Mortenax Blade, Reforged in Hellfire, As Navigator Isee Sees It and
+Divine-Querying Master Smith, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-3.test.ts`.
 
 Confirmed by lee on 2026-12-23 (the 4.1 batch): all guesses of Ashveil, The Finale of a Lie, Elation Brimming With Blessings, Punklorde
 Stage Zero and City of Converging Stars, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-1.test.ts`.

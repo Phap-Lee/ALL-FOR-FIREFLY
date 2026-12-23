@@ -886,6 +886,26 @@ Things to play with: `giftWeights` in `silverwolf-lv999.ts` (odds of the three L
 `trailblazer-elation.ts`, and `wantsUlt` of Silver Wolf LV.999, for example `(ctx) => hiddenMmr(ctx.self) >= 120` to start with both DMG
 steps.
 
+## 3zb. A Zone with its own countdown, an extra Skill paid with Charge (added with the 4.3 batch)
+
+Engine side: ENGINE.md 5zb. Kit: `mortenaxblade.ts`.
+
+- **Two Ultimates on one Energy bar, one of them no attack**: one `ult` slot whose `run` looks at the state. `isAttack: (ctx) => inFury(ctx.self)`
+  tells the engine which one it is, `displayName` gives it the right name in the results.
+- **A Zone that ends on a countdown**: `openZone` adds the state and a summon with `countdown: true` and `fixedSpd: true`; `closeZone` takes
+  both away. Everything that is "while the Zone is active" is an aura whose value asks `zone()`, so nothing has to be cleaned up.
+- **A killing blow that ends a state**: the `attacked` event with `wouldKill`. The engine keeps every ally at 1 HP, the kit does the rest.
+- **An extra Skill that costs Charge**: `queueFollowUp` with `uses: 'skill'`. The Charge is taken when the Skill joins the queue, so new Charge
+  can build up under the hard limit while it waits; `cancelled` gives it back when the Skill must not play (as for Ashveil and Kafka), and `closeZone` does so at once. A Coup
+  de Main calls `run` twice, so what happens once sits behind `if (first)`. The engine gives a queued action no Energy: the Skill's own 30
+  are a line in `run`.
+- **"Can trigger again after any target's turn ends"** (E6): a `ready` flag that `turnEnd` sets back. Countdowns and summons send
+  `summonTurnEnd` instead, extra turns `extraTurnEnd`, so they do not count.
+- **"DEF reduction state"**: `isDefReduced(unit)` asks for the state, `lowersDef(buff)` looks at one debuff (Divine-Querying Master Smith).
+
+Things to play with: `mortenaxPolicy` in `mortenaxblade.ts`. `wantsUlt: (ctx) => ctx.self.hp > 0.3 * ctx.api.maxHp(ctx.self)` would save the
+Ultimates while his HP is low. The numbers of the Traces and Eidolons are the constants `A2` to `E6_TENAX` at the top of the file.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -974,6 +994,7 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    any number of Skill Points, a second currency, chances with pity).
    From the 4.2 batch: `silverwolf-lv999.ts` (an Ultimate paid with Punchline, an attack that continues later), `evanescia.ts` (Energy
    and Certified Banger that feed each other), `trailblazer-elation.ts` (a teammate's Elation Skill on demand).
+   From the 4.3 batch: `mortenaxblade.ts` (a Zone on a countdown, two Ultimates on one bar, an extra Skill paid with Charge).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

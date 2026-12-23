@@ -56,6 +56,9 @@ function setBait(ctx: KitContext, target: UnitState): void {
   if (old && old !== target) api.removeBuff(old, BAIT);
   self.data[BAIT_ID] = target.id;
   api.addBuff(target, { id: BAIT, name: 'Bait', kind: 'debuff', dispellable: false }, { source: self });
+  // The DEF reduction belongs to the Bait, so marking one inflicts it again ("DEF reduction state" of Divine-Querying Master Smith, 4.3).
+  const field = api.getBuff(target, BAITED_FIELD);
+  if (field) api.addBuff(target, field.def, { source: self });
 }
 
 /** No Bait on the field: the enemy with the lowest HP becomes it (first in line on a tie). */
