@@ -6,6 +6,7 @@
 import type { KitContext, RelicSetDef, UnitState } from '../../core/types';
 import { buffWithMemosprite, countDebuffs, countDots, hasDebuff, hasStatus, hpPct, isDefReduced, isMemospriteOf, isTeamUnit, lowersDef, onDebuffInflicted } from '../helpers';
 import { oncePerTurn } from '../runtime';
+import { certifiedBanger } from '../elation';
 import { NANOKA_RELICS, relicMeta } from './common';
 
 const isSkill = (slot?: string) => slot === 'skill' || slot === 'enhancedSkill';
@@ -841,6 +842,62 @@ export const divineQueryingMasterSmith: RelicSetDef = {
   },
 };
 
+// ───────────── Version 4.6 ─────────────
+
+export const dreamlitActor: RelicSetDef = {
+  id: 'dreamlit-actor',
+  name: 'Dreamlit Actor',
+  kind: 'relic',
+  meta: relicMeta(133, '4.6', [
+    'Both buffs come after the Skill or Ultimate has done its work, so Certified Banger from that ability already counts for the 10 points (Pearl\'s Ultimate gives 20).',
+    '"One other ally target": an ability aimed at a single ally who is not the wearer; a memosprite counts. Abilities for the whole team do not, so of Pearl\'s abilities only the Ultimate works.',
+    'The CRIT DMG reaches the wearer and memosprites, also when the target is somebody without Certified Banger. Several wearers add up (the text has no "cannot stack" line). The 3 turns are each ally\'s own.',
+  ]),
+  bonuses: {
+    2: { text: 'Increases SPD by 6%.', modifiers: [{ stat: 'spdPct', value: 0.06 }] },
+    4: {
+      text:
+        "When the wearer uses their Skill or Ultimate on one other ally target, increases the ability target's Elation by 16%, lasting for 3 turn(s). If the wearer has 10 or more points of Certified Banger, additionally increases all ally targets' CRIT DMG by 12%, lasting for 3 turn(s).",
+      setup(ctx) {
+        const { api, self } = ctx;
+        ctx.on('afterAction', ({ unit, slot, targets, targetType }) => {
+          const target = targets[0];
+          if (unit.id !== self.id || (!isSkill(slot) && slot !== 'ult') || targetType !== 'singleAlly' || !target || target.id === self.id) return;
+          // One buff per wearer, as for Sacerdos' Relived Ordeal: two wearers add up.
+          api.addBuff(target, { id: `relic.dreamlitActor.elation.${self.id}`, name: 'Dreamlit Actor', kind: 'buff', duration: 3, modifiers: [{ stat: 'elation', value: 0.16 }] }, { source: self });
+          if (certifiedBanger(self) < 10) return;
+          for (const u of api.allies(self)) {
+            if (isTeamUnit(u)) api.addBuff(u, { id: `relic.dreamlitActor.critDmg.${self.id}`, name: 'Dreamlit Actor (Certified Banger)', kind: 'buff', duration: 3, modifiers: [{ stat: 'critDmg', value: 0.12 }] }, { source: self });
+          }
+        });
+      },
+    },
+  },
+};
+
+export const theEdaciousHeretic: RelicSetDef = {
+  id: 'the-edacious-heretic',
+  name: 'The Edacious Heretic',
+  kind: 'relic',
+  meta: relicMeta(134, '4.6', [
+    'The ATK comes the moment a Basic ATK starts, so that Basic ATK already gets it. Enhanced Basic ATKs count too.',
+    'The 36% is for DMG that counts as Basic ATK DMG, not for Elation DMG that comes with a Basic ATK.',
+  ]),
+  bonuses: {
+    2: { text: 'Increases CRIT DMG by 16%.', modifiers: [{ stat: 'critDmg', value: 0.16 }] },
+    4: {
+      text: "Increases DMG dealt by the wearer's Basic ATK by 36%. When the wearer uses Basic ATK, increases the wearer's ATK by 20%, lasting for 2 turn(s).",
+      modifiers: [{ stat: 'dmgBoost', value: 0.36, when: { tags: ['basic'] } }],
+      setup(ctx) {
+        ctx.on('beforeAction', ({ unit, slot }) => {
+          if (unit.id !== ctx.self.id || (slot !== 'basic' && slot !== 'enhancedBasic')) return;
+          buffSelf(ctx, { id: 'relic.theEdaciousHeretic', name: 'The Edacious Heretic', kind: 'buff', duration: 2, modifiers: [{ stat: 'atkPct', value: 0.2 }] });
+        });
+      },
+    },
+  },
+};
+
 export const CAVERN_RELICS: RelicSetDef[] = [
   passerbyOfWanderingCloud,
   musketeerOfWildWheat,
@@ -874,4 +931,6 @@ export const CAVERN_RELICS: RelicSetDef[] = [
   divinerOfDistantReach,
   asNavigatorIseeSeesIt,
   divineQueryingMasterSmith,
+  dreamlitActor,
+  theEdaciousHeretic,
 ];
