@@ -24,6 +24,8 @@ export type ActionKind =
   | "additional"
   /** A memosprite's own action (3.0), credited to its memomaster. */
   | "memosprite"
+  /** An Elation Skill, used in an Aha Instant (4.0). */
+  | "elation"
   | "enemy"
   | "other";
 

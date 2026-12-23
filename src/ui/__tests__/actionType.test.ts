@@ -30,6 +30,8 @@ describe("timeline action type labels", () => {
   it("marks extra turns", () => {
     expect(actionTypeName(ev({ action: "skill", slot: "skill", extraTurn: true }))).toBe("Skill, Extra Turn");
     expect(actionTypeName(ev({ action: "followup", tags: ["skill"] }))).toBe("Skill");
+    expect(actionTypeName(ev({ action: "elation", slot: "elationSkill" }))).toBe("Elation Skill");
+    expect(actionTypeName(ev({ action: "elation", slot: "elationSkill", extraTurn: true }))).toBe("Elation Skill, Extra Turn");
   });
 
   it("every ally action from the real engine gets a type", () => {

@@ -53,7 +53,8 @@ From `BattleEvents` in `types.ts`: `battleStart`, `waveStart`, `turnStart`,
 `attacked` (an enemy attack landed on an ally: "when the wearer is hit"), `healed` (someone was
 healed; the amount already includes Outgoing Healing and overheal), `hpConsumed` (a unit paid HP
 as a cost; `by` is who made it pay, `amount` can be 0 at 1 HP), `hpReduced` (an ally's HP went down:
-hit, distributed DMG or cost), `dotDamage` (a DoT dealt damage, Break DoTs and detonations included).
+hit, distributed DMG or cost), `dotDamage` (a DoT dealt damage, Break DoTs and detonations included),
+`punchlineChanged`, `ahaInstantStart` and `ahaInstantEnd` (the Path of Elation, 3y).
 
 Most kits only need four: `battleStart` (opening buffs), `afterAttack`
 ("after an ally attacks..."), `unitDefeated` ("after defeating an enemy...")
@@ -812,11 +813,32 @@ Engine side: ENGINE.md 5y. Kit side, with Cyrene (`cyrene.ts`, `odes.ts`) and Th
 - **"The teammate who triggered combat"**: `combatStarter(ctx)` in `helpers.ts`: Buff target, then the attack Technique that starts the
   fight, then the highest Break Effect.
 
+## 3y. The Path of Elation (added with the 4.0 batch)
+
+Engine side: ENGINE.md 5z. Kit side, with Yao Guang (`yaoguang.ts`), Sparxie (`sparxie.ts`) and the helpers in `src/kits/elation.ts`:
+
+- **An Elation character** needs `path: 'elation'`, an ability in the slot `elationSkill` and a `participantId` (the wiki lists it; it
+  decides the order in an Aha Instant). That is all: Aha, Punchline and Certified Banger then come from the engine.
+- **One hit of Elation DMG**: `dealElation(ctx, target, 0.5, { label, punchline, toughness })` for "50% Elation DMG". Inside an Elation Skill
+  pass `punchline: elationSkillPunchline(api)`, everywhere else `certifiedBanger(self)`. "While holding Certified Banger" is
+  `certifiedBanger(self) > 0`.
+- **Gaining Punchline**: `api.gainPunchline(3, self)`. "For every Punchline the team owns" reads `api.punchline` in an aura with
+  `value: () => ...`, so it follows the number live (Sparxie's A6).
+- **Stats**: `elation`, and `merrymake` for the rare "Elation DMG merrymakes by X%", which is its own multiplier. "Elation DMG ignores DEF" is
+  `defIgnore` with `when: { tags: ['elation'] }`.
+- **Elation converted from Elation** (Yao Guang's Zone): give the modifier `conversion: true` and read the source with
+  `{ excludeConversion: true }`, or it feeds itself.
+- **After an Aha Instant**: `ctx.on('ahaInstantEnd', ({ by, fixedPunchline }) => ...)`. An extra turn of Aha has a `fixedPunchline`.
+- **A Skill that is not a Skill**: `notCounted: true` with `endsTurn: false` (Sparxie's livestream).
+- **A currency that counts as Skill Points**: take it from `self.resources` yourself, then call `api.countAsSpSpent(self, 1)`.
+
+Two numbers to play with: `STRAIGHT_FIRE_CHANCE` and `farmsOn` in `sparxie.ts` (how lucky she is, and how many Skill Points she leaves).
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
 `atkPct`, `atkFlat`, `critRate`, `critDmg`, `dmgBoost`, `quantumDmgBoost`,
-`resPen`, `windResPen`, `defIgnore`, `breakEffect`, `energyRegen`, and the
+`resPen`, `windResPen`, `defIgnore`, `breakEffect`, `energyRegen`, `elation`, and the
 debuffs read off a target: `vulnerability`, `defReduction`, `resReduction`.
 
 A `StatModifier` can be conditional with `when`:
@@ -896,6 +918,8 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    (stacking team Shields, a summon that belongs to a teammate).
    From the 3.7 and 3.8 batch: `cyrene.ts` (a memosprite nobody can select, effects inside other kits), `thedahlia.ts` (Super Break
    before the Break, a Follow-Up ATK whose every hit converts).
+   From the 4.0 batch: `yaoguang.ts` (extra turns of Aha, Elation DMG on every ally attack), `sparxie.ts` (a Skill that spends
+   any number of Skill Points, a second currency, chances with pity).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

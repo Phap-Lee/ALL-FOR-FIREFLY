@@ -4,7 +4,9 @@ import {
   breakDotDamage,
   computeHit,
   defMultiplier,
+  elationDamage,
   maxToughnessMultiplier,
+  punchlineMultiplier,
   resMultiplier,
   superBreakDamage,
 } from './damage';
@@ -114,5 +116,25 @@ describe('Break and Super Break', () => {
     const common = { attackerLevel: 80, enemyLevel: 80, res: 0, isBroken: true, breakEffect: 0, maxToughness: 40, enemyMaxHp: 1, enemyRank: 'boss' as const };
     expect(breakDotDamage({ ...common, element: 'wind', stacks: 3 })).toBeCloseTo(3 * 3767.5533 * 0.5, 3);
     expect(breakDotDamage({ ...common, element: 'imaginary' })).toBe(0);
+  });
+});
+
+describe('Elation DMG (4.0)', () => {
+  it('Punchline multiplier: 1 + 5P / (P + 240)', () => {
+    expect(punchlineMultiplier(0)).toBe(1);
+    expect(punchlineMultiplier(60)).toBeCloseTo(2, 12);
+    expect(punchlineMultiplier(240)).toBeCloseTo(3.5, 12);
+    expect(punchlineMultiplier(1e9)).toBeCloseTo(6, 4);
+  });
+
+  it('level x multiplier x CRIT x Elation x Punchline x merrymake x the enemy side', () => {
+    const dmg = elationDamage({
+      attackerLevel: 80, enemyLevel: 80, multiplier: 0.5, critRate: 0.5, critDmg: 1, elation: 0.6, punchline: 60, merrymake: 0.25, res: 0.2, defIgnore: 1, isBroken: true,
+    }).damage;
+    expect(dmg).toBeCloseTo(7535.107 * 0.5 * 1.5 * 1.6 * 2 * 1.25 * 0.8, 6);
+  });
+
+  it('says which constant to add for a level without a multiplier', () => {
+    expect(() => elationDamage({ attackerLevel: 79, enemyLevel: 80, multiplier: 1, critRate: 0, critDmg: 0, elation: 0, punchline: 0, res: 0, isBroken: false })).toThrow(/ELATION_LEVEL_MULTIPLIER/);
   });
 });

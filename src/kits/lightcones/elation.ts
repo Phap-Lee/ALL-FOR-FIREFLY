@@ -1,0 +1,180 @@
+/**
+ * Light cones of the Path of Elation (the first ones came with 4.0). Punchline, Aha Instants and Elation Skills are explained in
+ * docs/ENGINE.md 5z.
+ */
+import type { LightConeDef, UnitState } from '../../core/types';
+import { elationCharacters } from '../elation';
+import { isTeamUnit } from '../helpers';
+import { buffSelf, lcMeta } from './common';
+
+// ───────────── Version 4.0 ─────────────
+
+export const GREAT_FORTUNE = 'lc.whenSheDecidedToSee.greatFortune';
+
+export const whenSheDecidedToSee: LightConeDef = {
+  id: 'when-she-decided-to-see',
+  name: 'When She Decided to See',
+  rarity: 5,
+  path: 'elation',
+  meta: lcMeta(23054, '4.0', [
+    '"Uses Ultimate on an ally target": any Ultimate aimed at one ally or at all allies. Yao Guang\'s counts, Sparxie\'s does not.',
+    '"Great Fortune" comes before the Ultimate does its work. The 3 turns are the wearer\'s own, and a new one restarts them.',
+    'The CRIT Rate and CRIT DMG reach memosprites. Several wearers add up (the text has no "cannot stack" line).',
+  ], ['The 15 Energy per wave is fixed (wiki list of Energy that ERR does not boost).']),
+  baseStats: { hp: 1058.4, atk: 529.2, def: 529.2 },
+  passive: {
+    name: 'Game Changer',
+    text:
+      'Increases the wearer\'s SPD by 18%. When entering combat or using the Ultimate on an ally target, gains "Great Fortune" for 3 turns: all allies\' CRIT Rate +10% and CRIT DMG +30%, and the wearer\'s Energy Regeneration Rate +12%. ' +
+      'Regenerates a fixed 15 Energy at the start of each wave.',
+    params: { spd: [0.18, 0.21, 0.24, 0.27, 0.3], cr: [0.1, 0.11, 0.12, 0.13, 0.14], cd: [0.3, 0.375, 0.45, 0.525, 0.6], err: [0.12, 0.14, 0.16, 0.18, 0.2], turns: [3, 3, 3, 3, 3], energy: [15, 15, 15, 15, 15] },
+    stats: (lc) => [{ stat: 'spdPct', value: lc('spd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const fortune = () =>
+        buffSelf(ctx, { id: GREAT_FORTUNE, name: 'Great Fortune', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'energyRegen', value: ctx.lc('err') }] });
+      ctx.on('battleStart', fortune);
+      ctx.on('beforeAction', ({ unit, slot, targetType }) => {
+        if (unit.id === self.id && slot === 'ult' && (targetType === 'singleAlly' || targetType === 'allAllies')) fortune();
+      });
+      ctx.on('waveStart', () => api.gainEnergy(self, ctx.lc('energy'), { fixed: true }));
+      api.addAura(self, `${GREAT_FORTUNE}.${self.id}`, (u) => u.side === self.side && isTeamUnit(u) && !!api.getBuff(self, GREAT_FORTUNE), [
+        { stat: 'critRate', value: ctx.lc('cr') },
+        { stat: 'critDmg', value: ctx.lc('cd') },
+      ]);
+    },
+  },
+};
+
+export const FLOWERY = 'lc.dazzledByAFloweryWorld';
+export const STREAM_PROMO = `${FLOWERY}.streamPromo`;
+
+export const dazzledByAFloweryWorld: LightConeDef = {
+  id: 'dazzled-by-a-flowery-world',
+  name: 'Dazzled by a Flowery World',
+  rarity: 5,
+  path: 'elation',
+  meta: lcMeta(23053, '4.0', [
+    'Maximum Skill Points: counted at the start of the battle; the starting Skill Points stay 3. The wearer is an Elation character too.',
+    'The DEF ignore stacks and "Stream Promo" stay for the whole battle (the text gives no duration).',
+    '"If 4 or more Skill Points are consumed in the same turn": from one unit\'s turn start to the next, all allies\' Skill Points together, as for Tengoku@Livestream. Thrill counts.',
+    '"Effects of the same type cannot stack": with several wearers the maximum Skill Points and the Elation for all allies count once. The CRIT DMG and DEF ignore are each wearer\'s own.',
+    '"Stream Promo" reaches memosprites.',
+  ]),
+  baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
+  passive: {
+    name: 'Center of Attention',
+    text:
+      'Increases the wearer\'s CRIT DMG by 48%. For every Elation character on the team, the maximum Skill Points +1, up to 3. For every 1 Skill Point the wearer consumes, their Elation DMG ignores 5% of DEF, up to 4 stacks. ' +
+      'If 4 or more Skill Points are consumed in the same turn, gains "Stream Promo": all allies\' Elation +20%. Effects of the same type cannot stack.',
+    params: { cd: [0.48, 0.56, 0.64, 0.72, 0.8], def: [0.05, 0.06, 0.07, 0.08, 0.09], elation: [0.2, 0.24, 0.28, 0.32, 0.36], stacks: [4, 4, 4, 4, 4], maxSp: [3, 3, 3, 3, 3], spent: [4, 4, 4, 4, 4] },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const wearers = () => api.allies(self, { includeDeparted: true }).filter((u) => u.data[FLOWERY]);
+      if (wearers().length === 0) api.addMaxSp(Math.min(ctx.lc('maxSp'), elationCharacters(api, self).length));
+      self.data[FLOWERY] = true;
+
+      let spent = 0;
+      ctx.on('turnStart', () => { spent = 0; });
+      ctx.on('spChanged', ({ delta, by }) => {
+        if (delta >= 0) return;
+        spent -= delta;
+        if (by?.id === self.id) {
+          buffSelf(ctx, { id: FLOWERY, name: 'Center of Attention', kind: 'buff', dispellable: false, maxStacks: ctx.lc('stacks'), modifiers: [{ stat: 'defIgnore', value: ctx.lc('def'), when: { tags: ['elation'] } }] }, -delta);
+        }
+        if (spent >= ctx.lc('spent') && !api.getBuff(self, STREAM_PROMO)) buffSelf(ctx, { id: STREAM_PROMO, name: 'Stream Promo', kind: 'buff', dispellable: false });
+      });
+      const leads = () => wearers().find((u) => api.getBuff(u, STREAM_PROMO))?.id === self.id;
+      api.addAura(self, `${STREAM_PROMO}.${self.id}`, (u) => u.side === self.side && isTeamUnit(u) && leads(), [{ stat: 'elation', value: ctx.lc('elation') }]);
+    },
+  },
+};
+
+export const todaysGoodLuck: LightConeDef = {
+  id: 'todays-good-luck',
+  name: "Today's Good Luck",
+  rarity: 4,
+  path: 'elation',
+  meta: lcMeta(21065, '4.0', ['The Elation comes when the Elation Skill starts, so it already counts for its damage. The stacks stay for the whole battle (the text gives no duration).']),
+  baseStats: { hp: 952.56, atk: 529.2, def: 396.9 },
+  passive: {
+    name: 'Decision',
+    text: "Increases the wearer's CRIT Rate by 12%. When the wearer uses an Elation Skill, their Elation +12%, up to 2 stacks.",
+    params: { cr: [0.12, 0.14, 0.16, 0.18, 0.2], elation: [0.12, 0.14, 0.16, 0.18, 0.2], stacks: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'critRate', value: lc('cr') }],
+    setup(ctx) {
+      ctx.on('beforeAction', ({ unit, slot }) => {
+        if (unit.id !== ctx.self.id || slot !== 'elationSkill') return;
+        buffSelf(ctx, { id: 'lc.todaysGoodLuck', name: 'Decision', kind: 'buff', dispellable: false, maxStacks: ctx.lc('stacks'), modifiers: [{ stat: 'elation', value: ctx.lc('elation') }] });
+      });
+    },
+  },
+};
+
+const isWearer = (self: UnitState) => (u: UnitState) => u.id === self.id;
+
+export const mushyShroomysAdventures: LightConeDef = {
+  id: 'mushy-shroomys-adventures',
+  name: "Mushy Shroomy's Adventures",
+  rarity: 4,
+  path: 'elation',
+  meta: lcMeta(21064, '4.0', [
+    'The debuff lands when the Elation Skill starts, so it already counts for its damage. It always lands (the text names no chance).',
+    'Several wearers add up (the text has no "cannot stack" line).',
+  ], ['S4 is 18% Elation on nanoka; the wiki shows 20%, which breaks the pattern.']),
+  baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Rumble',
+    text: "Increases the wearer's Elation by 12%. When the wearer uses an Elation Skill, all enemies take 6% more Elation DMG for 2 turns.",
+    params: { elation: [0.12, 0.14, 0.16, 0.18, 0.2], vuln: [0.06, 0.07, 0.08, 0.09, 0.1], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'elation', value: lc('elation') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('beforeAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || slot !== 'elationSkill') return;
+        for (const e of api.enemies(self)) {
+          api.addBuff(e, { id: `lc.mushyShroomysAdventures.${self.id}`, name: 'Rumble', kind: 'debuff', duration: ctx.lc('turns'), modifiers: [{ stat: 'vulnerability', value: ctx.lc('vuln'), when: { tags: ['elation'] } }] }, { source: self });
+        }
+      });
+    },
+  },
+};
+
+export const lingeringTear: LightConeDef = {
+  id: 'lingering-tear',
+  name: 'Lingering Tear',
+  rarity: 3,
+  path: 'elation',
+  meta: lcMeta(20024, '4.0', ['"The Punchline held" is the team\'s Punchline, checked live on every hit; Certified Banger and Aha\'s fixed amount do not count.']),
+  baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
+  passive: {
+    name: 'Mourning',
+    text: "While the team holds 10 or more Punchline, the wearer's CRIT DMG +20%.",
+    params: { cd: [0.2, 0.25, 0.3, 0.35, 0.4], need: [10, 10, 10, 10, 10] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      api.addAura(self, 'lc.lingeringTear', isWearer(self), [{ stat: 'critDmg', value: () => (api.punchline >= ctx.lc('need') ? ctx.lc('cd') : 0) }]);
+    },
+  },
+};
+
+export const sneering: LightConeDef = {
+  id: 'sneering',
+  name: 'Sneering',
+  rarity: 3,
+  path: 'elation',
+  meta: lcMeta(20023, '4.0', ['Counts in every Aha Instant, extra turns of Aha included, from its start until the last Elation Skill is over.']),
+  baseStats: { hp: 740.88, atk: 370.44, def: 264.6 },
+  passive: {
+    name: 'Indulgence',
+    text: "When Aha Instant starts, the wearer's Elation +16% until it ends.",
+    params: { elation: [0.16, 0.2, 0.24, 0.28, 0.32] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      api.addAura(self, 'lc.sneering', isWearer(self), [{ stat: 'elation', value: () => (api.ahaInstant ? ctx.lc('elation') : 0) }]);
+    },
+  },
+};
+
+export const ELATION_LIGHT_CONES: LightConeDef[] = [whenSheDecidedToSee, dazzledByAFloweryWorld, todaysGoodLuck, mushyShroomysAdventures, lingeringTear, sneering];

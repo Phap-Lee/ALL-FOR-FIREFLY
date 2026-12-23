@@ -78,6 +78,7 @@ export function TeamSlot({ index, color, slot, catalog, team, onChange, presets,
                 <Stat label="CR" value={pct(stats.critRate)} />
                 <Stat label="CD" value={pct(stats.critDmg)} />
                 <Stat label="ER" value={pct(stats.energyRegen)} />
+                {char.path === "Elation" && <Stat label="Elation" value={pct(stats.elation)} />}
               </div>
             </div>
           </div>

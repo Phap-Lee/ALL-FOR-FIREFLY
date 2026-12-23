@@ -5,6 +5,7 @@
  */
 import { scaleModifiers, staticModifiers, sumStat } from '../../core/stats';
 import type {
+  AhaInstant,
   AttackInfo,
   BattleApi,
   BattleEventName,
@@ -220,6 +221,11 @@ export class MockBattle implements BattleApi {
   activateUlt(u: UnitState) { this.calls.push({ fn: 'activateUlt', args: [u.id] }); }
   gainSP(n: number) { this.sp = Math.min(this.maxSp, this.sp + n); this.calls.push({ fn: 'gainSP', args: [n] }); }
   addMaxSp(n: number) { this.maxSp += n; this.sp = Math.min(this.sp, this.maxSp); }
+  countAsSpSpent(by: UnitState, n: number) { this.emit('spChanged', { delta: -n, sp: this.sp, by, offset: true }); }
+  punchline = 0;
+  gainPunchline(n: number, by?: UnitState) { this.punchline += n; this.emit('punchlineChanged', { delta: n, punchline: this.punchline, by }); }
+  ahaInstant: AhaInstant | undefined = undefined;
+  queueAhaExtraTurn(by: UnitState, fixed: number) { this.calls.push({ fn: 'queueAhaExtraTurn', args: [by.id, fixed] }); }
   queueFollowUp(unit: UnitState, action: QueuedAction) { this.calls.push({ fn: 'queueFollowUp', args: [unit.id, action.label] }); this.queue.push({ unit, action }); return true; }
   queueExtraTurn(unit: UnitState, opts?: { label?: string }) { this.calls.push({ fn: 'queueExtraTurn', args: [unit.id, opts?.label] }); }
   addSummon(owner: UnitState, def: SummonDef): UnitState {

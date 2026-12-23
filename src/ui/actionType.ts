@@ -37,6 +37,7 @@ const SLOT_NAMES: Record<string, string> = {
   technique: "Technique",
   memoSkill: "Memosprite Skill",
   memoTalent: "Memosprite Talent",
+  elationSkill: "Elation Skill",
   eidolon: "Eidolon",
 };
 
@@ -51,6 +52,7 @@ const ACTION_NAMES: Record<string, string> = {
   superbreak: "Super Break",
   additional: "Additional DMG",
   memosprite: "Memosprite",
+  elation: "Elation Skill",
 };
 
 /** The action type on its own, e.g. "Skill", or "Skill, Extra Turn". Undefined if unknown. */

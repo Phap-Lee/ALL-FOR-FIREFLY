@@ -124,7 +124,13 @@ export type StatKey =
   | 'dmgReduction'                   // holder takes X% less DMG (multiplicative per source, see engine)
   | 'weaken'                         // holder is Weakened: deals X% less DMG, its own multiplier (1 - X), lee 2026-12-19
   | 'tauntPct'
-  | 'incomingHealBoost'; // holder receives X% more healing (Blade A4)
+  | 'incomingHealBoost' // holder receives X% more healing (Blade A4)
+  /**
+   * 4.0, the Path of Elation. `elation` is the Elation stat (0.4 = 40%): Elation DMG x (1 + elation). `merrymake`: "Elation DMG
+   * merrymakes by X%", a multiplier of its own. Neither does anything for other damage. "Takes X% more Elation DMG" is
+   * `vulnerability` and "ignores X% DEF when dealing Elation DMG" is `defIgnore`, both with `when: { tags: ['elation'] }`.
+   */
+  | 'elation' | 'merrymake';
 
 /** Flat stats a unit starts with before any % bonuses (Lv80 for characters). */
 export interface BaseStats {
@@ -153,7 +159,9 @@ export type DamageTag =
   | 'superBreak'
   | 'trueDmg'
   | 'memosprite'
-  | 'technique';
+  | 'technique'
+  /** Elation DMG (4.0): its own formula, see DamageRequest.punchline. Not affected by DMG Boost or Weaken. */
+  | 'elation';
 
 /** Optional condition limiting when a modifier counts, e.g. "Follow-up CRIT DMG +36%". */
 export interface HitFilter {
@@ -483,6 +491,16 @@ export interface DamageRequest {
    * credits to the attacker).
    */
   ownRecord?: boolean;
+  /**
+   * For hits tagged 'elation' (4.0): the Punchline taken into account. The team's Punchline (or Aha's fixed amount) for an Elation
+   * Skill, the Certified Banger total for damage that comes from that state. `multiplier` is the ability's Elation DMG multiplier;
+   * `scaling` is not used (the base is the attacker's level). Kits use `dealElation` (src/kits/elation.ts), which fills this in.
+   */
+  punchline?: number;
+  /** For hits tagged 'elation' (4.0, Yao Guang's Great Boon): use this unit's Elation instead of the source's. */
+  elationFrom?: UnitState;
+  /** The damage is not part of an attack although it comes with one (4.0, Great Boon): it adds no Entanglement stack. */
+  notAnAttack?: boolean;
 }
 
 export interface DamageBreakdown {
@@ -496,6 +514,10 @@ export interface DamageBreakdown {
   brokenMult: number;
   /** DamageRequest.finalMultiplier, when a hit had one (2.1). */
   finalMult?: number;
+  /** Elation DMG only (4.0): 1 + Elation, the Punchline multiplier and 1 + merrymake. */
+  elationMult?: number;
+  punchlineMult?: number;
+  merrymakeMult?: number;
 }
 
 export interface DamageResult {
@@ -516,7 +538,8 @@ export interface DamageResult {
 
 // ───────────────────────────── Events ─────────────────────────────
 
-export type ActionKind = 'turn' | 'extraTurn' | 'followUp' | 'ult' | 'counter' | 'technique';
+/** 'ahaInstant' (4.0): an Elation Skill, used because Aha took action. */
+export type ActionKind = 'turn' | 'extraTurn' | 'followUp' | 'ult' | 'counter' | 'technique' | 'ahaInstant';
 
 export interface ActionInfo {
   unit: UnitState;
@@ -610,8 +633,19 @@ export interface BattleEvents {
    * Skill Points went up or down. `overflow` (2.0): Skill Points that were recovered past the
    * maximum and lost, for "including Skill Points that exceed the limit" (Earthly Escapade) and
    * Sparkle's overflow record. The event also fires when ALL of a recovery overflowed (delta 0).
+   * `offset` (4.0, Sparxie's Thrill): nothing left the team's Skill Points; `by` paid with something that "is considered as
+   * consuming Skill Points" (BattleApi.countAsSpSpent). `delta` is negative as for a normal payment.
    */
-  spChanged: { delta: number; sp: number; by?: UnitState; overflow?: number };
+  spChanged: { delta: number; sp: number; by?: UnitState; overflow?: number; offset?: boolean };
+  /** 4.0: the team's Punchline went up or down. `punchline` is the new amount. */
+  punchlineChanged: { delta: number; punchline: number; by?: UnitState };
+  /** 4.0: Aha took action, the Elation Skills come next. */
+  ahaInstantStart: AhaInstant;
+  /**
+   * 4.0: the last Elation Skill is over, Certified Banger was handed out and (not with a fixed amount) the team's Punchline was
+   * reset. For "when Aha Instant ends" effects.
+   */
+  ahaInstantEnd: AhaInstant;
   ultUsed: { unit: UnitState };
   /**
    * `unit` paid HP as a cost (BattleApi.consumeHp), caused by `by` (itself, or an ally).
@@ -697,6 +731,22 @@ export interface BattleEvents {
    */
   memospriteRemoved: { unit: UnitState; owner: UnitState; reason: string };
 }
+/**
+ * An Aha Instant (4.0): Aha takes action and every character with an Elation Skill uses it once, lowest Participant ID first.
+ * `fixedPunchline`: an extra turn of Aha that takes this fixed amount into account and leaves the team's Punchline alone, granted by
+ * `by` (Yao Guang's Ultimate). Without it, it is Aha's own turn, which uses up the team's Punchline.
+ */
+export interface AhaInstant {
+  fixedPunchline?: number;
+  by?: UnitState;
+}
+
+/**
+ * Certified Banger (4.0) is a normal buff per Aha Instant with this flag; `data.punchline` is its amount. The amounts of all of them add
+ * up and each one counts down on its own. Read it with `certifiedBanger(unit)` (src/kits/elation.ts).
+ */
+export const CERTIFIED_BANGER_FLAG = 'certifiedBanger';
+
 export type BattleEventName = keyof BattleEvents;
 export type EventHandler<E extends BattleEventName> = (ev: BattleEvents[E]) => void;
 
@@ -1060,6 +1110,23 @@ export interface BattleApi {
    * while she is on the battlefield" (2.0). Current Skill Points above a lowered maximum are cut.
    */
   addMaxSp(amount: number): void;
+  /**
+   * 4.0 (Sparxie: "Consuming Thrill is considered as consuming Skill Points"): `by` paid `amount` with something else. Takes no
+   * Skill Points and fires `spChanged` with `offset: true`, so "consumes Skill Points" effects see it.
+   */
+  countAsSpSpent(by: UnitState, amount: number): void;
+
+  /** 4.0: the team's Punchline. */
+  readonly punchline: number;
+  /** Give the team Punchline (fires `punchlineChanged`). */
+  gainPunchline(amount: number, by?: UnitState): void;
+  /** The Aha Instant going on right now, if any (see AhaInstant). */
+  readonly ahaInstant: AhaInstant | undefined;
+  /**
+   * "Aha immediately gains 1 extra turn where a fixed amount of X Punchline is taken into account" (Yao Guang's Ultimate). Joins
+   * the back of the action queue like every extra turn.
+   */
+  queueAhaExtraTurn(by: UnitState, fixedPunchline: number): void;
 
   /**
    * 3.5: use one of the unit's own abilities right now, outside its turn and without Skill Points, for "automatically uses
@@ -1185,6 +1252,8 @@ export type AbilitySlot =
   | 'memoSkill'
   /** Memosprite Talent (3.0). Its level is separate from the Talent (max Lv6 like Memosprite Skill). */
   | 'memoTalent'
+  /** Elation Skill (4.0): used in Aha Instants only. The kit also needs a `participantId`. */
+  | 'elationSkill'
   | 'eidolon';
 
 export type TargetType =
@@ -1282,6 +1351,11 @@ export interface AbilityDef {
    * ActionInfo.targets after the main one, so "when targeted by an ally's ability" effects see them.
    */
   adjacentAllies?: boolean;
+  /**
+   * 4.0 (Sparxie: "Using this ability is not considered as using a Skill"): events carry no `slot`, so "after using a Skill"
+   * effects do not see it. The timeline still shows the slot.
+   */
+  notCounted?: boolean;
   /** Extra usability check (e.g. Feixiao's ult needs 6 Flying Aureus). */
   canUse?: (ctx: KitContext) => boolean;
   /**
@@ -1372,6 +1446,11 @@ export interface CharacterKit {
    * nanoka: a Technique whose show_stance_list is not 0.
    */
   attackTechnique?: boolean;
+  /**
+   * 4.0, Elation characters: the order of the Elation Skills in an Aha Instant, lowest first (nanoka: the Elation Skill's
+   * priority; wiki: "Participant ID").
+   */
+  participantId?: number;
   traces: {
     /** Sum of all minor trace stat nodes. */
     minor: StatBlock;

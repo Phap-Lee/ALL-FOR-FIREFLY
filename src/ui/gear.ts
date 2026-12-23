@@ -244,6 +244,8 @@ export interface FinalStats {
   effectRes: number;
   energyRegen: number;
   outgoingHeal: number;
+  /** Elation (4.0): only from traces, light cones and sets, no relic stat gives it. */
+  elation: number;
 }
 
 /**
@@ -272,6 +274,7 @@ export function finalStats(
     effectRes: bonus.effect_res,
     energyRegen: 1 + bonus.energy_regen,
     outgoingHeal: bonus.outgoing_heal,
+    elation: 0,
   };
 }
 

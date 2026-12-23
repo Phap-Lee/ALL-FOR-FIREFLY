@@ -24,6 +24,12 @@ describe("real kit data in the UI", () => {
     expect(s.spd).toBeGreaterThan(kit.baseStats.spd);
   });
 
+  it("shows Elation from traces and light cones", () => {
+    expect(realStats({ ...emptySlot(), characterId: "sparxie" })!.elation).toBeCloseTo(0.28);
+    expect(realStats({ ...emptySlot(), characterId: "sparxie", lightConeId: "mushy-shroomys-adventures" })!.elation).toBeCloseTo(0.4);
+    expect(realStats({ ...emptySlot(), characterId: "seele" })!.elation).toBe(0);
+  });
+
   it("collects data notes once per item", () => {
     const kit = Object.values(CHARACTERS)[0]!;
     const slot = { ...emptySlot(), characterId: kit.id };
