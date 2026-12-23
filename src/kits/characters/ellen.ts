@@ -165,29 +165,30 @@ export const ellen: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Ellen',
     ],
     guesses: [
-      'Hidden table on nanoka: one internal version of Ice Sea Diving has 300% on the primary target at Lv. 6 instead of 400%, without any text. The sim uses the 400% of the text everywhere, in Zoned In on Zero too.',
-      'Bite Mark is a debuff that always lands, stays until the enemy is gone and cannot be dispelled. Several enemies can have it at once; it does not stack. The first one comes at the start of the battle.',
-      'Bite Mark: the enemy "with the highest current HP" is checked at the start of every turn of the team and before every action of the team (Sharkboo and memosprites too); on a tie the first in line gets it.',
-      "Shark's Gotta Bite from the team's attacks comes when the attack starts: characters only (no memosprites, no summons), also for attacks outside a turn (Cadenza Cascade and Minuet Pianissimo of Zoned In on Zero). Ellen's own Basic ATK, Skill and Ultimate count, so her Skill gives 2 in total.",
-      "Ice Sea Diving's random hits: each one goes to a random living enemy among the primary target and its neighbours; only when none of them is left it takes any other enemy. 5 Toughness each. They count as Basic ATK DMG.",
-      'Ultimate: the 240% for enemies with Bite Mark is a hit of its own after the 400%, without Toughness reduction. No hit split is known for the Ultimate.',
-      'Sharkboo: every attack gives Ellen 5 Energy (nanoka), the extra one from E2 too. Its SPD is 200 and Action Advance of the team does not reach it. Its DMG is Follow-Up ATK DMG of Ellen.',
-      'Zoned In on Zero needs both on the field and able to act when the Ultimate ends. The chain comes right after the Ultimate, ahead of everything that waits. Its attacks aim at an enemy with Bite Mark; with several, the one with the most neighbours for a Blast.',
-      'Zoned In on Zero: every Basic ATK of the chain is a normal use of it: it gives its own Energy (Ice Sea Diving 20, Saw Teeth Trimming 20, Cadenza Cascade 30 and the Energy of Filigree Aria, Minuet Pianissimo 10) and sets off everything that reacts to a Basic ATK.',
-      "Zoned In on Zero: Ice Sea Diving in the chain consumes nothing, so it never gives E1's Action Advance. E1's RES PEN, E2, E4 and E6 do work for it.",
-      'Zoned In on Zero, order after Ellen\'s Ultimate: Ice Sea Diving, Sharkboo (E2), Minuet Pianissimo, Astra Yao\'s extra turn (her Ultimate first if it is ready, with its own chain), then Ellen\'s extra turn from E6.',
-      'A2: a buff counts when it is on Ellen or reaches her as a team effect: light cones, relic sets and Traces of teammates too. Memosprites count as an ally target of their own when the buff is theirs. Debuffs on enemies do not count. It is checked for every hit.',
-      'A4: the Action Advance also comes from points she gains outside her turn. The 2 times reset at the end of her real turns only, not after extra turns.',
-      'A6 works for the extra Sharkboo attack from E2 too ("once per Sharkboo action").',
-      'E2: the CRIT DMG is for the next Ice Sea Diving, a chain one too, all its hits. A second one while she still has it is lost.',
-      'E6: the stack is used at the end of her real turn or when Zoned In on Zero is over, whichever comes first, 1 at a time. An extra turn does not use one at its end. The extra turn comes ahead of everything that waits.',
-      'Technique: the 3 points and the 10 Energy (boosted by Energy Regeneration Rate) come even when a teammate\'s Technique starts the fight; only the 20 Toughness needs Ellen to start it.',
-      'Auto-play: Ice Sea Diving as soon as she has 3 Shark\'s Gotta Bite, else Skill when there is a Skill Point, else Basic ATK. Waiting for 4, 5 or 6 points was sometimes better, sometimes worse (-13% to +16%), and never better in every test fight.',
-      'Auto-play: Ultimate as soon as it is ready. Waiting until Astra Yao\'s Zone is up changed almost nothing (+3% to -10%).',
+      'Technique: as everywhere in the sim, the first character in lineup order with an attack Technique starts the fight, so Ellen has to stand in front of the others who have one.',
     ],
     notes: [
       'No Rework and no EX Eidolon. Numbers from nanoka 4.8; the wiki has the same.',
       'Zoned In on Zero is in src/kits/zonedInOnZero.ts, because both characters have it.',
+      'Confirmed by lee 2026-12-23: Hidden table on nanoka: one internal version of Ice Sea Diving has 300% on the primary target at Lv. 6 instead of 400%, without any text. The sim uses the 400% of the text everywhere, in Zoned In on Zero too.',
+      'Confirmed by lee 2026-12-23: Bite Mark is a debuff that always lands, stays until the enemy is gone and cannot be dispelled. Several enemies can have it at once; it does not stack. The first one comes at the start of the battle.',
+      'Confirmed by lee 2026-12-23: Bite Mark: the enemy "with the highest current HP" is checked at the start of every turn of the team and before every action of the team (Sharkboo and memosprites too); on a tie the first in line gets it.',
+      "Confirmed by lee 2026-12-23: Shark's Gotta Bite from the team's attacks comes when the attack starts: characters only (no memosprites, no summons), also for attacks outside a turn (Cadenza Cascade and Minuet Pianissimo of Zoned In on Zero). Ellen's own Basic ATK, Skill and Ultimate count, so her Skill gives 2 in total.",
+      "Confirmed by lee 2026-12-23: Ice Sea Diving's random hits: each one goes to a random living enemy among the primary target and its neighbours; only when none of them is left it takes any other enemy. 5 Toughness each. They count as Basic ATK DMG.",
+      'Confirmed by lee 2026-12-23: Ultimate: the 240% for enemies with Bite Mark is a hit of its own after the 400%, without Toughness reduction. No hit split is known for the Ultimate.',
+      'Confirmed by lee 2026-12-23: Sharkboo: every attack gives Ellen 5 Energy (nanoka), the extra one from E2 too. Its SPD is 200 and Action Advance of the team does not reach it. Its DMG is Follow-Up ATK DMG of Ellen.',
+      'Confirmed by lee 2026-12-23: Zoned In on Zero needs both on the field and able to act when the Ultimate ends. The chain comes right after the Ultimate, ahead of everything that waits. Its attacks aim at an enemy with Bite Mark; with several, the one with the most neighbours for a Blast.',
+      'Confirmed by lee 2026-12-23: Zoned In on Zero: every Basic ATK of the chain is a normal use of it: it gives its own Energy and no Skill Point (nanoka says so) (Ice Sea Diving 20, Saw Teeth Trimming 20, Cadenza Cascade 30 and the Energy of Filigree Aria, Minuet Pianissimo 10) and sets off everything that reacts to a Basic ATK.',
+      "Confirmed by lee 2026-12-23: Zoned In on Zero: Ice Sea Diving in the chain consumes nothing, so it never gives E1's Action Advance. E1's RES PEN, E2, E4 and E6 do work for it.",
+      'Confirmed by lee 2026-12-23: Zoned In on Zero, order after Ellen\'s Ultimate: Ice Sea Diving, Sharkboo (E2), Minuet Pianissimo, Astra Yao\'s extra turn (her Ultimate first if it is ready, with its own chain), then Ellen\'s extra turn from E6.',
+      'Confirmed by lee 2026-12-23: A2: a buff counts when it is on Ellen or reaches her as a team effect: light cones, relic sets and Traces of teammates too. Memosprites count as an ally target of their own when the buff is theirs. Debuffs on enemies do not count. It is checked for every hit.',
+      'Confirmed by lee 2026-12-23: A4: the Action Advance also comes from points she gains outside her turn. The 2 times reset at the end of her real turns only, not after extra turns.',
+      'Confirmed by lee 2026-12-23: A6 works for the extra Sharkboo attack from E2 too ("once per Sharkboo action").',
+      'Confirmed by lee 2026-12-23: E2: the CRIT DMG is for the next Ice Sea Diving, a chain one too, all its hits. A second one while she still has it is lost.',
+      'Confirmed by lee 2026-12-23: E6: the stack is used at the end of her real turn or when Zoned In on Zero is over, whichever comes first, 1 at a time. An extra turn does not use one at its end. The extra turn comes ahead of everything that waits.',
+      'Confirmed by lee 2026-12-23: Technique: "after actively attacking an enemy to enter combat": the 3 points, the 10 Energy (boosted by Energy Regeneration Rate) and the DMG all need Ellen to start the fight. After a teammate\'s attack Technique nothing of it happens; support Techniques do not get in the way.',
+      'Confirmed by lee 2026-12-23: Auto-play: Ice Sea Diving as soon as she has 3 Shark\'s Gotta Bite, else Skill when there is a Skill Point, else Basic ATK. Waiting for 4, 5 or 6 points was sometimes better, sometimes worse (-14% to +16%), and never better in every test fight.',
+      'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as it is ready. Waiting until Astra Yao\'s Zone is up changed almost nothing (+3% to -10%).',
     ],
   },
   baseStats: { hp: 1203.048, atk: 756.756, def: 533.61, spd: 96 },
@@ -266,7 +267,7 @@ export const ellen: CharacterKit = {
     },
     technique: {
       name: 'Roaming Hunt',
-      text: "Attacks the enemy. After entering combat, gains 3 \"Shark's Gotta Bite\", regenerates 10 Energy and deals Ice DMG equal to 50% of Ellen's ATK to all enemies.",
+      text: "After actively attacking an enemy to enter combat, gains 3 \"Shark's Gotta Bite\", regenerates 10 Energy and deals Ice DMG equal to 50% of Ellen's ATK to all enemies.",
       tags: ['technique'],
       target: 'allEnemies',
       toughness: { main: 20, all: 20 },
@@ -321,7 +322,8 @@ export const ellen: CharacterKit = {
       });
       ensureMark(ctx);
       if (ctx.traces.a4) gainBite(ctx, 3);
-      if (!ctx.techniqueUsed) return;
+      // Only when Ellen herself attacks to start the fight (lee 2026-12-23): after a teammate's attack Technique nothing of it happens.
+      if (!ctx.techniqueUsed || !api.startsFight(self)) return;
       gainBite(ctx, ctx.param('technique', 'bite'));
       api.gainEnergy(self, ctx.param('technique', 'energy'));
       for (const target of api.enemies(self)) {

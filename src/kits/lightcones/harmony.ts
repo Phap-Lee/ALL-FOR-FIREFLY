@@ -756,11 +756,11 @@ export const shineBrightLikeHer: LightConeDef = {
   name: 'Shine Bright Like Her',
   rarity: 5,
   path: 'harmony',
-  meta: lcMeta(23067, '4.8', [
-    'The Action Advance and Our Melody come after the Ultimate\'s DMG, so that DMG has no CRIT DMG from it yet. Zoned In on Zero, which follows, does.',
-    'The Action Advance is for all characters and memosprites, the wearer too, but no summons. It is 24% at every Superimposition.',
-    'Our Melody counts down at the end of the wearer\'s turns, refreshes, and reaches memosprites. The text has no "cannot stack", so two wearers would add up.',
-  ], undefined, '4.8'),
+  meta: lcMeta(23067, '4.8', undefined, [
+    'Confirmed by lee 2026-12-23: The Action Advance and Our Melody come after the Ultimate\'s DMG, so that DMG has no CRIT DMG from it yet. Zoned In on Zero, which follows, does.',
+    'Confirmed by lee 2026-12-23: The Action Advance is for all characters and memosprites, the wearer too, but no summons. It is 24% at every Superimposition.',
+    'Confirmed by lee 2026-12-23: Our Melody counts down at the end of the wearer\'s turns, refreshes, and reaches memosprites. The text has no "cannot stack", so two wearers would add up.',
+  ], '4.8'),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
   passive: {
     name: 'Chant',

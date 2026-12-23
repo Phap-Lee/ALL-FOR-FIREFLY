@@ -7,14 +7,14 @@
  *  - A Basic ATK that is only ever used by a chain (slot `linkBasic`, Minuet Pianissimo).
  * And, with tools that were already there:
  *  - Buffs that live on her and reach the team through auras, so allies summoned later get them too.
- *  - ATK that follows her own ATK live without counting itself (`notCountingItself`).
+ *  - ATK that follows her own ATK live, without converted ATK (`totalWithoutConversions`, `notCountingItself`).
  *  - True DMG made from one whole attack (E1, `tallyAttacks`, like Tribbie's E1).
  */
 import { basic, flat, skill } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { attackedEnemies, isTeamUnit, notCountingItself, onTeamAttack, tallyAttacks } from '../helpers';
 import { BASIC_SLOTS } from '../lightcones/common';
-import { autoTargetEnemy, multiHit } from '../runtime';
+import { autoTargetEnemy, multiHit, totalWithoutConversions } from '../runtime';
 import { ELLEN, hasPartner, linkAfterAstra, linkPartner } from '../zonedInOnZero';
 
 /** Buff ids, all on Astra Yao herself. */
@@ -63,27 +63,32 @@ export const astraYao: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Astra_Yao',
     ],
     guesses: [
-      "Skill: the ATK follows her own ATK live, buffs of teammates included, but it never counts itself. It reaches memosprites, also ones summoned later. Two Astra Yao cannot be in one team, so stacking does not matter.",
-      'Skill: the ATK it gives her counts for her A2 (ATK above 2000), because A2 reads her ATK in battle. A2 counts full steps of 200.',
-      'Every duration of hers (Skill, Zone, Syncopation) counts down at the start of her real turns only. An extra turn changes nothing. Using the Skill or Ultimate again starts the duration anew.',
-      'Syncopation: 1 for every attack of an ally (characters, summons, memosprites, both halves of a joint attack), when the attack starts, so it already counts for that attack. For Follow-Up ATKs it comes right after the hits.',
-      'Syncopation: all points share one duration of 3 turns, and every new one starts it anew. In practice they never run out while the team attacks.',
-      'A6: the additional Syncopation comes for every use of a Basic ATK, right before it, those of Zoned In on Zero too. Memosprites that use no Basic ATK give none. The 40% DMG is for all DMG of all allies.',
-      'Zone: it is up before the Ultimate deals its DMG, so that DMG already gets the 32%.',
-      'Zone: 1 instance of Additional DMG on every enemy the Basic ATK hit, after the attack, her own Basic ATKs included. Only characters. It needs the use of a Basic ATK: an attack that only counts as Basic ATK DMG does not start it.',
-      'Zone Additional DMG is no Basic ATK DMG, so Syncopation (5% each) and Bite Mark do not raise it; the 40% DMG of A6 does.',
-      'Zoned In on Zero: Cadenza Cascade is used even when her Skill has run out. A4 (10 Energy) works for it, and both come without a Skill Point.',
-      'Zoned In on Zero: the extra turn after Minuet Pianissimo is an extra turn like all others (no duration counts down). If her Ultimate is ready she uses it first and takes her extra turn after its chain.',
-      'The 40 Energy without Ellen is boosted by Energy Regeneration Rate. With Ellen in the team but unable to act she gets neither the 40 Energy nor the chain.',
-      "E1: the total is everything the attack caused (hits, Weakness Break, all Additional DMG, not True DMG), counted when the action ends, like Tribbie's E1. It is the DMG of the character who attacked. Memosprites do not start it.",
-      'E4: "increases by 60% / 100% of the original multiplier" = x1.6 for Cadenza Cascade and x2 for the Ultimate. Minuet Pianissimo stays as it is.',
-      'E6: the 240 Energy come after the 1st, 5th, 9th ... Ultimate. The RES PEN reaches memosprites.',
-      'Technique: this Skill gives its 30 Energy and counts as using a Skill, like Cerydra\'s.',
-      'Auto-play: Skill when its buff has run out and there is a Skill Point, else Cadenza Cascade, Basic ATK only without the buff and without a Skill Point. Never using the Skill was up to 56% worse.',
-      'Auto-play: Ultimate as soon as it is ready. Waiting until the Zone runs out was 6% to 58% worse in every test fight, because each Ultimate also starts Zoned In on Zero.',
-      'The app starts her with a Quantum DMG Sphere like everyone else. ATK% on the Sphere was 2% to 3% better for the team with Ellen, but then supports that buff the highest ATK (Sparkle, Trailblazer (Remembrance), Bronya) pick Astra Yao even more often.',
+      'The fixed 300 ATK of her Skill counts as converted ATK as well, so it does not feed her A2 either (like the fixed part of Robin\'s Concerto).',
+      'Tingyun\'s Benediction counts as a normal ATK buff for her Skill and A2, because it is a share of the holder\'s own ATK.',
     ],
-    notes: ['No Rework and no EX Eidolon. Numbers from nanoka 4.8; the wiki has the same.', 'Zoned In on Zero is in src/kits/zonedInOnZero.ts, because both characters have it.'],
+    notes: [
+      'No Rework and no EX Eidolon. Numbers from nanoka 4.8; the wiki has the same.',
+      'Zoned In on Zero is in src/kits/zonedInOnZero.ts, because both characters have it.',
+      "Confirmed by lee 2026-12-23: Skill: the ATK follows her own ATK live, normal ATK buffs of teammates included. Converted ATK is left out: her own Skill, Robin's Ultimate, Robin • Summeretto's and Dan Heng • Permansor Terrae's A2, Cerydra's Military Merit. It reaches memosprites, also ones summoned later. Two Astra Yao cannot be in one team, so stacking does not matter.",
+      'Confirmed by lee 2026-12-23: A2: the ATK above 2000 leaves out converted ATK too, the ATK of her own Skill included, like Sparxie\'s and Trailblazer (Elation)\'s A2. No test in the game was found; if one shows that her Skill counts, use `api.total(self, "atk")` in A2. It counts full steps of 200.',
+      'Confirmed by lee 2026-12-23: Every duration of hers (Skill, Zone, Syncopation) counts down at the start of her real turns only. An extra turn changes nothing. Using the Skill or Ultimate again starts the duration anew.',
+      'Confirmed by lee 2026-12-23: Syncopation: 1 for every attack of an ally (characters, summons, memosprites, both halves of a joint attack), when the attack starts, so it already counts for that attack. The same moment for every kind of attack, Follow-Up ATKs too.',
+      'Confirmed by lee 2026-12-23: Syncopation: all points share one duration of 3 turns, and every new one starts it anew. In practice they never run out while the team attacks.',
+      'Confirmed by lee 2026-12-23: A6: the additional Syncopation comes for every use of a Basic ATK, right before it, those of Zoned In on Zero too. Memosprites that use no Basic ATK give none. The 40% DMG is for all DMG of all allies.',
+      'Confirmed by lee 2026-12-23: Zone: it is up before the Ultimate deals its DMG, so that DMG already gets the 32%.',
+      'Confirmed by lee 2026-12-23: Zone: 1 instance of Additional DMG on every enemy the Basic ATK hit (the text has no "random"; Prydwen says all of them), after the attack, her own Basic ATKs included. Only characters. It needs the use of a Basic ATK: an attack that only counts as Basic ATK DMG does not start it.',
+      'Confirmed by lee 2026-12-23: Zone Additional DMG is no Basic ATK DMG, so Syncopation (5% each) and Bite Mark do not raise it; the 40% DMG of A6 does.',
+      'Confirmed by lee 2026-12-23: Zoned In on Zero: Cadenza Cascade is used even when her Skill has run out. A4 (10 Energy) works for it, and both come without a Skill Point.',
+      'Confirmed by lee 2026-12-23: Zoned In on Zero: the extra turn after Minuet Pianissimo is an extra turn like all others (no duration counts down). If her Ultimate is ready she uses it first and takes her extra turn after its chain.',
+      'Confirmed by lee 2026-12-23: The 40 Energy without Ellen is boosted by Energy Regeneration Rate. With Ellen in the team but unable to act she gets neither the 40 Energy nor the chain.',
+      "Confirmed by lee 2026-12-23: E1: the total is everything the attack caused (hits, Weakness Break, all Additional DMG, not True DMG), counted when the action ends, like Tribbie's E1. It is the DMG of the character who attacked. Memosprites do not start it.",
+      'Confirmed by lee 2026-12-23: E4: "increases by 60% / 100% of the original multiplier" = x1.6 for Cadenza Cascade and x2 for the Ultimate. Minuet Pianissimo stays as it is.',
+      'Confirmed by lee 2026-12-23: E6: the 240 Energy come after the 1st, 5th, 9th ... Ultimate. The RES PEN reaches memosprites.',
+      'Confirmed by lee 2026-12-23: Technique: this Skill gives its 30 Energy and counts as using a Skill, like Cerydra\'s.',
+      'Confirmed by lee 2026-12-23: Auto-play: Skill when its buff has run out and there is a Skill Point, else Cadenza Cascade, Basic ATK only without the buff and without a Skill Point. Never using the Skill was up to 54% worse.',
+      'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as it is ready. Waiting until the Zone runs out was 5% to 57% worse in every test fight, because each Ultimate also starts Zoned In on Zero.',
+      'Confirmed by lee 2026-12-23: The app starts her with a Quantum DMG Sphere like everyone else. ATK% on the Sphere was about 4% better for the team with Ellen, but then supports that buff the highest ATK (Sparkle, Trailblazer (Remembrance), Bronya) pick Astra Yao even more often.',
+    ],
   },
   baseStats: { hp: 1241.856, atk: 659.736, def: 460.845, spd: 99 },
   ultResource: { key: 'energy', label: 'Energy', cost: 240, max: 240 },
@@ -205,9 +210,12 @@ export const astraYao: CharacterKit = {
     const foe = (u: UnitState) => u.side !== self.side;
     const zone = () => has(self, ZONE);
 
-    // Skill: ATK for the whole team, live from her own ATK. It never counts itself.
+    // Her ATK without converted ATK: not what her own Skill gives, not what Robin's Ultimate gives her (lee 2026-12-23). Skill and A2 read this.
+    const ownAtk = () => totalWithoutConversions(api, self, 'atk');
+
+    // Skill: ATK for the whole team, live from her own ATK. Working out her total passes this very buff, so it needs notCountingItself.
     const share = ctx.param('skill', 'atkPct') + (ctx.eidolon >= 2 ? 0.12 : 0);
-    const songAtk = notCountingItself(() => share * api.total(self, 'atk') + ctx.param('skill', 'atkFlat'));
+    const songAtk = notCountingItself(() => share * ownAtk() + ctx.param('skill', 'atkFlat'));
     api.addAura(self, 'astrayao.skill', team, [{ stat: 'atkFlat', conversion: true, value: () => (has(self, SONG) ? songAtk() : 0) }]);
 
     // Talent, A6 and E2: everything "Syncopation" does.
@@ -223,7 +231,7 @@ export const astraYao: CharacterKit = {
     if (ctx.traces.a2) {
       api.addAura(self, 'astrayao.a2', me, [
         { stat: 'critRate', value: 0.5 },
-        { stat: 'critDmg', conversion: true, value: () => Math.min(2, 0.2 * Math.max(0, Math.floor((api.total(self, 'atk') - 2000) / 200 + 1e-9))) },
+        { stat: 'critDmg', conversion: true, value: () => Math.min(2, 0.2 * Math.max(0, Math.floor((ownAtk() - 2000) / 200 + 1e-9))) },
       ]);
     }
 

@@ -786,9 +786,15 @@ Built for Ellen and Astra Yao (`ellen.ts`, `astrayao.ts`, their joint effect in 
 - **`buffProviders(unit, hit?)`**: the other allies, memosprites too, whose buff is on the unit right now: buffs (kind `buff`) and auras with a value that is not
   0. While the list is being made the function answers with an empty list, so an aura that asks for it (Ellen's A2) cannot start an endless loop.
 - Helpers in `src/kits/helpers.ts`: `tallyAttacks` (the total DMG of one attack, taken out of Tribbie's E1 so Astra Yao's E1 can use it), `onTeamAttack` (once
-  for every attack of the team, follow-ups too), `notCountingItself` (a buff made from its giver's own live stat) and `dispelCrowdControl`.
+  for every attack of the team, before its first hit; a queued follow-up fires no `beforeAttack`, so there the first hit is the sign), `notCountingItself`
+  (a buff made from its giver's own live stat) and `dispelCrowdControl`.
 
 ## 6. Things to verify (search the code for `GUESS`)
+
+Confirmed by lee on 2026-12-23 (the 4.8 batch): all 48 guesses of Ellen, Astra Yao, Zoned In on Zero and the two light cones, now in their `meta.notes`. Tests
+are in `src/kits/__tests__/v4-8.test.ts`. Changed in the review: Ellen's Technique does nothing when a teammate starts the fight, Astra Yao's Skill and A2
+leave out converted ATK (her own Skill's too), and Syncopation comes before the hits of a Follow-Up ATK as well. To check again if a test turns up: does the
+ATK of her own Skill count toward the 4,000 ATK of her A2?
 
 Confirmed by lee on 2026-12-23 (the 4.7 batch): all guesses of Aeon ★ Aha, the two light cones and planar sets, and the "Faces of Elation" lines in the 7 other
 Elation kits, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-7.test.ts`. Two readings to check again if a clip or test turns up: Evanescia's A2
@@ -854,7 +860,7 @@ Confirmed by lee on 2026-12-22 (the open-guesses list):
 - Multi-hit attacks follow the wiki's hit splits for DMG and Toughness (`multiHit` / `splitHits`). Per-attack effects
   (Energy, Additional DMG, "after attacking") still happen once.
 - When several attack Techniques are on, the first in lineup order starts the fight; the others still deal their DMG with
-  0 Toughness (a sandbox compromise: in the game only one attack Technique can open a fight). With none on, enemies keep
+  0 Toughness, except Ellen's, which needs her to start it (a sandbox compromise: in the game only one attack Technique can open a fight). With none on, enemies keep
   all their Toughness (the game's plain overworld attack would take 10).
 - Entanglement counts only the hits of attacks, not DoTs, Break / Super Break, Additional or True DMG.
 - Memosprites are "ally targets": every "an ally" / "all allies" effect counts them (Huohuo, Night of Fright, Gallagher,

@@ -7,7 +7,7 @@
  * and crowd control with these names so every "vs Burned / Shocked / Slowed enemies" effect
  * picks them up.
  */
-import type { ActionInfo, AttackInfo, BattleApi, BuffDef, BuffInstance, DamageRequest, DamageResult, KitContext, UnitState } from '../core/types';
+import type { ActionInfo, AttackInfo, BattleApi, BuffDef, BuffInstance, DamageRequest, DamageResult, DamageTag, KitContext, UnitState } from '../core/types';
 import { DEPARTED_FLAG, isDeparted, UNBROKEN_SUPER_BREAK_FLAG } from '../core/types';
 
 export type StatusName =
@@ -168,22 +168,42 @@ export function tallyAttacks(ctx: KitContext, settle: (tally: AttackTally) => vo
   return (unit) => [...open].reverse().find((t) => t.unit === unit || isMemospriteOf(unit, t.unit));
 }
 
+/** Damage that is no hit of an attack, even when it lands in the middle of one. */
+const NO_HIT: readonly DamageTag[] = ['dot', 'additional', 'break', 'superBreak', 'trueDmg', 'technique'];
+
 /**
- * "When an ally target attacks" (4.8): `fn` runs once for every attack of the team, at its start. Queued follow-ups fire no beforeAttack, so for
- * them it runs right after the hits. Characters, memosprites and summons (which act under their owner's name) all come through here.
+ * "When an ally target attacks" (4.8): `fn` runs once for every attack of the team, before its first hit, so what it gives already counts for that
+ * attack (lee 2026-12-23: the same moment for every kind of attack). Queued follow-ups fire no beforeAttack, so for them their first hit is the
+ * sign. Characters, memosprites and summons (which act under their owner's name) all come through here.
  */
 export function onTeamAttack(ctx: KitContext, fn: (info: ActionInfo) => void): void {
   const { self } = ctx;
+  /** Actions going on now, the newest last. `seen`: the units whose attack in it was already reported. */
+  const open: { info: ActionInfo; seen: Set<string> }[] = [];
+  /** Units whose attack was reported and is not over yet. */
   const started = new Set<string>();
-  ctx.on('beforeAttack', (info) => {
-    if (info.unit.side !== self.side) return;
+  const report = (info: ActionInfo) => {
     started.add(info.unit.id);
+    open[open.length - 1]?.seen.add(info.unit.id);
     fn(info);
+  };
+  ctx.on('beforeAction', (info) => { open.push({ info, seen: new Set() }); });
+  ctx.on('beforeAttack', (info) => { if (info.unit.side === self.side) report(info); });
+  ctx.on('beforeHit', ({ req }) => {
+    const now = open[open.length - 1];
+    // `targetType` is only set for abilities, and those that attack fire beforeAttack.
+    if (!now || now.info.targetType || req.source.side !== self.side || req.target.side === self.side) return;
+    if (req.notAnAttack || req.tags.some((t) => NO_HIT.includes(t)) || started.has(req.source.id) || now.seen.has(req.source.id)) return;
+    report({ ...now.info, unit: req.source });
   });
   ctx.on('afterAttack', (info) => {
     if (info.unit.side === self.side && !started.delete(info.unit.id)) fn(info);
   });
-  ctx.on('afterAction', ({ unit }) => { started.delete(unit.id); });
+  ctx.on('afterAction', ({ unit }) => {
+    started.delete(unit.id);
+    const i = open.map((o) => o.info.unit).lastIndexOf(unit);
+    if (i >= 0) open.splice(i, 1);
+  });
 }
 
 /**

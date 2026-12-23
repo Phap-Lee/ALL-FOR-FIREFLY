@@ -988,6 +988,9 @@ Things to play with: `ahaPolicy` (when to use the Skill), `emanatorPick` (who be
 - **A counter with an overflow effect**: every gain goes through one function (`gainBite`), which decides point by point whether it fits or advances her.
 - **Bonuses for one single attack** ("this use of Ice Sea Diving"): `extraModifiers` on its hits, built once per use (`diveModifiers`), not a buff.
 - **A mark that is always on somebody**: `ensureMark` in `turnStart` and `beforeAction`, like Topaz's Proof of Debt.
+- **"X% of her ATK" for the team, without converted ATK**: `totalWithoutConversions(api, self, 'atk')`, and the ATK it gives is marked `conversion: true` itself,
+  so it is never shared again (`ownAtk` in `astrayao.ts`; her A2 reads it too).
+- **A Technique that needs its user to start the fight**: `if (!ctx.techniqueUsed || !api.startsFight(self)) return;` (Ellen).
 - **Team buffs that live on the giver**: Astra Yao only holds `SONG`, `ZONE` and `SYNCOPATION` herself. Auras read them, so allies summoned later get the
   effect too, and one buff has to count down instead of four.
 

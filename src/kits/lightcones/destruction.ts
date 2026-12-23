@@ -747,11 +747,11 @@ export const noShiftsOnRainyDays: LightConeDef = {
   name: 'No Shifts on Rainy Days',
   rarity: 5,
   path: 'destruction',
-  meta: lcMeta(23066, '4.8', [
-    'Snack comes right before the Basic ATK and Iced Drink when the Ultimate is used, so the attack that gives them already has them. Both refresh and do not stack.',
-    'Any Basic ATK of the wearer counts, Enhanced ones and those of Zoned In on Zero too. Both durations count down at the end of the wearer\'s turns; the turn that gives them does not count.',
-    'Good Mood is no buff of its own: the second DEF ignore is there exactly as long as both others are.',
-  ], undefined, '4.8'),
+  meta: lcMeta(23066, '4.8', undefined, [
+    'Confirmed by lee 2026-12-23: Snack comes right before the Basic ATK and Iced Drink when the Ultimate is used, so the attack that gives them already has them. Both refresh and do not stack.',
+    'Confirmed by lee 2026-12-23: Any Basic ATK of the wearer counts, Enhanced ones and those of Zoned In on Zero too. Both durations count down at the end of the wearer\'s turns; the turn that gives them does not count.',
+    'Confirmed by lee 2026-12-23: Good Mood is no buff of its own: the second DEF ignore is there exactly as long as both others are.',
+  ], '4.8'),
   baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
   passive: {
     name: 'Slack Off',

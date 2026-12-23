@@ -283,6 +283,21 @@ describe('Ellen', () => {
     const h = hitsSince(b, 0, 'Technique');
     expect(h).toHaveLength(2);
     expect(h[0]!.breakdown.base / b.total(self, 'atk')).toBeCloseTo(0.5, 6);
+    expect(h[0]!.targetId).not.toBe(h[1]!.targetId);
+  });
+
+  it('Technique: nothing of it happens when a teammate starts the fight', () => {
+    const attacker = (): TeamMemberInput => {
+      const m = ally('x');
+      return { kit: { ...m.kit, attackTechnique: true }, build: { ...m.build, technique: true } };
+    };
+    const late = setup([attacker(), member(ellen, { technique: true })], 2);
+    expect(late.mate.resources[BITE] ?? 0).toBe(0);
+    expect(late.mate.energy).toBeCloseTo(120, 6);
+    expect(hitsSince(late.b, 0, 'Technique')).toHaveLength(0);
+    // In front of the other attacker she starts it, and a support Technique (Astra Yao's) never takes that from her.
+    expect(setup([member(ellen, { technique: true }), attacker()]).self.resources[BITE]).toBe(3);
+    expect(setup([member(astraYao, { technique: true }), member(ellen, { technique: true })]).mate.resources[BITE]).toBe(3);
   });
 
   it('E1: 4 points at the start of a turn, RES PEN, 25% advance after 6 points', () => {
@@ -357,6 +372,26 @@ describe('Astra Yao', () => {
     expect(b.total(mate, 'atk')).toBeCloseTo(his, 3);
   });
 
+  it('Skill and A2 leave out converted ATK: what a teammate converts for her, and what her own Skill gives', () => {
+    const { b, self, mate } = setup([member(astraYao, { traces: only('a2') }), ally('x')]);
+    const base = b.getStat(self, 'critDmg');
+    const his = b.total(mate, 'atk');
+    const gain = () => b.total(mate, 'atk') - his;
+    const flatAtk = (id: string, value: number, conversion?: boolean) =>
+      b.addBuff(self, { id, name: id, kind: 'buff', modifiers: [{ stat: 'atkFlat', value, ...(conversion ? { conversion } : {}) }] }, { source: mate });
+    flatAtk('fill', 2400 - b.total(self, 'atk'));
+    use(b, self, 'skill', self);
+    expect(gain()).toBeCloseTo(0.24 * 2400 + 300, 3);
+    expect(b.total(self, 'atk')).toBeCloseTo(2400 + 0.24 * 2400 + 300, 3);
+    expect(b.getStat(self, 'critDmg') - base).toBeCloseTo(0.4, 6);
+    flatAtk('concerto', 1000, true);
+    expect(gain()).toBeCloseTo(0.24 * 2400 + 300, 3);
+    expect(b.getStat(self, 'critDmg') - base).toBeCloseTo(0.4, 6);
+    flatAtk('plain', 200);
+    expect(gain()).toBeCloseTo(0.24 * 2600 + 300, 3);
+    expect(b.getStat(self, 'critDmg') - base).toBeCloseTo(0.6, 6);
+  });
+
   it('Cadenza Cascade: 160% to all, 1 Skill Point, 30 Energy and 10 from A4 (20 with E1), E4 x1.6', () => {
     for (const [eidolon, energy, dmg] of [[0, 40, 1.6], [1, 50, 1.6], [4, 50, 2.56]] as const) {
       const { b, self, foes } = setup([member(astraYao, { traces: only('a4'), eidolon })], 3);
@@ -387,11 +422,26 @@ describe('Astra Yao', () => {
     expect(b.getBuff(self, SYNCOPATION)!.remaining).toBe(3);
   });
 
-  it('Syncopation counts a follow-up once', () => {
-    const { b, self, mate, foe } = setup([member(astraYao), ally('x')]);
-    b.queueFollowUp(mate, { label: 'fua', tags: ['followUp'], run: () => b.dealDamage({ source: mate, target: foe, label: 'fua', tags: ['followUp'], element: 'ice', scaling: 'atk', multiplier: 1 }) });
+  it('Syncopation: a follow-up counts once, before its first hit', () => {
+    const { b, self, mate, foe } = setup([member(astraYao, { traces: only('a6') }), ally('x')]);
+    const hit = (source: UnitState, tag: 'followUp' | 'additional') =>
+      b.dealDamage({ source, target: foe, label: tag, tags: [tag], element: 'ice', scaling: 'atk', multiplier: 1 });
+    b.queueFollowUp(mate, { label: 'extra', run: () => hit(mate, 'additional') });
+    b.queueFollowUp(mate, { label: 'buff', run: () => undefined });
+    internals(b).resolveQueue();
+    // Additional DMG with no hit before it: one attack at its end, as every other "after an attack" effect sees it.
+    expect(syncopation(self)).toBe(1);
+    b.removeBuff(self, SYNCOPATION);
+    const n = b.log.length;
+    b.queueFollowUp(mate, { label: 'fua', tags: ['followUp'], run: () => { hit(mate, 'followUp'); hit(mate, 'additional'); hit(mate, 'followUp'); } });
     internals(b).resolveQueue();
     expect(syncopation(self)).toBe(1);
+    expect(hitsSince(b, n).map((h) => +h.breakdown.dmgBoostMult.toFixed(6))).toEqual([1.4, 1.4, 1.4]);
+    // Two characters in one joint follow-up: two attacks.
+    const part = (unit: UnitState) => ({ unit, label: 'joint', run: () => { hit(unit, 'followUp'); hit(unit, 'followUp'); } });
+    b.queueFollowUp(mate, { label: 'joint', tags: ['followUp'], run: () => undefined, joint: { parts: [part(mate), part(self)] } });
+    internals(b).resolveQueue();
+    expect(syncopation(self)).toBe(3);
   });
 
   it('Zone: 32% more DMG for 4 of her turns, Additional DMG after Basic ATKs of characters', () => {
@@ -535,6 +585,20 @@ describe('Zoned In on Zero', () => {
     expect(b.sp).toBe(sp);
     // No 40 Energy with Ellen in the team.
     expect(mate.energy - e).toBeCloseTo(35, 6);
+  });
+
+  it('Saw Teeth Trimming of the chain gives 2 points, and no Basic ATK of either chain moves a Skill Point', () => {
+    const { b, self, mate } = pair({}, { traces: only('a4') });
+    const sp: number[] = [];
+    b.on('spChanged', ({ delta }) => sp.push(delta));
+    setBite(self, 0);
+    const seen: [string, number][] = [];
+    b.on('afterAction', ({ label }) => seen.push([label, self.resources[BITE]!]));
+    use(b, mate, 'ult');
+    // Ultimate 1, Cadenza Cascade 1, Saw Teeth Trimming 2, Ice Sea Diving 0.
+    expect(seen.map(([, n]) => n)).toEqual([1, 2, 4, 4]);
+    expect(seen[2]![0]).toContain('Saw Teeth Trimming');
+    expect(sp).toEqual([]);
   });
 
   it('comes right after the Ultimate, ahead of what was already waiting', () => {
