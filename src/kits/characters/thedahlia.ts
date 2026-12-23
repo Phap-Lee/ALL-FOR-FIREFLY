@@ -116,7 +116,7 @@ export const theDahlia: CharacterKit = {
       'Toughness: Basic 10, Skill 10 to each target, Ultimate 20 split evenly like its damage (wiki), Follow-Up ATK 3 per hit.',
       'Super Break uses the attacker\'s Type and Break Effect, like every other Super Break source.',
       'Confirmed by lee 2026-12-23: Dance Partner: your "Buff target" in the team planner stands for the teammate who triggers combat. Nothing picked: the teammate whose attack Technique starts the fight, else the highest Break Effect (higher ATK on a tie), read at the start of the battle.',
-      'Confirmed by lee 2026-12-23: A Dance Partner who is off the field for a while (Moze, Phainon\'s Territory) stays the Dance Partner; no second one is chosen. One who is defeated is replaced by the teammate with the highest Break Effect.',
+      'Confirmed by lee 2026-12-23: A Dance Partner who is off the field for a while (Moze, Phainon\'s Territory) stays the Dance Partner; no second one is chosen. One who is defeated is replaced at once by the teammate with the highest Break Effect.',
       'Confirmed by lee 2026-12-23: Auto-play: Skill only when the Zone has run out and there is a Skill Point, else Basic ATK. Ultimate as soon as it is ready. Skill and Basic ATK go to the fight\'s normal target.',
       'Confirmed by lee 2026-12-23: Zone, Toughness of enemies that are not Broken: the hit converts what it really takes off the bar (nothing without the Weakness), the hit that Breaks the enemy included. Toughness beyond an empty bar is lost.',
       'Confirmed by lee 2026-12-23: Zone: it works for every Super Break source of the team: her own, Trailblazer (Harmony), Fugue, Firefly A4, Rappa A4.',
@@ -138,6 +138,7 @@ export const theDahlia: CharacterKit = {
       'Confirmed by lee 2026-12-23: E4: the DMG taken debuff lands before the hits. E6: the 20% advance comes at the start of the Follow-Up ATK.',
       'Confirmed by lee 2026-12-23: Technique: the attack that starts the fight takes 20 Toughness (Rappa 30) with that character\'s Weakness Break Efficiency. Because the Zone is already up, what it takes converts on enemies that are not Broken: 60% from the Technique, the Talent\'s share for a Dance Partner (E1: for anyone) and Fugue\'s Talent. Without an attack Technique in the team there is only the Zone.',
       'Confirmed by lee 2026-12-23: Basic ATK, Skill and Ultimate are one hit per enemy (no hit split listed).',
+      'Confirmed by lee 2026-12-23: The attack that starts the fight never triggers the Follow-Up ATK and never uses E1\'s 25%, and it converts only what it really took off the bar. Known differences to the live game, kept on purpose: Firefly\'s Technique does use E1\'s 25% there, and a breaking hit on an enemy with a very small bar converts its full Toughness.',
     ],
     guesses: [],
   },
@@ -255,10 +256,19 @@ export const theDahlia: CharacterKit = {
     const ally = (u: UnitState) => u.side === self.side;
     trackImplants(ctx, WILT);
 
+    // "Whenever there is no other Dance Partner on the field": a partner who only left the field for a while (Moze) keeps the buff and
+    // stays, so this finds somebody new only after a defeat.
+    const replacePartner = () => {
+      if (!self.alive || partnerOf(ctx)) return;
+      makePartners(ctx, highestBreakEffect(api, api.allies(self).filter((u) => u.kind === 'character' && u.id !== self.id)));
+    };
+    // At the moment of the defeat, so an Ultimate right after it already gives the new partner's Type (lee 2026-12-23) ...
+    ctx.on('unitDefeated', ({ unit }) => {
+      if (ally(unit)) replacePartner();
+    });
     ctx.on('turnStart', () => {
       self.data[A2_THIS_TURN] = false;
-      // "Whenever there is no other Dance Partner on the field."
-      if (!partnerOf(ctx)) makePartners(ctx, highestBreakEffect(api, api.allies(self).filter((u) => u.kind === 'character' && u.id !== self.id)));
+      replacePartner(); // ... or later, if nobody else was on the field at that moment.
     });
 
     // Zone.

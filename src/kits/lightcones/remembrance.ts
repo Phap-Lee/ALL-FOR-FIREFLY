@@ -444,7 +444,7 @@ export const thisLoveForever: LightConeDef = {
   meta: lcMeta(23052, '3.7', [], [
     'Confirmed by lee 2026-12-23: Blank and Verse stay for the whole battle once they are there (the text gives no duration).',
     'Confirmed by lee 2026-12-23: They come right before the Memosprite Skill does its work, so the first attack already has Verse. The memosprite\'s half of a joint attack is no Memosprite Skill.',
-    'Confirmed by lee 2026-12-23: With several wearers only the strongest Blank and the strongest Verse count. (The text on nanoka 4.7 says nothing about stacking.)',
+    'Confirmed by lee 2026-12-23: With several wearers only the strongest Blank and the strongest Verse count, picked separately. The 60% bonus needs both on the same wearer. (The text on nanoka 4.7 says nothing about stacking.)',
     'Confirmed by lee 2026-12-23: DMG taken is a field effect on all enemies, late arrivals included.',
   ]),
   baseStats: { hp: 1270.08, atk: 476.28, def: 463.05 },

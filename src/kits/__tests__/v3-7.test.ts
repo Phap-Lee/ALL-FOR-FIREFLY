@@ -656,6 +656,36 @@ describe("lee's answers (2026-12-23), 3.7", () => {
     expect(skills()).toBe(5 + 5);
   });
 
+  it('Reason with Coup de Main: the copy and the original both earn a free Skill with the 3 more hits', () => {
+    const all: Partial<EnemyDef> = { weaknesses: ['fire', 'ice', 'wind', 'quantum', 'imaginary', 'physical', 'lightning'] };
+    const s = withCyrene([member(anaxa, { traces: NO_TRACES }), member(cerydra, { traces: NO_TRACES })], {}, line(1, all));
+    const [, ax, c] = s.units as [UnitState, UnitState, UnitState];
+    use(s.b, c, 'skill', ax);
+    c.resources.charge = 5;
+    use(s.b, c, 'skill', ax);
+    ode(s, ax);
+    s.b.gainSP(3);
+    const n = s.b.log.length;
+    s.actions.length = 0;
+    turn(s.b, ax);
+    expect(s.actions.filter((x) => x.unit === ax).map((x) => [x.slot, !!x.copy])).toEqual([['skill', true], ['skill', false], ['skill', false], ['skill', false]]);
+    expect(hitsSince(s.b, n).filter((h) => h.sourceUnitId === ax.id && h.label.includes('Fractal'))).toHaveLength(4 * 8);
+  });
+
+  it('This Love, Forever: the 60% needs Blank and Verse on ONE wearer', () => {
+    const s = setup([withLc(member(cyrene, { traces: NO_TRACES }), thisLoveForever), withLc(member(evernight, { traces: NO_TRACES }), thisLoveForever), ally('x')], line(1));
+    const [self, ev, x] = s.units as [UnitState, UnitState, UnitState];
+    const read = () => [s.b.getStat(s.foes[0]!, 'vulnerability'), s.b.getStat(x, 'critDmg')];
+    const [v0, c0] = read();
+    s.b.addBuff(self, { id: BLANK, name: '', kind: 'buff' }, { source: self });
+    s.b.addBuff(ev, { id: VERSE, name: '', kind: 'buff' }, { source: ev });
+    expect(read()[0]! - v0!).toBeCloseTo(0.1);
+    expect(read()[1]! - c0!).toBeCloseTo(0.16);
+    s.b.addBuff(self, { id: VERSE, name: '', kind: 'buff' }, { source: self });
+    expect(read()[0]! - v0!).toBeCloseTo(0.16);
+    expect(read()[1]! - c0!).toBeCloseTo(0.256);
+  });
+
   it('This Love, Forever: two wearers do not add up, the stronger one counts', () => {
     const s = setup([withLc(member(cyrene, { traces: NO_TRACES }), thisLoveForever), withLc(member(evernight, { traces: NO_TRACES }), thisLoveForever, 5), ally('x')], line(1));
     const [self, ev, x] = s.units as [UnitState, UnitState, UnitState];

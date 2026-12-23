@@ -331,12 +331,25 @@ describe('The Dahlia', () => {
     expect(foe.toughness).toBeCloseTo(200 - 50);
   });
 
-  it('a Dance Partner who is defeated is replaced by the teammate with the highest Break Effect', () => {
-    const { b, self, units } = withDahlia([typed('p', 'fire', { be: 2 }), typed('q', 'fire'), typed('r', 'fire', { be: 1 })]);
+  it('a defeated Dance Partner is replaced at once, so an Ultimate right after it gives the Type of the new one', () => {
+    const { b, self, units, foe } = withDahlia([typed('p', 'ice', { be: 2 }), typed('q', 'wind'), typed('r', 'quantum', { be: 1 })]);
     expect(partnerOf({ api: b, self })).toBe(units[1]);
-    (units[1] as { alive: boolean }).alive = false;
+    (b as unknown as { applyDamage(s: UnitState, t: UnitState, n: number, tags: string[]): void }).applyDamage(foe, units[1]!, 1e9, []);
+    expect(units[1]!.alive).toBe(false);
+    expect(partnerOf({ api: b, self })).toBe(units[3]); // no turn has started
+    self.energy = 130;
+    cast(b, self);
+    expect(foe.weaknesses).toEqual(['fire', 'quantum']);
+  });
+
+  it('a Departed Dance Partner stays the partner, also when another teammate is defeated', () => {
+    const { b, self, units, foe } = withDahlia([typed('p', 'ice', { be: 2 }), typed('q', 'wind'), typed('r', 'quantum', { be: 1 })]);
+    b.addBuff(units[1]!, { id: 'away', name: 'Departed', kind: 'buff', dispellable: false, flags: ['departed'] }, { source: units[1]! });
+    expect(b.allies(self)).not.toContain(units[1]);
     turn(b, units[2]!);
-    expect(partnerOf({ api: b, self })).toBe(units[3]);
+    (b as unknown as { applyDamage(s: UnitState, t: UnitState, n: number, tags: string[]): void }).applyDamage(foe, units[3]!, 1e9, []);
+    turn(b, units[2]!);
+    expect(units.filter((u) => u !== self && b.getBuff(u, DANCE_PARTNER))).toEqual([units[1]]);
   });
 
   it('a whole fight runs, also with a healer that heals her', () => {
