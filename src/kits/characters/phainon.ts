@@ -13,8 +13,9 @@
  *  - A queued action that is Ultimate DMG but not a new Ultimate (QueuedAction.slot / kind): the final hit.
  */
 import { basic, flat, skill } from '../../core/scaling';
-import type { CharacterKit, DamageTag, KitContext, RotationPolicy, UnitState } from '../../core/types';
+import type { CharacterKit, DamageTag, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { isTeamUnit, pickRandom } from '../helpers';
+import { odeScale, onOde } from '../odes';
 import { autoTargetEnemy, openingHit } from '../runtime';
 import { addFieldWeakness, dropFieldWeakness } from '../weakness';
 import { NETHERWING } from './castorice';
@@ -45,6 +46,9 @@ const A4_USED = 'phainonA4Used';
 const WAITING_FOR = 'phainonWaitingFor';
 const FINAL_DUE = 'phainonFinalDue';
 const ENDING = 'phainonEnding';
+/** Ode to Worldbearing (Cyrene, 3.7): "Eternal Ignition" for this transformation, and the refresh that follows the final hit. */
+export const IGNITION = 'phainon.eternalIgnition';
+const REFRESH = 'phainonRefresh';
 
 /** Hit split of Creation: Bloodthorn Ferry (wiki). */
 const FERRY_SPLIT = [0.3, 0.7];
@@ -105,6 +109,21 @@ function transform(ctx: KitContext): void {
   gainScourge(ctx, ctx.param('talent', 'scourge'));
   api.departTeammates(self);
   for (const e of api.enemies(self)) addFieldWeakness(e, 'physical');
+  const ode = odeScale(ctx);
+  if (ode > 0) {
+    // The Ultimate already took its 12, so what is left is the excess.
+    const modifiers: StatModifier[] = [
+      { stat: 'critRate', value: 0.16 * ode },
+      { stat: 'critDmg', value: ode * Math.min(0.72, 0.12 * coreflameOf(self)) },
+    ];
+    api.addBuff(self, { id: IGNITION, name: 'Eternal Ignition', kind: 'buff', dispellable: false }, { source: self, modifiers });
+  }
+  addExtraTurns(ctx);
+}
+
+/** Puts all 8 of Khaslana's extra turns on the Action Order. */
+function addExtraTurns(ctx: KitContext): void {
+  const { api, self } = ctx;
   const turns = ctx.param('ult', 'turns');
   for (let i = 1; i <= turns; i++) {
     const marker = api.addSummon(self, {
@@ -123,6 +142,7 @@ function revert(ctx: KitContext): void {
   api.removeBuff(self, SOULSCORCH);
   self.data[WAITING_FOR] = undefined;
   api.removeBuff(self, KHASLANA);
+  api.removeBuff(self, IGNITION);
   const max = api.maxHp(self);
   if (self.hp > max) api.setHp(self, max, `${NAME} transforms back`);
   for (const e of api.enemies(self)) dropFieldWeakness(e, 'physical');
@@ -143,8 +163,10 @@ function addValor(ctx: KitContext): void {
 /**
  * The final hit: 960% split evenly across all enemies. `turnsLeft` = extra turns that never started (only when a
  * killing blow ended the transformation early): -12.5% of the multiplier for each. He turns back right after it.
+ * With Eternal Ignition (Ode to Worldbearing) only a killing blow ends the transformation: after the final hit of the last
+ * extra turn he stays Khaslana, gets all 8 extra turns back and 4 Scourge.
  */
-function queueFinalHit(ctx: KitContext, turnsLeft: number): void {
+function queueFinalHit(ctx: KitContext, turnsLeft: number, killed = false): void {
   const { api, self } = ctx;
   if (self.data[FINAL_DUE]) return;
   self.data[FINAL_DUE] = true;
@@ -152,7 +174,7 @@ function queueFinalHit(ctx: KitContext, turnsLeft: number): void {
   api.queueFollowUp(self, {
     label: FINAL_HIT, tags: ['ult'], slot: 'ult', kind: 'extraTurn',
     run: () => {
-      self.data[ENDING] = true;
+      self.data[!killed && api.getBuff(self, IGNITION) ? REFRESH : ENDING] = true;
       const foes = api.enemies(self);
       const mult = (ctx.param('ult', 'finalHit') * Math.max(0, 1 - ctx.param('talent', 'turnCut') * turnsLeft)) / Math.max(1, foes.length);
       for (const t of foes) api.dealDamage({ source: self, target: t, label: FINAL_HIT, slot: 'ult', tags: ['ult'], element: 'physical', scaling: 'atk', multiplier: mult, toughness: 20 });
@@ -241,7 +263,8 @@ const phainonPolicy: RotationPolicy = {
     if (foes >= (ctx.eidolon >= 4 ? 2 : 3)) return { slot: 'enhancedSkill' };
     return { slot: 'enhancedBasic' };
   },
-  wantsUlt: () => true,
+  // With Cyrene (3.7) the first transformation waits for Ode to Worldbearing: his Territory would stop her from collecting Recollection.
+  wantsUlt: (ctx) => odeScale(ctx) > 0 || !ctx.api.allies(ctx.self).some((u) => u.defId === 'cyrene'),
 };
 
 export const phainon: CharacterKit = {
@@ -304,6 +327,7 @@ export const phainon: CharacterKit = {
       'Confirmed by lee 2026-12-22: E6: the True DMG is 36% of all the damage that Foundation dealt (whatever Scourge it used), on the enemy with the most HP left.',
       'Confirmed by lee 2026-12-22: Technique on: 25 Energy for every ally, raised by their Energy Regeneration Rate, +2 Scourge, +1 Skill Point, and 200% to all enemies at the start of the wave, which reduces no Toughness and gives no Energy.',
       'Confirmed by lee 2026-12-22: Boothill still gets his Pocket Trickshot (A6 Energy and E2 included) from a Standoff that ends while he is off the field during Phainon\'s Territory.',
+      'Ode to Worldbearing (3.7) works only with Cyrene in the team. Its text is in her Memosprite Skill, its rules are in the notes of cyrene.ts.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -483,7 +507,7 @@ export const phainon: CharacterKit = {
       if (!wouldKill || !isKhaslana(self) || self.data[FINAL_DUE]) return;
       const left = countdownsOf(ctx).length;
       api.heal(self, self, ctx.param('talent', 'rescue') * api.maxHp(self), 'Khaslana Fate: Divine Vessel');
-      queueFinalHit(ctx, left);
+      queueFinalHit(ctx, left, true);
     });
     ctx.on('afterAction', ({ unit, targets, targetType }) => {
       if (!isTeammate(unit) || (targetType !== 'singleAlly' && targetType !== 'allAllies') || !targets.some((t) => t.id === self.id)) return;
@@ -542,6 +566,24 @@ export const phainon: CharacterKit = {
     });
     ctx.on('afterAction', ({ unit }) => {
       if (unit.id === self.id && self.data[ENDING] && isKhaslana(self)) revert(ctx);
+      if (unit.id !== self.id || !self.data[REFRESH]) return;
+      self.data[REFRESH] = false;
+      self.data[FINAL_DUE] = false;
+      addExtraTurns(ctx);
+      gainScourge(ctx, 4);
+    });
+
+    // ── Ode to Worldbearing (Cyrene, 3.7) ──
+    onOde(ctx, () => gainCoreflame(ctx, 6));
+    ctx.on('extraTurnStart', ({ unit }) => {
+      if (unit.id === self.id && api.getBuff(self, IGNITION)) api.consumeHp(self, 0.15 * self.hp, 'Khaslana Eternal Ignition', self, { ofCurrentHp: true });
+    });
+    ctx.on('afterAttack', ({ unit }) => {
+      if (unit.id !== self.id || !api.getBuff(self, IGNITION)) return;
+      for (let i = 0; i < 5; i++) {
+        const t = pickRandom(api, api.enemies(self));
+        if (t) api.dealDamage({ source: self, target: t, label: 'Khaslana Eternal Ignition', tags: ['additional'], element: 'fire', scaling: 'atk', multiplier: 0.1 * odeScale(ctx) });
+      }
     });
     ctx.on('unitSpawned', ({ unit }) => {
       if (unit.side !== self.side && isKhaslana(self)) addFieldWeakness(unit, 'physical');

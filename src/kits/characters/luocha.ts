@@ -7,7 +7,7 @@
  */
 import { basic, flat, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
-import { attackedEnemies, attackerOf, needsHeal } from '../helpers';
+import { canBeSelected, attackedEnemies, attackerOf, needsHeal } from '../helpers';
 import { autoTargetEnemy, hpPct, multiHit } from '../runtime';
 
 const FLOWER = 'luocha.abyssFlower';
@@ -18,7 +18,7 @@ const E4_WEAKEN = 'luocha.e4';
 const zoneActive = (self: UnitState) => self.alive && self.buffs.some((b) => b.def.id === ZONE);
 
 function lowestHpAlly(ctx: KitContext, only: (u: UnitState) => boolean = () => true): UnitState {
-  return ctx.api.allies(ctx.self).filter(only).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
+  return ctx.api.allies(ctx.self).filter((u) => canBeSelected(u) && only(u)).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
 }
 
 /** E4: the Zone makes every enemy Weakened (deal 12% less DMG). A real debuff, it always lands. */

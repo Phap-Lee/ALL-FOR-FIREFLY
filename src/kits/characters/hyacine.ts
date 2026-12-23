@@ -17,6 +17,7 @@
 import { flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
 import { isMemospriteOf, isTeamUnit } from '../helpers';
+import { onDemiurgeSkill, onOde } from '../odes';
 import { autoTargetEnemy, hpPct } from '../runtime';
 
 export const LITTLE_ICA = 'hyacine.littleIca';
@@ -24,6 +25,8 @@ export const AFTER_RAIN = 'hyacine.afterRain';
 export const TALENT_BUFF = 'hyacine.firstLight';
 export const TECHNIQUE_HP = 'hyacine.technique';
 export const E2_SPD = 'hyacine.e2';
+/** Ode to Sky (Cyrene, 3.7), in stacks. */
+export const ODE_TO_SKY = 'hyacine.odeToSky';
 /** self.data keys. */
 const TALLY = 'hyacineTally';
 const SUMMONED = 'hyacineSummoned';
@@ -184,6 +187,7 @@ export const hyacine: CharacterKit = {
       'Confirmed by lee 2026-12-22: E1: "after using an attack" heals the ally (or memosprite) that attacked, for 8% of Hyacine\'s Max HP, after each of its attacks during After Rain, follow-ups and Little Ica\'s own attack included. It is Hyacine\'s healing, so it feeds the tally.',
       'Confirmed by lee 2026-12-22: E2: the ally that lost HP gets SPD +30% for 2 of its own turns; a new HP loss refreshes it, no stacking. Little Ica (0 SPD) gets nothing.',
       'Confirmed by lee 2026-12-22: Technique on: heals the team first, then Max HP +20% of each ally\'s BASE HP for 2 of its own turns. The heal feeds the tally; Little Ica is not out yet.',
+      'Ode to Sky (3.7) works only with Cyrene in the team. Its text is in her Memosprite Skill, its rules are in the notes of cyrene.ts.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -324,10 +328,16 @@ export const hyacine: CharacterKit = {
     // Every heal from Hyacine or Little Ica goes into the tally and gives Little Ica a Talent stack.
     ctx.on('healed', ({ source, amount }) => {
       if (!mine(source) || amount <= 0) return;
-      if (self.data[KIT_HEAL]) self.data[TALLY] = healTally(self) + amount;
+      if (self.data[KIT_HEAL]) self.data[TALLY] = healTally(self) + amount * (1 + (api.getBuff(self, ODE_TO_SKY)?.data.tally ?? 0));
       // Heals of one effect are counted together at its end (asOneHealing).
       if (!self.data[HEALING]) addTalentStack(ctx);
     });
+
+    // Ode to Sky (Cyrene, 3.7): 2 stacks with every Memosprite Skill of Demiurge, whoever it is for.
+    onDemiurgeSkill(ctx, ({ scale }) => {
+      api.addBuff(self, { id: ODE_TO_SKY, name: 'Ode to Sky', kind: 'buff', dispellable: false, maxStacks: 99 }, { source: self, stacks: 2, data: { tally: 0.72 * scale } });
+    });
+    onOde(ctx, ({ scale, cyrene }) => api.gainEnergy(self, 24 * scale, { fixed: true, by: cyrene }));
 
     // After Rain: Max HP +30% + 600 for all allies (E1: +50% more).
     const rain = (value: number) => () => (inAfterRain(ctx) ? value : 0);
@@ -381,6 +391,11 @@ export const hyacine: CharacterKit = {
     });
     ctx.on('afterAction', ({ unit, slot }) => {
       takeSkyInHand();
+      const sky = api.getBuff(self, ODE_TO_SKY);
+      if (sky && unit.id === self.id && (slot === 'skill' || slot === 'ult')) {
+        if (sky.stacks <= 1) api.removeBuff(self, ODE_TO_SKY);
+        else sky.stacks -= 1;
+      }
       // After Rain: Little Ica attacks right after Hyacine's Basic ATK, Skill or Ultimate.
       if (unit.id !== self.id || (slot !== 'basic' && slot !== 'skill' && slot !== 'ult') || !inAfterRain(ctx)) return;
       const ica = icaOf(ctx);

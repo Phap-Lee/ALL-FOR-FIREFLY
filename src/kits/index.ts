@@ -29,10 +29,12 @@ import { V3_3_CHARACTERS } from './characters/v3-3';
 import { V3_4_CHARACTERS } from './characters/v3-4';
 import { V3_5_CHARACTERS } from './characters/v3-5';
 import { V3_6_CHARACTERS } from './characters/v3-6';
+import { V3_7_CHARACTERS } from './characters/v3-7';
+import { V3_8_CHARACTERS } from './characters/v3-8';
 import { TRAILBLAZERS } from './characters/trailblazer';
 
 export const CHARACTERS: Record<string, CharacterKit> = Object.fromEntries(
-  [seele, bronya, feixiao, ...V1_0_FOUR_STARS, ...V1_0_FIVE_STARS, ...V1_1_CHARACTERS, ...V1_2_CHARACTERS, ...V1_3_CHARACTERS, ...V1_4_CHARACTERS, ...V1_5_CHARACTERS, ...V1_6_CHARACTERS, ...V2_0_CHARACTERS, ...V2_1_CHARACTERS, ...V2_2_CHARACTERS, ...V2_3_CHARACTERS, ...V2_4_CHARACTERS, ...V2_5_CHARACTERS, ...V2_6_CHARACTERS, ...V2_7_CHARACTERS, ...V3_0_CHARACTERS, ...V3_1_CHARACTERS, ...V3_2_CHARACTERS, ...V3_3_CHARACTERS, ...V3_4_CHARACTERS, ...V3_5_CHARACTERS, ...V3_6_CHARACTERS, ...TRAILBLAZERS].map((k) => [k.id, k]),
+  [seele, bronya, feixiao, ...V1_0_FOUR_STARS, ...V1_0_FIVE_STARS, ...V1_1_CHARACTERS, ...V1_2_CHARACTERS, ...V1_3_CHARACTERS, ...V1_4_CHARACTERS, ...V1_5_CHARACTERS, ...V1_6_CHARACTERS, ...V2_0_CHARACTERS, ...V2_1_CHARACTERS, ...V2_2_CHARACTERS, ...V2_3_CHARACTERS, ...V2_4_CHARACTERS, ...V2_5_CHARACTERS, ...V2_6_CHARACTERS, ...V2_7_CHARACTERS, ...V3_0_CHARACTERS, ...V3_1_CHARACTERS, ...V3_2_CHARACTERS, ...V3_3_CHARACTERS, ...V3_4_CHARACTERS, ...V3_5_CHARACTERS, ...V3_6_CHARACTERS, ...V3_7_CHARACTERS, ...V3_8_CHARACTERS, ...TRAILBLAZERS].map((k) => [k.id, k]),
 );
 
 export { LIGHT_CONES } from './lightcones';

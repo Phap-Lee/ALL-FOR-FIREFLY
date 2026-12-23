@@ -15,6 +15,7 @@
 import { flat, table } from '../../core/scaling';
 import type { AbilityContext, BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { applyDebuff, autoTargetEnemy, oncePerTurn } from '../runtime';
+import { odeScale } from '../odes';
 
 export const PATRON = 'cipher.patron';
 export const WEAKENED = 'cipher.weaken';
@@ -175,6 +176,7 @@ export const cipher: CharacterKit = {
       'Confirmed by lee 2026-12-22: E6: the extra 16% is added to the 12% (28% in total) before the A2 / E1 bonuses, only for her Talent\'s Follow-up ATK, never for teammates or her Basic ATK, Skill and Ultimate. The 20% returned is 20% of the tally that was cleared.',
       'Confirmed by lee 2026-12-22: Technique on: her attack hits every enemy at battle start for 100% ATK, after the Patron is chosen (12% tally on it, 8% on the others with A4). It reduces no Toughness.',
       'Confirmed by lee 2026-12-22: E6: "DMG dealt by this attack" is taken as the Follow-up\'s own hits and the Weakness Break they cause (28%). The E4 Additional DMG that comes after it is tallied at the normal 12%.',
+      'Ode to Trickery (3.7) works only with Cyrene in the team. Its text is in her Memosprite Skill, its rules are in the notes of cyrene.ts.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -282,6 +284,10 @@ export const cipher: CharacterKit = {
     const canFollowUp = oncePerTurn(ctx, 'cipher.followUp');
 
     ctx.on('damageDealt', ({ result }) => record(ctx, result));
+
+    // Ode to Trickery (Cyrene, 3.7): cannot be removed, so auras instead of debuffs.
+    api.addAura(self, 'cipher.ode.dmg', (u) => u.id === self.id && odeScale(ctx) > 0, [{ stat: 'dmgBoost', value: () => 0.36 * odeScale(ctx) }]);
+    api.addAura(self, 'cipher.ode.def', (u) => u.side !== self.side && odeScale(ctx) > 0, [{ stat: 'defReduction', value: (q) => (isPatron(q.holder, self) ? 0.2 : 0.12) * odeScale(ctx) }]);
 
     // Sleight of Sky: every enemy, also ones that join later, takes +40% DMG for the whole fight.
     const mark = (e: UnitState): void => {

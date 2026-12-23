@@ -428,4 +428,71 @@ export const toEvernightsStars: LightConeDef = {
   },
 };
 
-export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold, memorysCurtainNeverFalls, makeFarewellsMoreBeautiful, longMayRainbowsAdornTheSky, theStorysNextPage, theFlowerRemembers, toEvernightsStars];
+// ───────────── Version 3.7 ─────────────
+
+/** Buff ids on the wearer of This Love, Forever */
+export const BLANK = 'lc.thisLoveForever.blank';
+export const VERSE = 'lc.thisLoveForever.verse';
+
+export const thisLoveForever: LightConeDef = {
+  id: 'this-love-forever',
+  name: 'This Love, Forever',
+  rarity: 5,
+  path: 'remembrance',
+  meta: lcMeta(23052, '3.7', [], [
+    'Confirmed by lee 2026-12-23: Blank and Verse stay for the whole battle once they are there (the text gives no duration).',
+    'Confirmed by lee 2026-12-23: They come right before the Memosprite Skill does its work, so the first attack already has Verse. The memosprite\'s half of a joint attack is no Memosprite Skill.',
+    'Confirmed by lee 2026-12-23: Several wearers add up (the text has no "cannot stack" line). The 60% bonus needs both on the same wearer and boosts only that wearer\'s values.',
+    'Confirmed by lee 2026-12-23: DMG taken is a field effect on all enemies, late arrivals included.',
+  ]),
+  baseStats: { hp: 1270.08, atk: 476.28, def: 463.05 },
+  passive: {
+    name: 'A Promise',
+    text:
+      'Increases the wearer\'s SPD by 18%. When the wearer\'s memosprite uses a Memosprite Skill on one ally, gains "Blank": all enemies take 10% more DMG. When it uses one on an enemy, gains "Verse": all allies\' CRIT DMG +16%. With both, ' +
+      'both effects are 60% stronger.',
+    params: { spd: [0.18, 0.21, 0.24, 0.27, 0.3], cd: [0.16, 0.19, 0.22, 0.25, 0.28], vuln: [0.1, 0.12, 0.14, 0.16, 0.18], both: [0.6, 0.65, 0.7, 0.75, 0.8] },
+    stats: (lc) => [{ stat: 'spdPct', value: lc('spd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const has = (id: string) => !!api.getBuff(self, id);
+      const boost = () => (has(BLANK) && has(VERSE) ? 1 + ctx.lc('both') : 1);
+      ctx.on('beforeAction', ({ unit, slot, targets, targetType }) => {
+        if (slot !== 'memoSkill' || !isMemospriteOf(unit, self)) return;
+        if (targetType === 'singleAlly' && !has(BLANK)) api.addBuff(self, { id: BLANK, name: 'Blank', kind: 'buff', dispellable: false }, { source: self });
+        if (targets.some((t) => t.side !== self.side) && !has(VERSE)) api.addBuff(self, { id: VERSE, name: 'Verse', kind: 'buff', dispellable: false }, { source: self });
+      });
+      api.addAura(self, `${BLANK}.${self.id}`, (u) => u.side !== self.side && has(BLANK), [{ stat: 'vulnerability', value: () => ctx.lc('vuln') * boost() }]);
+      api.addAura(self, `${VERSE}.${self.id}`, (u) => u.side === self.side && has(VERSE), [{ stat: 'critDmg', value: () => ctx.lc('cd') * boost() }]);
+    },
+  },
+};
+
+export const flyIntoAPinkTomorrow: LightConeDef = {
+  id: 'fly-into-a-pink-tomorrow',
+  name: 'Fly Into a Pink Tomorrow',
+  rarity: 4,
+  path: 'remembrance',
+  meta: lcMeta(22006, '3.7', [], [
+    'Confirmed by lee 2026-12-23: The +60% is DMG bonus for both halves of "Together, We Script Tomorrow!" (the Trailblazer\'s and Mem\'s).',
+    'Confirmed by lee 2026-12-23: "All ally targets" includes memosprites and summons.',
+  ]),
+  baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Gaze',
+    text:
+      'Increases the wearer\'s CRIT DMG by 12%. When equipped by Trailblazer (Remembrance), all allies deal 8% more DMG, and their Enhanced Basic ATK "Together, We Script Tomorrow!" deals 60% more DMG.',
+    params: { cd: [0.12, 0.15, 0.18, 0.21, 0.24], dmg: [0.08, 0.1, 0.12, 0.14, 0.16], enhanced: [0.6, 0.7, 0.8, 0.9, 1] },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      if (self.defId !== 'trailblazer-remembrance') return;
+      api.addAura(self, `lc.flyIntoAPinkTomorrow.${self.id}`, (u) => u.side === self.side, [{ stat: 'dmgBoost', value: ctx.lc('dmg') }]);
+      api.addAura(self, `lc.flyIntoAPinkTomorrow.enhanced.${self.id}`, (u) => u.id === self.id || isMemospriteOf(u, self), [
+        { stat: 'dmgBoost', value: ctx.lc('enhanced'), when: { custom: (q) => q.hit?.slot === 'enhancedBasic' } },
+      ]);
+    },
+  },
+};
+
+export const REMEMBRANCE_LIGHT_CONES: LightConeDef[] = [shadowburn, reminiscence, victoryInABlink, geniusesGreetings, sweatNowCryLess, timeWovenIntoGold, memorysCurtainNeverFalls, makeFarewellsMoreBeautiful, longMayRainbowsAdornTheSky, theStorysNextPage, theFlowerRemembers, toEvernightsStars, thisLoveForever, flyIntoAPinkTomorrow];

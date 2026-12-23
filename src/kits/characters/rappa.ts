@@ -16,6 +16,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
+import { superBreakToughness } from '../helpers';
 import { autoTargetEnemy, openingToughness, totalWithoutConversions } from '../runtime';
 
 const NAME = 'Rappa';
@@ -368,7 +369,7 @@ export const rappa: CharacterKit = {
         const { source, target, tags } = result.request;
         if (!me(source) || currentSlot !== 'enhancedBasic' || !inSealform(self) || target.side === self.side) return;
         if (tags.some((t) => t === 'dot' || t === 'superBreak' || t === 'technique')) return;
-        if (result.causedBreak || !target.broken || !target.alive || result.toughnessDealt <= 0) return;
+        if (!target.alive || superBreakToughness(api, result) <= 0) return;
         api.dealDamage({
           source: self, target, label: `${NAME} Sea Echo Super Break`, tags: ['superBreak'], element: 'imaginary',
           scaling: 'atk', multiplier: 0.6, toughness: result.toughnessDealt,

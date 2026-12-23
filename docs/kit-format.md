@@ -790,6 +790,28 @@ Engine side: ENGINE.md 5x. Kit side, with Evernight (`evernight.ts`) and Dan Hen
   Max HP before the battle. In-battle buffs reach the memosprite itself, so they count once.
 - **"If the target has summons"**: `hasSummon(api, unit)` in `helpers.ts`.
 
+## 3x. Effects written in someone else's kit, Super Break before the Break (added with the 3.7 and 3.8 batch)
+
+Engine side: ENGINE.md 5y. Kit side, with Cyrene (`cyrene.ts`, `odes.ts`) and The Dahlia (`thedahlia.ts`):
+
+- **One kit that changes 13 others** (the Odes): the text is in Cyrene's kit, the effect is in the file of the character it changes.
+  `odes.ts` connects them. `grantOde` puts a buff on the teammate. In the teammate's `setup`, `onOde(ctx, ({ scale }) => ...)` runs at
+  that moment, and `odeScale(ctx)` is 0 without the Ode and 1 at Memosprite Skill Lv6. So `value: () => 0.36 * odeScale(ctx)` is an
+  effect that switches itself on. To change a number of an Ode, search the teammate's file for `odeScale` or `onOde`.
+- **An Ode for a new Chrysos Heir**: one line in the `ODES` table, then the effect in the new character's file.
+- **Who gets the Ode in auto-play**: `odeTarget` in `cyrene.ts`. The team planner's "Buff target" is read there first.
+- **A memosprite that only takes extra turns**: `spd: 0`, `offTimeline: true`, then `api.queueExtraTurn(memo, ...)`. If its turns can have
+  different reasons, remember the reason in the order they were queued (`queueDemiurge`).
+- **"Any ally acts" as a resource**: put a marker buff on the teammates (`Future`), remove it in `beforeAction` and gain there.
+- **Super Break in a new kit**: never test `target.broken` yourself. Use `superBreakToughness(api, result)` from `helpers.ts` in
+  `afterHit`: it returns the Toughness to convert, and The Dahlia's Zone then works with your kit too.
+- **"When an ally adds a Weakness"**: `onWeaknessAdded(ctx, (by, enemy, elements) => ...)` from `weakness.ts`. It sees every implant that
+  went through `implantWeaknesses`.
+- **"Once per turn" without a reset in the text**: use `oncePerTurn(ctx, key)`, which resets at the start of the owner's own turn (lee's
+  rule). "Cannot trigger repeatedly within one turn" is once per turn of any unit (Dahlia's A2, Phainon's A4).
+- **"The teammate who triggered combat"**: `combatStarter(ctx)` in `helpers.ts`: Buff target, then the attack Technique that starts the
+  fight, then the highest Break Effect.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -872,6 +894,8 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    ally, Charge, that ally's Skill played twice).
    From the 3.6 batch: `evernight.ts` (a counter filled by HP losses, a memosprite that ends itself), `permansorterrae.ts`
    (stacking team Shields, a summon that belongs to a teammate).
+   From the 3.7 and 3.8 batch: `cyrene.ts` (a memosprite nobody can select, effects inside other kits), `thedahlia.ts` (Super Break
+   before the Break, a Follow-Up ATK whose every hit converts).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);

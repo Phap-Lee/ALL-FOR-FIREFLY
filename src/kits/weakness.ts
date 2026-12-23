@@ -131,3 +131,17 @@ export function implantWeaknesses(
     data: { ...(opts.data ?? {}), implantMask: elements.reduce((m, el) => m | (1 << ELEMENTS.indexOf(el)), 0) },
   });
 }
+
+/**
+ * Runs `fn` every time an ally of `ctx.self` (or `ctx.self`) adds a Weakness to an enemy with a debuff (3.8, The Dahlia and Never
+ * Forget Her Flame). A refresh counts again, a Type the enemy already had counts too. Field effects (Phainon's Territory) do not.
+ */
+export function onWeaknessAdded(ctx: KitContext, fn: (by: UnitState, enemy: UnitState, elements: Element[]) => void): void {
+  ctx.on('buffApplied', ({ buff }) => {
+    const elements = implantElements(buff);
+    if (elements.length === 0) return;
+    const by = ctx.api.unit(buff.sourceId);
+    const enemy = ctx.api.unit(buff.holderId);
+    if (by && enemy && by.side === ctx.self.side && enemy.side !== ctx.self.side) fn(by, enemy, elements);
+  });
+}

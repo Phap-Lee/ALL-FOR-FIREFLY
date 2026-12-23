@@ -7,6 +7,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { CharacterKit, KitContext, UnitState } from '../../core/types';
+import { canBeSelected } from '../helpers';
 import { applyDebuff, autoTargetEnemy, hpPct, openingHit, randomEnemy } from '../runtime';
 
 const HOT = 'natasha.hot';
@@ -27,7 +28,7 @@ function healAmount(ctx: KitContext, target: UnitState, pct: number, flatAmount:
 }
 
 function lowestHpAlly(ctx: KitContext): UnitState {
-  return ctx.api.allies(ctx.self).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
+  return ctx.api.allies(ctx.self).filter(canBeSelected).reduce((b, u) => (hpPct(ctx, u) < hpPct(ctx, b) ? u : b), ctx.self);
 }
 
 export const natasha: CharacterKit = {

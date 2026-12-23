@@ -11,7 +11,7 @@
  *  - DEF scaling hits (`scaling: 'def'`), a CRIT Rate that grows with DEF, and a debuff that raises the
  *    CRIT DMG of allies who hit it (Unnerved, read in `beforeHit`).
  */
-import { biggestShield, isTeamUnit } from '../helpers';
+import { canBeSelected, biggestShield, isTeamUnit } from '../helpers';
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, UnitState } from '../../core/types';
 import { autoTargetEnemy, randomEnemy } from '../runtime';
@@ -99,7 +99,7 @@ function talentFollowUp(ctx: KitContext): void {
   if (ctx.traces.a6) {
     const amount = shieldValue(ctx, 0.072, 96);
     fwTeam(ctx, amount);
-    const lowest = team(ctx).reduce<UnitState | undefined>((lo, u) => (!lo || biggestShield(u) < biggestShield(lo) ? u : lo), undefined);
+    const lowest = team(ctx).filter(canBeSelected).reduce<UnitState | undefined>((lo, u) => (!lo || biggestShield(u) < biggestShield(lo) ? u : lo), undefined);
     if (lowest) giveFw(ctx, lowest, amount);
   }
   queueTalentIfReady(ctx);

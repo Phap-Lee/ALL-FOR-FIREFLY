@@ -20,6 +20,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
+import { superBreakToughness } from '../helpers';
 import { autoTargetEnemy, hpPct, oncePerTurn, openingToughness } from '../runtime';
 import { implantWeakness, trackImplants } from '../weakness';
 
@@ -394,7 +395,7 @@ export const firefly: CharacterKit = {
         const { source, target, tags } = result.request;
         if (!me(source) || !burning() || target.side === self.side) return;
         if (tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak' || t === 'technique')) return;
-        if (result.causedBreak || !target.broken || result.toughnessDealt <= 0) return;
+        if (superBreakToughness(api, result) <= 0) return;
         onBroken.add(result);
       });
       ctx.on('afterAttack', ({ unit, hits }) => {

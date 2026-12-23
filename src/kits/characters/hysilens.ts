@@ -13,6 +13,7 @@
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageTag, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { isTeamUnit } from '../helpers';
+import { odeScale, onOde } from '../odes';
 import { applyDebuff, autoTargetEnemy, multiHit, pickRandom } from '../runtime';
 
 const NAME = 'Hysilens';
@@ -20,6 +21,8 @@ const NAME = 'Hysilens';
 export const ZONE = 'hysilens.zone';
 export const ZONE_DEBUFF = 'hysilens.zoneDebuff';
 export const VULNERABILITY = 'hysilens.overtoneHum';
+/** Ode to Ocean (Cyrene, 3.7): 60 Energy after her next attack. */
+export const FLOWING_WARMTH = 'hysilens.flowingWarmth';
 /** Label of the Zone's own DoT on the timeline. */
 export const ZONE_DOT = 'Hysilens Maelstrom Rhapsody (Zone DoT)';
 /** self.data keys: DoT instances taken by each enemy since the Zone last answered, and enemies this attack already rolled for. */
@@ -153,6 +156,7 @@ export const hysilens: CharacterKit = {
       'Confirmed by lee 2026-12-22: E1: 116% sits in the "X% of the original DMG" bucket and counts for DoTs of all allies, not for Break DoTs (wiki). The extra state is a second set of the same four with the same "missing one first" rule, rolled only when the Talent\'s first roll landed; not for the Technique.',
       'Confirmed by lee 2026-12-22: E4 (All-Type RES -20%) is part of the Zone\'s debuff. E6: the multiplier goes from 80% to 100% of ATK (added, not x1.2).',
       'Confirmed by lee 2026-12-22: Talent on a multi-hit attack: the state lands right after the first hit, so that first hit does not profit from it yet ("vs debuffed enemies" bonuses), the later hits do.',
+      'Ode to Ocean (3.7) works only with Cyrene in the team. Its text is in her Memosprite Skill, its rules are in the notes of cyrene.ts.',
     ],
     guesses: [],
   },
@@ -311,6 +315,19 @@ export const hysilens: CharacterKit = {
         if (!isFoe(req.source) && req.tags.includes('dot')) req.finalMultiplier = (req.finalMultiplier ?? 1) + 0.16;
       });
     }
+
+    // Ode to Ocean (Cyrene, 3.7). Before the Zone's own afterAttack below, so the Zone also answers these DoTs.
+    onOde(ctx, () => api.addBuff(self, { id: FLOWING_WARMTH, name: 'Flowing Warmth', kind: 'buff', dispellable: false }, { source: self }));
+    api.addAura(self, 'hysilens.ode', (u) => u.id === self.id && odeScale(ctx) > 0, [{ stat: 'dmgBoost', value: () => 1.2 * odeScale(ctx) }]);
+    ctx.on('afterAttack', ({ unit, slot, targets }) => {
+      if (unit.id !== self.id || odeScale(ctx) <= 0) return;
+      if (api.getBuff(self, FLOWING_WARMTH)) {
+        api.removeBuff(self, FLOWING_WARMTH);
+        api.gainEnergy(self, 60);
+      }
+      const share = slot === 'basic' ? 0.6 : slot === 'skill' ? 0.8 : 0;
+      if (share > 0) for (const t of targets) if (isFoe(t) && t.alive) api.detonateDots(t, share * odeScale(ctx), { by: self, label: 'Ode to Ocean' });
+    });
 
     // The Zone counts every DoT an enemy takes (not its own) and answers at the turn start or after the attack.
     ctx.on('damageDealt', ({ result }) => {

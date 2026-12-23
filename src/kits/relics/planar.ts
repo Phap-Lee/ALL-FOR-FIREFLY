@@ -497,6 +497,61 @@ export const revelryByTheSea: RelicSetDef = {
   },
 };
 
+// ───────────── Version 3.7 ─────────────
+
+export const AMPHOREUS = 'planar.amphoreus';
+
+export const amphoreusTheEternalLand: RelicSetDef = {
+  id: 'amphoreus-the-eternal-land',
+  name: 'Amphoreus, The Eternal Land',
+  kind: 'planar',
+  meta: relicMeta(323, '3.7', [], [
+    'Confirmed by lee 2026-12-23: SPD changes at the moment the memosprite appears or disappears. It is a percentage of base SPD and also reaches the memosprites.',
+    'Confirmed by lee 2026-12-23: Several wearers give the 8% once.',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's CRIT Rate by 8%. While the wearer's memosprite is on the field, increases all allies' SPD by 8%. This effect cannot be stacked.",
+      modifiers: [{ stat: 'critRate', value: 0.08 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        // Marked on the wearer, so that only the first one with a memosprite on the field gives the SPD.
+        self.data[AMPHOREUS] = true;
+        const leads = () => api.allies(self, { includeDeparted: true }).find((u) => u.data[AMPHOREUS] && api.memospriteOf(u))?.id === self.id;
+        api.addAura(self, `${AMPHOREUS}.${self.id}`, (u) => u.side === self.side && (u.kind === 'character' || u.kind === 'memosprite') && leads(), [{ stat: 'spdPct', value: 0.08 }]);
+      },
+    },
+  },
+};
+
+export const TENGOKU = 'planar.tengoku';
+
+export const tengokuLivestream: RelicSetDef = {
+  id: 'tengoku-livestream',
+  name: 'Tengoku@Livestream',
+  kind: 'planar',
+  meta: relicMeta(324, '3.7', [], [
+    'Confirmed by lee 2026-12-23: "In the same turn" = from one unit\'s turn start to the next one\'s. The text does not say who has to use them, so the Skill Points of all allies in that time count.',
+    'Confirmed by lee 2026-12-23: The buff counts down on the wearer\'s turns and is refreshed when it triggers again.',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's CRIT DMG by 16%. If 3 or more Skill Points are used in the same turn, the wearer's CRIT DMG +32% for 3 turns.",
+      modifiers: [{ stat: 'critDmg', value: 0.16 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        let spent = 0;
+        ctx.on('turnStart', () => { spent = 0; });
+        ctx.on('spChanged', ({ delta }) => {
+          if (delta >= 0) return;
+          spent -= delta;
+          if (spent >= 3) api.addBuff(self, { id: TENGOKU, name: 'Tengoku@Livestream', kind: 'buff', duration: 3, modifiers: [{ stat: 'critDmg', value: 0.32 }] }, { source: self });
+        });
+      },
+    },
+  },
+};
+
 export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   spaceSealingStation,
   fleetOfTheAgeless,
@@ -520,4 +575,6 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   giantTreeOfRaptBrooding,
   arcadiaOfWovenDreams,
   revelryByTheSea,
+  amphoreusTheEternalLand,
+  tengokuLivestream,
 ];
