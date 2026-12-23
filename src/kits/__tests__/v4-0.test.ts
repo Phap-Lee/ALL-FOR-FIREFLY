@@ -410,8 +410,8 @@ describe('Sparxie', () => {
     const mine = actions.filter((a) => a.unit === self);
     expect(mine.map((a) => a.slot)).toEqual([undefined, 'enhancedBasic']);
     expect(b.getBuff(self, LIVESTREAM)).toBeUndefined();
-    // The Enhanced Basic ATK gives no Skill Point (lee 2026-12-23).
-    expect(b.sp).toBe(0);
+    // The Enhanced Basic ATK gives 1 Skill Point (nanoka, lee 2026-12-23).
+    expect(b.sp).toBe(1);
   });
 
   it('gifts come from a pool of 28 without putting them back: 3/28 at first, then 3/27', () => {

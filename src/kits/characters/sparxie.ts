@@ -123,7 +123,7 @@ export const sparxie: CharacterKit = {
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',
       'Energy (nanoka sp_base): Basic 20, Enhanced Basic 40, Ultimate 5, Elation Skill 5. The Skill and Engagement Farming give none. Max Energy 160.',
       'Toughness: Basic 10, Enhanced Basic 10 / 5, Ultimate 20 to all, Elation Skill 6.67 to all and 1.67 per bounce, each extra Talent instance 5.',
-      'Skill Points (nanoka): starting the livestream costs 1 and already includes one Engagement Farming, every further one costs 1. The Enhanced Basic ATK recovers none (lee 2026-12-23), although nanoka lists 1 (bp_add).',
+      'Skill Points (nanoka): starting the livestream costs 1 and already includes one Engagement Farming, every further one costs 1. The Enhanced Basic ATK recovers 1 (nanoka bp_add, confirmed by lee 2026-12-23).',
       'Straight Fire (wiki): at most 3 per livestream; it comes at the latest with the 3rd Engagement Farming of the battle, later with the 7th since the last one, counted across livestreams.',
       'Participant ID 144 (wiki): she goes after Yao Guang (116) in an Aha Instant.',
       'A2 (wiki): ATK that a teammate converts from another stat (Robin\'s Concerto) does not count for the Elation.',
@@ -196,11 +196,10 @@ export const sparxie: CharacterKit = {
     },
     enhancedBasic: {
       name: 'Bloom! Winner Takes All',
-      text: "Ends the livestream. Deals Fire DMG equal to 100% of Sparxie's ATK to one designated enemy and 50% to adjacent targets. Regenerates 40 Energy.",
+      text: "Ends the livestream. Deals Fire DMG equal to 100% of Sparxie's ATK to one designated enemy and 50% to adjacent targets. Recovers 1 Skill Point and regenerates 40 Energy.",
       tags: ['basic'],
       target: 'blast',
-      // lee 2026-12-23: gives no Skill Point. nanoka's field for it (bp_add) says 1, see meta.notes.
-      sp: 0,
+      sp: 1,
       energy: 40,
       spentSpBefore: (ctx) => Number(ctx.self.data[FARMED] ?? 0) > 0,
       toughness: { main: 10, adjacent: 5 },
