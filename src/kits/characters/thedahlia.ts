@@ -14,8 +14,8 @@
 import { flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { UNBROKEN_SUPER_BREAK_FLAG, isDeparted } from '../../core/types';
-import { attackedEnemies, attackerOf, combatStarter, highestBreakEffect, pickRandom, superBreakToughness } from '../helpers';
-import { autoTargetEnemy } from '../runtime';
+import { attackedEnemies, attackerOf, combatStarter, convertsUnbroken, highestBreakEffect, pickRandom, superBreakToughness } from '../helpers';
+import { autoTargetEnemy, oncePerTurn } from '../runtime';
 import { implantWeaknesses, onWeaknessAdded, trackImplants } from '../weakness';
 
 const NAME = 'The Dahlia';
@@ -29,7 +29,6 @@ export const E4_VULN = 'thedahlia.e4';
 /** Timeline label */
 export const FOLLOW_UP = "The Dahlia Who's Afraid of Constance?";
 /** self.data keys */
-const USED_THIS_TURN = 'dahliaFollowUpUsed';
 const A2_THIS_TURN = 'dahliaA2Used';
 const FOLLOW_UPS = 'dahliaFollowUps';
 
@@ -116,32 +115,31 @@ export const theDahlia: CharacterKit = {
       'Energy (nanoka sp_base, wiki): Basic 20, Skill 30, Ultimate 5, Follow-Up ATK 2 per hit (10, 20 at E4). Max Energy 130.',
       'Toughness: Basic 10, Skill 10 to each target, Ultimate 20 split evenly like its damage (wiki), Follow-Up ATK 3 per hit.',
       'Super Break uses the attacker\'s Type and Break Effect, like every other Super Break source.',
+      'Confirmed by lee 2026-12-23: Dance Partner: your "Buff target" in the team planner stands for the teammate who triggers combat. Nothing picked: the teammate whose attack Technique starts the fight, else the highest Break Effect (higher ATK on a tie), read at the start of the battle.',
+      'Confirmed by lee 2026-12-23: A Dance Partner who is off the field for a while (Moze, Phainon\'s Territory) stays the Dance Partner; no second one is chosen. One who is defeated is replaced by the teammate with the highest Break Effect.',
+      'Confirmed by lee 2026-12-23: Auto-play: Skill only when the Zone has run out and there is a Skill Point, else Basic ATK. Ultimate as soon as it is ready. Skill and Basic ATK go to the fight\'s normal target.',
+      'Confirmed by lee 2026-12-23: Zone, Toughness of enemies that are not Broken: the hit converts what it really takes off the bar (nothing without the Weakness), the hit that Breaks the enemy included. Toughness beyond an empty bar is lost.',
+      'Confirmed by lee 2026-12-23: Zone: it works for every Super Break source of the team: her own, Trailblazer (Harmony), Fugue, Firefly A4, Rappa A4.',
+      'Confirmed by lee 2026-12-23: Zone: the Skill deploys it before its damage, so that attack already profits. It stays in Phainon\'s Territory.',
+      'Confirmed by lee 2026-12-23: Talent, 60% Super Break: once per attack for each enemy, for all its hits together. Attacks of the partner\'s memosprite do not count, and her own Follow-Up ATK does (on top of the 200% per hit).',
+      'Confirmed by lee 2026-12-23: Talent, Follow-Up ATK: "once per turn" = once per turn of The Dahlia (reset at the start of her own turn). It answers every kind of attack of the partner (Basic ATK, Skill, Ultimate, Follow-Up ATK), not Additional DMG or DoTs.',
+      'Confirmed by lee 2026-12-23: Talent, Follow-Up ATK: every hit goes to a random enemy, the first one included.',
+      'Confirmed by lee 2026-12-23: Energy of the Follow-Up ATK is boosted by Energy Regeneration Rate.',
+      'Confirmed by lee 2026-12-23: Ultimate: Wilt lands before the damage and always lands (no chance roll). It gives the Types of the two Dance Partners at that moment.',
+      'Confirmed by lee 2026-12-23: A2: Break Effect follows hers live (without Break Effect that is itself converted). It reaches characters, not memosprites. The 1 / 3 turns are counted on each ally\'s own turns; a new trigger replaces the old one.',
+      'Confirmed by lee 2026-12-23: A2: "not repeatedly within one turn" = once in the turn of whichever unit is acting. Heals from her own light cone or relics do not trigger it.',
+      'Confirmed by lee 2026-12-23: A4: the 1st, 3rd, 5th ... Follow-Up ATK recovers the Skill Point.',
+      'Confirmed by lee 2026-12-23: A6, SPD: for the ally who adds the Weakness, whatever its Type, also when the enemy already had it. Phainon\'s Territory is a field effect and does not count. The Dahlia gets it herself with Wilt.',
+      'Confirmed by lee 2026-12-23: A6, after the attack: every enemy that got a Weakness in that attack takes the 20 Toughness, from the Fire character who attacked. The 10% Max Energy go to that same character, once per attack, fixed, never above 50% of their maximum.',
+      'Confirmed by lee 2026-12-23: Fixed Toughness Reduction (A6, E1) is not part of the attack: it can Break an enemy but turns into no Super Break. Neither Weakness Break Efficiency nor the enemy\'s Weaknesses matter.',
+      'Confirmed by lee 2026-12-23: E1: the 60% go to attacks of all ally characters, Dance Partners get 100% (60% + 40%).',
+      'Confirmed by lee 2026-12-23: E1: the 25% are of the attacker\'s Type and do not need that Weakness. An enemy that is Broken at that moment does not use up its one time. 10 and 300 are in the same Toughness points as everywhere in the sim.',
+      'Confirmed by lee 2026-12-23: E2: enemies already there at the start of the battle count as entering the field.',
+      'Confirmed by lee 2026-12-23: E4: the DMG taken debuff lands before the hits. E6: the 20% advance comes at the start of the Follow-Up ATK.',
+      'Confirmed by lee 2026-12-23: Technique: the attack that starts the fight takes 20 Toughness (Rappa 30) with that character\'s Weakness Break Efficiency. Because the Zone is already up, what it takes converts on enemies that are not Broken: 60% from the Technique, the Talent\'s share for a Dance Partner (E1: for anyone) and Fugue\'s Talent. Without an attack Technique in the team there is only the Zone.',
+      'Confirmed by lee 2026-12-23: Basic ATK, Skill and Ultimate are one hit per enemy (no hit split listed).',
     ],
-    guesses: [
-      'Dance Partner: your "Buff target" in the team planner stands for the teammate who triggers combat. Nothing picked: the teammate whose attack Technique starts the fight, else the highest Break Effect (higher ATK on a tie), read at the start of the battle.',
-      'A Dance Partner who is off the field for a while (Moze, Phainon\'s Territory) stays the Dance Partner; no second one is chosen.',
-      'Auto-play: Skill only when the Zone has run out and there is a Skill Point, else Basic ATK. Ultimate as soon as it is ready. Skill and Basic ATK go to the fight\'s normal target.',
-      'Zone, Toughness of enemies that are not Broken: the hit converts what it really takes off the bar (nothing without the Weakness), the hit that Breaks the enemy included. Toughness beyond an empty bar is lost.',
-      'Zone: it works for every Super Break source of the team: her own, Trailblazer (Harmony), Fugue, Firefly A4, Rappa A4.',
-      'Zone: the Skill deploys it before its damage, so that attack already profits. It stays in Phainon\'s Territory.',
-      'Talent, 60% Super Break: once per attack for each enemy, for all its hits together. Attacks of the partner\'s memosprite do not count, and her own Follow-Up ATK does (on top of the 200% per hit).',
-      'Talent, Follow-Up ATK: "once per turn" = once in the turn of whichever unit is acting, extra turns are no new turn. It answers every kind of attack of the partner (Basic ATK, Skill, Ultimate, Follow-Up ATK), not Additional DMG or DoTs.',
-      'Talent, Follow-Up ATK: every hit goes to a random enemy, the first one included.',
-      'Energy of the Follow-Up ATK is boosted by Energy Regeneration Rate.',
-      'Ultimate: Wilt lands before the damage and always lands (no chance roll). It gives the Types of the two Dance Partners at that moment.',
-      'A2: Break Effect follows hers live (without Break Effect that is itself converted). It reaches characters, not memosprites. The 1 / 3 turns are counted on each ally\'s own turns; a new trigger replaces the old one.',
-      'A2: "not repeatedly within one turn" = once in the turn of whichever unit is acting. Heals from her own light cone or relics do not trigger it.',
-      'A4: the 1st, 3rd, 5th ... Follow-Up ATK recovers the Skill Point.',
-      'A6, SPD: for the ally who adds the Weakness, whatever its Type, also when the enemy already had it. Phainon\'s Territory is a field effect and does not count. The Dahlia gets it herself with Wilt.',
-      'A6, after the attack: the 20 Toughness come from the Fire character who attacked and need Fire Weakness. The 10% Max Energy go to that same character, once per attack, fixed, never above 50% of their maximum.',
-      'Fixed Toughness Reduction (A6, E1) is not part of the attack: it can Break an enemy but turns into no Super Break, and Weakness Break Efficiency does not change it.',
-      'E1: the 60% go to attacks of all ally characters, Dance Partners get 100% (60% + 40%).',
-      'E1: the 25% are of the attacker\'s Type and need that Weakness. An enemy that is Broken at that moment does not use up its one time. 10 and 300 are in the same Toughness points as everywhere in the sim.',
-      'E2: enemies already there at the start of the battle count as entering the field.',
-      'E4: the DMG taken debuff lands before the hits. E6: the 20% advance comes at the start of the Follow-Up ATK.',
-      'Technique: the attack that starts the fight takes 20 Toughness (Rappa 30) with that character\'s Weakness Break Efficiency. Because the Zone is already up, it also converts on enemies that are not Broken. Without an attack Technique in the team there is only the Zone.',
-      'Basic ATK, Skill and Ultimate are one hit per enemy (no hit split listed).',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1086.624, atk: 679.14, def: 606.375, spd: 96 },
@@ -258,7 +256,6 @@ export const theDahlia: CharacterKit = {
     trackImplants(ctx, WILT);
 
     ctx.on('turnStart', () => {
-      self.data[USED_THIS_TURN] = false;
       self.data[A2_THIS_TURN] = false;
       // "Whenever there is no other Dance Partner on the field."
       if (!partnerOf(ctx)) makePartners(ctx, highestBreakEffect(api, api.allies(self).filter((u) => u.kind === 'character' && u.id !== self.id)));
@@ -268,6 +265,7 @@ export const theDahlia: CharacterKit = {
     api.addAura(self, `${ZONE}.efficiency`, (u) => ally(u) && !!api.getBuff(self, ZONE), [{ stat: 'breakEfficiency', value: ctx.param('skill', 'efficiency') }]);
 
     // Talent (and E1): Super Break once per attack and enemy.
+    const talentMultiplier = (u: UnitState) => (isPartner(u) || ctx.eidolon >= 1 ? ctx.param('talent', 'superBreak') : 0) + (isPartner(u) && ctx.eidolon >= 1 ? 0.4 : 0);
     const converts = new WeakMap<DamageResult, number>();
     ctx.on('afterHit', ({ result }) => {
       const { source, target, tags, reduceToughness } = result.request;
@@ -275,6 +273,8 @@ export const theDahlia: CharacterKit = {
       const toughness = superBreakToughness(api, result);
       if (toughness > 0) converts.set(result, toughness);
     });
+    // "Once per turn" = once per turn of The Dahlia (lee 2026-12-23, his rule for this wording).
+    const followUpReady = oncePerTurn(ctx, 'dahlia.followUp');
     /** Enemies that already took E1's fixed Toughness Reduction. */
     const pruned = new Set<string>();
     ctx.on('unitDefeated', ({ unit }) => pruned.delete(unit.id));
@@ -282,7 +282,7 @@ export const theDahlia: CharacterKit = {
       const attacker = attackerOf(unit, hits);
       if (!ally(attacker) || attacker.kind !== 'character' || !self.alive) return;
       const partner = isPartner(attacker);
-      const multiplier = (partner || ctx.eidolon >= 1 ? ctx.param('talent', 'superBreak') : 0) + (partner && ctx.eidolon >= 1 ? 0.4 : 0);
+      const multiplier = talentMultiplier(attacker);
       if (multiplier > 0) {
         const totals = new Map<UnitState, number>();
         for (const h of hits) if (h.request.source.id === attacker.id && converts.has(h)) totals.set(h.request.target, (totals.get(h.request.target) ?? 0) + converts.get(h)!);
@@ -292,14 +292,13 @@ export const theDahlia: CharacterKit = {
       const struck = attackedEnemies(attacker, hits);
       if (ctx.eidolon >= 1) {
         for (const e of struck) {
-          if (!e.alive || e.broken || pruned.has(e.id) || !attacker.element || !e.weaknesses.includes(attacker.element)) continue;
+          if (!e.alive || e.broken || pruned.has(e.id) ) continue;
           pruned.add(e.id);
           api.reduceToughness(attacker, e, Math.min(300, Math.max(10, 0.25 * e.maxToughness)), { fixed: true });
         }
       }
       // The other Dance Partner's attack: her Follow-Up ATK, once per turn.
-      if (attacker.id === self.id || struck.length === 0 || self.data[USED_THIS_TURN] || isDeparted(self)) return;
-      self.data[USED_THIS_TURN] = true;
+      if (attacker.id === self.id || struck.length === 0 || isDeparted(self) || !followUpReady()) return;
       api.queueFollowUp(self, { label: FOLLOW_UP, tags: ['followUp'], slot: 'talent', run: () => followUp(ctx) });
     });
 
@@ -363,13 +362,14 @@ export const theDahlia: CharacterKit = {
       if (ctx.techniqueUsed) deployZone(ctx);
       if (ctx.eidolon >= 2) for (const e of api.enemies(self)) inflictWilt(ctx, e, 3);
     });
-    // Technique: after every battleStart effect, when the opening attack has landed.
-    ctx.on('waveStart', ({ wave }) => {
-      if (wave !== 1 || !ctx.techniqueUsed) return;
-      const starter = api.allies(self).find((u) => api.startsFight(u));
-      if (!starter?.element) return;
-      const toughness = (starter.defId === 'rappa' ? 30 : 20) * (1 + api.getStat(starter, 'breakEfficiency'));
-      for (const e of api.enemies(self)) if (e.broken || e.weaknesses.includes(starter.element)) superBreak(ctx, starter, e, ctx.param('technique', 'superBreak'), toughness, 'Technique Super Break');
+    // The attack that starts the fight: 60% from the Technique, and the Talent's share if it was a Dance Partner (or anyone, E1).
+    ctx.on('openingAttack', ({ unit, hits }) => {
+      if (!ally(unit) || !convertsUnbroken(api, unit)) return;
+      for (const { target, toughness } of hits) {
+        if (ctx.techniqueUsed) superBreak(ctx, unit, target, ctx.param('technique', 'superBreak'), toughness, 'Technique Super Break');
+        const multiplier = talentMultiplier(unit);
+        if (multiplier > 0) superBreak(ctx, unit, target, multiplier, toughness, 'Talent Super Break');
+      }
     });
   },
 

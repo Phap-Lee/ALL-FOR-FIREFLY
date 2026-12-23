@@ -302,8 +302,12 @@ export function superBreakToughness(api: BattleApi, r: DamageResult): number {
   const { source, target } = r.request;
   if (r.toughnessDealt <= 0 || target.side === source.side) return 0;
   if (target.broken && !r.causedBreak) return r.toughnessDealt;
-  const zone = api.allies(source, { includeDeparted: true }).some((u) => u.buffs.some((b) => b.def.flags?.includes(UNBROKEN_SUPER_BREAK_FLAG)));
-  return zone ? r.toughnessDealt : 0;
+  return convertsUnbroken(api, source) ? r.toughnessDealt : 0;
+}
+
+/** Can the team turn Toughness of enemies that are not Broken into Super Break DMG right now (The Dahlia's Zone)? */
+export function convertsUnbroken(api: BattleApi, ally: UnitState): boolean {
+  return api.allies(ally, { includeDeparted: true }).some((u) => u.buffs.some((b) => b.def.flags?.includes(UNBROKEN_SUPER_BREAK_FLAG)));
 }
 
 /**

@@ -23,7 +23,7 @@ import { tribbie } from '../characters/tribbie';
 import { V3_7_CHARACTERS } from '../characters/v3-7';
 import { CHARACTERS, PLANAR_SETS, RELIC_SETS } from '../index';
 import { LIGHT_CONES } from '../lightcones';
-import { flyIntoAPinkTomorrow, thisLoveForever } from '../lightcones/remembrance';
+import { BLANK, VERSE, flyIntoAPinkTomorrow, thisLoveForever } from '../lightcones/remembrance';
 import { ODE, ODES, grantOde } from '../odes';
 import { TENGOKU, amphoreusTheEternalLand, tengokuLivestream } from '../relics/planar';
 import { createKitContext, defaultPolicy } from '../runtime';
@@ -419,7 +419,7 @@ describe('Odes', () => {
     expect(s.b.getStat(s.self, 'atkPct')).toBe(0); // not an Erudition character
   });
 
-  it('Sky: 2 stacks with every Memosprite Skill of Demiurge, 72% more tally, 1 stack per Skill or Ultimate, 24 fixed Energy', () => {
+  it('Sky: 2 stacks with every Memosprite Skill of Demiurge, 72% more tally, 1 stack per Skill or Ultimate, 24 Energy (ERR counts)', () => {
     const s = withCyrene([member(hyacine, { relicStats: { energyRegen: 0.5 } })], {}, line(1));
     const hy = s.units[1]!;
     castFirst(s);
@@ -427,7 +427,7 @@ describe('Odes', () => {
     expect(s.b.getBuff(hy, ODE_TO_SKY)!.stacks).toBe(2);
     hy.energy = 0;
     ode(s, hy);
-    expect(hy.energy).toBeCloseTo(24);
+    expect(hy.energy).toBeCloseTo(24 * 1.5);
     let healed = 0;
     s.b.on('healed', ({ amount }) => { healed += amount; });
     const tally = healTally(hy);
@@ -581,6 +581,96 @@ describe('Odes', () => {
     const s = withCyrene([member(cipher, { traces: NO_TRACES })], { eidolon: 3 }, line(1));
     ode(s, s.units[1]!);
     expect(s.b.getStat(s.foes[0]!, 'defReduction')).toBeCloseTo(0.22);
+  });
+});
+
+describe("lee's answers (2026-12-23), 3.7", () => {
+  it('Zone True DMG: none after a killing blow, but it can deal the killing blow itself', () => {
+    const run = (share: number) => {
+      const s = withCyrene([ally('x')], {}, line(1));
+      use(s.b, s.self, 'skill', s.self);
+      let n = s.b.log.length;
+      use(s.b, s.units[1]!, 'basic', s.foes[0]);
+      const hit = hitsSince(s.b, n)[0]!.damage;
+      s.foes[0]!.hp = share * hit;
+      n = s.b.log.length;
+      use(s.b, s.units[1]!, 'basic', s.foes[0]);
+      return [hitsSince(s.b, n).length, s.foes[0]!.alive];
+    };
+    expect(run(0.9)).toEqual([1, false]);
+    expect(run(1.1)).toEqual([2, false]);
+    expect(run(1.5)).toEqual([2, true]);
+  });
+
+  it('activating an Ultimate never lowers a bar that is already above the cost', () => {
+    const s = withCyrene([member(castorice)], {}, line(1));
+    const cas = s.units[1]!;
+    cas.resources[NEWBUD] = 1.7 * MAX_NEWBUD;
+    s.b.activateUlt(cas);
+    expect(newbud(cas)).toBe(1.7 * MAX_NEWBUD);
+  });
+
+  it("Demiurge's HP follows Cyrene's without counting as an HP loss", () => {
+    const s = withCyrene([], {}, line(1));
+    castFirst(s);
+    const lost: string[] = [];
+    s.b.on('hpReduced', ({ unit }) => lost.push(unit.id));
+    s.b.consumeHp(s.self, 0.4 * s.b.maxHp(s.self), 'cost');
+    expect(s.demiurge().hp / s.b.maxHp(s.demiurge())).toBeCloseTo(s.self.hp / s.b.maxHp(s.self));
+    expect(lost).toEqual([s.self.id]);
+  });
+
+  it('Genesis: its automatic Minuet stacks E4, gives no Story and no E1', () => {
+    const s = withCyrene([member(trailblazerRemembrance)], { eidolon: 4 }, line(1));
+    castFirst(s);
+    s.self.data.demiurgeTurns = [];
+    internals(s.b).resolveQueue();
+    const tb = s.units[1]!;
+    ode(s, tb);
+    // His action gives Recollection once, so there is a bounce to measure.
+    const ego = () => {
+      const n = s.b.log.length;
+      s.b.addBuff(tb, { id: FUTURE, name: 'Future', kind: 'buff' }, { source: s.self });
+      use(s.b, tb, 'enhancedBasic', s.foes[0]);
+      return hitsSince(s.b, n).filter((h) => h.label === 'Demiurge Ode to Ego');
+    };
+    const [story, first] = [s.self.resources[STORY], ego()];
+    const second = ego();
+    expect(s.self.resources[STORY]).toBe(story);
+    expect(first.length).toBeLessThan(12);
+    expect((second[0]!.breakdown!.base - first[0]!.breakdown!.base) / s.b.maxHp(s.demiurge())).toBeCloseTo(0.06);
+  });
+
+  it('Reason: the free Talent Skill earned in that turn also gets the 3 more hits, the next one does not', () => {
+    const s = withCyrene([member(anaxa, { traces: NO_TRACES })], {}, line(1, { weaknesses: ['fire', 'ice', 'wind', 'quantum', 'imaginary', 'physical', 'lightning'] }));
+    const ax = s.units[1]!;
+    ode(s, ax);
+    const skills = () => {
+      s.b.gainSP(1);
+      const n = s.b.log.length;
+      turn(s.b, ax);
+      return hitsSince(s.b, n).filter((h) => h.sourceUnitId === ax.id && h.label.includes('Fractal')).length;
+    };
+    expect(skills()).toBe(8 + 8);
+    expect(s.b.getBuff(ax, REASON)).toBeUndefined();
+    expect(skills()).toBe(5 + 5);
+  });
+
+  it('This Love, Forever: two wearers do not add up, the stronger one counts', () => {
+    const s = setup([withLc(member(cyrene, { traces: NO_TRACES }), thisLoveForever), withLc(member(evernight, { traces: NO_TRACES }), thisLoveForever, 5), ally('x')], line(1));
+    const [self, ev, x] = s.units as [UnitState, UnitState, UnitState];
+    const read = () => [s.b.getStat(s.foes[0]!, 'vulnerability'), s.b.getStat(x, 'critDmg')];
+    const [v0, c0] = read();
+    const give = (u: UnitState, id: string) => s.b.addBuff(u, { id, name: '', kind: 'buff' }, { source: u });
+    give(self, BLANK);
+    give(self, VERSE);
+    expect(read()[0]! - v0!).toBeCloseTo(0.16);
+    give(ev, BLANK); // S5: 18%, more than 16%
+    expect(read()[0]! - v0!).toBeCloseTo(0.18);
+    expect(read()[1]! - c0!).toBeCloseTo(0.256);
+    give(ev, VERSE);
+    expect(read()[0]! - v0!).toBeCloseTo(0.18 * 1.8);
+    expect(read()[1]! - c0!).toBeCloseTo(0.28 * 1.8);
   });
 });
 

@@ -622,15 +622,19 @@ Cyrene's memosprite Demiurge (3.7) is on the field, but nobody can select it:
 The Dahlia (3.8) changes how Toughness is used:
 
 - `reduceToughness(source, target, amount, { fixed: true, element? })`: a fixed Toughness Reduction. Weakness Break Efficiency does
-  not change it and it needs the Weakness. It can Break the enemy. It is not part of a hit, so it turns into no Super Break.
+  not change it and the enemy needs no matching Weakness (lee 2026-12-23). It can Break the enemy. It is not part of a hit, so it turns into no Super Break.
 - `UNBROKEN_SUPER_BREAK_FLAG`: a buff flag. While an ally holds a buff with it, Super Break also works on enemies that are not
   Broken. The engine does not read it. Every Super Break source asks `superBreakToughness(api, result)` (helpers.ts), which returns the
   Toughness that may be converted, or 0.
+- Event `openingAttack { unit, hits }`: once, after the first `waveStart`, when `unit` started the fight with an attack Technique. `hits`
+  is what that attack really took off each Toughness bar. The Dahlia's Technique, her Talent and Fugue's Talent convert it.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open: the 3.7 and 3.8 batch. The lists are `meta.guesses` in `cyrene.ts` and `thedahlia.ts`, and the notes of the two light cones, the two
-planar sets and Never Forget Her Flame.
+Open: one line in `cyrene.ts` (Ode to Life and Death with 2 or fewer enemies: 0.72% or 0.48% per 1% of overflow).
+
+Confirmed by lee on 2026-12-23 (the 3.7 and 3.8 batch): all other guesses of Cyrene, The Dahlia, their light cones and the two planar
+sets, now in their `meta.notes`. Tests are in `src/kits/__tests__/v3-7.test.ts` and `v3-8.test.ts`.
 
 Confirmed by lee on 2026-12-22 (the 3.6 batch): all guesses of Evernight, Dan Heng • Permansor Terrae, their two light cones
 and the two cavern sets, now in their `meta.notes`. Tests are in `src/kits/__tests__/v3-6.test.ts`.

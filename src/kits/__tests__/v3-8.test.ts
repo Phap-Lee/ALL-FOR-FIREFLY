@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import type { BattleEvents, CharacterBuild, CharacterKit, DamageLogEntry, Element, EnemyDef, LightConeDef, UnitState } from '../../core/types';
 import { Battle, type TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
-import { boothill } from '../characters/boothill';
 import { firefly } from '../characters/firefly';
 import { fugue } from '../characters/fugue';
 import { gallagher } from '../characters/gallagher';
@@ -113,8 +112,8 @@ describe('The Dahlia', () => {
     expect(b.getBuff(self, ZONE)?.remaining).toBe(3); // ran out at the start of the 3rd turn and was set up again
   });
 
-  it('Talent: 60% Super Break once per attack; follow-up of 5 hits, each with 200% Super Break, once per turn', () => {
-    const { b, units, foe } = withDahlia([typed('x', 'fire')]);
+  it('Talent: 60% Super Break once per attack; follow-up of 5 hits, each with 200% Super Break, once per Dahlia turn', () => {
+    const { b, self, units, foe } = withDahlia([typed('x', 'fire')]);
     breakNow(foe);
     const n = b.log.length;
     use(b, units[1]!, 'basic', foe);
@@ -128,7 +127,10 @@ describe('The Dahlia', () => {
     const total = labelled(b, n, 'Talent Super Break').filter((h) => h.sourceUnitId !== units[1]!.id);
     expect(total).toHaveLength(1);
     expect(sum(own.map((h) => h.damage)) / total[0]!.damage).toBeCloseTo(2 / 0.6, 3);
-    turn(b, units[1]!); // a new turn
+    turn(b, units[1]!); // a new turn of the partner is not enough
+    expect(labelled(b, n, FOLLOW_UP)).toHaveLength(5);
+    turn(b, self); // a new turn of The Dahlia
+    turn(b, units[1]!);
     expect(labelled(b, n, FOLLOW_UP)).toHaveLength(10);
   });
 
@@ -219,9 +221,10 @@ describe('The Dahlia', () => {
   });
 
   it('A4: 1 Skill Point with the 1st and 3rd Follow-Up ATK, none with the 2nd', () => {
-    const { b, units, foe } = withDahlia([typed('x', 'fire')], { traces: only('a4') });
+    const { b, self, units, foe } = withDahlia([typed('x', 'fire')], { traces: only('a4') });
     b.gainSP(-10);
     const gains = [1, 2, 3].map(() => {
+      (b as unknown as { emit(e: 'turnStart', p: { unit: UnitState }): void }).emit('turnStart', { unit: self }); // her once-per-turn limit
       const sp = b.sp;
       turn(b, units[1]!); // Basic ATK: +1
       return b.sp - sp - 1;
@@ -304,14 +307,36 @@ describe('The Dahlia', () => {
     expect(b.turnOrder()).toContain(self);
   });
 
-  it("Technique: Zone from the start, and the opening attack's Toughness as 60% Super Break of the starter", () => {
-    const { b, self } = withDahlia([member(boothill)], { technique: true });
+  it("Technique: the opening attack becomes the Technique's 60% plus the Talent's 60% for a Dance Partner, and Fugue's 100%", () => {
+    const { b, self } = withDahlia([typed('x', 'fire')], { technique: true });
     expect(b.getBuff(self, ZONE)).toBeDefined();
-    expect(labelled(b, 0, 'Technique Super Break')).toHaveLength(0);
-    const t = withDahlia([member(firefly, { technique: true })], { technique: true });
-    const hits = labelled(t.b, 0, 'Technique Super Break');
-    expect(hits).toHaveLength(1);
-    expect(hits[0]!.sourceUnitId).toBe(t.units[1]!.id);
+    expect(b.log.filter((e) => e.type === 'damage' && e.tags.includes('superBreak'))).toHaveLength(0); // nobody has an attack Technique
+    const opening = (others: TeamMemberInput[], picked?: number, eidolon: 0 | 1 = 0) => {
+      const t = withDahlia(others, { technique: true, eidolon }, line(1, FIRE), picked);
+      const hits = hitsSince(t.b, 0).filter((h) => h.tags.includes('superBreak'));
+      expect(new Set(hits.map((h) => h.sourceUnitId))).toEqual(new Set([t.units[1]!.id]));
+      const first = hits[0]!.damage;
+      return hits.map((h) => [h.label, Number((0.6 * (h.damage / first)).toFixed(3))]);
+    };
+    const ff = member(firefly, { technique: true });
+    expect(opening([ff, ally('y')])).toEqual([['The Dahlia Technique Super Break', 0.6], ['The Dahlia Talent Super Break', 0.6]]);
+    expect(opening([ff, ally('y')], 2)).toEqual([['The Dahlia Technique Super Break', 0.6]]);
+    expect(opening([ff, ally('y')], 1, 1)).toEqual([['The Dahlia Technique Super Break', 0.6], ['The Dahlia Talent Super Break', 1]]);
+    expect(opening([ff, member(fugue)]).map(([l]) => l)).toContain('Fugue Talent Super Break');
+  });
+
+  it('E1 and other fixed Toughness Reduction do not need the Weakness', () => {
+    const { b, units, foe } = withDahlia([typed('p', 'ice')], { eidolon: 1 }, line(1, { weaknesses: ['wind'], toughness: 200 }));
+    internals(b).performAbility(units[1]!, 'basic', foe, 'turn');
+    expect(foe.toughness).toBeCloseTo(200 - 50);
+  });
+
+  it('a Dance Partner who is defeated is replaced by the teammate with the highest Break Effect', () => {
+    const { b, self, units } = withDahlia([typed('p', 'fire', { be: 2 }), typed('q', 'fire'), typed('r', 'fire', { be: 1 })]);
+    expect(partnerOf({ api: b, self })).toBe(units[1]);
+    (units[1] as { alive: boolean }).alive = false;
+    turn(b, units[2]!);
+    expect(partnerOf({ api: b, self })).toBe(units[3]);
   });
 
   it('a whole fight runs, also with a healer that heals her', () => {

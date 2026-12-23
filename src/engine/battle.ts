@@ -493,6 +493,12 @@ export class Battle implements BattleApi {
     }
     this.emit('battleStart', {});
     this.emit('waveStart', { wave: 1 });
+    const starter = this.units.find((u) => u.alive && u.side === 'ally' && u.kind === 'character' && this.startsFight(u));
+    if (starter) {
+      // Nothing else reduces Toughness before the first turn, so what is missing now is the opening attack's work.
+      const hits = this.enemies(starter).map((target) => ({ target, toughness: target.maxToughness - target.toughness })).filter((h) => h.toughness > 1e-9);
+      this.emit('openingAttack', { unit: starter, hits });
+    }
     this.resolveQueue();
   }
 
@@ -2263,8 +2269,7 @@ export class Battle implements BattleApi {
     const element = opts.element ?? source.element;
     if (!target.alive || target.side === source.side || target.broken || !element || amount <= 0) return;
     const hit: HitInfo = { attacker: source, target, tags: ['technique'], element };
-    const rate = target.weaknesses.includes(element) ? 1 : opts.fixed ? 0 : Math.min(1, this.getStat(source, 'weaknessIgnoreToughness', hit));
-    if (rate <= 0) return;
+    const rate = opts.fixed || target.weaknesses.includes(element) ? 1 : Math.min(1, this.getStat(source, 'weaknessIgnoreToughness', hit));
     const eff = opts.fixed ? 1 : Math.min(1 + this.getStat(source, 'breakEfficiency', hit), BREAK_EFFICIENCY_MULT_CAP);
     target.toughness = Math.max(0, target.toughness - amount * eff * rate);
     if (target.toughness <= 1e-9) this.triggerBreak(source, target, element);

@@ -544,6 +544,12 @@ export interface BattleEvents {
   battleStart: Record<string, never>;
   waveStart: { wave: number };
   /**
+   * 3.8: once, after every battleStart and waveStart effect of the first wave, when `unit` started the fight with an attack Technique.
+   * `hits` = what that attack really took off each Toughness bar. It is no attack of its own (no `afterAttack`), so "the attack that
+   * triggers combat" effects listen here.
+   */
+  openingAttack: { unit: UnitState; hits: { target: UnitState; toughness: number }[] };
+  /**
    * Start / end of a REAL turn only. Extra turns do not count as turns (rule from lee,
    * 2026-12-17): they fire extraTurnStart / extraTurnEnd instead, so "once per turn" resets,
    * turn-start/turn-end conditions and buff countdowns skip them.
@@ -955,8 +961,8 @@ export interface BattleApi {
   /**
    * Reduce Toughness without dealing damage (the opening hit of an attack Technique). Follows Weakness Types,
    * Weakness Break Efficiency and can Break the enemy. Does nothing to an enemy that is already Broken.
-   * `fixed` (3.8, The Dahlia: "a fixed amount of Toughness Reduction"): Break Efficiency does not change it, and it needs the
-   * Weakness. `element`: its Type when that is not the source's own.
+   * `fixed` (3.8, The Dahlia: "a fixed amount of Toughness Reduction"): neither Break Efficiency nor the enemy's Weaknesses matter
+   * (lee 2026-12-23). `element`: its Type when that is not the source's own.
    */
   reduceToughness(source: UnitState, target: UnitState, amount: number, opts?: { fixed?: boolean; element?: Element }): void;
 

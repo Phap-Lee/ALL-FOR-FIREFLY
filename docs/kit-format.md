@@ -807,6 +807,8 @@ Engine side: ENGINE.md 5y. Kit side, with Cyrene (`cyrene.ts`, `odes.ts`) and Th
   `afterHit`: it returns the Toughness to convert, and The Dahlia's Zone then works with your kit too.
 - **"When an ally adds a Weakness"**: `onWeaknessAdded(ctx, (by, enemy, elements) => ...)` from `weakness.ts`. It sees every implant that
   went through `implantWeaknesses`.
+- **"Once per turn" without a reset in the text**: use `oncePerTurn(ctx, key)`, which resets at the start of the owner's own turn (lee's
+  rule). "Cannot trigger repeatedly within one turn" is once per turn of any unit (Dahlia's A2, Phainon's A4).
 - **"The teammate who triggered combat"**: `combatStarter(ctx)` in `helpers.ts`: Buff target, then the attack Technique that starts the
   fight, then the highest Break Effect.
 

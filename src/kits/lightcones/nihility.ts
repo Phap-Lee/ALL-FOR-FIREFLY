@@ -733,11 +733,11 @@ export const neverForgetHerFlame: LightConeDef = {
   name: 'Never Forget Her Flame',
   rarity: 5,
   path: 'nihility',
-  meta: lcMeta(23050, '3.8', [
-    'The teammate is chosen once, at the start of the battle, by the same rule as The Dahlia\'s Dance Partner: her "Buff target" in the team planner, else whoever starts the fight with an attack Technique, else the highest Break Effect.',
-    '"Break DMG" = the Break DMG tag: Weakness Break, Break DMG from abilities and Super Break; no Break DoTs.',
-    'With several wearers each ally gets the bonus once.',
-    'The Skill Point also comes when the Weakness is one the enemy already had. The first one can come before the first Ultimate, and the Ultimate resets it before its own Weaknesses land.',
+  meta: lcMeta(23050, '3.8', [], [
+    'Confirmed by lee 2026-12-23: The teammate is chosen once, at the start of the battle, by the same rule as The Dahlia\'s Dance Partner: her "Buff target" in the team planner, else whoever starts the fight with an attack Technique, else the highest Break Effect.',
+    'Confirmed by lee 2026-12-23: "Break DMG" = the Break DMG tag: Weakness Break, Break DMG from abilities and Super Break; no Break DoTs.',
+    'Confirmed by lee 2026-12-23: With several wearers each ally gets the bonus once.',
+    'Confirmed by lee 2026-12-23: The Skill Point also comes when the Weakness is one the enemy already had. The first one can come before the first Ultimate, and the Ultimate resets it before its own Weaknesses land.',
   ]),
   baseStats: { hp: 1164.24, atk: 529.2, def: 463.05 },
   passive: {

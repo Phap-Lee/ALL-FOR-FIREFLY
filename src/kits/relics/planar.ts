@@ -505,9 +505,9 @@ export const amphoreusTheEternalLand: RelicSetDef = {
   id: 'amphoreus-the-eternal-land',
   name: 'Amphoreus, The Eternal Land',
   kind: 'planar',
-  meta: relicMeta(323, '3.7', [
-    'SPD changes at the moment the memosprite appears or disappears. It is a percentage of base SPD and also reaches the memosprites.',
-    'Several wearers give the 8% once.',
+  meta: relicMeta(323, '3.7', [], [
+    'Confirmed by lee 2026-12-23: SPD changes at the moment the memosprite appears or disappears. It is a percentage of base SPD and also reaches the memosprites.',
+    'Confirmed by lee 2026-12-23: Several wearers give the 8% once.',
   ]),
   bonuses: {
     2: {
@@ -530,9 +530,9 @@ export const tengokuLivestream: RelicSetDef = {
   id: 'tengoku-livestream',
   name: 'Tengoku@Livestream',
   kind: 'planar',
-  meta: relicMeta(324, '3.7', [
-    '"In the same turn" = from one unit\'s turn start to the next one\'s. The text does not say who has to use them, so the Skill Points of all allies in that time count.',
-    'The buff counts down on the wearer\'s turns and is refreshed when it triggers again.',
+  meta: relicMeta(324, '3.7', [], [
+    'Confirmed by lee 2026-12-23: "In the same turn" = from one unit\'s turn start to the next one\'s. The text does not say who has to use them, so the Skill Points of all allies in that time count.',
+    'Confirmed by lee 2026-12-23: The buff counts down on the wearer\'s turns and is refreshed when it triggers again.',
   ]),
   bonuses: {
     2: {

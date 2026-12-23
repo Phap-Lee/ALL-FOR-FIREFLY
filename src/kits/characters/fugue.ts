@@ -14,7 +14,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
-import { attackedEnemies, superBreakToughness } from '../helpers';
+import { attackedEnemies, convertsUnbroken, superBreakToughness } from '../helpers';
 import { applyDebuff, autoTargetEnemy } from '../runtime';
 
 const NAME = 'Fugue';
@@ -320,6 +320,18 @@ export const fugue: CharacterKit = {
         if (!target.alive) continue;
         api.dealDamage({
           source, target, label: `${NAME} Talent Super Break`, tags: ['superBreak'], element: source.element ?? 'fire',
+          scaling: 'atk', multiplier: ctx.param('talent', 'superBreak'), toughness,
+        });
+      }
+    });
+
+    // The attack that starts the fight counts too when The Dahlia's Zone is already up (3.8, lee 2026-12-23).
+    ctx.on('openingAttack', ({ unit, hits }) => {
+      if (!ally(unit) || !convertsUnbroken(api, unit)) return;
+      for (const { target, toughness } of hits) {
+        if (!target.alive) continue;
+        api.dealDamage({
+          source: unit, target, label: `${NAME} Talent Super Break`, tags: ['superBreak'], element: unit.element ?? 'fire',
           scaling: 'atk', multiplier: ctx.param('talent', 'superBreak'), toughness,
         });
       }

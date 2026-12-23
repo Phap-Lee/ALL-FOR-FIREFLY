@@ -39,6 +39,9 @@ const MAIN_TARGET = 'anaxaMainTarget';
 const MAIN_DISCLOSED = 'anaxaMainDisclosed';
 const E1_DONE = 'anaxaE1Done';
 const KNOWLEDGE_NEXT = 'anaxaKnowledgeNext';
+/** Free extra Skills earned while Ode to Reason was active: they keep its +3 hits (lee 2026-12-23). */
+const REASON_EXTRAS = 'anaxaReasonExtras';
+const REASON_NOW = 'anaxaReasonNow';
 
 const ELEMENT_NAMES: Record<Element, string> = {
   physical: 'Physical', fire: 'Fire', ice: 'Ice', lightning: 'Lightning', wind: 'Wind', quantum: 'Quantum', imaginary: 'Imaginary',
@@ -178,7 +181,7 @@ export const anaxa: CharacterKit = {
           a.hit(a.target, mult, { toughness: 10, extraModifiers: mods });
           hitOnce.add(a.target);
         }
-        for (let i = 0; i < a.param('skill', 'bounces') + (api.getBuff(self, REASON) ? 3 : 0); i++) {
+        for (let i = 0; i < a.param('skill', 'bounces') + (api.getBuff(self, REASON) || (extraNow(self) && self.data[REASON_NOW]) ? 3 : 0); i++) {
           const alive = api.enemies(self);
           const fresh = alive.filter((e) => !hitOnce.has(e));
           const t = pickRandom(api, fresh.length > 0 ? fresh : alive);
@@ -313,12 +316,14 @@ export const anaxa: CharacterKit = {
       const queue = (self.data[EXTRA_QUEUE] as string[] | undefined) ?? [];
       queue.push(main);
       self.data[EXTRA_QUEUE] = queue;
+      self.data[REASON_EXTRAS] = [...((self.data[REASON_EXTRAS] as boolean[] | undefined) ?? []), !!api.getBuff(self, REASON)];
       api.queueExtraTurn(self, { label: 'Anaxa Fractal, Exiles Fallacy (Talent)', front: true });
     });
     ctx.on('extraTurnStart', ({ unit }) => {
       if (unit.id !== self.id) return;
       const queue = (self.data[EXTRA_QUEUE] as string[] | undefined) ?? [];
       self.data[EXTRA_NOW] = queue.shift();
+      self.data[REASON_NOW] = (self.data[REASON_EXTRAS] as boolean[] | undefined)?.shift() ?? false;
       self.data[EXTRA_QUEUE] = queue;
     });
     ctx.on('extraTurnEnd', ({ unit }) => {

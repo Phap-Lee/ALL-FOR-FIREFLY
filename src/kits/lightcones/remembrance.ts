@@ -433,17 +433,19 @@ export const toEvernightsStars: LightConeDef = {
 /** Buff ids on the wearer of This Love, Forever */
 export const BLANK = 'lc.thisLoveForever.blank';
 export const VERSE = 'lc.thisLoveForever.verse';
+/** self.data key: how strong this wearer's Blank and Verse are right now. */
+const LOVE_SIZE = 'thisLoveForeverSize';
 
 export const thisLoveForever: LightConeDef = {
   id: 'this-love-forever',
   name: 'This Love, Forever',
   rarity: 5,
   path: 'remembrance',
-  meta: lcMeta(23052, '3.7', [
-    'Blank and Verse stay for the whole battle once they are there (the text gives no duration).',
-    'They come right before the Memosprite Skill does its work, so the first attack already has Verse. The memosprite\'s half of a joint attack is no Memosprite Skill.',
-    'With several wearers their effects add up (the text has no "cannot stack").',
-    'DMG taken is a field effect on all enemies, late arrivals included.',
+  meta: lcMeta(23052, '3.7', [], [
+    'Confirmed by lee 2026-12-23: Blank and Verse stay for the whole battle once they are there (the text gives no duration).',
+    'Confirmed by lee 2026-12-23: They come right before the Memosprite Skill does its work, so the first attack already has Verse. The memosprite\'s half of a joint attack is no Memosprite Skill.',
+    'Confirmed by lee 2026-12-23: With several wearers only the strongest Blank and the strongest Verse count. (The text on nanoka 4.7 says nothing about stacking.)',
+    'Confirmed by lee 2026-12-23: DMG taken is a field effect on all enemies, late arrivals included.',
   ]),
   baseStats: { hp: 1270.08, atk: 476.28, def: 463.05 },
   passive: {
@@ -457,13 +459,19 @@ export const thisLoveForever: LightConeDef = {
       const { api, self } = ctx;
       const has = (id: string) => !!api.getBuff(self, id);
       const boost = () => (has(BLANK) && has(VERSE) ? 1 + ctx.lc('both') : 1);
+      const size = (id: string, value: number) => (has(id) ? value * boost() : 0);
+      // Several wearers do not add up: only the strongest Blank and the strongest Verse in the team count (ties: the first wearer).
+      const wearers = () => api.allies(self, { includeDeparted: true }).filter((u) => u.data[LOVE_SIZE]);
+      self.data[LOVE_SIZE] = { [BLANK]: () => size(BLANK, ctx.lc('vuln')), [VERSE]: () => size(VERSE, ctx.lc('cd')) };
+      const sizeOf = (u: UnitState, id: string) => (u.data[LOVE_SIZE] as Record<string, () => number>)[id]!();
+      const strongest = (id: string) => wearers().reduce((a, b) => (sizeOf(b, id) > sizeOf(a, id) + 1e-9 ? b : a), wearers()[0] ?? self).id === self.id;
       ctx.on('beforeAction', ({ unit, slot, targets, targetType }) => {
         if (slot !== 'memoSkill' || !isMemospriteOf(unit, self)) return;
         if (targetType === 'singleAlly' && !has(BLANK)) api.addBuff(self, { id: BLANK, name: 'Blank', kind: 'buff', dispellable: false }, { source: self });
         if (targets.some((t) => t.side !== self.side) && !has(VERSE)) api.addBuff(self, { id: VERSE, name: 'Verse', kind: 'buff', dispellable: false }, { source: self });
       });
-      api.addAura(self, `${BLANK}.${self.id}`, (u) => u.side !== self.side && has(BLANK), [{ stat: 'vulnerability', value: () => ctx.lc('vuln') * boost() }]);
-      api.addAura(self, `${VERSE}.${self.id}`, (u) => u.side === self.side && has(VERSE), [{ stat: 'critDmg', value: () => ctx.lc('cd') * boost() }]);
+      api.addAura(self, `${BLANK}.${self.id}`, (u) => u.side !== self.side && has(BLANK) && strongest(BLANK), [{ stat: 'vulnerability', value: () => size(BLANK, ctx.lc('vuln')) }]);
+      api.addAura(self, `${VERSE}.${self.id}`, (u) => u.side === self.side && has(VERSE) && strongest(VERSE), [{ stat: 'critDmg', value: () => size(VERSE, ctx.lc('cd')) }]);
     },
   },
 };
@@ -473,9 +481,9 @@ export const flyIntoAPinkTomorrow: LightConeDef = {
   name: 'Fly Into a Pink Tomorrow',
   rarity: 4,
   path: 'remembrance',
-  meta: lcMeta(22006, '3.7', [
-    'The +60% is DMG bonus for both halves of "Together, We Script Tomorrow!" (the Trailblazer\'s and Mem\'s).',
-    '"All ally targets" includes memosprites and summons.',
+  meta: lcMeta(22006, '3.7', [], [
+    'Confirmed by lee 2026-12-23: The +60% is DMG bonus for both halves of "Together, We Script Tomorrow!" (the Trailblazer\'s and Mem\'s).',
+    'Confirmed by lee 2026-12-23: "All ally targets" includes memosprites and summons.',
   ]),
   baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
   passive: {
