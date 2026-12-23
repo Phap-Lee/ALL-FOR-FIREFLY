@@ -337,7 +337,7 @@ export const hyacine: CharacterKit = {
     onDemiurgeSkill(ctx, ({ scale }) => {
       api.addBuff(self, { id: ODE_TO_SKY, name: 'Ode to Sky', kind: 'buff', dispellable: false, maxStacks: 99 }, { source: self, stacks: 2, data: { tally: 0.72 * scale } });
     });
-    onOde(ctx, ({ scale }) => api.gainEnergy(self, 24 * scale));
+    onOde(ctx, ({ scale, cyrene }) => api.gainEnergy(self, 24 * scale, { fixed: true, by: cyrene }));
 
     // After Rain: Max HP +30% + 600 for all allies (E1: +50% more).
     const rain = (value: number) => () => (inAfterRain(ctx) ? value : 0);

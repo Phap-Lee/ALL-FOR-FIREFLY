@@ -419,7 +419,7 @@ describe('Odes', () => {
     expect(s.b.getStat(s.self, 'atkPct')).toBe(0); // not an Erudition character
   });
 
-  it('Sky: 2 stacks with every Memosprite Skill of Demiurge, 72% more tally, 1 stack per Skill or Ultimate, 24 Energy (ERR counts)', () => {
+  it('Sky: 2 stacks with every Memosprite Skill of Demiurge, 72% more tally, 1 stack per Skill or Ultimate, 24 fixed Energy', () => {
     const s = withCyrene([member(hyacine, { relicStats: { energyRegen: 0.5 } })], {}, line(1));
     const hy = s.units[1]!;
     castFirst(s);
@@ -427,7 +427,7 @@ describe('Odes', () => {
     expect(s.b.getBuff(hy, ODE_TO_SKY)!.stacks).toBe(2);
     hy.energy = 0;
     ode(s, hy);
-    expect(hy.energy).toBeCloseTo(24 * 1.5);
+    expect(hy.energy).toBeCloseTo(24); // 50% more ERR changes nothing
     let healed = 0;
     s.b.on('healed', ({ amount }) => { healed += amount; });
     const tally = healTally(hy);
@@ -683,10 +683,10 @@ describe("lee's answers (2026-12-23), 3.7", () => {
     expect(read()[1]! - c0!).toBeCloseTo(0.16);
     s.b.addBuff(self, { id: VERSE, name: '', kind: 'buff' }, { source: self });
     expect(read()[0]! - v0!).toBeCloseTo(0.16);
-    expect(read()[1]! - c0!).toBeCloseTo(0.256);
+    expect(read()[1]! - c0!).toBeCloseTo(0.256 + 0.16); // the other wearer's Verse stays at 16%
   });
 
-  it('This Love, Forever: two wearers do not add up, the stronger one counts', () => {
+  it('This Love, Forever: two wearers add up, each with its own 60%', () => {
     const s = setup([withLc(member(cyrene, { traces: NO_TRACES }), thisLoveForever), withLc(member(evernight, { traces: NO_TRACES }), thisLoveForever, 5), ally('x')], line(1));
     const [self, ev, x] = s.units as [UnitState, UnitState, UnitState];
     const read = () => [s.b.getStat(s.foes[0]!, 'vulnerability'), s.b.getStat(x, 'critDmg')];
@@ -695,12 +695,12 @@ describe("lee's answers (2026-12-23), 3.7", () => {
     give(self, BLANK);
     give(self, VERSE);
     expect(read()[0]! - v0!).toBeCloseTo(0.16);
-    give(ev, BLANK); // S5: 18%, more than 16%
-    expect(read()[0]! - v0!).toBeCloseTo(0.18);
+    give(ev, BLANK); // S5
+    expect(read()[0]! - v0!).toBeCloseTo(0.16 + 0.18);
     expect(read()[1]! - c0!).toBeCloseTo(0.256);
     give(ev, VERSE);
-    expect(read()[0]! - v0!).toBeCloseTo(0.18 * 1.8);
-    expect(read()[1]! - c0!).toBeCloseTo(0.28 * 1.8);
+    expect(read()[0]! - v0!).toBeCloseTo(0.16 + 0.18 * 1.8);
+    expect(read()[1]! - c0!).toBeCloseTo(0.256 + 0.28 * 1.8);
   });
 });
 

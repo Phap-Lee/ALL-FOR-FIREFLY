@@ -631,9 +631,9 @@ The Dahlia (3.8) changes how Toughness is used:
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open: one line in `cyrene.ts` (Ode to Life and Death with 2 or fewer enemies: 0.72% or 0.48% per 1% of overflow).
+Nothing is open.
 
-Confirmed by lee on 2026-12-23 (the 3.7 and 3.8 batch): all other guesses of Cyrene, The Dahlia, their light cones and the two planar
+Confirmed by lee on 2026-12-23 (the 3.7 and 3.8 batch): all guesses of Cyrene, The Dahlia, their light cones and the two planar
 sets, now in their `meta.notes`. Tests are in `src/kits/__tests__/v3-7.test.ts` and `v3-8.test.ts`.
 
 Confirmed by lee on 2026-12-22 (the 3.6 batch): all guesses of Evernight, Dan Heng • Permansor Terrae, their two light cones

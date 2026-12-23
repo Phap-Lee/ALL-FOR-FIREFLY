@@ -264,7 +264,7 @@ export const cyrene: CharacterKit = {
       'Confirmed by lee 2026-12-23: Ode to Strife: the free Godslayer is an extra turn in the normal queue, on the last Ultimate target like the normal one. It is still played if Vendetta ends before that.',
       'Confirmed by lee 2026-12-23: Ode to Life and Death: auto-play still uses Castorice\'s Ultimate at 100% Newbud, it does not wait for 200%. Overflow only builds up when she cannot use it (Netherwing on the field) or in one big gain.',
       'Confirmed by lee 2026-12-23: Ode to Reason: +3 hits until the end of his next turn, and for every free Talent Skill earned in it (two with Coup de Main); True Knowledge starts right before that Basic ATK or Skill, so it already counts.',
-      'Confirmed by lee 2026-12-23: Ode to Sky: stacks have no maximum. The extra 72% go to the tally only, no real healing. The 24 Energy are boosted by ERR (the text does not call them fixed; the wiki says ERR does not count).',
+      'Confirmed by lee 2026-12-23: Ode to Sky: stacks have no maximum. The extra 72% go to the tally only, no real healing. The 24 Energy are fixed: Energy that comes from an ally\'s ability is not boosted by the receiver\'s ERR (wiki).',
       'Confirmed by lee 2026-12-23: Ode to Trickery: DEF reductions are field effects on all enemies (they cannot be resisted or removed).',
       'Confirmed by lee 2026-12-23: Ode to Worldbearing: the last of the 8 extra turns still deals the final hit; then he stays Khaslana, gets 8 new extra turns and 4 Scourge. Only a killing blow ends it (final hit, then back to Phainon), so his teammates may never return. Used while he is Khaslana it does nothing until the next transformation.',
       'Confirmed by lee 2026-12-23: Auto-play with Phainon in the team: his first transformation waits until he has his Ode, because Cyrene collects no Recollection while his Territory keeps her away. A Demiurge turn still waiting in the queue when he transforms is lost.',
@@ -274,10 +274,9 @@ export const cyrene: CharacterKit = {
       'Confirmed by lee 2026-12-23: Ode to Time: Dew +18% is DMG bonus; the 1 Memoria is a gain of its own (E2 adds 2).',
       'Confirmed by lee 2026-12-23: Ode to Earth: 3 attacks = 3 enhanced Souldragon actions (a normal action is no attack). Every enemy hit takes the 80%; it uses the Bondmate\'s biggest Shield and their CRIT and DMG bonuses. Each Memosprite Skill sets it back to 3.',
       'Confirmed by lee 2026-12-23: Minuet and Basic ATK are one hit per enemy (no hit split listed). The Enhanced Basic ATK is one hit, then 30% + 70% on all enemies.',
+      'Confirmed by lee 2026-12-23: Ode to Life and Death: the percentages are added to the multiplier of each Wings hit. With 2 or fewer enemies it is 0.24% + 0.48% = 0.72% for each 1% of overflow ("additionally increases"), not 0.48% in total.',
     ],
-    guesses: [
-      'Ode to Life and Death: the percentages are added to the multiplier of each Wings hit. With 2 or fewer enemies it is 0.24% + 0.48% = 0.72% for each 1% of overflow ("additionally increases"), not 0.48% in total.',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1397.088, atk: 446.292, def: 582.12, spd: 101 },
