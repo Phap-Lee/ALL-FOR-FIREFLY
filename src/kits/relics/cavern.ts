@@ -4,7 +4,7 @@
  * A 4-piece wearer also has the 2-piece bonus (the engine runs both).
  */
 import type { KitContext, RelicSetDef, UnitState } from '../../core/types';
-import { buffWithMemosprite, countDebuffs, countDots, hasDebuff, hasStatus, hpPct, isMemospriteOf, isTeamUnit, onDebuffInflicted } from '../helpers';
+import { buffWithMemosprite, countDebuffs, countDots, hasDebuff, hasStatus, hpPct, isDefReduced, isMemospriteOf, isTeamUnit, lowersDef, onDebuffInflicted } from '../helpers';
 import { oncePerTurn } from '../runtime';
 import { NANOKA_RELICS, relicMeta } from './common';
 
@@ -773,6 +773,74 @@ export const divinerOfDistantReach: RelicSetDef = {
   },
 };
 
+// ───────────── Version 4.3 ─────────────
+
+export const NAVIGATOR = 'relic.asNavigatorIseeSeesIt';
+export const COMBURENT = 'relic.comburent';
+
+export const asNavigatorIseeSeesIt: RelicSetDef = {
+  id: 'as-navigator-isee-sees-it',
+  name: 'As Navigator Isee Sees It',
+  kind: 'relic',
+  meta: relicMeta(131, '4.3', [
+    "The stack comes the moment a Skill starts, so that Skill already gets it. Extra and copied Skills (Mortenax Blade's Follow-Up, Coup de Main) give one each.",
+    'A stack goes away at the start of real turns only, not of extra turns. After an Ultimate it goes away once the damage is dealt, so the Ultimate still gets the full bonus.',
+    '"Enters combat" is 1 stack at the start of the battle, not one per wave. It is gone again when the wearer\'s first turn starts, unless something came before.',
+  ]),
+  bonuses: {
+    2: { text: 'Increases ATK by 12%.', modifiers: [{ stat: 'atkPct', value: 0.12 }] },
+    4: {
+      text: "When the wearer enters combat or uses Skill, the DMG dealt by their Skill and Ultimate increases by 18%, stacking up to 3 time(s). At the start of the wearer's turn or after using Ultimate, removes 1 stack.",
+      setup(ctx) {
+        const { api, self } = ctx;
+        const gain = () => buffSelf(ctx, { id: NAVIGATOR, name: 'As Navigator Isee Sees It', kind: 'buff', dispellable: false, maxStacks: 3, modifiers: [{ stat: 'dmgBoost', value: 0.18, when: { tags: ['skill', 'ult'] } }] });
+        const lose = () => {
+          const buff = api.getBuff(self, NAVIGATOR);
+          if (buff && buff.stacks > 1) buff.stacks -= 1;
+          else if (buff) api.removeBuff(self, NAVIGATOR);
+        };
+        ctx.on('battleStart', gain);
+        ctx.on('beforeAction', ({ unit, slot }) => { if (unit.id === self.id && isSkill(slot)) gain(); });
+        ctx.on('turnStart', ({ unit }) => { if (unit.id === self.id) lose(); });
+        ctx.on('afterAction', ({ unit, slot }) => { if (unit.id === self.id && slot === 'ult') lose(); });
+      },
+    },
+  },
+};
+
+export const divineQueryingMasterSmith: RelicSetDef = {
+  id: 'divine-querying-master-smith',
+  name: 'Divine-Querying Master Smith',
+  kind: 'relic',
+  meta: relicMeta(132, '4.3', [
+    'Every debuff that lowers DEF counts as the DEF reduction state, and refreshing one counts as inflicting it.',
+    "Comburent reaches memosprites, lasts 2 of each holder's own turns and does not add up between two wearers.",
+    "It is ready at the start of the battle and gets ready again after the wearer's attack is over. DEF reduction from that same attack still comes too early, the next one triggers it.",
+    "The 28% CRIT DMG counts for every hit of the wearer while the enemy has the debuff at that moment, not for the wearer's memosprite.",
+  ]),
+  bonuses: {
+    2: { text: 'Increases Max HP by 12%.', modifiers: [{ stat: 'hpPct', value: 0.12 }] },
+    4: {
+      text:
+        'Increases the wearer\'s CRIT DMG dealt to enemies in the DEF reduction state by 28%. After the wearer inflicts the DEF reduction state on an enemy, all allies gain "Comburent" for 2 turn(s): DMG dealt +15%. ' +
+        'This effect cannot stack and can trigger again after the wearer uses an attack.',
+      setup(ctx) {
+        const { api, self } = ctx;
+        api.addAura(self, 'relic.masterSmith', (u) => u.id === self.id, [{ stat: 'critDmg', value: 0.28, when: { custom: (q) => !!q.hit && isDefReduced(q.hit.target) } }]);
+        let ready = true;
+        onDebuffInflicted(ctx, (_enemy, buff) => {
+          if (!ready || !lowersDef(buff)) return;
+          ready = false;
+          for (const u of api.allies(self)) {
+            if (isTeamUnit(u)) api.addBuff(u, { id: COMBURENT, name: 'Comburent', kind: 'buff', duration: 2, modifiers: [{ stat: 'dmgBoost', value: 0.15 }] }, { source: self });
+          }
+        });
+        ctx.on('afterAttack', ({ unit }) => { if (unit.id === self.id) ready = true; });
+      },
+    },
+  },
+};
+
 export const CAVERN_RELICS: RelicSetDef[] = [
   passerbyOfWanderingCloud,
   musketeerOfWildWheat,
@@ -804,4 +872,6 @@ export const CAVERN_RELICS: RelicSetDef[] = [
   selfEnshroudedRecluse,
   everGloriousMagicalGirl,
   divinerOfDistantReach,
+  asNavigatorIseeSeesIt,
+  divineQueryingMasterSmith,
 ];
