@@ -380,3 +380,35 @@ export function extendBuffs(u: UnitState, turns = 1): void {
     if (b.def.kind === 'buff' && b.remaining !== undefined && ownTurns) b.remaining += turns;
   }
 }
+
+// ───────────── Territories (4.4) ─────────────
+
+/** self.data key: this character's Territory is up for as long as it is on the field (Himeko • Nova). */
+export const TERRITORY = 'territoryWhileOnField';
+
+/**
+ * "Territory effects are unique in the battle. While it exists, other abilities with Territory effects cannot be used." Is one up that a
+ * teammate holds all the time? Netherwing's and Khaslana's come and go and are checked in their own files.
+ */
+export function permanentTerritory(ctx: KitContext): boolean {
+  return ctx.api.allies(ctx.self, { includeDeparted: true }).some((u) => u.id !== ctx.self.id && u.alive && !isDeparted(u) && !!u.data[TERRITORY]);
+}
+
+// ───────────── Energy an Ultimate consumed (4.4) ─────────────
+
+/**
+ * The Energy the unit's Ultimate has consumed, for "30% of the Energy consumed" (Gilgamesh) and "for every 1 Energy consumed" (I Am As
+ * You Behold). Right from `ultUsed` on; what a kit takes on top while the Ultimate plays (Argenti's 180 version) is in it at `afterAction`.
+ * 0 for Ultimates that cost something else (Acheron, Feixiao).
+ */
+export function ultEnergySpent(ctx: Pick<KitContext, 'on'>): (u: UnitState) => number {
+  const spent = new Map<string, number>();
+  const over = new Set<string>();
+  ctx.on('energyChanged', ({ unit, delta }) => {
+    if (delta >= 0) return;
+    // The first payment after a finished action starts a new count; until then the old one can still be read.
+    spent.set(unit.id, (over.delete(unit.id) ? 0 : (spent.get(unit.id) ?? 0)) - delta);
+  });
+  ctx.on('afterAction', ({ unit }) => { over.add(unit.id); });
+  return (u) => spent.get(u.id) ?? 0;
+}

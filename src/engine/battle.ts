@@ -91,6 +91,8 @@ import type {
   TargetType,
   UnitState,
   SummonDef,
+  AssistOffer,
+  AssistUse,
 } from '../core/types';
 import { CANNOT_ACT_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, isDeparted, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, ZERO_DEF_FLAG } from '../core/types';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
@@ -211,6 +213,8 @@ interface ActionRecord {
    * is two of these in one action (see memospriteHalf).
    */
   attack?: { info: ActionInfo; tags: readonly DamageTag[]; hits: DamageResult[] };
+  /** The second half of a joint follow-up (4.4) is part of the action of this record. */
+  partOf?: ActionRecord;
 }
 
 function mulberry32(seed: number): () => number {
@@ -256,7 +260,9 @@ type QueuedEntry =
   /** An extra turn of Aha (4.0). `unit` = Aha. */
   | { type: 'aha'; unit: UnitState; instant: AhaInstant }
   /** One Elation Skill without Aha (4.2). */
-  | { type: 'elationSkill'; unit: UnitState; fixedPunchline?: number };
+  | { type: 'elationSkill'; unit: UnitState; fixedPunchline?: number }
+  /** An Assist Skill (4.4). `unit` = its owner. */
+  | { type: 'assist'; unit: UnitState; use: AssistUse };
 
 export class Battle implements BattleApi {
   readonly timeline = new Timeline();
@@ -289,6 +295,9 @@ export class Battle implements BattleApi {
   private copying: UnitState | undefined;
   /** Skill Points paid for a Coup de Main when the Skill was pressed (before the copy), and by whom; the original pays nothing more. */
   private coupPaid: { unit: UnitState; sp: number } | undefined;
+  /** 4.4, Assist Skills: who lends one to the team, and the one being played. */
+  private readonly assistOffers: { owner: UnitState; offer: AssistOffer }[] = [];
+  private _assistSkill: AssistUse | undefined;
   /** 4.0, the Path of Elation: Aha's unit on the timeline (only with an Elation Skill in the team) and the team's Punchline. */
   private aha: UnitState | undefined;
   private _punchline = 0;
@@ -602,6 +611,8 @@ export class Battle implements BattleApi {
         this.playAhaInstant(next.instant);
       } else if (next.type === 'elationSkill') {
         this.playElationSkill(next.unit, next.fixedPunchline);
+      } else if (next.type === 'assist') {
+        this.playAssistSkill(next.unit, next.use);
       } else {
         this.castQueuedUlt(next.unit);
       }
@@ -669,6 +680,12 @@ export class Battle implements BattleApi {
     }
     const m = this.meta(unit);
     const ctx = m.ctx!;
+    // 4.4: an Assist Skill takes the place of the turn's action. The attack itself waits in the queue until the turn is over.
+    const assist = m.kit!.actsAutomatically?.(ctx) ? undefined : this.assistOffers.find((x) => x.owner.alive && !cannotAct(x.owner) && x.offer.wants(unit, extra));
+    if (assist) {
+      assist.offer.use(unit, extra);
+      return;
+    }
     // Usually one action per turn. An ability with endsTurn: false (Qingque's Skill) lets the unit
     // choose again in the same turn; the guard stops a policy that never picks a turn-ending action.
     for (let i = 0; i < MAX_ACTIONS_PER_TURN; i++) {
@@ -709,7 +726,7 @@ export class Battle implements BattleApi {
     const m = this.meta(unit);
     const ability = m.kit!.abilities[slot]!;
     const doubled =
-      unit.buffs.some((b) => b.def.flags?.includes(COUP_DE_MAIN_FLAG)) && (slot === 'skill' || slot === 'enhancedSkill') &&
+      unit.buffs.some((b) => b.def.flags?.includes(COUP_DE_MAIN_FLAG)) && (slot === 'skill' || slot === 'enhancedSkill' || slot === 'assistSkill') &&
       ENEMY_TARGETS.has(ability.target) && ability.isAttack?.(m.ctx!) !== false;
     if (!doubled) {
       play();
@@ -740,6 +757,31 @@ export class Battle implements BattleApi {
     } finally {
       this._sp = sp;
     }
+  }
+
+  /** BattleApi.offerAssistSkill (4.4). */
+  offerAssistSkill(owner: UnitState, offer: AssistOffer): void {
+    this.assistOffers.push({ owner, offer });
+  }
+
+  /** BattleApi.queueAssistSkill (4.4). */
+  queueAssistSkill(owner: UnitState, opts?: AssistUse & { front?: boolean }): void {
+    this.queueReadyUlts();
+    const entry: QueuedEntry = { type: 'assist', unit: owner, use: { user: opts?.user, cause: opts?.cause } };
+    if (opts?.front) this.actionQueue.unshift(entry);
+    else this.actionQueue.push(entry);
+  }
+
+  get assistSkill(): AssistUse | undefined {
+    return this._assistSkill;
+  }
+
+  /** The attack of an Assist Skill: an ability of its owner in an Extra Turn, whoever pressed it. */
+  private playAssistSkill(owner: UnitState, use: AssistUse): void {
+    if (!owner.alive) return;
+    this._assistSkill = use;
+    this.withCoupDeMain(owner, 'assistSkill', () => this.performAbility(owner, 'assistSkill', undefined, 'extraTurn'));
+    this._assistSkill = undefined;
   }
 
   /** BattleApi.isCopy (3.5). */
@@ -779,7 +821,7 @@ export class Battle implements BattleApi {
   private simActionFor(slot: AbilitySlot | undefined, kind: ActionKind): SimAction {
     if (kind === 'followUp' || kind === 'counter') return 'followup';
     if (slot === 'basic' || slot === 'enhancedBasic') return 'basic';
-    if (slot === 'skill' || slot === 'enhancedSkill') return 'skill';
+    if (slot === 'skill' || slot === 'enhancedSkill' || slot === 'assistSkill') return 'skill';
     if (slot === 'ult') return 'ult';
     if (slot === 'elationSkill') return 'elation';
     return 'other';
@@ -880,7 +922,7 @@ export class Battle implements BattleApi {
     // displayName (3.1): one slot that plays two abilities (Mydei's Kingslayer / Godslayer) names the one used.
     const shownName = ability.displayName?.(m.ctx!) ?? ability.name;
     const copy = this.isCopy(unit);
-    const info: ActionInfo = { unit, kind, ...((typeof ability.notCounted === 'function' ? ability.notCounted(m.ctx!) : ability.notCounted) ? {} : { slot }), label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}), ...(ability.spentSpBefore?.(m.ctx!) ? { spentSpBefore: true } : {}) };
+    const info: ActionInfo = { unit, kind, ...((typeof ability.notCounted === 'function' ? ability.notCounted(m.ctx!) : ability.notCounted) ? {} : { slot: ability.countsAs ?? slot }), ...(slot === 'assistSkill' && this._assistSkill ? { assist: this._assistSkill } : {}), label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}), ...(ability.spentSpBefore?.(m.ctx!) ? { spentSpBefore: true } : {}) };
 
     const prev = this.current;
     this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target, {
@@ -967,6 +1009,12 @@ export class Battle implements BattleApi {
     this.current = this.newRecord(unit, action.slot ? this.simActionFor(action.slot, kind) : 'followup', label, [], this.meta(unit).kit, action.slot, undefined, { tags: action.tags });
     this.logAction(unit, kind, action.slot, label);
     this.emit('beforeAction', info);
+    if (action.joint) {
+      this.playJointParts(info, action);
+      this.emit('afterAction', info);
+      this.current = prev;
+      return;
+    }
     action.run();
     // A follow-up that hit an enemy is an attack: "after the wearer attacks" / "after a
     // Follow-up ATK" effects (Wind-Soaring Valorous, Duran, Feixiao's Flying Aureus, ...) see it.
@@ -981,6 +1029,27 @@ export class Battle implements BattleApi {
     this.emit('afterAction', info);
     this.finishRecord();
     this.current = prev;
+  }
+
+  /** QueuedAction.joint (4.4): the first part uses the record runFollowUp opened, every other one gets its own. */
+  private playJointParts(info: ActionInfo, action: QueuedAction): void {
+    const first = this.current!;
+    // The record was opened for the unit that queued it; the first part may belong to its partner.
+    if (first.hits.length === 0) this.events.splice(this.events.indexOf(first.event), 1);
+    for (const part of action.joint!.parts) {
+      const foes = this.enemies(part.unit);
+      if (!part.unit.alive || cannotAct(part.unit) || foes.length === 0) continue;
+      this.current = this.newRecord(part.unit, 'followup', part.label, [], this.meta(part.unit).kit, undefined, undefined, { tags: action.tags });
+      this.current.partOf = first;
+      part.run();
+      const { hits, hitTargets } = this.current;
+      if (hitTargets.size > 0) {
+        const tags = [...new Set([...(action.tags ?? []), ...hits.flatMap((h) => h.request.tags)])];
+        this.emit('afterAttack', { ...info, unit: part.unit, label: part.label, targets: [...hitTargets], tags, hits });
+      }
+      this.finishRecord();
+    }
+    action.joint!.after?.();
   }
 
   // ---------------------------------------------------------------------
@@ -2213,9 +2282,9 @@ export class Battle implements BattleApi {
     // at most one per ability: more triggers of the same one are lost.
     // oncePerAction: the same limit inside one action, for the second half of a joint attack (lee 2026-12-22).
     const waits = (x: QueuedEntry): boolean => x.type === 'followUp' && x.unit === unit && x.action.label === action.label
-      && (cannotAct(unit) || (!!opts?.oncePerAction && !!this.current && x.during === this.current));
+      && (cannotAct(unit) || (!!opts?.oncePerAction && !!this.current && x.during === (this.current.partOf ?? this.current)));
     if (this.actionQueue.some(waits)) return false;
-    const entry: QueuedEntry = { type: 'followUp', unit, action, during: this.current };
+    const entry: QueuedEntry = { type: 'followUp', unit, action, during: this.current?.partOf ?? this.current };
     const owner = opts?.beforeExtraTurnsOf;
     const at = owner ? this.actionQueue.findIndex((x) => x.type === 'extraTurn' && x.unit === owner) : -1;
     if (opts?.front) this.actionQueue.unshift(entry);

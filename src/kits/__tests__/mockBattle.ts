@@ -230,6 +230,9 @@ export class MockBattle implements BattleApi {
   get fixedPunchline() { return this.ahaInstant?.fixedPunchline; }
   queueElationSkill(unit: UnitState, opts?: { fixedPunchline?: number }) { this.calls.push({ fn: 'queueElationSkill', args: [unit.id, opts?.fixedPunchline] }); }
   baseRes(u: UnitState, element: Element) { return u.weaknesses.includes(element) ? 0 : 0.2; }
+  offerAssistSkill(owner: UnitState) { this.calls.push({ fn: 'offerAssistSkill', args: [owner.id] }); }
+  queueAssistSkill(owner: UnitState) { this.calls.push({ fn: 'queueAssistSkill', args: [owner.id] }); }
+  readonly assistSkill = undefined;
   gainCertifiedBanger(unit: UnitState, amount: number) { this.calls.push({ fn: 'gainCertifiedBanger', args: [unit.id, amount] }); }
   queueFollowUp(unit: UnitState, action: QueuedAction) { this.calls.push({ fn: 'queueFollowUp', args: [unit.id, action.label] }); this.queue.push({ unit, action }); return true; }
   queueExtraTurn(unit: UnitState, opts?: { label?: string }) { this.calls.push({ fn: 'queueExtraTurn', args: [unit.id, opts?.label] }); }

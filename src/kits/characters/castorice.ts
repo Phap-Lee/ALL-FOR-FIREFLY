@@ -18,7 +18,7 @@
  */
 import { flat, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, MemospriteAction, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
-import { isTeamUnit, pickRandom } from '../helpers';
+import { isTeamUnit, permanentTerritory, pickRandom } from '../helpers';
 import { odeScale } from '../odes';
 import { autoTargetEnemy, multiHit } from '../runtime';
 
@@ -408,7 +408,8 @@ export const castorice: CharacterKit = {
         hpPct: flat(1),
         res: table([0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.1625, 0.175, 0.1875, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25]),
       },
-      canUse: (ctx) => !netherwingOf(ctx),
+      // Only one Territory at a time (Himeko • Nova's is always up, 4.4).
+      canUse: (ctx) => !netherwingOf(ctx) && !permanentTerritory(ctx),
       run(a) {
         const nw = summonNetherwing(a);
         // Ode to Life and Death: what is left after the Ultimate's cost is the overflow above 100%.

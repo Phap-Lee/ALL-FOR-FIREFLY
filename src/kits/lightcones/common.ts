@@ -2,7 +2,8 @@
  * Shared bits for light cone files. Each Path has its own file (hunt.ts, erudition.ts, ...);
  * index.ts collects them into the LIGHT_CONES registry.
  */
-import type { BuffDef, KitMeta, LightConeContext, UnitState } from '../../core/types';
+import type { BuffDef, KitMeta, LightConeContext, StatModifier, UnitState } from '../../core/types';
+import { isTeamUnit } from '../helpers';
 
 /** Live data version the numbers were checked against (nanoka.cc `hsr.live`). */
 export const LIVE = '4.7';
@@ -46,3 +47,18 @@ export function onAttacked(ctx: LightConeContext, fn: (attacker: UnitState) => v
 /** Ability slots that count as the wearer's Basic ATK / Skill (enhanced versions included). */
 export const BASIC_SLOTS = ['basic', 'enhancedBasic'];
 export const SKILL_SLOTS = ['skill', 'enhancedSkill'];
+
+/**
+ * "While the wearer holds X, all allies ... Effects of the same type cannot stack" (4.4): an aura for the whole team as long as the wearer has the
+ * buff `buffId`. With several wearers who hold it only the one with the highest `value` gives it (lee 2026-12-23), the first one on a tie.
+ */
+export function teamAuraWhileHeld(ctx: LightConeContext, buffId: string, value: number, modifiers: StatModifier[]): void {
+  const { api, self } = ctx;
+  self.data[buffId] = value;
+  const leads = () => {
+    const holders = api.allies(self, { includeDeparted: true }).filter((u) => api.getBuff(u, buffId));
+    const best = Math.max(...holders.map((u) => Number(u.data[buffId] ?? 0)));
+    return holders.find((u) => u.data[buffId] === best)?.id === self.id;
+  };
+  api.addAura(self, `${buffId}.${self.id}`, (u) => u.side === self.side && isTeamUnit(u) && leads(), modifiers);
+}

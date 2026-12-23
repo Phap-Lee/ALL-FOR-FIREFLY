@@ -14,7 +14,7 @@
  */
 import { basic, flat, skill } from '../../core/scaling';
 import type { CharacterKit, DamageTag, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
-import { isTeamUnit, pickRandom } from '../helpers';
+import { isTeamUnit, permanentTerritory, pickRandom } from '../helpers';
 import { odeScale, onOde } from '../odes';
 import { autoTargetEnemy, openingHit } from '../runtime';
 import { addFieldWeakness, dropFieldWeakness } from '../weakness';
@@ -84,9 +84,9 @@ export function countdownSpd(ctx: KitContext): number {
   return ratio * (phainon.baseStats.spd + api.getStat(self, 'spdBase'));
 }
 
-/** Another Territory is up (Castorice's Lost Netherland, while Netherwing is on the field). */
+/** Another Territory is up (Castorice's Lost Netherland, while Netherwing is on the field, or Himeko • Nova's). */
 function otherTerritory(ctx: KitContext): boolean {
-  return ctx.api.allies(ctx.self, { includeDeparted: true }).some((u) => u.defId === NETHERWING);
+  return permanentTerritory(ctx) || ctx.api.allies(ctx.self, { includeDeparted: true }).some((u) => u.defId === NETHERWING);
 }
 
 /** The Ultimate: Khaslana, the Territory and the 8 countdowns. */
