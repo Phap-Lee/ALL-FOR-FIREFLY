@@ -38,6 +38,7 @@ const SLOT_NAMES: Record<string, string> = {
   memoSkill: "Memosprite Skill",
   memoTalent: "Memosprite Talent",
   elationSkill: "Elation Skill",
+  assistSkill: "Assist Skill",
   eidolon: "Eidolon",
 };
 

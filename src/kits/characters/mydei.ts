@@ -434,4 +434,6 @@ export const mydei: CharacterKit = {
   },
 
   policy: mydeiPolicy,
+  // Vendetta uses Kingslayer Be King by itself, so there is no turn to give away for an Assist Skill (4.4).
+  actsAutomatically: (ctx) => inVendetta(ctx.self),
 };

@@ -1,7 +1,7 @@
 /** Destruction light cones. Layout explained at the top of hunt.ts. */
 import type { LightConeDef, UnitState } from '../../core/types';
-import { hasStatus, hpPct } from '../helpers';
-import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onAttacked, onKill } from './common';
+import { hasStatus, hpPct, ultEnergySpent } from '../helpers';
+import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onAttacked, onKill, teamAuraWhileHeld } from './common';
 import { oncePerTurn } from '../runtime';
 
 // ───────────── 3 stars ─────────────
@@ -698,6 +698,45 @@ export const aTrailOfBygoneBlood: LightConeDef = {
   },
 };
 
+// ───────────── Version 4.4 ─────────────
+
+export const KINGS_ENTERTAINMENT = 'lc.iAmAsYouBehold';
+export const AT_WILL = `${KINGS_ENTERTAINMENT}.ult`;
+
+export const iAmAsYouBehold: LightConeDef = {
+  id: 'i-am-as-you-behold',
+  name: 'I Am As You Behold',
+  rarity: 5,
+  path: 'destruction',
+  meta: lcMeta(23062, '4.4', [], [
+    "Confirmed by lee 2026-12-23: King's Entertainment comes before the Ultimate's hits, so it already counts for them, and it reaches memosprites. With several wearers the highest CRIT DMG counts once.",
+    "Confirmed by lee 2026-12-23: The Energy consumed is the cost of the Ultimate. Gilgamesh's 360 is exactly the maximum (72% at S1, 144% at S5). Ultimates that cost no Energy get no bonus.",
+  ]),
+  baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
+  passive: {
+    name: 'At Will',
+    text:
+      "Increases the wearer's ATK by 18% and Energy Regeneration Rate by 10%. When the wearer uses their Ultimate, its DMG +0.2% for every 1 Energy consumed, up to 72%. When entering combat or using the Ultimate, gains \"King's Entertainment\" for 3 turns: all allies' CRIT DMG +24%. Effects of the same type cannot stack.",
+    params: { atk: [0.18, 0.21, 0.24, 0.27, 0.3], err: [0.1, 0.125, 0.15, 0.175, 0.2], perEnergy: [0.002, 0.0025, 0.003, 0.0035, 0.004], max: [0.72, 0.9, 1.08, 1.26, 1.44], turns: [3, 3, 3, 3, 3], cd: [0.24, 0.3, 0.36, 0.42, 0.48] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }, { stat: 'energyRegen', value: lc('err') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const entertain = () => buffSelf(ctx, { id: KINGS_ENTERTAINMENT, name: "King's Entertainment", kind: 'buff', duration: ctx.lc('turns') });
+      ctx.on('battleStart', entertain);
+      const spent = ultEnergySpent(ctx);
+      ctx.on('ultUsed', ({ unit }) => {
+        if (unit.id !== self.id) return;
+        entertain();
+        buffSelf(ctx, { id: AT_WILL, name: 'At Will', kind: 'buff', dispellable: false, modifiers: [{ stat: 'dmgBoost', value: Math.min(ctx.lc('max'), ctx.lc('perEnergy') * spent(self)), when: { tags: ['ult'] } }] });
+      });
+      ctx.on('afterAction', ({ unit, kind }) => {
+        if (unit.id === self.id && kind === 'ult') api.removeBuff(self, AT_WILL);
+      });
+      teamAuraWhileHeld(ctx, KINGS_ENTERTAINMENT, ctx.lc('cd'), [{ stat: 'critDmg', value: ctx.lc('cd') }]);
+    },
+  },
+};
+
 export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   collapsingSky,
   shatteredHome,
@@ -721,4 +760,5 @@ export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   thusBurnsTheDawn,
   aThanklessCoronation,
   aTrailOfBygoneBlood,
+  iAmAsYouBehold,
 ];

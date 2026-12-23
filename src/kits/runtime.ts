@@ -46,6 +46,8 @@ export function resolveLevels(kit: CharacterKit, build: CharacterBuild): Record<
   // Blade's Forest of Swords; E3 "Skill +2" raises Hook's Enhanced Skill), unless a build sets it.
   if (build.abilityLevels?.enhancedBasic === undefined) levels.enhancedBasic = levels.basic;
   if (build.abilityLevels?.enhancedSkill === undefined) levels.enhancedSkill = levels.skill;
+  // An Assist Skill (4.4) belongs to the Talent (nanoka lists both under the same trace).
+  if (build.abilityLevels?.assistSkill === undefined) levels.assistSkill = levels.talent;
   return levels;
 }
 

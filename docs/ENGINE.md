@@ -699,9 +699,36 @@ Elation Skill in the team.
 - **DMG reductions multiply** (wiki, "DMG Mitigation"): `sumStat` combines `dmgReduction` as `1 - (1 - a) x (1 - b)`, for enemies and
   for allies. Before 4.3 they were added up, so 90% and 50% meant no damage at all; now 5% gets through.
 
+## 5zc. Assist Skills, follow-ups of two characters (4.4 batch)
+
+- **Assist Skill** (Himeko • Nova): an ability its owner lends to the team. The kit calls `api.offerAssistSkill(self, { wants, use })` once.
+  At the start of every character's action choice `characterTurn` asks `wants(user, extraTurn)`. True = the turn is spent on the Assist
+  Skill: `use(user)` pays for it and calls `api.queueAssistSkill(self, { user, front: true })`. Nothing else happens in that turn, so its
+  end (countdowns included) comes first and the attack plays from the action queue right after it (wiki: "launched in an Extra Turn").
+  - The attack is the owner's ability slot `assistSkill`: its ATK, its buffs, its damage in the results. `AbilityDef.countsAs: 'skill'` makes
+    events say `slot: 'skill'`, so "after using a Skill" effects of the owner work without a change. `ActionInfo.assist` marks it, and
+    `HitInfo.slot` stays `assistSkill` for "Assist Skill DMG" bonuses. Its level is the Talent's.
+  - `queueAssistSkill` without `user` is a free one; `cause` is a word of the kit's own for what launched it.
+  - It starts a Coup de Main like any Skill on enemies.
+  - `CharacterKit.actsAutomatically` = this character's action cannot be chosen (Gilgamesh, Mydei in Vendetta), so it is not asked.
+- **Joint Follow-Up ATK** (`QueuedAction.joint`, Archer + Rin, Saber + Gilgamesh): several attacks of different characters in one follow-up
+  action. Every part has its own `afterAttack`, timeline entry and damage credit; `beforeAction` / `afterAction` fire once, for the unit
+  that queued it, and `oncePerAction` follow-ups still queue only once.
+- **Rin saves Archer's chain**: her Joint Follow-Up ATK sets `CIRCUIT_HOLD` on Archer, which skips his next check for Skill Points once. The attack
+  plays, gives its 4 Skill Points, and the check after the queue decides whether Circuit Connection goes on.
+- **Territories**: a kit whose Territory is up all the time sets `self.data[TERRITORY]`; `permanentTerritory(ctx)` (helpers.ts) is the check in
+  the Ultimates of Phainon and Castorice.
+- `ultEnergySpent(ctx)` (helpers.ts): the Energy an Ultimate really consumed.
+
 ## 6. Things to verify (search the code for `GUESS`)
 
-Nothing is open. One line to watch: Trailblazer (Elation)'s A6 adds up without a maximum, because its text names none (see `meta.notes`).
+Open: nothing. One order to check again if a test turns up: an Assist Skill hits after its user's turn has ended, so an E0 Bronya's 1-turn Skill does not
+cover Himeko • Nova's own one (see the TODO in `himekonova.ts`).
+
+Confirmed by lee on 2026-12-23 (the 4.4 batch): all guesses of Himeko • Nova, Rin Tohsaka, Gilgamesh, their light cones and the two
+planar sets, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-4.test.ts`.
+
+One line to watch: Trailblazer (Elation)'s A6 adds up without a maximum, because its text names none (see `meta.notes`).
 
 Confirmed by lee on 2026-12-23 (the 4.3 batch): all guesses of Mortenax Blade, Reforged in Hellfire, As Navigator Isee Sees It and
 Divine-Querying Master Smith, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-3.test.ts`.

@@ -163,7 +163,8 @@ describe('HSR 3.4 catalogue', () => {
 
   it('Phainon can send any other character away and take them back (whole roster)', () => {
     for (const kit of Object.values(CHARACTERS)) {
-      if (kit.id === 'phainon') continue;
+      // Himeko • Nova's own Territory is always up, so he never transforms next to her (v4-4.test.ts).
+      if (kit.id === 'phainon' || kit.id === 'himekonova') continue;
       const b = new Battle({ maxAv: 600 });
       const team = [member(phainon, { eidolon: 6, technique: true }), member(kit, { eidolon: 6, technique: true })];
       for (const m of team) b.addCharacter(m);

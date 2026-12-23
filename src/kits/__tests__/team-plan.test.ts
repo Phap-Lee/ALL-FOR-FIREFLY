@@ -32,8 +32,8 @@ describe('Buff target', () => {
     expect(readers.sort()).toEqual(pickers.map((k) => k.id).sort());
   });
 
-  // The Dahlia's pick is her Dance Partner, not the target of an ability (tested in v3-8.test.ts).
-  it.each(pickers.map((k) => k.id).filter((id) => id !== 'thedahlia'))('%s buffs the teammate you pick, every time', (id) => {
+  // The Dahlia's pick is her Dance Partner, not the target of an ability (tested in v3-8.test.ts). Himeko • Nova's uses her Assist Skill (v4-4.test.ts).
+  it.each(pickers.map((k) => k.id).filter((id) => id !== 'thedahlia' && id !== 'himekonova'))('%s buffs the teammate you pick, every time', (id) => {
     for (const at of [1, 2, 3]) {
       const b = battle(CHARACTERS[id]!, at);
       b.run();

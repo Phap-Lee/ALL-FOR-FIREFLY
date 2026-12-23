@@ -559,6 +559,29 @@ export interface ActionInfo {
   copy?: boolean;
   /** 4.0: AbilityDef.spentSpBefore. The ability itself is free, but it counts as one that consumes Skill Points. */
   spentSpBefore?: boolean;
+  /** 4.4: this is an Assist Skill. `slot` says what it counts as ('skill'), `unit` is its owner, whoever pressed it. */
+  assist?: AssistUse;
+}
+
+/**
+ * One Assist Skill (4.4, Himeko • Nova): `user` is the ally character whose turn paid for it, unset when an effect launched it for free.
+ */
+export interface AssistUse {
+  user?: UnitState;
+  /** A free one: the kit's own word for the effect that launched it. */
+  cause?: string;
+}
+
+/**
+ * An Assist Skill on offer (4.4): "an extra ability that can be granted to an ally target. Using an Assist Skill will also consume the
+ * current action turn." At the start of every character's action choice the engine asks `wants`; true = that character uses the Assist
+ * Skill instead of an ability of its own, and `use` pays for it and queues the attack (BattleApi.queueAssistSkill).
+ * Characters who cannot choose (CharacterKit.actsAutomatically) are not asked.
+ */
+export interface AssistOffer {
+  /** The auto-play rule and the "is there a use left" check. `extraTurn`: the character is in an extra turn. */
+  wants: (user: UnitState, extraTurn: boolean) => boolean;
+  use: (user: UnitState, extraTurn: boolean) => void;
 }
 
 export interface AttackInfo extends ActionInfo {
@@ -785,6 +808,18 @@ export interface QueuedAction {
   uses?: AbilitySlot;
   /** Asked when its turn in the queue comes: true = it is dropped without an action (Dr. Ratio after a Territory). */
   cancelled?: () => boolean;
+  run: () => void;
+  /**
+   * 4.4, a Joint Follow-Up ATK of two characters (Saber + Gilgamesh, Archer + Rin): played instead of `run`, in this order. Like every
+   * joint attack it is several attacks in ONE action (lee 2026-12-22): every part has its own `afterAttack`, its own line on the timeline
+   * and its damage goes to its own unit, while beforeAction / afterAction fire once, for the unit that queued it. `after` comes last.
+   */
+  joint?: { parts: JointPart[]; after?: () => void };
+}
+
+export interface JointPart {
+  unit: UnitState;
+  label: string;
   run: () => void;
 }
 
@@ -1159,6 +1194,16 @@ export interface BattleApi {
   /** 4.2: "gains X points of Certified Banger" outside an Aha Instant. A new state of its own that lasts 2 turns. */
   gainCertifiedBanger(unit: UnitState, amount: number): void;
 
+  /** 4.4: `owner` lends its Assist Skill to the team for the whole battle (see AssistOffer). */
+  offerAssistSkill(owner: UnitState, offer: AssistOffer): void;
+  /**
+   * 4.4: `owner` uses its ability 'assistSkill' in an Extra Turn. It joins the back of the action queue, or the front with `front`
+   * (right after the turn that paid for it). Without `user` it is a free one. It can start a Coup de Main like any Skill.
+   */
+  queueAssistSkill(owner: UnitState, opts?: AssistUse & { front?: boolean }): void;
+  /** 4.4: the Assist Skill being played right now, for the ability's own script. */
+  readonly assistSkill: AssistUse | undefined;
+
   /**
    * 3.5: use one of the unit's own abilities right now, outside its turn and without Skill Points, for "automatically uses
    * Skill once" (Cerydra's Technique). It counts as using that ability and gives its Energy. Only call it outside
@@ -1285,6 +1330,8 @@ export type AbilitySlot =
   | 'memoTalent'
   /** Elation Skill (4.0): used in Aha Instants only. The kit also needs a `participantId`. */
   | 'elationSkill'
+  /** Assist Skill (4.4): an extra ability its owner lends to teammates, see AssistOffer. Its level is the Talent's. */
+  | 'assistSkill'
   | 'eidolon';
 
 export type TargetType =
@@ -1389,6 +1436,11 @@ export interface AbilityDef {
    */
   notCounted?: boolean | ((ctx: KitContext) => boolean);
   /**
+   * 4.4 ("Using Assist Skill is considered as Himeko • Nova using her Skill"): the slot that events carry, so "after using a Skill"
+   * effects see it. HitInfo.slot and the timeline keep the real slot.
+   */
+  countsAs?: AbilitySlot;
+  /**
    * 4.0 (Sparxie's Enhanced Basic ATK, lee 2026-12-23): the Skill Points for this ability were paid by an earlier ability of the same
    * turn. "If this attack consumes Skill Points" effects count it (ActionInfo.spentSpBefore).
    */
@@ -1466,6 +1518,8 @@ export interface CharacterKit {
    * `auto` = how the kit picks when nothing is chosen (both are shown in the UI).
    */
   buffTarget?: { uses: string; auto: string };
+  /** 4.4: true while the player cannot choose this character's action (Gilgamesh, Mydei in Vendetta), so it cannot use an Assist Skill. */
+  actsAutomatically?: (ctx: KitContext) => boolean;
   path: Path;
   element: Element;
   meta: KitMeta;
