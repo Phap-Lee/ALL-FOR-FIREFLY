@@ -906,6 +906,25 @@ Engine side: ENGINE.md 5zb. Kit: `mortenaxblade.ts`.
 Things to play with: `mortenaxPolicy` in `mortenaxblade.ts`. `wantsUlt: (ctx) => ctx.self.hp > 0.3 * ctx.api.maxHp(ctx.self)` would save the
 Ultimates while his HP is low. The numbers of the Traces and Eidolons are the constants `A2` to `E6_TENAX` at the top of the file.
 
+## 3zc. An ability for the whole team, attacks of two characters at once (added with the 4.4 batch)
+
+Engine side: ENGINE.md 5zc. Kits: `himekonova.ts`, `rintohsaka.ts`, `gilgamesh.ts`.
+
+- **An Assist Skill**: `offerAssistSkill` in `setup`. `wantsAssist` answers "may this unit use it, and does auto-play want it to", `useAssist` pays
+  and queues. Both live in the kit, so another way to play is one changed line there. Queue the user's extra turn first and the attack second,
+  both with `front: true`: the last one in front plays first.
+- **Who is a Trailblaze Companion**: the list in `src/kits/companions.ts`, with the protocol each one gives Himeko • Nova.
+- **A resource that switches the Skill**: `isEnhanced(ctx)` in `rintohsaka.ts` is asked by `canUse` and by the policy. The Enhanced Skill reads its
+  fuel once, then counts hits; with `api.isCopy(self)` (Coup de Main) it leaves the resource alone.
+- **A follow-up of two characters**: `queueFollowUp(self, { label, tags, run: () => {}, joint: { parts, after } })`. A part is `{ unit, label, run }`; deal the
+  damage with `source: unit`. What happens once (Energy, Skill Points, resets) goes into `after`.
+- **Reacting to every action of the team**: `afterAction` of any `isTeamUnit`, minus what plays between `summonTurnStart` and `summonTurnEnd`
+  (Gilgamesh's Interest).
+- **A light cone aura that cannot stack**: `teamAuraWhileHeld` (lightcones/common.ts) lets only the wearer with the highest value give it.
+
+Things to play with: `wantsAssist` in `himekonova.ts` (who uses the Assist Skill), the `3` in `rinPolicy` (how many Skill Points she leaves
+Archer), and the constants `A2` to `E6` at the top of each file.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -995,6 +1014,7 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    From the 4.2 batch: `silverwolf-lv999.ts` (an Ultimate paid with Punchline, an attack that continues later), `evanescia.ts` (Energy
    and Certified Banger that feed each other), `trailblazer-elation.ts` (a teammate's Elation Skill on demand).
    From the 4.3 batch: `mortenaxblade.ts` (a Zone on a countdown, two Ultimates on one bar, an extra Skill paid with Charge).
+   From the 4.4 batch: `himekonova.ts` (Assist Skill), `rintohsaka.ts` (a resource that switches the Skill), `gilgamesh.ts` (SPD per ally action).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
 3. Write each `run`. Pass Toughness on the hit itself (`a.hit(t, m, { toughness: 20 })`);
