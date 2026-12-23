@@ -651,7 +651,7 @@ All of it lives in one block of `battle.ts` ("Punchline, Aha and Certified Bange
 2. Kits add Punchline with `gainPunchline`. The team shares one number (`api.punchline`).
 3. Aha's turn is an **Aha Instant** (`playAhaInstant`): crowd control on the Elation characters goes away, then every Elation Skill
    plays, by `CharacterKit.participantId`. Ultimates, follow-ups and extra turns wait in the queue until it is over.
-4. Every Elation character gets **Certified Banger** with the Punchline taken into account. Each one is its own buff (flag
+4. Every Elation character on the field (not in someone's Territory) gets **Certified Banger** with the Punchline taken into account. Each one is its own buff (flag
    `CERTIFIED_BANGER_FLAG`, amount in `data.punchline`) with its own 2 turns; helper `certifiedBanger(unit)` adds them up.
 5. The Punchline goes back to 1 per Elation character.
 
@@ -669,8 +669,12 @@ Elation Skill in the team.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open: the 4.0 batch (Yao Guang, Sparxie, 6 light cones, 2 cavern sets). They are in each entry's `meta.guesses`. Tests are in
-`src/kits/__tests__/v4-0.test.ts`.
+Open, from lee's review of the 4.0 batch: Sparxie's gift pool is full again in every livestream (`meta.guesses`), the Skill Points lost
+when the wearer of Dazzled by a Flowery World leaves the field (`meta.guesses`), and that the reset after an Aha Instant still gives 1
+Punchline for an Elation character who is off the field.
+
+Confirmed by lee on 2026-12-23 (the 4.0 batch): the other guesses of Yao Guang, Sparxie, the 6 light cones, the 2 cavern sets and the
+engine, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-0.test.ts`.
 
 Confirmed by lee on 2026-12-23 (the 3.7 and 3.8 batch): all guesses of Cyrene, The Dahlia, their light cones and the two planar
 sets, now in their `meta.notes`. Tests are in `src/kits/__tests__/v3-7.test.ts` and `v3-8.test.ts`.

@@ -3,11 +3,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { BattleEvents, CharacterBuild, CharacterKit, DamageBreakdown, DamageLogEntry, DamageTag, EnemyDef, LightConeDef, RelicSetDef, StatKey, UnitState } from '../../core/types';
+import { CANNOT_ACT_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG } from '../../core/types';
 import { punchlineMultiplier } from '../../core/damage';
-import { Battle, type TeamMemberInput } from '../../engine/battle';
+import { Battle, type EnemyInput, type TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { E2_CRIT_DMG, FARMED, LIVESTREAM, THRILL, sparxie } from '../characters/sparxie';
 import { GREAT_BOON, RES_PEN, WOE, ZONE, yaoGuang } from '../characters/yaoguang';
+import { seele } from '../characters/seele';
 import { V4_0_CHARACTERS } from '../characters/v4-0';
 import { certifiedBanger, isCertifiedBanger } from '../elation';
 import { CHARACTERS, RELIC_SETS } from '../index';
@@ -38,7 +40,7 @@ const ally = (id: string, o: { atk?: number; spd?: number } = {}): TeamMemberInp
   return { kit: { ...k, policy: { chooseAction: () => ({ slot: 'basic' }), wantsUlt: () => false } }, build: build(id) };
 };
 const line = (n: number, o: Partial<EnemyDef> = {}) => Array.from({ length: n }, (_, i) => ({ def: sleepy(o), id: `e${i}` }));
-function setup(team: TeamMemberInput[], foes = line(1), opts: { random?: () => number } = {}) {
+function setup(team: TeamMemberInput[], foes: EnemyInput[] = line(1), opts: { random?: () => number } = {}) {
   const b = new Battle({ maxAv: 1000 });
   if (opts.random) Object.assign(b, opts); // private in TypeScript: the test decides every roll
   const units = team.map((m) => b.addCharacter(m));
@@ -148,6 +150,29 @@ describe('Punchline, Aha and Certified Banger (engine)', () => {
     expect(b.getBuff(foe, WOE)).toBeTruthy();
   });
 
+  it('Elation Skills left over when a group dies go on against the enemy that comes in next', () => {
+    const { b, aha, actions } = setup([member(yaoGuang), member(sparxie)], [{ def: sleepy({ baseStats: { hp: 1, atk: 1, spd: 1 } }), id: 'e0', respawn: true }]);
+    const n = b.log.length;
+    turn(b, aha);
+    expect(actions.filter((a) => a.slot === 'elationSkill').length).toBe(2);
+    expect(labelled(b, n, 'Signal Overflow').length).toBeGreaterThan(0);
+  });
+
+  it('no enemy left: the other Elation Skills are skipped, Certified Banger still comes', () => {
+    const { b, units, aha, actions } = setup([member(yaoGuang), member(sparxie)], line(1, { baseStats: { hp: 1, atk: 1, spd: 1 } }));
+    turn(b, aha);
+    expect(actions.filter((a) => a.slot === 'elationSkill').length).toBe(1);
+    expect(units.map(certifiedBanger)).toEqual([22, 22]);
+  });
+
+  it('a character sent away misses the Elation Skill and its Certified Banger', () => {
+    const { b, units, actions } = setup([member(yaoGuang), member(sparxie), ally('p')]);
+    b.addBuff(units[1]!, { id: 'x.away', name: 'x', kind: 'neutral', flags: [DEPARTED_FLAG, CANNOT_ACT_FLAG] }, { source: units[2]!, field: true });
+    turn(b, b.units.find((u) => u.defId === 'aha')!);
+    expect(actions.filter((a) => a.slot === 'elationSkill').map((a) => a.unit.id)).toEqual(['yaoguang']);
+    expect(units.map(certifiedBanger)).toEqual([22, 20, 0]);
+  });
+
   it('removes crowd control from the Elation characters first', () => {
     const { b, self, aha, actions } = setup([member(yaoGuang)]);
     b.addBuff(self, { id: 'x.freeze', name: 'Freeze', kind: 'debuff', duration: 5, flags: ['skipTurn'] }, { source: self });
@@ -209,6 +234,34 @@ describe('Yao Guang', () => {
     expect(labelled(b, n, GREAT_BOON).length).toBe(2);
   });
 
+  it("Great Boon: 2 on Sparxie's Enhanced Basic ATK (her livestream paid), none on the livestream itself", () => {
+    const { b, units, foe } = setup([member(yaoGuang), member(sparxie)], line(1), { random: () => 0.999 });
+    const s = units[1]!;
+    b.gainSP(1 - b.sp);
+    let n = b.log.length;
+    use(b, s, 'skill', s);
+    expect(labelled(b, n, GREAT_BOON).length).toBe(0);
+    n = b.log.length;
+    use(b, s, 'enhancedBasic', foe);
+    expect(labelled(b, n, GREAT_BOON).length).toBe(2);
+    n = b.log.length;
+    use(b, s, 'basic', foe);
+    expect(labelled(b, n, GREAT_BOON).length).toBe(1);
+  });
+
+  it('Great Boon: of a Coup de Main, 1 on the free copy and 2 on the original', () => {
+    const { b, units, foe } = setup([member(yaoGuang), member(seele)]);
+    const s = units[1]!;
+    const counts: [boolean, number][] = [];
+    let n = 0;
+    b.on('beforeAction', () => { n = b.log.length; });
+    b.on('afterAction', ({ unit, slot, copy }) => { if (unit === s && slot === 'skill') counts.push([!!copy, labelled(b, n, GREAT_BOON).length]); });
+    b.addBuff(s, { id: 'x.coup', name: 'x', kind: 'buff', flags: [COUP_DE_MAIN_FLAG] }, { source: units[0]! });
+    turn(b, s);
+    expect(counts).toEqual([[true, 1], [false, 2]]);
+    expect(foe.alive).toBe(true);
+  });
+
   it('no Certified Banger, no Great Boon', () => {
     const { b, self, units, foe } = setup([member(yaoGuang), ally('a')]);
     turn(b, self);
@@ -240,6 +293,8 @@ describe('Yao Guang', () => {
     expect(at(119.5 - spd)).toBeCloseTo(0, 9);
     expect(at(120 - spd)).toBeCloseTo(0.3, 9);
     expect(at(150.9 - spd)).toBeCloseTo(0.6, 9);
+    expect(at(320 - spd)).toBeCloseTo(2.3, 9);
+    expect(at(400 - spd)).toBeCloseTo(2.3, 9);
   });
 
   it('A4: 60% CRIT DMG and a Skill Point per Elation Skill; A6: Certified Banger lasts 3 turns', () => {
@@ -337,7 +392,47 @@ describe('Sparxie', () => {
     const mine = actions.filter((a) => a.unit === self);
     expect(mine.map((a) => a.slot)).toEqual([undefined, 'enhancedBasic']);
     expect(b.getBuff(self, LIVESTREAM)).toBeUndefined();
-    expect(b.sp).toBe(1);
+    // The Enhanced Basic ATK gives no Skill Point (lee 2026-12-23).
+    expect(b.sp).toBe(0);
+  });
+
+  it('gifts come from a pool of 28 without putting them back: 3/28 at first, then 3/27', () => {
+    const gained = (roll: number) => {
+      // Misses its first draw only when the roll is above the chance.
+      const s = live({}, 1, line(1), [], { random: () => roll });
+      const p = s.b.punchline;
+      use(s.b, s.self, 'skill', s.self);
+      return s.b.punchline - p;
+    };
+    expect(gained(3 / 28 + 0.0005)).toBe(1);
+    // Straight Fire at once: 2 Punchline, 2 Skill Points for 2 more draws at 2/27 and 2/26, both miss.
+    expect(gained(3 / 28 - 0.0005)).toBe(2 + 1 + 1);
+    // 2 Skill Points: the second draw has 3/27.
+    const two = live({}, 2, line(1), [], { random: () => 3 / 27 - 0.0005 });
+    use(two.b, two.self, 'skill', two.self);
+    expect(two.self.data[FARMED]).toBe(4);
+  });
+
+  it("Aha's extra turn: her Elation Skill reads the fixed 20, while A6 and E1 read the team's own Punchline", () => {
+    const { b, self, units } = live({ eidolon: 1, traces: only('a6') }, 3, line(1), [member(yaoGuang)]);
+    b.gainPunchline(3);
+    const n = b.log.length;
+    let during: number[] = [];
+    b.on('beforeAction', ({ unit, slot }) => { if (unit === self && slot === 'elationSkill') during = [b.punchline, stat(b, self, 'resPen'), stat(b, self, 'critDmg')]; });
+    use(b, units[1]!, 'ult', units[1]);
+    for (const h of labelled(b, n, 'Signal Overflow')) expect(h.breakdown.punchlineMult).toBeCloseTo(punchlineMultiplier(20), 9);
+    expect(during[0]).toBe(10);
+    expect(during[1]).toBeCloseTo(0.2 + 0.15, 9);
+    expect(during[2]).toBeCloseTo(0.5 + 0.133 + 0.8, 9);
+  });
+
+  it('A2 leaves converted ATK out and counts ATK%', () => {
+    const { b, self } = live({ traces: only('a2') });
+    const base = stat(b, self, 'elation');
+    b.addBuff(self, { id: 'x.converted', name: 'x', kind: 'buff', modifiers: [{ stat: 'atkFlat', value: 5000, conversion: true }] }, { source: self });
+    expect(stat(b, self, 'elation')).toBeCloseTo(base, 9);
+    b.addBuff(self, { id: 'x.pct', name: 'x', kind: 'buff', modifiers: [{ stat: 'atkPct', value: 9 }] }, { source: self });
+    expect(stat(b, self, 'elation')).toBeCloseTo(base + 0.8, 9);
   });
 
   it('Enhanced Basic: +20% / +10% per use, and Elation DMG with one more instance per use', () => {
@@ -464,6 +559,19 @@ describe('light cones', () => {
     expect(stat(b, units[2]!, 'elation')).toBeCloseTo(0.2, 9);
     b.countAsSpSpent(self, 9);
     expect(b.getBuff(self, FLOWERY)!.stacks).toBe(4);
+  });
+
+  it('Dazzled by a Flowery World: the maximum follows the wearer off the field and back', () => {
+    const { b, units } = setup([withLc(member(sparxie), dazzledByAFloweryWorld), withLc(member(yaoGuang), dazzledByAFloweryWorld), ally('p')]);
+    const spent: number[] = [];
+    b.on('spChanged', ({ delta }) => { if (delta < 0) spent.push(delta); });
+    b.gainSP(9);
+    expect([b.sp, b.maxSp]).toEqual([7, 7]);
+    b.departTeammates(units[2]!);
+    expect([b.sp, b.maxSp]).toEqual([5, 5]);
+    b.returnTeammates(units[2]!);
+    expect([b.sp, b.maxSp]).toEqual([5, 7]);
+    expect(spent).toEqual([]);
   });
 
   it('Dazzled by a Flowery World: Skill Points of different turns do not add up', () => {

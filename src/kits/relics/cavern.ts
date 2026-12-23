@@ -725,10 +725,10 @@ export const everGloriousMagicalGirl: RelicSetDef = {
   id: 'ever-glorious-magical-girl',
   name: 'Ever-Glorious Magical Girl',
   kind: 'relic',
-  meta: relicMeta(129, '4.0', [
-    'Accumulated Punchline: everything the team has gained since the start of the battle, the first ones for having Elation characters included. Spending it in an Aha Instant takes no stack away.',
-    'Aha\'s fixed 20 or 40 Punchline is not Punchline the team gained.',
-    'The DEF ignore counts for every Elation DMG the wearer deals, Great Boon on the wearer\'s attacks included.',
+  meta: relicMeta(129, '4.0', [], [
+    'Confirmed by lee 2026-12-23: Accumulated Punchline: everything the team has gained since the start of the battle, the first ones for having Elation characters included. Spending it in an Aha Instant takes no stack away.',
+    'Confirmed by lee 2026-12-23: Aha\'s fixed 20 or 40 Punchline is not Punchline the team gained.',
+    'Confirmed by lee 2026-12-23: The DEF ignore counts for every Elation DMG the wearer deals, Great Boon on the wearer\'s attacks included.',
   ]),
   bonuses: {
     2: { text: 'Increases CRIT DMG by 16%.', modifiers: [{ stat: 'critDmg', value: 0.16 }] },
@@ -751,9 +751,9 @@ export const divinerOfDistantReach: RelicSetDef = {
   id: 'diviner-of-distant-reach',
   name: 'Diviner of Distant Reach',
   kind: 'relic',
-  meta: relicMeta(130, '4.0', [
-    'SPD "before entering combat" is the stat sheet with this set\'s own 6% (as for Poet of Mourning Collapse). 160 SPD gives +18% CRIT Rate, not +10% and +18%. It stays for the whole battle.',
-    'The Elation for all allies comes when the first Elation Skill starts, so it already counts for its damage, and stays for the whole battle. It reaches memosprites. Several wearers give it once.',
+  meta: relicMeta(130, '4.0', [], [
+    'Confirmed by lee 2026-12-23: SPD "before entering combat" is the stat sheet with this set\'s own 6% (as for Poet of Mourning Collapse). 160 SPD gives +18% CRIT Rate, not +10% and +18%. It stays for the whole battle.',
+    'Confirmed by lee 2026-12-23: The Elation for all allies comes when the first Elation Skill starts, so it already counts for its damage, and stays for the whole battle. It reaches memosprites. Several wearers give it once.',
   ]),
   bonuses: {
     2: { text: 'Increases SPD by 6%.', modifiers: [{ stat: 'spdPct', value: 0.06 }] },

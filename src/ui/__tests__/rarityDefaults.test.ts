@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { emptySlot, type SlotConfig } from "../gear";
+import { emptySlot, MAIN_STAT_OPTIONS, type SlotConfig } from "../gear";
 import { addPreset, emptyStore, switchCharacter, switchLightCone } from "../presets";
-import { defaultEidolon, defaultSuperimposition, STANDARD_FIVE_STARS } from "../rarityDefaults";
+import { DEFAULT_SPHERE, defaultEidolon, defaultSuperimposition, STANDARD_FIVE_STARS } from "../rarityDefaults";
 import { CHARACTERS } from "../../kits";
 
 describe("rarity defaults", () => {
@@ -53,5 +53,24 @@ describe("rarity defaults", () => {
     expect(four.superimposition).toBe(5);
     expect(switchLightCone(four, "in-the-night", 5).superimposition).toBe(1);
     expect(switchLightCone(four, null, undefined)).toMatchObject({ lightConeId: null, superimposition: 5 });
+  });
+});
+
+describe("Planar Sphere of Elation characters (lee 2026-12-23)", () => {
+  const pick = (slot: ReturnType<typeof emptySlot>, id: string) => switchCharacter(slot, id, emptyStore(), { rarity: 5 });
+
+  it("Sparxie starts with ATK%, Yao Guang with HP%, both keep SPD Boots", () => {
+    expect(pick(emptySlot(), "sparxie").mainStats).toMatchObject({ sphere: "atk_pct", feet: "spd" });
+    expect(pick(emptySlot(), "yaoguang").mainStats).toMatchObject({ sphere: "hp_pct", feet: "spd" });
+  });
+
+  it("the next character gets the usual Sphere back, but a Sphere you chose stays", () => {
+    const sparxie = pick(emptySlot(), "sparxie");
+    expect(pick(sparxie, "seele").mainStats.sphere).toBe("dmg_bonus");
+    expect(pick({ ...sparxie, mainStats: { ...sparxie.mainStats, sphere: "def_pct" } }, "seele").mainStats.sphere).toBe("def_pct");
+  });
+
+  it("only uses main stats a Sphere can have", () => {
+    for (const stat of Object.values(DEFAULT_SPHERE)) expect(MAIN_STAT_OPTIONS.sphere).toContain(stat);
   });
 });

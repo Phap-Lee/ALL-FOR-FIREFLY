@@ -16,6 +16,7 @@
  * To change a default, edit the numbers below; the tests in
  * __tests__/rarityDefaults.test.ts say what is expected.
  */
+import type { StatKey } from "./gear";
 
 /**
  * Standard-banner 5★ characters (kit ids) that start at E6 like a 4★.
@@ -30,6 +31,15 @@ export const STANDARD_FIVE_STARS: ReadonlySet<string> = new Set([
   "yanqing",
   "bailu",
 ]);
+
+/**
+ * Characters whose Planar Sphere starts with something else than a DMG Boost (lee 2026-12-23): DMG Boost does nothing for
+ * Elation DMG. Add a kit id here to give another character its own Sphere. It must be a main stat a Sphere can have.
+ */
+export const DEFAULT_SPHERE: Readonly<Record<string, StatKey>> = {
+  sparxie: "atk_pct",
+  yaoguang: "hp_pct",
+};
 
 /** Eidolon a character starts at when picked (0–6). */
 export function defaultEidolon(rarity: number, characterId?: string): number {

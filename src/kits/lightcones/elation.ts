@@ -2,7 +2,8 @@
  * Light cones of the Path of Elation (the first ones came with 4.0). Punchline, Aha Instants and Elation Skills are explained in
  * docs/ENGINE.md 5z.
  */
-import type { LightConeDef, UnitState } from '../../core/types';
+import type { BuffInstance, LightConeDef, UnitState } from '../../core/types';
+import { DEPARTED_FLAG, isDeparted } from '../../core/types';
 import { elationCharacters } from '../elation';
 import { isTeamUnit } from '../helpers';
 import { buffSelf, lcMeta } from './common';
@@ -16,11 +17,12 @@ export const whenSheDecidedToSee: LightConeDef = {
   name: 'When She Decided to See',
   rarity: 5,
   path: 'elation',
-  meta: lcMeta(23054, '4.0', [
-    '"Uses Ultimate on an ally target": any Ultimate aimed at one ally or at all allies. Yao Guang\'s counts, Sparxie\'s does not.',
-    '"Great Fortune" comes before the Ultimate does its work. The 3 turns are the wearer\'s own, and a new one restarts them.',
-    'The CRIT Rate and CRIT DMG reach memosprites. Several wearers add up (the text has no "cannot stack" line).',
-  ], ['The 15 Energy per wave is fixed (wiki list of Energy that ERR does not boost).']),
+  meta: lcMeta(23054, '4.0', [], [
+    'The 15 Energy per wave is fixed (wiki list of Energy that ERR does not boost).',
+    'Confirmed by lee 2026-12-23: "Uses Ultimate on an ally target": any Ultimate aimed at one ally or at all allies. Yao Guang\'s counts, Sparxie\'s does not.',
+    'Confirmed by lee 2026-12-23: "Great Fortune" comes before the Ultimate does its work. The 3 turns are the wearer\'s own, and a new one restarts them.',
+    'Confirmed by lee 2026-12-23: The CRIT Rate and CRIT DMG reach memosprites. Several wearers add up (the text has no "cannot stack" line).',
+  ]),
   baseStats: { hp: 1058.4, atk: 529.2, def: 529.2 },
   passive: {
     name: 'Game Changer',
@@ -54,26 +56,37 @@ export const dazzledByAFloweryWorld: LightConeDef = {
   name: 'Dazzled by a Flowery World',
   rarity: 5,
   path: 'elation',
-  meta: lcMeta(23053, '4.0', [
-    'Maximum Skill Points: counted at the start of the battle; the starting Skill Points stay 3. The wearer is an Elation character too.',
-    'The DEF ignore stacks and "Stream Promo" stay for the whole battle (the text gives no duration).',
-    '"If 4 or more Skill Points are consumed in the same turn": from one unit\'s turn start to the next, all allies\' Skill Points together, as for Tengoku@Livestream. Thrill counts.',
-    '"Effects of the same type cannot stack": with several wearers the maximum Skill Points and the Elation for all allies count once. The CRIT DMG and DEF ignore are each wearer\'s own.',
-    '"Stream Promo" reaches memosprites.',
+  meta: lcMeta(23053, '4.0', ['When the wearer leaves the field and the maximum drops, Skill Points above it are lost. That does not count as consuming them.'], [
+    'Confirmed by lee 2026-12-23: Maximum Skill Points: the starting Skill Points stay 3. The wearer is an Elation character too. While the wearer is off the field (Phainon\'s Territory) the maximum is lower.',
+    'Confirmed by lee 2026-12-23: The DEF ignore stacks and "Stream Promo" stay for the whole battle (the text gives no duration).',
+    'Confirmed by lee 2026-12-23: "If 4 or more Skill Points are consumed in the same turn": from one unit\'s turn start to the next, all allies\' Skill Points together, as for Tengoku@Livestream. Thrill counts.',
+    'Confirmed by lee 2026-12-23: "Effects of the same type cannot stack": with several wearers the maximum Skill Points and the Elation for all allies count once. The CRIT DMG and DEF ignore are each wearer\'s own.',
+    'Confirmed by lee 2026-12-23: "Stream Promo" reaches memosprites.',
   ]),
   baseStats: { hp: 1058.4, atk: 582.12, def: 463.05 },
   passive: {
     name: 'Center of Attention',
     text:
-      'Increases the wearer\'s CRIT DMG by 48%. For every Elation character on the team, the maximum Skill Points +1, up to 3. For every 1 Skill Point the wearer consumes, their Elation DMG ignores 5% of DEF, up to 4 stacks. ' +
+      'Increases the wearer\'s CRIT DMG by 48%. While the wearer is on the field, for every Elation character on the team, the maximum Skill Points +1, up to 3. For every 1 Skill Point the wearer consumes, their Elation DMG ignores 5% of DEF, up to 4 stacks. ' +
       'If 4 or more Skill Points are consumed in the same turn, gains "Stream Promo": all allies\' Elation +20%. Effects of the same type cannot stack.',
     params: { cd: [0.48, 0.56, 0.64, 0.72, 0.8], def: [0.05, 0.06, 0.07, 0.08, 0.09], elation: [0.2, 0.24, 0.28, 0.32, 0.36], stacks: [4, 4, 4, 4, 4], maxSp: [3, 3, 3, 3, 3], spent: [4, 4, 4, 4, 4] },
     stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }],
     setup(ctx) {
       const { api, self } = ctx;
-      const wearers = () => api.allies(self, { includeDeparted: true }).filter((u) => u.data[FLOWERY]);
-      if (wearers().length === 0) api.addMaxSp(Math.min(ctx.lc('maxSp'), elationCharacters(api, self).length));
       self.data[FLOWERY] = true;
+      const wearers = () => api.allies(self, { includeDeparted: true }).filter((u) => u.data[FLOWERY]);
+      // "While the wearer is on the field": the first wearer who is there gives the maximum Skill Points.
+      let given = 0;
+      const updateMaxSp = () => {
+        const mine = wearers().find((u) => u.alive && !isDeparted(u))?.id === self.id;
+        const want = mine ? Math.min(ctx.lc('maxSp'), elationCharacters(api, self).length) : 0;
+        if (want !== given) api.addMaxSp(want - given);
+        given = want;
+      };
+      updateMaxSp();
+      const departs = ({ buff }: { buff: BuffInstance }) => { if (buff.def.flags?.includes(DEPARTED_FLAG)) updateMaxSp(); };
+      ctx.on('buffApplied', departs);
+      ctx.on('buffRemoved', departs);
 
       let spent = 0;
       ctx.on('turnStart', () => { spent = 0; });
@@ -96,7 +109,9 @@ export const todaysGoodLuck: LightConeDef = {
   name: "Today's Good Luck",
   rarity: 4,
   path: 'elation',
-  meta: lcMeta(21065, '4.0', ['The Elation comes when the Elation Skill starts, so it already counts for its damage. The stacks stay for the whole battle (the text gives no duration).']),
+  meta: lcMeta(21065, '4.0', [], [
+    'Confirmed by lee 2026-12-23: The Elation comes when the Elation Skill starts, so it already counts for its damage. The stacks stay for the whole battle (the text gives no duration).',
+  ]),
   baseStats: { hp: 952.56, atk: 529.2, def: 396.9 },
   passive: {
     name: 'Decision',
@@ -119,10 +134,11 @@ export const mushyShroomysAdventures: LightConeDef = {
   name: "Mushy Shroomy's Adventures",
   rarity: 4,
   path: 'elation',
-  meta: lcMeta(21064, '4.0', [
-    'The debuff lands when the Elation Skill starts, so it already counts for its damage. It always lands (the text names no chance).',
-    'Several wearers add up (the text has no "cannot stack" line).',
-  ], ['S4 is 18% Elation on nanoka; the wiki shows 20%, which breaks the pattern.']),
+  meta: lcMeta(21064, '4.0', [], [
+    'S4 is 18% Elation on nanoka; the wiki shows 20%, which breaks the pattern.',
+    'Confirmed by lee 2026-12-23: The debuff lands when the Elation Skill starts, so it already counts for its damage. It always lands (the text names no chance).',
+    'Confirmed by lee 2026-12-23: Several wearers add up (the text has no "cannot stack" line).',
+  ]),
   baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
   passive: {
     name: 'Rumble',
@@ -146,7 +162,9 @@ export const lingeringTear: LightConeDef = {
   name: 'Lingering Tear',
   rarity: 3,
   path: 'elation',
-  meta: lcMeta(20024, '4.0', ['"The Punchline held" is the team\'s Punchline, checked live on every hit; Certified Banger and Aha\'s fixed amount do not count.']),
+  meta: lcMeta(20024, '4.0', [], [
+    'Confirmed by lee 2026-12-23: "The Punchline held" is the team\'s Punchline, checked live on every hit; Certified Banger and Aha\'s fixed amount do not count.',
+  ]),
   baseStats: { hp: 846.72, atk: 317.52, def: 264.6 },
   passive: {
     name: 'Mourning',
@@ -164,7 +182,9 @@ export const sneering: LightConeDef = {
   name: 'Sneering',
   rarity: 3,
   path: 'elation',
-  meta: lcMeta(20023, '4.0', ['Counts in every Aha Instant, extra turns of Aha included, from its start until the last Elation Skill is over.']),
+  meta: lcMeta(20023, '4.0', [], [
+    'Confirmed by lee 2026-12-23: Counts in every Aha Instant, extra turns of Aha included, from its start until the last Elation Skill is over.',
+  ]),
   baseStats: { hp: 740.88, atk: 370.44, def: 264.6 },
   passive: {
     name: 'Indulgence',

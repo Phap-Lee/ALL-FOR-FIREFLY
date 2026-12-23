@@ -832,7 +832,13 @@ Engine side: ENGINE.md 5z. Kit side, with Yao Guang (`yaoguang.ts`), Sparxie (`s
 - **A Skill that is not a Skill**: `notCounted: true` with `endsTurn: false` (Sparxie's livestream).
 - **A currency that counts as Skill Points**: take it from `self.resources` yourself, then call `api.countAsSpSpent(self, 1)`.
 
-Two numbers to play with: `STRAIGHT_FIRE_CHANCE` and `farmsOn` in `sparxie.ts` (how lucky she is, and how many Skill Points she leaves).
+- **"If this attack consumes Skill Points"** when an earlier ability of the turn paid: `spentSpBefore: (ctx) => ...` on the ability. Its events
+  then carry `spentSpBefore: true`, and Yao Guang's Great Boon triggers twice.
+- **A draw without putting back** (`farm` in `sparxie.ts`): the chance is what is left of it divided by what is left in the pool.
+- **Default Planar Sphere**: `DEFAULT_SPHERE` in `src/ui/rarityDefaults.ts`, for characters a DMG Boost Sphere does nothing for.
+
+Things to play with in `sparxie.ts`: `GIFT_POOL` and `STRAIGHT_FIRES_IN_POOL` (how lucky she is) and `farmsOn` (how many Skill Points
+she leaves).
 
 ## 4. Stats and buffs
 

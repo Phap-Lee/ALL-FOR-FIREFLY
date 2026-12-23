@@ -71,29 +71,28 @@ export const yaoGuang: CharacterKit = {
       'Participant ID 116 (wiki): she goes before Sparxie (144) in an Aha Instant.',
       'A2 (wiki): SPD that a teammate converts from another stat (Hanya\'s Ultimate) does not count for the Elation.',
       'Her Innate Trace "Faces of Elation ★ Mind Reading" only works with Aeon ★ Aha (4.8) in the team and is not built yet.',
+      'Confirmed by lee 2026-12-23: Skill, "After Yao Guang uses Basic ATK or Skill, gains 3 Punchline": always, also when the Zone is not up.',
+      'Confirmed by lee 2026-12-23: Zone: the Elation follows hers live (relics, A2, light cones and flat Elation buffs count; Elation somebody converts from a stat does not). It reaches every ally, herself and memosprites too.',
+      'Confirmed by lee 2026-12-23: Zone: counts down at the start of her turns, so a Skill covers 3 of her turns (cast, next, next) and runs out as the 4th begins.',
+      'Confirmed by lee 2026-12-23: Ultimate: order is 5 Punchline, then RES PEN for all allies (memosprites too), then Aha\'s extra turn joins the back of the action queue. An Ultimate that was already full (Sparxie\'s) goes first.',
+      'Confirmed by lee 2026-12-23: Talent, Great Boon: the attacker deals it: their Type, CRIT, RES PEN and DEF ignore, their Elation or Yao Guang\'s if that is higher. It counts for the attacker in the results.',
+      'Confirmed by lee 2026-12-23: Talent, Great Boon: the Punchline multiplier uses Yao Guang\'s Certified Banger, because she has to hold it.',
+      'Confirmed by lee 2026-12-23: Talent, Great Boon: answers every attack of every ally character and memosprite: Basic ATK, Skill, Ultimate, Follow-Up ATK, Elation Skills and her own. Both halves of a joint attack count as an attack each.',
+      'Confirmed by lee 2026-12-23: Talent, Great Boon: the target is a random enemy among those the attack hit that are still alive. The second one rolls again. No enemy left = no Great Boon.',
+      'Confirmed by lee 2026-12-23: Talent, Great Boon, "consumes Skill Points": the attack itself has to cost Skill Points. Sparxie\'s Enhanced Basic ATK counts, because her livestream paid for it (2 Great Boons). Of a Coup de Main only the original does (2), the free copy does not (1).',
+      'Confirmed by lee 2026-12-23: Elation Skill: "Woe\'s Whisper" lands before the damage and always lands (the text names no chance). It raises all DMG taken, not only Elation DMG.',
+      'Confirmed by lee 2026-12-23: Elation Skill: each of the 5 instances picks its own random enemy.',
+      'Confirmed by lee 2026-12-23: Elation Skill: it is an attack, so "after an ally attacks" effects react to it.',
+      'Confirmed by lee 2026-12-23: A2: whole SPD points above 120 count (150.9 SPD = 30 points).',
+      'Confirmed by lee 2026-12-23: A4: the Skill Point comes right after her Elation Skill, so after every Aha Instant, extra turns of Aha included.',
+      'Confirmed by lee 2026-12-23: A6: every instance of Certified Banger lasts 3 turns on her, the 20 from the start of the battle too.',
+      'Confirmed by lee 2026-12-23: Technique: a real use of the Skill: Zone, 3 Punchline and 30 Energy at the start of the battle.',
+      'Confirmed by lee 2026-12-23: E1, E6: "all ally targets" = all characters and memosprites; the DEF ignore and merrymake count for every Elation DMG they deal, Great Boon included.',
+      'Confirmed by lee 2026-12-23: E4: 150% of the original DMG only for the Elation Skills in that extra turn, not for Great Boon after them.',
+      'Confirmed by lee 2026-12-23: E6: both multipliers of the Elation Skill double (100% to 200%, 20% to 40%).',
+      'Confirmed by lee 2026-12-23: Auto-play: Skill only when the Zone is not up and there is a Skill Point, else Basic ATK. Ultimate as soon as it is ready.',
     ],
-    guesses: [
-      'Skill, "After Yao Guang uses Basic ATK or Skill, gains 3 Punchline": always, also when the Zone is not up.',
-      'Zone: the Elation follows hers live (relics, A2, light cones and flat Elation buffs count; Elation somebody converts from a stat does not). It reaches every ally, herself and memosprites too.',
-      'Zone: counts down at the start of her turns, so a Skill covers 3 of her turns (cast, next, next) and runs out as the 4th begins.',
-      'Ultimate: order is 5 Punchline, then RES PEN for all allies (memosprites too), then Aha\'s extra turn joins the back of the action queue. An Ultimate that was already full (Sparxie\'s) goes first.',
-      'Talent, Great Boon: the attacker deals it: their Type, CRIT, RES PEN and DEF ignore, their Elation or Yao Guang\'s if that is higher. It counts for the attacker in the results.',
-      'Talent, Great Boon: the Punchline multiplier uses Yao Guang\'s Certified Banger, because she has to hold it.',
-      'Talent, Great Boon: answers every attack of every ally character and memosprite: Basic ATK, Skill, Ultimate, Follow-Up ATK, Elation Skills and her own. Both halves of a joint attack count as an attack each.',
-      'Talent, Great Boon: the target is a random enemy among those the attack hit that are still alive. The second one rolls again. No enemy left = no Great Boon.',
-      'Talent, Great Boon, "consumes Skill Points": the attack itself has to cost Skill Points. Sparxie\'s Enhanced Basic ATK does not (Engagement Farming paid before it), both halves of a Coup de Main do.',
-      'Elation Skill: "Woe\'s Whisper" lands before the damage and always lands (the text names no chance). It raises all DMG taken, not only Elation DMG.',
-      'Elation Skill: each of the 5 instances picks its own random enemy.',
-      'Elation Skill: it is an attack, so "after an ally attacks" effects react to it.',
-      'A2: whole SPD points above 120 count (150.9 SPD = 30 points).',
-      'A4: the Skill Point comes right after her Elation Skill, so after every Aha Instant, extra turns of Aha included.',
-      'A6: every instance of Certified Banger lasts 3 turns on her, the 20 from the start of the battle too.',
-      'Technique: a real use of the Skill: Zone, 3 Punchline and 30 Energy at the start of the battle.',
-      'E1, E6: "all ally targets" = all characters and memosprites; the DEF ignore and merrymake count for every Elation DMG they deal, Great Boon included.',
-      'E4: 150% of the original DMG only for the Elation Skills in that extra turn, not for Great Boon after them.',
-      'E6: both multipliers of the Elation Skill double (100% to 200%, 20% to 40%).',
-      'Auto-play: Skill only when the Zone is not up and there is a Skill Point, else Basic ATK. Ultimate as soon as it is ready.',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1241.856, atk: 465.696, def: 654.885, spd: 101 },
@@ -218,22 +217,23 @@ export const yaoGuang: CharacterKit = {
       if (me(unit) && (slot === 'basic' || slot === 'skill')) api.gainPunchline(ctx.param('skill', 'punchline'), self);
     });
 
-    // Talent: Great Boon. `paid` = who consumed Skill Points for the ability going on.
+    // Talent: Great Boon. `paid` = who consumed Skill Points for the ability going on. The free copy of a Coup de Main never counts,
+    // the original does; so does Sparxie's Enhanced Basic ATK, which her livestream paid for (lee 2026-12-23).
     const paid = new Set<string>();
     ctx.on('spChanged', ({ delta, by }) => {
       if (delta < 0 && by) paid.add(by.id);
     });
     ctx.on('afterAction', ({ unit, copy }) => {
-      // A Coup de Main pays once for the copy and the original.
+      // A Coup de Main is paid before the copy, for the original.
       if (!copy) paid.delete(unit.id);
     });
-    ctx.on('afterAttack', ({ unit, hits }) => {
+    ctx.on('afterAttack', ({ unit, hits, copy, spentSpBefore }) => {
       const punchline = certifiedBanger(self);
       if (unit.side !== self.side || !self.alive || punchline <= 0) return;
       const attacker = attackerOf(unit, hits);
       const struck = attackedEnemies(attacker, hits);
       if (!isTeamUnit(attacker) || struck.length === 0) return;
-      const boons = paid.has(attacker.id) ? 2 : 1;
+      const boons = spentSpBefore || (paid.has(attacker.id) && !copy) ? 2 : 1;
       for (let i = 0; i < boons; i++) {
         const target = pickRandom(api, struck.filter((e) => e.alive));
         if (!target) return;

@@ -858,7 +858,7 @@ export class Battle implements BattleApi {
     // displayName (3.1): one slot that plays two abilities (Mydei's Kingslayer / Godslayer) names the one used.
     const shownName = ability.displayName?.(m.ctx!) ?? ability.name;
     const copy = this.isCopy(unit);
-    const info: ActionInfo = { unit, kind, ...(ability.notCounted ? {} : { slot }), label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}) };
+    const info: ActionInfo = { unit, kind, ...(ability.notCounted ? {} : { slot }), label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}), ...(ability.spentSpBefore?.(m.ctx!) ? { spentSpBefore: true } : {}) };
 
     const prev = this.current;
     this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target, {
@@ -2166,7 +2166,8 @@ export class Battle implements BattleApi {
   /** BattleApi.addMaxSp: see types.ts (Sparkle's Talent). */
   addMaxSp(amount: number): void {
     this._maxSp = Math.max(0, this._maxSp + amount);
-    if (this._sp > this._maxSp) this.gainSP(this._maxSp - this._sp);
+    // Points that no longer fit are gone, but nobody consumed them: no spChanged.
+    this._sp = Math.min(this._sp, this._maxSp);
   }
 
   /** BattleApi.countAsSpSpent (4.0): see types.ts (Sparxie's Thrill). */
@@ -2474,7 +2475,8 @@ export class Battle implements BattleApi {
     }
     const fixed = instant.fixedPunchline;
     const taken = fixed ?? this._punchline;
-    for (const u of this.elationCharacters()) this.giveCertifiedBanger(u, taken);
+    // "Characters participating in the Aha Instant": not the ones a Territory sent away (lee 2026-12-23).
+    for (const u of this.elationCharacters()) if (!cannotAct(u)) this.giveCertifiedBanger(u, taken);
     this._ahaInstant = undefined;
     if (fixed === undefined) {
       this.setPunchline(0);

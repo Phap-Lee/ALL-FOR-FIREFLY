@@ -6,7 +6,7 @@
  * Shows:
  *  - A Skill that "is not considered as using a Skill" (`notCounted`) and does not end the turn (`endsTurn: false`).
  *  - Paying with a second currency that counts as Skill Points: Thrill (`api.countAsSpSpent`).
- *  - A gacha with pity inside an ability (`farm`).
+ *  - A gift pool with pity inside an ability (`farm`).
  *  - ATK hits and Elation DMG in the same attack: the Elation part uses her Certified Banger, the Elation Skill the team's Punchline.
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
@@ -27,13 +27,15 @@ export const FARMED = 'sparxieFarmed';
 const MISSES = 'sparxieMisses';
 const HAD_STRAIGHT_FIRE = 'sparxieHadStraightFire';
 
-/** Chance of "Straight Fire" per Engagement Farming before pity. No source gives it: see meta.guesses. */
-export const STRAIGHT_FIRE_CHANCE = 0.28;
+/**
+ * The gifts of one livestream are drawn from a pool without putting them back: 3 "Straight Fires" and 25 "Unreal Bangers"
+ * (lee 2026-12-23, datamined; 28 is also in nanoka's Skill numbers). So the chance starts at 3 / 28 and changes with every draw.
+ */
+export const GIFT_POOL = 28;
+export const STRAIGHT_FIRES_IN_POOL = 3;
 /** "Straight Fire" comes at the latest with this many uses: the first one of the battle, and every later one (wiki). */
 const FIRST_PITY = 3;
 const PITY = 7;
-/** At most this many "Straight Fires" in one livestream (wiki). */
-const MAX_STRAIGHT_FIRES = 3;
 
 const thrill = (u: UnitState): number => u.resources[THRILL] ?? 0;
 const canPay = (ctx: Pick<KitContext, 'api' | 'self'>): boolean => thrill(ctx.self) >= 1 || ctx.api.sp >= 1;
@@ -54,13 +56,15 @@ function pay(ctx: KitContext): void {
   api.countAsSpSpent(self, 1);
 }
 
-/** One Engagement Farming (already paid). Returns true for "Straight Fire", false for "Unreal Banger". */
+/** One Engagement Farming (already paid). `straightFires` = those of this livestream so far. Returns true for "Straight Fire", false for "Unreal Banger". */
 function farm(ctx: KitContext, straightFires: number): boolean {
   const { api, self } = ctx;
-  self.data[FARMED] = Number(self.data[FARMED] ?? 0) + 1;
+  const drawn = Number(self.data[FARMED] ?? 0);
+  self.data[FARMED] = drawn + 1;
   const misses = Number(self.data[MISSES] ?? 0);
   const pity = self.data[HAD_STRAIGHT_FIRE] ? PITY : FIRST_PITY;
-  const straight = straightFires < MAX_STRAIGHT_FIRES && (misses >= pity - 1 || rolls(ctx, STRAIGHT_FIRE_CHANCE));
+  const left = STRAIGHT_FIRES_IN_POOL - straightFires;
+  const straight = left > 0 && (misses >= pity - 1 || rolls(ctx, left / (GIFT_POOL - drawn)));
   if (straight) {
     self.data[MISSES] = 0;
     self.data[HAD_STRAIGHT_FIRE] = true;
@@ -119,33 +123,32 @@ export const sparxie: CharacterKit = {
       'No rework ("enhanced") kit and no EX Eidolon on nanoka; 4.7 live and the 4.7.55 beta have the same numbers.',
       'Energy (nanoka sp_base): Basic 20, Enhanced Basic 40, Ultimate 5, Elation Skill 5. The Skill and Engagement Farming give none. Max Energy 160.',
       'Toughness: Basic 10, Enhanced Basic 10 / 5, Ultimate 20 to all, Elation Skill 6.67 to all and 1.67 per bounce, each extra Talent instance 5.',
-      'Skill Points (nanoka): starting the livestream costs 1 and already includes one Engagement Farming, every further one costs 1. The Enhanced Basic ATK recovers 1.',
+      'Skill Points (nanoka): starting the livestream costs 1 and already includes one Engagement Farming, every further one costs 1. The Enhanced Basic ATK recovers none (lee 2026-12-23), although nanoka lists 1 (bp_add).',
       'Straight Fire (wiki): at most 3 per livestream; it comes at the latest with the 3rd Engagement Farming of the battle, later with the 7th since the last one, counted across livestreams.',
       'Participant ID 144 (wiki): she goes after Yao Guang (116) in an Aha Instant.',
       'A2 (wiki): ATK that a teammate converts from another stat (Robin\'s Concerto) does not count for the Elation.',
       'Technique: nanoka lists 0 Toughness for it, so it is not an attack Technique here (someone else can still start the fight).',
       'Her Innate Trace "Faces of Elation ★ Hat Trick" only works with Aeon ★ Aha (4.8) in the team and is not built yet.',
+      'Confirmed by lee 2026-12-23: Engagement Farming draws from a pool of 28 gifts (3 "Straight Fire", 25 "Unreal Banger") without putting them back: 3/28 = 10.7% at first.',
+      'Confirmed by lee 2026-12-23: Engagement Farming: once the 3 "Straight Fires" of a livestream are used up, the rest are "Unreal Bangers" and still count toward pity.',
+      'Confirmed by lee 2026-12-23: The whole livestream plays as one timeline entry: nothing can cut in between two Engagement Farmings or before the Enhanced Basic ATK. An Ultimate that is ready waits for the end of the turn.',
+      'Confirmed by lee 2026-12-23: Thrill: used up before Skill Points, never expires and has no maximum. It counts as consuming Skill Points for every effect that looks for it (Sparkle\'s Talent and Traces, Tengoku@Livestream, her light cone).',
+      'Confirmed by lee 2026-12-23: Enhanced Basic ATK: the Engagement Farming bonus is added to its multiplier (100% + 20% each, adjacent 50% + 10% each).',
+      'Confirmed by lee 2026-12-23: Talent: with Certified Banger the Elation DMG comes after the ATK hits of the Enhanced Basic ATK and Ultimate, in the same attack. The extra instances go to random enemies among those the attack hit that are still alive.',
+      'Confirmed by lee 2026-12-23: Talent: this Elation DMG is only Elation DMG, not Basic ATK or Ultimate DMG.',
+      'Confirmed by lee 2026-12-23: Ultimate: Punchline, Thrill and E4 come first, so its damage already profits.',
+      'Confirmed by lee 2026-12-23: Ultimate: (0.6 x Elation + 50%) uses her live Elation with all buffs.',
+      'Confirmed by lee 2026-12-23: Elation Skill: the Punchline is read again for every hit, so Punchline gained in between counts.',
+      'Confirmed by lee 2026-12-23: A2: full steps of 100 ATK count (2,199 ATK = 1 step).',
+      'Confirmed by lee 2026-12-23: A4: characters of the Elation Path on the team, Sparxie included.',
+      'Confirmed by lee 2026-12-23: A6 and E1: "Punchline owned" is the team\'s Punchline at that moment, also during an extra turn of Aha with a fixed amount. They reach memosprites.',
+      'Confirmed by lee 2026-12-23: E1 and E2: after every Aha Instant, extra turns of Aha included. E1\'s 5 Punchline come after the reset. E2\'s extra turn joins the back of the action queue.',
+      'Confirmed by lee 2026-12-23: E2: one CRIT DMG stack per Thrill; a new stack restarts the 2 turns.',
+      'Confirmed by lee 2026-12-23: E6: extra bounces = the Punchline taken into account when the Elation Skill starts (the fixed 20 or 40 in an extra turn of Aha).',
+      'Confirmed by lee 2026-12-23: Technique on: 50% ATK Fire DMG to all enemies and 2 Skill Points at the start of the battle, no Toughness.',
+      'Confirmed by lee 2026-12-23: Auto-play: livestream whenever she has a Skill Point or Thrill, and farm until both are gone (at most 20), so she takes every Skill Point. Ultimate as soon as it is ready.',
     ],
-    guesses: [
-      'Engagement Farming: the chance of "Straight Fire" before pity is 28%. No source gives it; nanoka has an unexplained 28 among the Skill\'s numbers. It is one constant (STRAIGHT_FIRE_CHANCE).',
-      'Engagement Farming: once the 3 "Straight Fires" of a livestream are used up, the rest are "Unreal Bangers" and still count toward pity.',
-      'The whole livestream plays as one timeline entry: nothing can cut in between two Engagement Farmings or before the Enhanced Basic ATK. An Ultimate that is ready waits for the end of the turn.',
-      'Thrill: used up before Skill Points, never expires and has no maximum. It counts as consuming Skill Points for every effect that looks for it (Sparkle\'s Talent and Traces, Tengoku@Livestream, her light cone).',
-      'Enhanced Basic ATK: the Engagement Farming bonus is added to its multiplier (100% + 20% each, adjacent 50% + 10% each).',
-      'Talent: with Certified Banger the Elation DMG comes after the ATK hits of the Enhanced Basic ATK and Ultimate, in the same attack. The extra instances go to random enemies among those the attack hit that are still alive.',
-      'Talent: this Elation DMG is only Elation DMG, not Basic ATK or Ultimate DMG.',
-      'Ultimate: Punchline, Thrill and E4 come first, so its damage already profits.',
-      'Ultimate: (0.6 x Elation + 50%) uses her live Elation with all buffs.',
-      'Elation Skill: the Punchline is read again for every hit, so Punchline gained in between counts.',
-      'A2: full steps of 100 ATK count (2,199 ATK = 1 step).',
-      'A4: characters of the Elation Path on the team, Sparxie included.',
-      'A6 and E1: "Punchline owned" is the team\'s Punchline at that moment, also during an extra turn of Aha with a fixed amount. They reach memosprites.',
-      'E1 and E2: after every Aha Instant, extra turns of Aha included. E1\'s 5 Punchline come after the reset. E2\'s extra turn joins the back of the action queue.',
-      'E2: one CRIT DMG stack per Thrill; a new stack restarts the 2 turns.',
-      'E6: extra bounces = the Punchline taken into account when the Elation Skill starts (the fixed 20 or 40 in an extra turn of Aha).',
-      'Technique on: 50% ATK Fire DMG to all enemies and 2 Skill Points at the start of the battle, no Toughness.',
-      'Auto-play: livestream whenever she has a Skill Point or Thrill, and farm until both are gone (at most 20), so she takes every Skill Point; the Enhanced Basic ATK leaves 1 for the next ally. Ultimate as soon as it is ready.',
-    ],
+    guesses: ['Engagement Farming: every livestream starts with a full pool, and a "Straight Fire" from pity is taken out of the pool too.'],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1047.816, atk: 640.332, def: 460.845, spd: 107 },
@@ -192,11 +195,13 @@ export const sparxie: CharacterKit = {
     },
     enhancedBasic: {
       name: 'Bloom! Winner Takes All',
-      text: "Ends the livestream. Deals Fire DMG equal to 100% of Sparxie's ATK to one designated enemy and 50% to adjacent targets. Recovers 1 Skill Point and regenerates 40 Energy.",
+      text: "Ends the livestream. Deals Fire DMG equal to 100% of Sparxie's ATK to one designated enemy and 50% to adjacent targets. Regenerates 40 Energy.",
       tags: ['basic'],
       target: 'blast',
-      sp: 1,
+      // lee 2026-12-23: gives no Skill Point. nanoka's field for it (bp_add) says 1, see meta.notes.
+      sp: 0,
       energy: 40,
+      spentSpBefore: (ctx) => Number(ctx.self.data[FARMED] ?? 0) > 0,
       toughness: { main: 10, adjacent: 5 },
       params: { dmg: basic(1), adj: basic(0.5) },
       canUse: isLive,

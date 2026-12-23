@@ -555,6 +555,8 @@ export interface ActionInfo {
   targetType?: TargetType;
   /** 3.5: this is the free copy a Coup de Main plays before the real Skill (see COUP_DE_MAIN_FLAG). */
   copy?: boolean;
+  /** 4.0: AbilityDef.spentSpBefore. The ability itself is free, but it counts as one that consumes Skill Points. */
+  spentSpBefore?: boolean;
 }
 
 export interface AttackInfo extends ActionInfo {
@@ -1356,6 +1358,11 @@ export interface AbilityDef {
    * effects do not see it. The timeline still shows the slot.
    */
   notCounted?: boolean;
+  /**
+   * 4.0 (Sparxie's Enhanced Basic ATK, lee 2026-12-23): the Skill Points for this ability were paid by an earlier ability of the same
+   * turn. "If this attack consumes Skill Points" effects count it (ActionInfo.spentSpBefore).
+   */
+  spentSpBefore?: (ctx: KitContext) => boolean;
   /** Extra usability check (e.g. Feixiao's ult needs 6 Flying Aureus). */
   canUse?: (ctx: KitContext) => boolean;
   /**
