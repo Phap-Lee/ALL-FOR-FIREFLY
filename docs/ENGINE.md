@@ -860,7 +860,7 @@ Confirmed by lee on 2026-12-22 (the open-guesses list):
 - Multi-hit attacks follow the wiki's hit splits for DMG and Toughness (`multiHit` / `splitHits`). Per-attack effects
   (Energy, Additional DMG, "after attacking") still happen once.
 - When several attack Techniques are on, the first in lineup order starts the fight; the others still deal their DMG with
-  0 Toughness, except Ellen's, which needs her to start it (a sandbox compromise: in the game only one attack Technique can open a fight). With none on, enemies keep
+  0 Toughness, except Ellen's and Rappa's, which need their user to start it (a sandbox compromise: in the game only one attack Technique can open a fight). With none on, enemies keep
   all their Toughness (the game's plain overworld attack would take 10).
 - Entanglement counts only the hits of attacks, not DoTs, Break / Super Break, Additional or True DMG.
 - Memosprites are "ally targets": every "an ally" / "all allies" effect counts them (Huohuo, Night of Fright, Gallagher,

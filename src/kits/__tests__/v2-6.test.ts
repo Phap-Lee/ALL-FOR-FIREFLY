@@ -11,6 +11,7 @@ import { Battle } from '../../engine/battle';
 import type { TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { bronya } from '../characters/bronya';
+import { gallagher } from '../characters/gallagher';
 import { inSealform, rappa, rappaCharge, rappaInk } from '../characters/rappa';
 import { V2_6_CHARACTERS } from '../characters/v2-6';
 import { CHARACTERS, PLANAR_SETS, RELIC_SETS } from '../index';
@@ -311,6 +312,19 @@ describe('Rappa', () => {
     expect([of('l', 1.8), of('m', 1.8), of('r', 1.8)]).toEqual([1, 2, 1]);
     expect(hits).toHaveLength(7);
     expect(on.r.energy - off.r.energy).toBeCloseTo(10);
+  });
+
+  it('Technique (lee 2026-12-23): nothing of it happens when a teammate starts the fight', () => {
+    const run = (technique: boolean) => {
+      const b = new Battle({ maxAv: 1000 });
+      const opener = { kit: { ...gallagher, setup: () => undefined }, build: { ...build('gallagher', { traces: NO_TRACES }), technique: true } };
+      const team = [opener, { kit: rappa, build: { ...build('rappa', { traces: NO_TRACES }), technique } }];
+      const [, r] = team.map((m) => b.addCharacter(m));
+      const foes = three({ toughness: 40, weaknesses: ['ice'] }).map((e) => b.addEnemy(e));
+      b.start(team);
+      return { energy: r!.energy, toughness: foes.map((f) => f.toughness), hits: b.log.filter((e) => e.type === 'damage' && e.label.includes('Ninja Dash')).length };
+    };
+    expect(run(true)).toEqual(run(false));
   });
 
   it('default policy: Skill with Skill Points, Basic ATK without; Enhanced Basic ATK in Sealform; Ultimate only outside it', () => {
