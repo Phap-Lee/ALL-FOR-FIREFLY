@@ -537,6 +537,40 @@ describe('Cipher', () => {
     for (const v of vuln.slice(1)) expect(v).toBeCloseTo(1.3);
   });
 
+  it('an ally defeats the Patron: the Follow-up goes to the new one, E4 only when that one was hit as the Patron too (lee 2026-12-23)', () => {
+    // hp: the first enemy has the highest Max HP, so it is the Patron, but almost no HP left.
+    const fight = (targets: number[]) => {
+      const { b, units, foes } = setup([cip({ traces: NO_TRACES, eidolon: 4 }), filler('a')], [
+        { def: sleepy({ baseStats: { hp: 1e10, atk: 1, spd: 1 } }), id: 'old' },
+        { def: sleepy(), id: 'new' },
+      ]);
+      const [c, a] = units;
+      foes[0]!.hp = 10;
+      expect(patron(b, c!)?.id).toBe('old');
+      b.queueFollowUp(a!, { label: 'x', tags: ['followUp'], run: () => { for (const t of targets.map((i) => foes[i]!)) b.dealDamage({ source: a!, target: t, label: 'x', tags: ['followUp'], element: 'fire', scaling: 'atk', multiplier: 1 }); } });
+      const from = b.log.length;
+      internals(b).resolveQueue();
+      expect(foes[0]!.alive).toBe(false);
+      const hits = hitsSince(b, from);
+      return { fua: hits.filter((x) => x.label === FOLLOW_UP).map((x) => x.targetId), e4: hits.filter((x) => x.label.includes('The Jig Is Up')).length };
+    };
+    // Her own Follow-up on the new Patron always adds one E4 hit.
+    expect(fight([0])).toEqual({ fua: Array(4).fill('new'), e4: 1 });
+    expect(fight([1, 0])).toEqual({ fua: Array(4).fill('new'), e4: 1 });
+    expect(fight([0, 1])).toEqual({ fua: Array(4).fill('new'), e4: 2 });
+  });
+
+  it('an ally defeats the last enemy: no Follow-up, and it is not used up', () => {
+    const { b, units, foes } = setup([cip({ traces: NO_TRACES }), filler('a')], [{ def: sleepy({ baseStats: { hp: 10, atk: 1, spd: 1 } }), id: 'e', respawn: true }]);
+    const n = b.log.length;
+    use(b, units[1]!, 'basic', foes[0]);
+    expect(hitsSince(b, n).some((x) => x.label === FOLLOW_UP)).toBe(false);
+    const next = b.enemies(units[0]!)[0]!;
+    next.hp = 1e9;
+    use(b, units[1]!, 'basic', next);
+    expect(hitsSince(b, n).filter((x) => x.label === FOLLOW_UP)).toHaveLength(4);
+  });
+
   it('a Follow-up with no enemy left is cancelled: no Energy, no E1 ATK (lee 2026-12-22)', () => {
     const { b, units, foes } = setup([cip({ traces: NO_TRACES, eidolon: 1 }), filler('a')], line(1));
     const [c, a] = units;

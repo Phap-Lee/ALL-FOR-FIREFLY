@@ -230,6 +230,15 @@ describe('Ashveil: edge cases', () => {
     }
   });
 
+  it('one attack that defeats the Bait and then hits the new one counts once', () => {
+    const { b, self, mate, foes, attacks } = setup([member(ashveil), ally('a')], [withHp('small', 10), withHp('big', 1e9)]);
+    b.queueFollowUp(mate, { label: 'x', tags: ['followUp'], run: () => { for (const t of [foes[0]!, foes[1]!, foes[1]!]) b.dealDamage({ source: mate, target: t, label: 'x', tags: ['followUp'], element: 'fire', scaling: 'atk', multiplier: 1 }); } });
+    internals(b).resolveQueue();
+    expect(foes[0]!.alive).toBe(false);
+    expect([self.energy, chargeOf(self)]).toEqual([8 + 5, 1]);
+    expect(attacks.filter((l) => l.includes('Rancor')).length).toBe(1);
+  });
+
   it('a waiting Follow-Up ATK with nobody left to hit gives its Charge back', () => {
     const { b, self, mate, foe } = setup([member(ashveil), ally('a')]);
     internals(b).performAbility(mate, 'basic', foe, 'turn');
@@ -238,6 +247,9 @@ describe('Ashveil: edge cases', () => {
     foe.alive = false;
     waiting.action.run();
     expect([self.energy, chargeOf(self), gluttonyOf(self)]).toEqual([8, 2, 0]);
+    // Never more than 3, e.g. when his Ultimate filled the Charge in the meantime.
+    for (let i = 0; i < 3; i++) waiting.action.run();
+    expect(chargeOf(self)).toBe(3);
   });
 
   it('A2: the Gluttony of a kill during the enhanced Follow-Up ATK pays for one more instance at once', () => {

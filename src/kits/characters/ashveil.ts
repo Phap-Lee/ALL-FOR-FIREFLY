@@ -11,9 +11,9 @@
  *  - His Skill gives its Skill Point back when it is used on the current Bait, so he can use it every turn.
  */
 import { flat, table } from '../../core/scaling';
-import type { CharacterKit, DamageRequest, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
+import type { CharacterKit, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
-import { hpPct, isTeamUnit } from '../helpers';
+import { attacksOnMark, hpPct, isTeamUnit } from '../helpers';
 import { autoTargetEnemy, multiHit } from '../runtime';
 
 export const BAIT = 'ashveil.bait';
@@ -178,7 +178,7 @@ export const ashveil: CharacterKit = {
       'Confirmed by lee 2026-12-23: While Ashveil is off the field (Phainon\'s Territory) the Bait, the DEF reduction and E6\'s RES reduction stay, because their text only asks for the Bait. A6 and E1 ("while Ashveil is on the field") stop.',
       'Confirmed by lee 2026-12-23: The 8 Energy comes with every teammate attack on the Bait, also at 0 Charge.',
       'Confirmed by lee 2026-12-23: "Other ally targets" includes memosprites and summons. DoT, Additional DMG and True DMG alone are not an attack on the Bait.',
-      'Confirmed by lee 2026-12-23: An attack that defeats the Bait still gives the 8 Energy. The Follow-Up ATK then goes to the new Bait; if no enemy is left there is none, and the Charge is not spent.',
+      'Confirmed by lee 2026-12-23: An attack that defeats the Bait still gives the 8 Energy. The Follow-Up ATK then goes to the new Bait; if no enemy is left there is none (it does not wait for a new enemy), and the Charge is not spent. A hit counts when its target is the Bait at that moment, and one attack counts once, also when it hits the old and the new Bait.',
       'Confirmed by lee 2026-12-23: The Charge is spent when the Follow-Up ATK joins the queue. It hits whoever is the Bait when it plays. If no enemy is left by then it is cancelled and the Charge comes back, no Energy and no Gluttony.',
       'Confirmed by lee 2026-12-23: A joint attack (memomaster + memosprite) is two attacks: 8 Energy twice, but one Follow-Up ATK and one Charge.',
       'Confirmed by lee 2026-12-23: While he is off the field, teammate attacks on the Bait still give him the 8 Energy, and one Follow-Up ATK waits until he is back; Charge is only spent on that one (as for Kafka and Dr. Ratio).',
@@ -342,13 +342,9 @@ export const ashveil: CharacterKit = {
     });
 
     // Talent: another ally (memosprites and summons included) attacked the Bait.
-    // The hits are marked while they land, because the one that defeats the Bait moves the mark to another enemy.
-    const onBait = new WeakSet<DamageRequest>();
-    ctx.on('beforeHit', ({ req }) => {
-      if (req.target.id === baitOf(ctx)?.id && !req.tags.some((t) => t === 'dot' || t === 'additional' || t === 'trueDmg')) onBait.add(req);
-    });
+    const hitBait = attacksOnMark(ctx, () => baitOf(ctx));
     ctx.on('afterAttack', ({ unit, hits }) => {
-      if (unit.side !== self.side || unit.id === self.id || !self.alive || !hits.some((h) => onBait.has(h.request))) return;
+      if (unit.side !== self.side || unit.id === self.id || !self.alive || !hitBait(hits)) return;
       api.gainEnergy(self, ctx.param('talent', 'energy'), { fixed: true });
       // No enemy left: only the Energy. A joint attack is two attacks, but only one Follow-Up ATK may wait per action; the Charge is only
       // spent when it does.

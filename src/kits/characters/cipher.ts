@@ -14,6 +14,7 @@
  */
 import { flat, table } from '../../core/scaling';
 import type { AbilityContext, BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
+import { attacksOnMark } from '../helpers';
 import { applyDebuff, autoTargetEnemy, oncePerTurn } from '../runtime';
 import { odeScale } from '../odes';
 
@@ -165,14 +166,15 @@ export const cipher: CharacterKit = {
       'Confirmed by lee 2026-12-22: Tally formula: HP lost x 12% (8% on non-Patrons) x (1 + A2 50%/100% + Technique 200%) x 1.5 with E1. The A2 and Technique bonuses add up; E1 multiplies. The Technique\'s +200% is for its own battle-start hits only.',
       'Confirmed by lee 2026-12-22: The Ultimate reads the tally at the moment of each True DMG: its own 120% hit is already in the 25% part, and its 40% hits are in the 75% part.',
       'Confirmed by lee 2026-12-22: The 75% part is split evenly among the targets still alive at that moment. If the main target dies to the first hit, its 25% part is lost.',
-      'Confirmed by lee 2026-12-22: Follow-up ATK: triggers after any attack by another ally unit (memosprites and summons included) that hit the current living Patron; DoT, Additional DMG and True DMG alone do not trigger it. If that attack killed the Patron there is no Follow-up for it (and it is not used up), unless the attack also hit the enemy that is the new Patron.',
+      'Confirmed by lee 2026-12-22: Follow-up ATK: triggers after any attack by another ally unit (memosprites and summons included) that hit the Patron; DoT, Additional DMG and True DMG alone do not trigger it.',
+      'Confirmed by lee 2026-12-23 (replaces the rule of 2026-12-22): an attack that defeats the Patron triggers the Follow-up too, and it goes to the new Patron, as for Ashveil\'s Bait. If no enemy is left there is none, and it is not used up.',
       'Confirmed by lee 2026-12-22: The Follow-up joins the normal action queue and hits whoever is the Patron when it plays. If no enemy is left by then it is cancelled: no Energy and no E1 ATK.',
       'Confirmed by lee 2026-12-22: Hit splits 10/10/10/10/10/50% (Skill, on the main and adjacent targets alike) and 20/10/10/60% (Follow-up); Toughness is split the same way.',
       'Confirmed by lee 2026-12-22: The Skill inflicts Weaken and gives the +30% ATK before its damage. The +30% ATK lasts 2 of her turns.',
       'Confirmed by lee 2026-12-22: A2 reads her live SPD at every hit, so SPD buffs in battle can reach the 140 / 170 tiers.',
       'Confirmed by lee 2026-12-22: E1: the +80% ATK is given before the Follow-up\'s own damage; it lasts 2 of her turns.',
       'Confirmed by lee 2026-12-22: E2: rolled on every hit of her Basic ATK, Skill, Ultimate and Follow-up, after that hit\'s damage; so later hits of the same attack already get it; one +30% debuff (2 enemy turns) that refreshes, no stacking.',
-      'Confirmed by lee 2026-12-22: E4: once after every attack that hit the living Patron, Cipher\'s own attacks included; it is logged as Cipher\'s damage.',
+      'Confirmed by lee 2026-12-22: E4: once after every attack that hit the living Patron, Cipher\'s own attacks included; it is logged as Cipher\'s damage. If the attack defeated the Patron, the new one only takes it when it was also hit after it became the Patron (lee 2026-12-23).',
       'Confirmed by lee 2026-12-22: E6: the extra 16% is added to the 12% (28% in total) before the A2 / E1 bonuses, only for her Talent\'s Follow-up ATK, never for teammates or her Basic ATK, Skill and Ultimate. The 20% returned is 20% of the tally that was cleared.',
       'Confirmed by lee 2026-12-22: Technique on: her attack hits every enemy at battle start for 100% ATK, after the Patron is chosen (12% tally on it, 8% on the others with A4). It reduces no Toughness.',
       'Confirmed by lee 2026-12-22: E6: "DMG dealt by this attack" is taken as the Follow-up\'s own hits and the Weakness Break they cause (28%). The E4 Additional DMG that comes after it is tallied at the normal 12%.',
@@ -302,18 +304,18 @@ export const cipher: CharacterKit = {
       if (unit.side !== self.side) ensurePatron(ctx);
     });
 
+    const hitPatron = attacksOnMark(ctx, () => patronOf(ctx));
     ctx.on('afterAttack', ({ unit, hits }) => {
-      if (unit.side !== self.side || !self.alive) return;
+      if (unit.side !== self.side || !self.alive || !hitPatron(hits)) return;
       const patron = patronOf(ctx);
-      const struck = hits.some((h) => h.request.target.id === patron?.id && !h.request.tags.some((t) => t === 'dot' || t === 'additional' || t === 'trueDmg'));
-      if (!patron || !struck) return;
-      if (ctx.eidolon >= 4) {
+      // E4 hits the Patron that was attacked. If the attack defeated it, the new Patron only takes it when it was hit as the Patron too.
+      if (ctx.eidolon >= 4 && patron && hitPatron(hits, patron)) {
         api.dealDamage({
           source: self, target: patron, label: 'Cipher The Jig Is Up, Quick to Flee', tags: ['additional'], element: 'quantum', scaling: 'atk', multiplier: 0.5, ownRecord: true,
         });
       }
-      // E4's hit may have finished the Patron: then the Follow-up is saved for the next one.
-      if (unit.id !== self.id && patron.alive && canFollowUp()) {
+      // The Follow-up goes to whoever is the Patron now. No enemy left: it is not used up.
+      if (unit.id !== self.id && patronOf(ctx) && canFollowUp()) {
         api.queueFollowUp(self, { label: FOLLOW_UP, tags: ['followUp'], run: () => followUp(ctx) });
       }
     });
