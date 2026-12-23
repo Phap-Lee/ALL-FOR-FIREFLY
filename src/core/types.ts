@@ -785,6 +785,8 @@ export interface BattleEvents {
 export interface AhaInstant {
   fixedPunchline?: number;
   by?: UnitState;
+  /** 4.7: the Punchline this Instant took into account. Set once the last Elation Skill is over, so `ahaInstantEnd` can read it. */
+  taken?: number;
 }
 
 /**
@@ -1207,6 +1209,8 @@ export interface BattleApi {
    * without Aha.
    */
   addAhaSpd(amount: number): void;
+  /** 4.7 (Aeon ★ Aha's Ultimate): Action Advance for Aha, the one who starts the Aha Instants. 0.2 = 20%. Does nothing without Aha. */
+  advanceAha(pct: number, source: UnitState): void;
   /** The Aha Instant going on right now, if any (see AhaInstant). */
   readonly ahaInstant: AhaInstant | undefined;
   /**
@@ -1219,8 +1223,9 @@ export interface BattleApi {
    * action queue like an extra turn and waits there while no enemy is on the field. It is no Aha Instant: no ahaInstantStart / End, no
    * Certified Banger is handed out and the team's Punchline stays. `fixedPunchline` = the amount taken into account, else the team's.
    * `after` (4.5): runs right after that Elation Skill, so a kit can tell its own ones from those a teammate gives it.
+   * 4.7: `before` runs right before it, and `fixedPunchline` can be a function, read at that moment.
    */
-  queueElationSkill(unit: UnitState, opts?: { fixedPunchline?: number; after?: () => void }): void;
+  queueElationSkill(unit: UnitState, opts?: { fixedPunchline?: number | (() => number); before?: () => void; after?: () => void }): void;
   /**
    * The fixed Punchline the Elation Skill going on right now takes into account (an extra turn of Aha or queueElationSkill), undefined =
    * the team's. Kits read it through `elationSkillPunchline` (src/kits/elation.ts).
@@ -1584,11 +1589,19 @@ export interface CharacterKit {
    * priority; wiki: "Participant ID").
    */
   participantId?: number;
+  /** 4.7 (Aeon ★ Aha): "Always gets used at the end of Aha Instant regardless of Participant ID". */
+  elationSkillLast?: boolean;
+  /** 4.7 (Aeon ★ Aha): with this character in the team, Aha's base SPD is this character's base SPD (its light cone's "base SPD +X" included). */
+  setsAhaBaseSpd?: boolean;
   /**
    * 4.6 (Pearl: "Pearl's Certified Banger lasts indefinitely and has a max limit of 50"): this character's Certified Banger has no duration, and
    * what would go over `max` is never gained.
    */
-  certifiedBanger?: { max: number };
+  certifiedBanger?: {
+    max: number;
+    /** 4.7: the maximum right now, when it can change during the fight. What is held above a maximum that has dropped stays, but nothing is added. */
+    maxNow?: (ctx: KitContext) => number;
+  };
   traces: {
     /** Sum of all minor trace stat nodes. */
     minor: StatBlock;
