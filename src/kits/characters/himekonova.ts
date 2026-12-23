@@ -246,8 +246,8 @@ export const himekoNova: CharacterKit = {
       "Confirmed by lee 2026-12-23: Whoever uses it, the attack is ONE action of Himeko: her ATK and buffs, her damage in the results, Skill DMG. Her \"after using a Skill\" effects (light cones, relics) trigger every time, on free ones too. For the user it is no Skill and no attack.",
       "Confirmed by lee 2026-12-23: Himeko gets the 18 Energy from every Assist Skill, also from teammates' and free ones. The user gets 4. Energy Regeneration Rate raises both: neither is on the wiki's list of effects it does not raise, and the text does not say \"a fixed 4\".",
       "Confirmed by lee 2026-12-23: With A2 she can use her own Assist Skill even when the pool is empty.",
-      "Confirmed by lee 2026-12-23: Talent: RES PEN +20%, CRIT DMG +80% and ignoring Weakness Types are on from the start of the battle, for all her attacks. Only E4's RES PEN for the others waits for the first Assist Skill. (nanoka's short text ties the Talent to the Assist Skill; in test fights it makes no difference, because she uses one before her first attack.)",
-      "Confirmed by lee 2026-12-23: A free Assist Skill is the weaker version (160% + 3 x 24%): only the one Himeko • Nova uses in her own turn is 200% + 4 x 32%. E1's extra random hit is for her own and the free ones, because she launches them, not for those a teammate uses.",
+      "Confirmed by lee 2026-12-23: Talent: RES PEN +20%, CRIT DMG +80% and ignoring Weakness Types are on from the start of the battle, for all her attacks. Only E4 waits for the first Assist Skill and then stays: 20% for the others and 10% more for her. (nanoka's short text ties the Talent to the Assist Skill; in test fights it makes no difference, because she uses one before her first attack.)",
+      "Confirmed by lee 2026-12-23: A free Assist Skill is the weaker version (160% + 3 x 24%): only the one Himeko • Nova uses in her own turn is 200% + 4 x 32%. E1's extra random hit is for her own and the free ones, because she launches them, not for those a teammate uses. It is as big as the others of that version: 4 x 24% on a free one, 5 x 32% on her own.",
       "Confirmed by lee 2026-12-23: A Companion's protocol is on before the attack, so that attack already profits. It has no end: it stays until the other protocol replaces it. Verdict's two DMG bonuses add up to +200% for her Ultimate.",
       "Confirmed by lee 2026-12-23: Verdict counts Ultimates of the other characters, when they are over. Decimation counts every enemy an ally attack hits, once per attack and enemy, killed ones too: her attacks, follow-ups, memosprites and summons all count, DoTs and Additional DMG alone do not. Only the active protocol counts, the other counter waits.",
       "Confirmed by lee 2026-12-23: When the 2 free ones are used up, the counter stops at its maximum and the next free one starts right after her Ultimate. Free ones wait at the back of the action queue. Counter points past the maximum are lost.",
@@ -400,10 +400,14 @@ export const himekoNova: CharacterKit = {
       { stat: 'critDmg', value: ctx.param('assistSkill', 'decimation') },
       { stat: 'critDmg', value: ctx.param('assistSkill', 'decimationSkill'), when: { tags: ['skill'] } },
     ]);
-    // The Talent is on from the start of the battle; E4 shares its RES PEN from the first Assist Skill on (lee 2026-12-23).
+    // The Talent is on from the start of the battle; E4 (its RES PEN for the team, 10% more for her) from the first Assist Skill on (lee 2026-12-23).
     const resPen = ctx.param('talent', 'resPen');
-    api.addAura(self, VISIOSCAPE, me, [{ stat: 'critDmg', value: ctx.param('talent', 'critDmg') }, { stat: 'resPen', value: resPen + (ctx.eidolon >= 4 ? E4_SELF : 0) }]);
-    if (ctx.eidolon >= 4) api.addAura(self, `${VISIOSCAPE}.e4`, (u) => team(u) && !me(u) && self.data[ASSISTED] === true, [{ stat: 'resPen', value: resPen }]);
+    api.addAura(self, VISIOSCAPE, me, [{ stat: 'critDmg', value: ctx.param('talent', 'critDmg') }, { stat: 'resPen', value: resPen }]);
+    if (ctx.eidolon >= 4) {
+      const assisted = () => self.data[ASSISTED] === true;
+      api.addAura(self, `${VISIOSCAPE}.e4`, (u) => team(u) && !me(u) && assisted(), [{ stat: 'resPen', value: resPen }]);
+      api.addAura(self, `${VISIOSCAPE}.e4self`, (u) => me(u) && assisted(), [{ stat: 'resPen', value: E4_SELF }]);
+    }
     const assistHit = { custom: (q: { hit?: { slot?: string } }) => q.hit?.slot === 'assistSkill' };
     api.addAura(self, 'himekonova.eidolons', me, [
       ...(ctx.eidolon >= 2 ? [{ stat: 'finalDmgBoost' as const, value: E2.final, when: { tags: ['ult' as const] } }, { stat: 'finalDmgBoost' as const, value: E2.final, when: assistHit }] : []),

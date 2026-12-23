@@ -173,20 +173,20 @@ describe('Himeko • Nova: the Assist Skill', () => {
     }
   });
 
-  it('RES PEN, CRIT DMG and Weakness ignore from the start of the battle; E4 gives the RES PEN to the others from the first Assist Skill on', () => {
+  it('RES PEN, CRIT DMG and Weakness ignore from the start of the battle; E4 waits for the first Assist Skill: 20% for the others, 10% more for her', () => {
     for (const eidolon of [0, 4] as const) {
       const { b, self, mate, foe } = setup([member(himekoNova, { eidolon }), ally('danheng')], [{ id: 'e', def: sleepy({ weaknesses: ['ice'], toughness: 60 }) }]);
-      const mine = () => {
-        expect(stat(b, self, 'resPen')).toBeCloseTo(eidolon >= 4 ? 0.3 : 0.2);
+      const mine = (resPen: number) => {
+        expect(stat(b, self, 'resPen')).toBeCloseTo(resPen);
         expect(stat(b, self, 'critDmg')).toBeCloseTo(0.5 + 0.8);
       };
-      mine();
+      mine(0.2);
       expect(stat(b, mate, 'resPen')).toBe(0);
       use(b, self, 'basic', foe);
       expect(foe.toughness).toBe(50);
       turn(b, mate);
       expect(foe.toughness).toBe(50 - 10 - 15);
-      mine();
+      mine(eidolon >= 4 ? 0.3 : 0.2);
       expect(stat(b, mate, 'resPen')).toBeCloseTo(eidolon >= 4 ? 0.2 : 0);
     }
   });
@@ -292,6 +292,19 @@ describe('Himeko • Nova: Companion Protocols', () => {
     expect(assists(actions)).toHaveLength(3);
     expect(hitsSince(b, n).filter((h) => h.label.startsWith('Himeko'))).toHaveLength(3 * 7);
     expect(self.data[VERDICT_ULTS]).toBe(1);
+  });
+
+  it("E1's extra random hit has the size of the version it belongs to: 4 x 24% free, 5 x 32% her own, none for a teammate's", () => {
+    const { b, self, mate } = setup([member(himekoNova, { eidolon: 1, traces: only('a2') }), ally('sunday')]);
+    const hitsOf = (play: () => void) => {
+      const n = b.log.length;
+      play();
+      return mults(b, hitsSince(b, n).filter((h) => h.label.startsWith(ASSIST)), self);
+    };
+    expect(hitsOf(() => turn(b, mate))).toEqual([1.6, 0.24, 0.24, 0.24]);
+    expect(hitsOf(() => paidUlt(b, mate))).toEqual([1.6, 0.24, 0.24, 0.24, 0.24]);
+    use(b, self, 'skill');
+    expect(hitsOf(() => turn(b, self))).toEqual([2, 0.32, 0.32, 0.32, 0.32, 0.32]);
   });
 
   it("Decimation: CRIT DMG +100% (Skill +200%) for all allies; 9 enemies hit = a free one, which gives no Charge", () => {
