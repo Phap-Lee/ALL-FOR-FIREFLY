@@ -4,6 +4,7 @@
  * as SPD buffs come and go during the fight.
  */
 import type { RelicSetDef, StatQuery } from '../../core/types';
+import { isCompanion } from '../companions';
 import { isMemospriteOf, isTeamUnit } from '../helpers';
 import { relicMeta } from './common';
 
@@ -631,6 +632,55 @@ export const cityOfConvergingStars: RelicSetDef = {
   },
 };
 
+// ───────────── Version 4.4 ─────────────
+
+export const ANCHORAGE = 'planar.fallenStarAnchorage';
+
+export const fallenStarAnchorage: RelicSetDef = {
+  id: 'fallen-star-anchorage',
+  name: 'Fallen Star Anchorage',
+  kind: 'planar',
+  meta: relicMeta(327, '4.4', [
+    "Checked once when the battle starts. The CRIT DMG stays for the whole battle, for the wearer only.",
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's CRIT Rate by 8%. When entering combat, if the wearer and another teammate are both Trailblaze Companions, the wearer's CRIT DMG +32%.",
+      modifiers: [{ stat: 'critRate', value: 0.08 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        ctx.on('battleStart', () => {
+          if (!isCompanion(self) || !api.allies(self, { includeDeparted: true }).some((u) => u.id !== self.id && isCompanion(u))) return;
+          api.addBuff(self, { id: ANCHORAGE, name: 'Fallen Star Anchorage', kind: 'buff', dispellable: false, modifiers: [{ stat: 'critDmg', value: 0.32 }] }, { source: self });
+        });
+      },
+    },
+  },
+};
+
+export const LIFE_SCIENCES = 'planar.cosmicLifeSciencesInstitute';
+
+export const cosmicLifeSciencesInstitute: RelicSetDef = {
+  id: 'cosmic-life-sciences-institute',
+  name: 'Cosmic Life Sciences Institute',
+  kind: 'planar',
+  meta: relicMeta(328, '4.4', [
+    "Checked once when the battle starts. Characters without an Energy bar get nothing.",
+  ]),
+  bonuses: {
+    2: {
+      text: "When entering combat, if the wearer's Max Energy is 200 or higher, every point above it increases the wearer's DMG by 0.2%, up to 32%.",
+      setup(ctx) {
+        const { api, self } = ctx;
+        ctx.on('battleStart', () => {
+          const value = Math.min(0.32, 0.002 * (api.maxEnergy(self) - 200));
+          if (value > 0) api.addBuff(self, { id: LIFE_SCIENCES, name: 'Cosmic Life Sciences Institute', kind: 'buff', dispellable: false, modifiers: [{ stat: 'dmgBoost', value }] }, { source: self });
+        });
+      },
+    },
+  },
+};
+
 export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   spaceSealingStation,
   fleetOfTheAgeless,
@@ -658,4 +708,6 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   tengokuLivestream,
   punklordeStageZero,
   cityOfConvergingStars,
+  fallenStarAnchorage,
+  cosmicLifeSciencesInstitute,
 ];

@@ -1,7 +1,7 @@
 /** Erudition light cones. Layout explained at the top of hunt.ts. */
 import type { LightConeDef, UnitState } from '../../core/types';
 import { attackedEnemies, hpPct } from '../helpers';
-import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onKill } from './common';
+import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onKill, teamAuraWhileHeld } from './common';
 import { oncePerTurn } from '../runtime';
 import { hasImplantFrom, weaknessCount } from '../weakness';
 
@@ -551,6 +551,87 @@ export const aDreamScentedInWheat: LightConeDef = {
   },
 };
 
+// ───────────── Version 4.4 ─────────────
+
+export const SAIL = 'lc.aStarThatLightsTheNight';
+
+export const aStarThatLightsTheNight: LightConeDef = {
+  id: 'a-star-that-lights-the-night',
+  name: 'A Star That Lights the Night',
+  rarity: 5,
+  path: 'erudition',
+  meta: lcMeta(23060, '4.4', [
+    "Every Assist Skill counts for Himeko • Nova as the wearer: her own, teammates' and free ones. Sail comes before the hits, so the new stack counts for that attack. Energy Regeneration Rate raises the 6 Energy. Every new stack starts the 2 turns again.",
+  ]),
+  baseStats: { hp: 846.72, atk: 635.04, def: 529.2 },
+  passive: {
+    name: 'First Wish',
+    text:
+      "The wearer's DMG ignores 32% of the target's DEF. When the wearer uses the Assist Skill, regenerates 6 Energy and gains \"Sail\" for 2 turns, up to 3 stacks. Each stack: Assist Skill DMG +20%. At 3 stacks, each stack also gives Ultimate DMG +20%.",
+    params: { def: [0.32, 0.36, 0.4, 0.44, 0.48], energy: [6, 6, 6, 6, 6], turns: [2, 2, 2, 2, 2], stacks: [3, 3, 3, 3, 3], assist: [0.2, 0.25, 0.3, 0.35, 0.4], ult: [0.2, 0.25, 0.3, 0.35, 0.4] },
+    stats: (lc) => [{ stat: 'defIgnore', value: lc('def') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const max = ctx.lc('stacks');
+      ctx.on('beforeAction', ({ unit, assist }) => {
+        if (unit.id !== self.id || !assist) return;
+        api.gainEnergy(self, ctx.lc('energy'));
+        buffSelf(ctx, {
+          id: SAIL, name: 'Sail', kind: 'buff', duration: ctx.lc('turns'), maxStacks: max,
+          modifiers: [
+            { stat: 'dmgBoost', value: ctx.lc('assist'), when: { custom: (q) => q.hit?.slot === 'assistSkill' } },
+            { stat: 'dmgBoost', value: () => ((api.getBuff(self, SAIL)?.stacks ?? 0) >= max ? ctx.lc('ult') : 0), when: { tags: ['ult'] } },
+          ],
+        });
+      });
+    },
+  },
+};
+
+export const RADIANT_CROWN = 'lc.flickeringStars';
+
+export const flickeringStars: LightConeDef = {
+  id: 'flickering-stars',
+  name: 'Flickering Stars',
+  rarity: 5,
+  path: 'erudition',
+  meta: lcMeta(23061, '4.4', [
+    "\"In a single turn\": one character's own turn (the Chinese text says so), an extra turn counts as a turn of its own. Skill Points that Rin's Enhanced Skill converts and Sparxie's Thrill count.",
+    "Radiant Crown comes the moment the 4th Skill Point is consumed, so the rest of that Skill already has it. The DEF ignore reaches memosprites.",
+    "\"Effects of the same type cannot stack\": with several wearers the highest DEF ignore counts once. The CRIT Rate and the Skill DMG are each wearer's own.",
+  ]),
+  baseStats: { hp: 846.72, atk: 635.04, def: 529.2 },
+  passive: {
+    name: 'Sprout',
+    text:
+      'Increases the wearer\'s CRIT Rate by 18%. When any ally character consumes 4 or more Skill Points in a single turn, the wearer gains "Radiant Crown" for 3 turns: all allies\' DMG ignores 20% of the target\'s DEF and the wearer\'s Skill DMG +72%. Effects of the same type cannot stack.',
+    params: { cr: [0.18, 0.21, 0.24, 0.27, 0.3], skill: [0.72, 0.84, 0.96, 1.08, 1.2], spent: [4, 4, 4, 4, 4], turns: [3, 3, 3, 3, 3], def: [0.2, 0.24, 0.28, 0.32, 0.36] },
+    stats: (lc) => [{ stat: 'critRate', value: lc('cr') }],
+    setup(ctx) {
+      const { self } = ctx;
+      // "In a single turn" = the character's own turn (the Chinese text says so), extra turns included.
+      let turnOf: string | undefined;
+      let spent = 0;
+      const begin = ({ unit }: { unit: UnitState }) => {
+        turnOf = unit.id;
+        spent = 0;
+      };
+      const end = () => { turnOf = undefined; };
+      ctx.on('turnStart', begin);
+      ctx.on('extraTurnStart', begin);
+      ctx.on('turnEnd', end);
+      ctx.on('extraTurnEnd', end);
+      ctx.on('spChanged', ({ delta, by }) => {
+        if (delta >= 0 || by?.kind !== 'character' || by.side !== self.side || by.id !== turnOf) return;
+        spent -= delta;
+        if (spent < ctx.lc('spent')) return;
+        buffSelf(ctx, { id: RADIANT_CROWN, name: 'Radiant Crown', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'dmgBoost', value: ctx.lc('skill'), when: { tags: ['skill'] } }] });
+      });
+      teamAuraWhileHeld(ctx, RADIANT_CROWN, ctx.lc('def'), [{ stat: 'defIgnore', value: ctx.lc('def') }]);
+    },
+  },
+};
+
 export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   dataBank,
   passkey,
@@ -572,4 +653,6 @@ export const ERUDITION_LIGHT_CONES: LightConeDef[] = [
   theGreatCosmicEnterprise,
   lifeShouldBeCastToFlames,
   aDreamScentedInWheat,
+  aStarThatLightsTheNight,
+  flickeringStars,
 ];
