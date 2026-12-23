@@ -713,6 +713,24 @@ describe('Dan Heng • Permansor Terrae', () => {
     expect(hitsSince(b, from).filter((h) => h.sourceUnitId === a.id).map((h) => h.breakdown!.finalMult)).toEqual([2, 2].map((x) => expect.closeTo(x)));
   });
 
+  it('E3: the Ultimate deals 330%, and the enhanced Souldragon and the Bondmate 88% each (Lv12, nanoka)', () => {
+    const at = (eidolon: 2 | 3) => {
+      const { b, self, units, dragon } = pt({ traces: NO_TRACES, eidolon });
+      const a = units[1]!;
+      use(b, self, 'skill', a);
+      const n = b.log.length;
+      use(b, self, 'ult');
+      const ult = sum(base(hitsSince(b, n))) / b.total(self, 'atk');
+      const from = b.log.length;
+      turn(b, dragon());
+      const hits = hitsSince(b, from);
+      const share = (u: UnitState) => sum(base(hits.filter((h) => h.sourceUnitId === u.id))) / b.total(u, 'atk');
+      return [ult, share(self), share(a)].map((x) => expect.closeTo(x, 6));
+    };
+    expect([3, 0.8, 0.8]).toEqual(at(2));
+    expect([3.3, 0.88, 0.88]).toEqual(at(3));
+  });
+
   it('the Souldragon is the Bondmate\'s summon: The Wondrous BananAmusement Park works for the Bondmate', () => {
     const banana = withSet(ally('a'), wondrousBananAmusementPark, 2);
     const { b, self, units } = pt({ traces: NO_TRACES }, [banana]);

@@ -446,6 +446,14 @@ describe('Evanescia', () => {
     expect(certifiedBanger(self)).toBe(20);
   });
 
+  it('E5 does not raise the 20% of CRIT DMG she gains as Elation (the same at every level, nanoka)', () => {
+    for (const eidolon of [4, 5] as const) {
+      const low = setup([eva({ eidolon })]);
+      const high = setup([eva({ eidolon, relicStats: { critDmg: 1 } })]);
+      expect(stat(high.b, high.self, 'elation') - stat(low.b, low.self, 'elation')).toBeCloseTo(0.2, 9);
+    }
+  });
+
   it('Energy gives as much Certified Banger, Certified Banger as much Energy (at most 100, with ERR), and nothing loops', () => {
     const { b, self } = setup([eva({ relicStats: { energyRegen: 0.2 } })]);
     reset(b, self);

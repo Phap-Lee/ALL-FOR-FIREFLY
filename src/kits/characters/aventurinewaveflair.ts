@@ -11,7 +11,7 @@
  *  - A counter with thresholds (`gainFervor`): crossing 10 upwards queues one Elation Skill with a fixed Punchline.
  *  - Two versions of one ability slot (`allInNow`, `displayName`).
  */
-import { basic, flat, skill, ult } from '../../core/scaling';
+import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
 import { AEON_AHA, ascension, byAscension, certifiedBanger, dealElation, elationCharacters, elationSkillPunchline, isCertifiedBanger } from '../elation';
@@ -20,6 +20,8 @@ import { BASIC_SLOTS, SKILL_SLOTS } from '../lightcones/common';
 import { multiHit, openingToughness, totalWithoutConversions } from '../runtime';
 
 const NAME = 'Aventurine • Waveflair';
+/** Ultimate SPD per level (nanoka 4.8): none of the usual curves. */
+const ULT_SPD_PCT = [0.12, 0.138, 0.156, 0.174, 0.192, 0.21, 0.2325, 0.255, 0.2775, 0.3, 0.318, 0.336, 0.354, 0.372, 0.39];
 /** self.resources key */
 export const FERVOR = 'fervor';
 /** Buff ids */
@@ -172,7 +174,7 @@ export const aventurineWaveflair: CharacterKit = {
       target: 'allEnemies',
       energy: 5,
       toughness: { main: 20, all: 20 },
-      params: { dmg: ult(4), punchline: flat(6), fervor: flat(8), spd: ult(0.3), turns: flat(4) },
+      params: { dmg: ult(4), punchline: flat(6), fervor: flat(8), spd: table(ULT_SPD_PCT), turns: flat(4) },
       run(a) {
         const { api, self } = a;
         for (const t of api.enemies(self)) a.hit(t, a.param('ult', 'dmg'), { toughness: 20 });
