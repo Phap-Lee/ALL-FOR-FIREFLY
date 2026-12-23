@@ -898,6 +898,13 @@ export const COUP_DE_MAIN_FLAG = 'coupDeMain';
  */
 export const UNBROKEN_SUPER_BREAK_FLAG = 'unbrokenSuperBreak';
 
+/**
+ * Buff flag (4.3, Mortenax Blade's E2: "When an ally character uses Ultimate to deal DMG, it is considered as having launched Follow-Up
+ * ATK"). While a character has a buff with it, the Ultimate DMG of its Ultimates also gets the tag 'followUp', before any `beforeHit`
+ * handler runs, so every kit sees both tags whatever the order of the team is.
+ */
+export const ULT_AS_FOLLOW_UP_FLAG = 'ultAsFollowUp';
+
 /** Buff flag (3.1, Mydei's Vendetta "DEF remains at 0"): the holder's DEF is 0 while it has the buff. */
 export const ZERO_DEF_FLAG = 'zeroDef';
 

@@ -92,7 +92,7 @@ import type {
   UnitState,
   SummonDef,
 } from '../core/types';
-import { CANNOT_ACT_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, isDeparted, PATH_TAUNT, ZERO_DEF_FLAG } from '../core/types';
+import { CANNOT_ACT_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, isDeparted, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, ZERO_DEF_FLAG } from '../core/types';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
 import type { HpEvent, SimAction, SimEvent } from './sim-types';
@@ -1644,6 +1644,10 @@ export class Battle implements BattleApi {
     req.extraModifiers = [...(req.extraModifiers ?? [])];
     // True DMG (3.0, Mem's Support) "is not affected by any effects": no beforeHit / afterHit for it.
     const isTrue = req.tags.includes('trueDmg');
+    // 4.3 (Mortenax Blade E2): Ultimate DMG dealt while using the Ultimate counts as Follow-Up ATK DMG too. A new array: kits share theirs.
+    if (this.current.event.action === 'ult' && req.tags.includes('ult') && !req.tags.includes('followUp') && this.creditOf(source).buffs.some((b) => b.def.flags?.includes(ULT_AS_FOLLOW_UP_FLAG))) {
+      req.tags = [...req.tags, 'followUp'];
+    }
     if (!isTrue) this.emit('beforeHit', { req });
     const prevReq = this.currentRequest;
     this.currentRequest = req;
