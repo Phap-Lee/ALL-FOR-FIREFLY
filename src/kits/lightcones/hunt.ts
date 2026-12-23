@@ -8,7 +8,7 @@
  *   - passive.stats: always-on modifiers (the engine only adds them on a matching Path).
  *   - passive.setup: event scripts for anything conditional ("when the wearer defeats ...").
  */
-import type { LightConeDef, StatQuery } from '../../core/types';
+import type { LightConeDef, StatQuery, UnitState } from '../../core/types';
 import { countDebuffs, didCrit, hpPct } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta, onAttacked, onKill } from './common';
 import { oncePerTurn } from '../runtime';
@@ -658,6 +658,53 @@ export const seeYouAtTheEnd: LightConeDef = {
   },
 };
 
+// ───────────── Version 4.1 ─────────────
+
+export const UMBRA_DEVOURER = 'lc.theFinaleOfALie.umbraDevourer';
+
+export const theFinaleOfALie: LightConeDef = {
+  id: 'the-finale-of-a-lie',
+  name: 'The Finale of a Lie',
+  rarity: 5,
+  path: 'hunt',
+  meta: lcMeta(23056, '4.1', [], [
+    'The S2 and S4 DMG taken are 22.5% and 27.5% (nanoka); the wiki rounds them to 23% and 28%.',
+    'Confirmed by lee 2026-12-23: A Follow-Up ATK counts when it is over. The enhanced one of Ashveil\'s Ultimate counts as 1, however many instances it has.',
+    'Confirmed by lee 2026-12-23: Every attack that is a Follow-Up ATK counts, e.g. Topaz\'s Skill and Numby\'s turns.',
+    'Confirmed by lee 2026-12-23: The count goes on for the whole battle (4th, 8th, 12th ...), also while "Umbra Devourer" is active; a new one only restarts its 3 turns, which are the wearer\'s own.',
+    'Confirmed by lee 2026-12-23: "Effects of the same type cannot stack": with several wearers the DMG taken counts once (the biggest one). CRIT Rate and ATK are each wearer\'s own.',
+    'Confirmed by lee 2026-12-23: The DMG taken is not a debuff on the enemies: it does not count for debuff counts and stops together with "Umbra Devourer".',
+    'Confirmed by lee 2026-12-23: "At the start of battle" comes after the battle-start damage of the wearer\'s own Technique, so that damage does not get it (as with every light cone in the sim).',
+  ]),
+  baseStats: { hp: 846.72, atk: 635.04, def: 529.2 },
+  passive: {
+    name: 'Subsume',
+    text:
+      'Increases the wearer\'s CRIT Rate by 18%. At the start of battle and for every 4 Follow-Up ATKs the wearer uses, gains "Umbra Devourer" for 3 turns: ' +
+      'ATK +40% and all enemies take 20% more DMG. Effects of the same type cannot stack.',
+    params: { cr: [0.18, 0.21, 0.24, 0.27, 0.3], every: [4, 4, 4, 4, 4], turns: [3, 3, 3, 3, 3], atk: [0.4, 0.5, 0.6, 0.7, 0.8], vuln: [0.2, 0.225, 0.25, 0.275, 0.3] },
+    stats: (lc) => [{ stat: 'critRate', value: lc('cr') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      // The DMG taken it gives is stored on the wearer, so that with several wearers only the biggest one counts.
+      self.data[UMBRA_DEVOURER] = ctx.lc('vuln');
+      const gain = () => buffSelf(ctx, { id: UMBRA_DEVOURER, name: 'Umbra Devourer', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'atkPct', value: ctx.lc('atk') }] });
+      ctx.on('battleStart', gain);
+      let used = 0;
+      ctx.on('afterAttack', ({ unit, tags }) => {
+        if (unit.id !== self.id || !tags.includes('followUp')) return;
+        used += 1;
+        if (used % ctx.lc('every') === 0) gain();
+      });
+      const leads = () => {
+        const holders = api.allies(self, { includeDeparted: true }).filter((u) => !!u.data[UMBRA_DEVOURER] && !!api.getBuff(u, UMBRA_DEVOURER));
+        return holders.reduce<UnitState | undefined>((best, u) => (!best || Number(u.data[UMBRA_DEVOURER]) > Number(best.data[UMBRA_DEVOURER]) ? u : best), undefined)?.id === self.id;
+      };
+      api.addAura(self, `${UMBRA_DEVOURER}.${self.id}`, (u) => u.side !== self.side && leads(), [{ stat: 'vulnerability', value: ctx.lc('vuln') }]);
+    },
+  },
+};
+
 export const HUNT_LIGHT_CONES: LightConeDef[] = [
   arrows,
   dartingArrow,
@@ -678,4 +725,5 @@ export const HUNT_LIGHT_CONES: LightConeDef[] = [
   shadowedByNight,
   theHellWhereIdealsBurn,
   seeYouAtTheEnd,
+  theFinaleOfALie,
 ];

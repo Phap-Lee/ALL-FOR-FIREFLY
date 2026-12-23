@@ -7,7 +7,7 @@
  * and crowd control with these names so every "vs Burned / Shocked / Slowed enemies" effect
  * picks them up.
  */
-import type { AttackInfo, BattleApi, BuffDef, BuffInstance, DamageResult, KitContext, UnitState } from '../core/types';
+import type { AttackInfo, BattleApi, BuffDef, BuffInstance, DamageRequest, DamageResult, KitContext, UnitState } from '../core/types';
 import { DEPARTED_FLAG, isDeparted, UNBROKEN_SUPER_BREAK_FLAG } from '../core/types';
 
 export type StatusName =
@@ -350,4 +350,19 @@ export function maxSpWhileOnField(ctx: Pick<KitContext, 'api' | 'self' | 'on'>, 
   // Allies cannot be downed yet (their HP stops at 1). The rule is ready for the day they can (lee 2026-12-23).
   ctx.on('unitDefeated', update);
   update();
+}
+
+/**
+ * "After the 'Bait' / 'Patron' gets attacked", for a mark that moves to another enemy the moment its holder falls (Ashveil, Cipher).
+ * The attack that defeats the holder counts too (lee 2026-12-23), but by `afterAttack` the mark is already somewhere else. So every hit is
+ * remembered while it lands on the holder. Use the returned function in `afterAttack`: did one of these hits land on the mark (or, with
+ * `on`, on that enemy while it was the mark)? It answers once per attack, however many holders the attack went through.
+ * DoT, Additional DMG and True DMG are no attack.
+ */
+export function attacksOnMark(ctx: KitContext, markOf: () => UnitState | undefined): (hits: DamageResult[], on?: UnitState) => boolean {
+  const landed = new WeakSet<DamageRequest>();
+  ctx.on('beforeHit', ({ req }) => {
+    if (!req.tags.some((t) => t === 'dot' || t === 'additional' || t === 'trueDmg') && req.target.id === markOf()?.id) landed.add(req);
+  });
+  return (hits, on) => hits.some((h) => landed.has(h.request) && (!on || h.request.target.id === on.id));
 }

@@ -6,7 +6,7 @@ import type { LightConeDef, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
 import { elationCharacters } from '../elation';
 import { isTeamUnit, maxSpWhileOnField } from '../helpers';
-import { buffSelf, lcMeta } from './common';
+import { SKILL_SLOTS, buffSelf, lcMeta } from './common';
 
 // ───────────── Version 4.0 ─────────────
 
@@ -189,4 +189,34 @@ export const sneering: LightConeDef = {
   },
 };
 
-export const ELATION_LIGHT_CONES: LightConeDef[] = [whenSheDecidedToSee, dazzledByAFloweryWorld, todaysGoodLuck, mushyShroomysAdventures, lingeringTear, sneering];
+// ───────────── Version 4.1 ─────────────
+
+export const elationBrimmingWithBlessings: LightConeDef = {
+  id: 'elation-brimming-with-blessings',
+  name: 'Elation Brimming With Blessings',
+  rarity: 5,
+  path: 'elation',
+  meta: lcMeta(24006, '4.1', [], [
+    'No Elation character in the sim uses a Skill or Ultimate on ONE ally yet (Yao Guang\'s reach the whole team), so for now only the ATK works.',
+    'Confirmed by lee 2026-12-23: The Elation comes after the Skill or Ultimate has done its work, so it does not count for that ability itself.',
+    'Confirmed by lee 2026-12-23: "One ally character": the ability has to aim at a single ally. Abilities for the whole team and memosprites as the target do not count; the wearer as the target does.',
+    'Confirmed by lee 2026-12-23: The 2 turns are the target\'s own. Several wearers add up (the text has no "cannot stack" line).',
+  ]),
+  baseStats: { hp: 952.56, atk: 529.2, def: 463.05 },
+  passive: {
+    name: 'Opening',
+    text: "Increases the wearer's ATK by 20%. After the wearer uses their Skill or Ultimate on one ally character, that ally's Elation +12% for 2 turns.",
+    params: { atk: [0.2, 0.25, 0.3, 0.35, 0.4], elation: [0.12, 0.15, 0.18, 0.21, 0.24], turns: [2, 2, 2, 2, 2] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAction', ({ unit, slot, targetType, targets }) => {
+        const target = targets[0];
+        if (unit.id !== self.id || targetType !== 'singleAlly' || target?.kind !== 'character' || !slot || ![...SKILL_SLOTS, 'ult'].includes(slot)) return;
+        api.addBuff(target, { id: `lc.elationBrimmingWithBlessings.${self.id}`, name: 'Opening', kind: 'buff', duration: ctx.lc('turns'), modifiers: [{ stat: 'elation', value: ctx.lc('elation') }] }, { source: self });
+      });
+    },
+  },
+};
+
+export const ELATION_LIGHT_CONES: LightConeDef[] = [whenSheDecidedToSee, dazzledByAFloweryWorld, todaysGoodLuck, mushyShroomysAdventures, lingeringTear, sneering, elationBrimmingWithBlessings];
