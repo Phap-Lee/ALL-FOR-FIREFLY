@@ -318,4 +318,71 @@ export const tomorrowTogether: LightConeDef = {
   },
 };
 
-export const ELATION_LIGHT_CONES: LightConeDef[] = [whenSheDecidedToSee, dazzledByAFloweryWorld, todaysGoodLuck, mushyShroomysAdventures, lingeringTear, sneering, elationBrimmingWithBlessings, welcomeToTheCosmicCity, untilTheFlowersBloomAgain, tomorrowTogether];
+// ───────────── Version 4.5 ─────────────
+
+/** Buff ids on the wearer of Summer Rides the Surf */
+export const UPDRAFT = 'lc.summerRidesTheSurf.updraft';
+export const UPTREND = 'lc.summerRidesTheSurf.uptrend';
+
+export const summerRidesTheSurf: LightConeDef = {
+  id: 'summer-rides-the-surf',
+  name: 'Summer Rides the Surf',
+  rarity: 5,
+  path: 'elation',
+  meta: lcMeta(23064, '4.5', [
+    '"Updraft" and "Uptrend" stay for the whole battle once they are there (the text gives no duration), and neither adds up.',
+    'They come when the Elation Skill starts, so they count for its own DMG.',
+    'The first Elation Skill of the battle is not "different from the last one". Among the characters built so far only Aventurine • Waveflair has two different ones, so only he gets "Uptrend".',
+    'Every Elation Skill counts for the Skill Point (in an Aha Instant or not). The count goes on for the whole battle.',
+  ]),
+  baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
+  passive: {
+    name: 'Waveriding',
+    text:
+      "Increases the wearer's CRIT Rate by 18%. When the wearer uses their Elation Skill, gains \"Updraft\": SPD +24%. If it is another Elation Skill than the one used last time, also gains \"Uptrend\": Elation +40%. " +
+      'Recovers 1 Skill Point at the start of each wave and after every 3 Elation Skills used.',
+    params: { cr: [0.18, 0.21, 0.24, 0.27, 0.3], spd: [0.24, 0.28, 0.32, 0.36, 0.4], elation: [0.4, 0.55, 0.7, 0.85, 1], every: [3, 3, 3, 3, 3], sp: [1, 1, 1, 1, 1] },
+    stats: (lc) => [{ stat: 'critRate', value: lc('cr') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      let last: string | undefined;
+      let used = 0;
+      // Before the Elation Skill does its work, so both buffs count for its damage.
+      ctx.on('beforeAction', ({ unit, slot, label }) => {
+        if (unit.id !== self.id || slot !== 'elationSkill') return;
+        buffSelf(ctx, { id: UPDRAFT, name: 'Updraft', kind: 'buff', modifiers: [{ stat: 'spdPct', value: ctx.lc('spd') }] });
+        if (last !== undefined && last !== label) buffSelf(ctx, { id: UPTREND, name: 'Uptrend', kind: 'buff', modifiers: [{ stat: 'elation', value: ctx.lc('elation') }] });
+        last = label;
+      });
+      ctx.on('afterAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || slot !== 'elationSkill') return;
+        used += 1;
+        if (used % ctx.lc('every') === 0) api.gainSP(ctx.lc('sp'), self);
+      });
+      ctx.on('waveStart', () => api.gainSP(ctx.lc('sp'), self));
+    },
+  },
+};
+
+export const aLittleGetaway: LightConeDef = {
+  id: 'a-little-getaway',
+  name: 'A Little Getaway',
+  rarity: 4,
+  path: 'elation',
+  meta: lcMeta(21066, '4.5', [
+    'The DEF ignore is only for the DMG of the wearer\'s Elation Skill itself.',
+  ]),
+  baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
+  passive: {
+    name: 'Whisper',
+    text: "Increases the wearer's Elation by 20%. When the wearer uses their Elation Skill, ignores 8% of the target's DEF.",
+    params: { elation: [0.2, 0.25, 0.3, 0.35, 0.4], def: [0.08, 0.1, 0.12, 0.14, 0.16] },
+    stats: (lc) => [{ stat: 'elation', value: lc('elation') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      api.addAura(self, `lc.aLittleGetaway.${self.id}`, (u) => u.id === self.id, [{ stat: 'defIgnore', value: ctx.lc('def'), when: { custom: (q) => q.hit?.slot === 'elationSkill' } }]);
+    },
+  },
+};
+
+export const ELATION_LIGHT_CONES: LightConeDef[] = [whenSheDecidedToSee, dazzledByAFloweryWorld, todaysGoodLuck, mushyShroomysAdventures, lingeringTear, sneering, elationBrimmingWithBlessings, welcomeToTheCosmicCity, untilTheFlowersBloomAgain, tomorrowTogether, summerRidesTheSurf, aLittleGetaway];

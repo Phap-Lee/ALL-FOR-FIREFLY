@@ -705,6 +705,34 @@ export const theFinaleOfALie: LightConeDef = {
   },
 };
 
+// ───────────── Version 4.5 ─────────────
+
+export const OVERTAKE = 'lc.raceToTheHorizon.overtake';
+
+export const raceToTheHorizon: LightConeDef = {
+  id: 'race-to-the-horizon',
+  name: 'Race to the Horizon',
+  rarity: 4,
+  path: 'hunt',
+  meta: lcMeta(22008, '4.5', [
+    'One stack per Follow-Up ATK, after its DMG. A new stack restarts the 2 turns of all of them.',
+  ]),
+  baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Overtake',
+    text: "Increases the wearer's ATK by 12%. After the wearer uses a Follow-Up ATK, CRIT DMG +3% for 2 turns, up to 10 stacks.",
+    params: { atk: [0.12, 0.15, 0.18, 0.21, 0.24], cd: [0.03, 0.035, 0.04, 0.045, 0.05], turns: [2, 2, 2, 2, 2], stacks: [10, 10, 10, 10, 10] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      ctx.on('afterAttack', ({ unit, tags }) => {
+        if (unit.id === ctx.self.id && tags.includes('followUp')) {
+          buffSelf(ctx, { id: OVERTAKE, name: 'Overtake', kind: 'buff', duration: ctx.lc('turns'), maxStacks: ctx.lc('stacks'), modifiers: [{ stat: 'critDmg', value: ctx.lc('cd') }] });
+        }
+      });
+    },
+  },
+};
+
 export const HUNT_LIGHT_CONES: LightConeDef[] = [
   arrows,
   dartingArrow,
@@ -726,4 +754,5 @@ export const HUNT_LIGHT_CONES: LightConeDef[] = [
   theHellWhereIdealsBurn,
   seeYouAtTheEnd,
   theFinaleOfALie,
+  raceToTheHorizon,
 ];

@@ -121,7 +121,7 @@ describe('Ultimates that give teammates Energy', () => {
       b.run();
       return gave;
     });
-    expect(found.map((k) => k.id).sort()).toEqual(['huohuo', 'sunday', 'tingyun']);
+    expect(found.map((k) => k.id).sort()).toEqual(['huohuo', 'robinsummeretto', 'sunday', 'tingyun']);
     expect(Object.values(CHARACTERS).filter((k) => k.abilities.ult.givesTeamEnergy).map((k) => k.id).sort()).toEqual(found.map((k) => k.id).sort());
   });
 });
