@@ -681,6 +681,53 @@ export const cosmicLifeSciencesInstitute: RelicSetDef = {
   },
 };
 
+// ───────────── Version 4.7 ─────────────
+
+export const godsMomentOfJoy: RelicSetDef = {
+  id: 'gods-moment-of-joy',
+  name: "God's Moment of Joy",
+  kind: 'planar',
+  meta: relicMeta(329, '4.7', [], [
+    'Confirmed by lee 2026-12-23: Checked once when the battle starts, with Elation from Traces and from teammates that is there from the start.',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's SPD by 6%. If the wearer's Elation is 40% or higher, their action advances by 40% when entering combat.",
+      modifiers: [{ stat: 'spdPct', value: 0.06 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        ctx.on('battleStart', () => {
+          if (api.getStat(self, 'elation') >= 0.4 - 1e-9) api.advanceAction(self, 0.4, self);
+        });
+      },
+    },
+  },
+};
+
+export const ASC_CENTER = 'planar.subspaceAscCenter';
+
+export const subspaceAscCenter: RelicSetDef = {
+  id: 'subspace-asc-center',
+  name: 'Subspace ASC Center',
+  kind: 'planar',
+  meta: relicMeta(330, '4.7', [], [
+    'Confirmed by lee 2026-12-23: The 145 SPD is checked live, like Fleet of the Ageless: the Break Effect comes and goes with the wearer\'s SPD. It reaches memosprites, and one fast enough wearer is enough for the 18%, which counts once. Off when the wearer dies; a Departed wearer keeps it up, like the other planar auras.',
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's SPD by 6%. While the wearer's SPD is 145 or higher, all allies' Break Effect +18% after entering combat. This effect cannot stack.",
+      modifiers: [{ stat: 'spdPct', value: 0.06 }],
+      setup(ctx) {
+        const { api, self } = ctx;
+        self.data[ASC_CENTER] = true;
+        // "Cannot stack": only the first wearer who is fast enough gives it.
+        const leads = () => api.allies(self, { includeDeparted: true }).find((u) => u.data[ASC_CENTER] && api.total(u, 'spd') >= 145 - 1e-9)?.id === self.id;
+        api.addAura(self, `${ASC_CENTER}.${self.id}`, (u) => u.side === self.side && isTeamUnit(u), [{ stat: 'breakEffect', value: () => (leads() ? 0.18 : 0) }]);
+      },
+    },
+  },
+};
+
 export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   spaceSealingStation,
   fleetOfTheAgeless,
@@ -710,4 +757,6 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   cityOfConvergingStars,
   fallenStarAnchorage,
   cosmicLifeSciencesInstitute,
+  godsMomentOfJoy,
+  subspaceAscCenter,
 ];

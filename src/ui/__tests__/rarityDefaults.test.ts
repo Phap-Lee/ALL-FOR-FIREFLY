@@ -68,6 +68,10 @@ describe("Planar Sphere of Elation characters (lee 2026-12-23)", () => {
     expect(pick(emptySlot(), "pearl").mainStats).toMatchObject({ sphere: "def_pct", feet: "spd" });
   });
 
+  it("Aeon ★ Aha starts with HP%: no Sphere raises THEIR DMG", () => {
+    expect(pick(emptySlot(), "aeonaha").mainStats).toMatchObject({ sphere: "hp_pct", feet: "spd" });
+  });
+
   it("the next character gets the usual Sphere back, but a Sphere you chose stays", () => {
     const sparxie = pick(emptySlot(), "sparxie");
     expect(pick(sparxie, "seele").mainStats.sphere).toBe("dmg_bonus");

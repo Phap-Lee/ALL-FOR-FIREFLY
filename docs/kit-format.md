@@ -958,6 +958,24 @@ Archer), and the constants `A2` to `E6` at the top of each file.
 Things to play with: `pearlPolicy` (the `0.5` = from which HP on she uses her Skill) and `archetypePick` (who gets the Ultimate without a pick in
 the team planner). `const MAX_BANGER = 50` is her limit.
 
+## 3zf. A state that switches on Traces in other kits (added with the 4.7 batch)
+
+`aeonaha.ts` and the seven other Elation kits:
+
+- **One state, many kits.** Aeon ★ Aha only puts the buff `FACES_OF_ELATION` on. Every other kit asks `ascension(api, self)` (0, 1 or 2) or
+  `byAscension(api, self, atE0, atE2)`, which returns 0 while the state is off. So an effect is often one line in an aura:
+  `{ stat: 'defIgnore', value: () => byAscension(api, self, 0.15, 0.2) }`. A new Elation character's own Trace works the same way.
+- **An Ultimate paid with a counter that overflows**: `ultResource: { key: 'wishpower', cost: 8, max: 10, start: 0 }`. All gains go through `wish(ctx, n)`.
+- **"Then immediately launches a Follow-Up ATK"**: the Skill's `run` only gives the buff and queues the attack with `{ front: true }`. The queued attack has no
+  `slot`, so nothing takes it for a second Skill.
+- **"After X reaches 40 for the first time ... can trigger again after"**: a local `armed` flag in `setup`.
+- **A total over an Aha Instant**: set to 0 in `ahaInstantStart`, added up in `damageDealt`, read by the Elation Skill, which is the last one.
+- **Two kits that work together**: Trailblazer (Elation) leaves a number in `aeon.data[TRUE_DMG_BASE]`, and Aeon ★ Aha's next Elation Skill outside an Aha
+  Instant reads it and clears it.
+
+Things to play with: `ahaPolicy` (when to use the Skill), `emanatorPick` (who becomes the Emanator without a pick in the team planner), and `DEBT_SHARE`,
+`DEBT_CAP`, `DEBT_FLOOR_E6` at the top of the file.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -1047,6 +1065,7 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    From the 4.2 batch: `silverwolf-lv999.ts` (an Ultimate paid with Punchline, an attack that continues later), `evanescia.ts` (Energy
    and Certified Banger that feed each other), `trailblazer-elation.ts` (a teammate's Elation Skill on demand).
    From the 4.3 batch: `mortenaxblade.ts` (a Zone on a countdown, two Ultimates on one bar, an extra Skill paid with Charge).
+   From the 4.7 batch: `aeonaha.ts` (a state that switches on Traces in other kits, True DMG from a team total).
    From the 4.4 batch: `himekonova.ts` (Assist Skill), `rintohsaka.ts` (a resource that switches the Skill), `gilgamesh.ts` (SPD per ally action).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.

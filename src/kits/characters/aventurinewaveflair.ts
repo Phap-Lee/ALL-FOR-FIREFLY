@@ -14,7 +14,7 @@
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
-import { certifiedBanger, dealElation, elationCharacters, elationSkillPunchline, isCertifiedBanger } from '../elation';
+import { AEON_AHA, ascension, byAscension, certifiedBanger, dealElation, elationCharacters, elationSkillPunchline, isCertifiedBanger } from '../elation';
 import { isTeamUnit, pickRandom } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS } from '../lightcones/common';
 import { multiHit, openingToughness, totalWithoutConversions } from '../runtime';
@@ -31,6 +31,8 @@ export const E4_DEF = 'aventurinewaveflair.sunlight';
 export const NEXT_ALL_IN = 'awNextAllIn';
 /** He was the only Elation character at the start of the battle (A4). */
 export const ALONE = 'awAlone';
+/** Aeon ★ Aha was his only Elation teammate at the start of the battle (Faces of Elation ★ Three-Card Monte, 4.7). */
+export const WITH_AHA = 'awWithAha';
 /** Elation Skills used (E6). */
 const USES = 'awElationSkills';
 /** A6 triggers since his last Skill. */
@@ -40,7 +42,9 @@ const CHEERS = "Cheers! To Summer's Blaze";
 const ALL_IN = "All In! To Summer's Blaze";
 
 export const fervor = (u: UnitState): number => u.resources[FERVOR] ?? 0;
-const alone = (ctx: KitContext): boolean => ctx.traces.a4 && !!ctx.self.data[ALONE];
+/** Faces of Elation ★ Three-Card Monte (4.7) is on: A4's version for the only Elation character works too, and better. */
+const threeCardMonte = (ctx: KitContext): boolean => !!ctx.self.data[WITH_AHA] && ascension(ctx.api, ctx.self) > 0;
+const alone = (ctx: KitContext): boolean => ctx.traces.a4 && (!!ctx.self.data[ALONE] || threeCardMonte(ctx));
 
 /** Is the Elation Skill used right now "All In!"? */
 function allInNow(ctx: KitContext): boolean {
@@ -96,7 +100,7 @@ export const aventurineWaveflair: CharacterKit = {
     notes: [
       'Numbers from nanoka 4.8 (the same as in 4.7). Hit split of the Basic ATK, and no Toughness from the extra Fervor hits: wiki.',
       'A4 as the only Elation character: the 25 SPD for Aha adds up with every teammate attack until an Aha Instant ends (HoYoLAB guide 46712423, tested by its author).',
-      'Not built: the Innate Trace "Faces of Elation ★ Three-Card Monte", which needs Aeon ★ Aha (4.8).',
+      'His Innate Trace "Faces of Elation ★ Three-Card Monte" works while Aeon ★ Aha (4.7) holds "Faces of Elation", with higher numbers from Aeon ★ Aha\'s E2 on.',
       'Confirmed by lee 2026-12-23: Fervor: "Cheers!" comes when Fervor crosses 10 upwards (E1: 20 and 30, E2: 40 and 50 too), once for each number. It can come again only after "All In!" has taken Fervor back below that number. Fervor past the maximum is lost.',
       'Confirmed by lee 2026-12-23: "Cheers!" waits in line behind Ultimates, Follow-Up ATKs and extra turns that were ready before it. It is no Aha Instant: no Certified Banger for the team, and the team\'s Punchline stays.',
       'Confirmed by lee 2026-12-23: "All In!" is prepared once a "Cheers!" from his Talent is over, and it stays ready until his next Elation Skill in an Aha Instant (extra ones, Yao Guang\'s Ultimate, included). An Elation Skill that a teammate lets him use (Trailblazer (Elation)) neither prepares nor uses it up.',
@@ -121,6 +125,8 @@ export const aventurineWaveflair: CharacterKit = {
       'Confirmed by lee 2026-12-23: Auto-play: Skill whenever there is a Skill Point, else Basic ATK. Saving the Skill until the 6 triggers of A6 are used up was 5% better in one test team against 3 enemies and 2% to 20% worse everywhere else.',
       'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as it is ready. Holding it until its SPD bonus runs out was between equal and 5% worse.',
       'Confirmed by lee 2026-12-23: The app keeps the DMG Boost Planar Sphere for him (nanoka recommends it): it helps the normal DMG of Skill and Ultimate, no main stat of a Sphere helps his Elation DMG.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Three-Card Monte: who is in the team is settled at the start of the battle. It needs his A4, and he keeps A4\'s version for teams with other Elation characters as well.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Three-Card Monte: the SPD reaches memosprites. The extra Fervor and Punchline come with every teammate attack, on top of the Talent and A4 (3 Punchline and 2 Fervor in total, at E2 of Aeon ★ Aha 4 and 3).',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -287,6 +293,10 @@ export const aventurineWaveflair: CharacterKit = {
         api.gainPunchline(1, self);
         api.addAhaSpd(25);
       }
+      if (ctx.traces.a4 && threeCardMonte(ctx)) {
+        gainFervor(ctx, byAscension(api, self, 1, 2));
+        api.gainPunchline(byAscension(api, self, 1, 2), self);
+      }
       // A6, Follow-Up ATKs. One that uses the Skill (Seele) is counted as a Skill below.
       if (kind === 'followUp' && tags.includes('followUp') && !listed(slot)) gildedDreams();
     });
@@ -309,13 +319,16 @@ export const aventurineWaveflair: CharacterKit = {
       const together = () => self.data[ALONE] === false && !isDeparted(self);
       api.addAura(self, 'aventurinewaveflair.a4', team, [{ stat: 'elation', value: () => (together() ? 0.2 : 0) }]);
       api.addAura(self, 'aventurinewaveflair.a4.self', me, [{ stat: 'elation', value: () => (together() ? 0.8 : 0) }]);
+      api.addAura(self, 'aventurinewaveflair.faces', team, [{ stat: 'spdPct', value: () => (threeCardMonte(ctx) ? byAscension(api, self, 0.15, 0.25) : 0) }]);
     }
     if (ctx.traces.a6) api.addAura(self, 'aventurinewaveflair.a6', me, [{ stat: 'critDmg', value: 0.48 }]);
     if (ctx.eidolon >= 1) api.addAura(self, 'aventurinewaveflair.e1', me, [{ stat: 'resPen', value: 0.24 }]);
     if (ctx.eidolon >= 6) api.addAura(self, 'aventurinewaveflair.e6', me, [{ stat: 'merrymake', value: 0.25 }]);
 
     ctx.on('battleStart', () => {
-      self.data[ALONE] = elationCharacters(api, self).length === 1;
+      const elation = elationCharacters(api, self);
+      self.data[ALONE] = elation.length === 1;
+      self.data[WITH_AHA] = elation.length === 2 && elation.some((u) => u.defId === AEON_AHA);
       if (!ctx.techniqueUsed) return;
       const toughness = openingToughness(ctx);
       for (const target of api.enemies(self)) {

@@ -44,6 +44,7 @@ export const DEFAULT_SPHERE: Readonly<Record<string, StatKey>> = {
   "trailblazer-elation": "atk_pct",
   "robinsummeretto": "hp_pct",
   pearl: "def_pct",
+  aeonaha: "hp_pct",
 };
 
 /** Eidolon a character starts at when picked (0–6). */

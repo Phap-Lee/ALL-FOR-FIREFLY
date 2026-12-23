@@ -668,8 +668,8 @@ All of it lives in one block of `battle.ts` ("Punchline, Aha and Certified Bange
 - `AbilityDef.notCounted`: "not considered as using a Skill". The action events carry no `slot`, so nothing that looks for a Skill reacts.
 - Phainon's Territory (5v) holds Aha back while every Elation character is away.
 
-Not built: the "Faces of Elation ★" Traces (they need Aeon ★ Aha, 4.8), and "Let There Be Laughter", what Aha does without any
-Elation Skill in the team.
+Not built: "Let There Be Laughter", what Aha does without any Elation Skill in the team. The "Faces of Elation ★" Traces came with
+Aeon ★ Aha (4.7), see 5zf.
 
 ## 5za. Elation Skills without Aha, Base RES and the respawn brake (4.2 batch)
 
@@ -748,7 +748,33 @@ Elation Skill in the team.
 - **`DamageRequest.statsFrom`** (Elation DMG only, `dealElation(..., { statsFrom })`): CRIT Rate, CRIT DMG, Elation and RES PEN of another unit. DEF
   ignore, merrymake, Punchline and the credit stay the source's. `elationFrom` (Great Boon) still changes only the Elation.
 
+## 5zf. Aeon ★ Aha: Aha's base SPD, the last Elation Skill, Faces of Elation (4.7 batch)
+
+Two names that are easy to mix up: **Aha** is the unit on the Action Order that starts the Aha Instants (5z), **Aeon ★ Aha** is a playable character
+(kit `aeonaha`).
+
+- **`CharacterKit.setsAhaBaseSpd`**: with this character in the team, `ahaSpd()` starts from the character's base SPD (`spdBase` from the light cone
+  included) instead of 80. The shares of the Elation characters' SPD come on top as before.
+- **`CharacterKit.elationSkillLast`**: this Elation Skill is always the last one of an Aha Instant, whatever its Participant ID.
+- **`advanceAha(pct, source)`**: Action Advance for Aha. Kits cannot use `advanceAction` for that, because `allies()` never lists Aha.
+- **`AhaInstant.taken`**: the Punchline the Instant took into account, set before `ahaInstantEnd`. Aeon ★ Aha gives 10% of it back.
+- **`queueElationSkill`**: `before` runs right before the Elation Skill, and `fixedPunchline` may be a function that is read at that moment (Trailblazer
+  (Elation)'s Plot Armor takes the highest Certified Banger of the team when it really plays).
+- **`CharacterKit.certifiedBanger.maxNow`**: a maximum that changes during the fight (Pearl 50 / 75), like `UltResource.maxNow`. For Certified Banger, Energy
+  and resources of their own the same rule holds now: what is above a maximum that has dropped stays, but does not grow.
+- **`dealElation(..., { element })`**: Elation DMG of another Type than the source's.
+- **Faces of Elation** is a normal buff on Aeon ★ Aha. `ascension(api, self)` in `src/kits/elation.ts` finds it and returns 0, 1 or 2 (2 = the values of Aeon ★
+  Aha's E2). Punchline / Bliss and Certified Banger / Party Trick are the same numbers in the engine.
+- **Elation Debt** needs nothing from the engine: the kit keeps it in `enemy.data.elationDebt` and calls `setHp` when current HP is above what is left of
+  Max HP. It is no DMG and never shows in the results.
+
 ## 6. Things to verify (search the code for `GUESS`)
+
+Confirmed by lee on 2026-12-23 (the 4.7 batch): all guesses of Aeon ★ Aha, the two light cones and planar sets, and the "Faces of Elation" lines in the 7 other
+Elation kits, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-7.test.ts`. Two readings to check again if a clip or test turns up: Evanescia's A2
+leaves Aeon ★ Aha's Certified Banger alone (player testing, against the plain text), and no damage test of Elation Debt was found.
+
+"At most once after a gap of every N turns" (Upon the First Echo of "Aha") is not "once every N turns": N turns are skipped after the one that triggered it.
 
 Confirmed by lee on 2026-12-23 (the 4.6 batch): all guesses of Pearl, Colors for Tomorrow, Dreamlit Actor and The Edacious Heretic, now in their
 `meta.notes`. Tests are in `src/kits/__tests__/v4-6.test.ts`. Two readings rest on the wiki and one guide, not on a damage test of our own: the 60% and 240%

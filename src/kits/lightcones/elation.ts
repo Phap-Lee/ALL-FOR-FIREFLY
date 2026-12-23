@@ -2,9 +2,9 @@
  * Light cones of the Path of Elation (the first ones came with 4.0). Punchline, Aha Instants and Elation Skills are explained in
  * docs/ENGINE.md 5z.
  */
-import type { LightConeDef, UnitState } from '../../core/types';
+import type { BuffDef, LightConeDef, UnitState } from '../../core/types';
 import { isDeparted } from '../../core/types';
-import { elationCharacters } from '../elation';
+import { AEON_AHA, elationCharacters } from '../elation';
 import { isTeamUnit, maxSpWhileOnField } from '../helpers';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta } from './common';
 
@@ -420,4 +420,70 @@ export const colorsForTomorrow: LightConeDef = {
   },
 };
 
-export const ELATION_LIGHT_CONES: LightConeDef[] = [whenSheDecidedToSee, dazzledByAFloweryWorld, todaysGoodLuck, mushyShroomysAdventures, lingeringTear, sneering, elationBrimmingWithBlessings, welcomeToTheCosmicCity, untilTheFlowersBloomAgain, tomorrowTogether, summerRidesTheSurf, aLittleGetaway, colorsForTomorrow];
+// ───────────── Version 4.7 ─────────────
+
+export const IMPROV_TOUR = 'lc.uponTheFirstEchoOfAha';
+
+export const uponTheFirstEchoOfAha: LightConeDef = {
+  id: 'upon-the-first-echo-of-aha',
+  name: 'Upon the First Echo of "Aha"',
+  rarity: 5,
+  path: 'elation',
+  meta: lcMeta(23065, '4.7', [], [
+    'Confirmed by lee 2026-12-23: "At most once after a gap of every 1 turn": after it triggers, the wearer\'s next turn gives no Punchline, the one after that does again. So every other turn (the Japanese text says it outright, and "once per turn" light cones are worded differently). Extra turns do not count for the gap, and the DEF ignore does not wait for it.',
+    'Confirmed by lee 2026-12-23: The Punchline comes when the Skill is over, then the DEF ignore. Aeon ★ Aha\'s Follow-Up ATK already has both.',
+    'Confirmed by lee 2026-12-23: The DEF ignore reaches the wearer and memosprites and stays for the whole battle. With two wearers the higher value counts once.',
+    'Confirmed by lee 2026-12-23: Any Skill on one ally other than the wearer counts, whoever wears it.',
+  ]),
+  baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
+  passive: {
+    name: 'Improv Tour',
+    text:
+      "Increases the wearer's base SPD by 12. When the wearer uses a Skill on one other ally, the team gains 10 Punchline (at most once after a gap of every 1 turn), and then all allies' DMG ignores 16% of the target's DEF for the rest of the battle. This effect cannot stack.",
+    params: { spd: [12, 14, 16, 18, 20], punchline: [10, 12, 14, 16, 18], gap: [1, 1, 1, 1, 1], def: [0.16, 0.18, 0.2, 0.22, 0.24] },
+    stats: (lc) => [{ stat: 'spdBase', value: lc('spd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      // "After a gap of every 1 turn": the turn after the one that triggered it is skipped.
+      let wait = 0;
+      ctx.on('turnStart', ({ unit }) => {
+        if (unit.id === self.id && wait > 0) wait -= 1;
+      });
+      ctx.on('afterAction', ({ unit, slot, targetType, targets }) => {
+        if (unit.id !== self.id || !slot || !SKILL_SLOTS.includes(slot) || targetType !== 'singleAlly' || targets.every((t) => t.id === self.id)) return;
+        if (wait === 0) {
+          wait = ctx.lc('gap') + 1;
+          api.gainPunchline(ctx.lc('punchline'), self);
+        }
+        // One id for every wearer: it does not add up.
+        const value = Math.max(ctx.lc('def'), ...api.allies(self).map((u) => api.getBuff(u, IMPROV_TOUR)?.modifiers?.[0]?.value as number | undefined ?? 0));
+        const def: BuffDef = { id: IMPROV_TOUR, name: 'Improv Tour', kind: 'buff', dispellable: false };
+        for (const u of api.allies(self)) if (isTeamUnit(u)) api.addBuff(u, def, { source: self, modifiers: [{ stat: 'defIgnore', value }] });
+      });
+    },
+  },
+};
+
+export const seeYouAtTheWorldsEnd: LightConeDef = {
+  id: 'see-you-at-the-worlds-end',
+  name: "See You at the World's End!",
+  rarity: 4,
+  path: 'elation',
+  meta: lcMeta(22009, '4.7', [], [
+    'Confirmed by lee 2026-12-23: "In the team" includes the wearer and characters who are off the field for a while. The bonus for Aeon ★ Aha needs THEM on the field, and pauses while THEY are away.',
+  ]),
+  baseStats: { hp: 846.72, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Conspirator',
+    text: "For every Elation character in the team, the wearer's CRIT DMG +6%. While Aeon ★ Aha is on the field, it increases by another 12%.",
+    params: { each: [0.06, 0.07, 0.08, 0.09, 0.1], aha: [0.12, 0.14, 0.16, 0.18, 0.2] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      const value = () =>
+        ctx.lc('each') * elationCharacters(api, self).length + (api.allies(self).some((u) => u.defId === AEON_AHA && !isDeparted(u)) ? ctx.lc('aha') : 0);
+      api.addAura(self, `lc.seeYouAtTheWorldsEnd.${self.id}`, (u) => u.id === self.id, [{ stat: 'critDmg', value }]);
+    },
+  },
+};
+
+export const ELATION_LIGHT_CONES: LightConeDef[] = [whenSheDecidedToSee, dazzledByAFloweryWorld, todaysGoodLuck, mushyShroomysAdventures, lingeringTear, sneering, elationBrimmingWithBlessings, welcomeToTheCosmicCity, untilTheFlowersBloomAgain, tomorrowTogether, summerRidesTheSurf, aLittleGetaway, colorsForTomorrow, uponTheFirstEchoOfAha, seeYouAtTheWorldsEnd];

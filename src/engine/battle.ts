@@ -260,7 +260,7 @@ type QueuedEntry =
   /** An extra turn of Aha (4.0). `unit` = Aha. */
   | { type: 'aha'; unit: UnitState; instant: AhaInstant }
   /** One Elation Skill without Aha (4.2). */
-  | { type: 'elationSkill'; unit: UnitState; fixedPunchline?: number; after?: () => void }
+  | { type: 'elationSkill'; unit: UnitState; fixedPunchline?: number | (() => number); before?: () => void; after?: () => void }
   /** An Assist Skill (4.4). `unit` = its owner. */
   | { type: 'assist'; unit: UnitState; use: AssistUse };
 
@@ -614,7 +614,8 @@ export class Battle implements BattleApi {
       } else if (next.type === 'aha') {
         this.playAhaInstant(next.instant);
       } else if (next.type === 'elationSkill') {
-        this.playElationSkill(next.unit, next.fixedPunchline);
+        if (next.unit.alive) next.before?.();
+        this.playElationSkill(next.unit, typeof next.fixedPunchline === 'function' ? next.fixedPunchline() : next.fixedPunchline);
         if (next.unit.alive) next.after?.();
       } else if (next.type === 'assist') {
         this.playAssistSkill(next.unit, next.use);
@@ -2262,7 +2263,9 @@ export class Battle implements BattleApi {
     const m = this.meta(unit);
     const r = m.kit?.ultResource;
     const max = r && r.key === key ? (m.ctx && r.maxNow ? r.maxNow(m.ctx) : r.max) : Infinity;
-    unit.resources[key] = Math.min(max, Math.max(0, (unit.resources[key] ?? 0) + amount));
+    const before = unit.resources[key] ?? 0;
+    // Like Energy: what is above a maximum that has dropped since (Silver Wolf LV.999 with Aeon ★ Aha, 4.7) is kept, but does not grow.
+    unit.resources[key] = Math.min(r?.maxNow ? Math.max(max, before) : max, Math.max(0, before + amount));
   }
 
   /** BattleApi.activateUlt (3.7, Cyrene): see types.ts. */
@@ -2552,17 +2555,27 @@ export class Battle implements BattleApi {
     return this.units.filter((u) => u.alive && u.side === 'ally' && u.kind === 'character' && u.path === 'elation');
   }
 
-  /** Who uses an Elation Skill in an Aha Instant right now, in Participant ID order. */
+  /** Who uses an Elation Skill in an Aha Instant right now, in Participant ID order. Aeon ★ Aha (4.7) is always the last one. */
   private elationCast(): UnitState[] {
-    const id = (u: UnitState) => this.meta(u).kit?.participantId ?? Infinity;
+    const id = (u: UnitState) => (this.meta(u).kit?.elationSkillLast ? Infinity : (this.meta(u).kit?.participantId ?? Number.MAX_SAFE_INTEGER));
     return this.units
       .filter((u) => u.alive && u.side === 'ally' && this.meta(u).kit?.abilities.elationSkill && !cannotAct(u))
-      .sort((a, b) => id(a) - id(b));
+      .sort((a, b) => (id(a) === id(b) ? 0 : id(a) - id(b)));
+  }
+
+  /** 80, or the base SPD of Aeon ★ Aha when that character is in the team (4.7, CharacterKit.setsAhaBaseSpd). */
+  private ahaBaseSpd(): number {
+    const aeon = this.elationCharacters().find((u) => this.meta(u).kit?.setsAhaBaseSpd);
+    return aeon ? this.meta(aeon).base.spd + this.getStat(aeon, 'spdBase') : AHA_BASE_SPD;
   }
 
   private ahaSpd(): number {
     const spd = this.elationCharacters().map((u) => this.total(u, 'spd')).sort((a, b) => b - a);
-    return AHA_SPD_SHARES.reduce((sum, share, i) => sum + share * (spd[i] ?? 0), AHA_BASE_SPD + this.ahaSpdBoost);
+    return AHA_SPD_SHARES.reduce((sum, share, i) => sum + share * (spd[i] ?? 0), this.ahaBaseSpd() + this.ahaSpdBoost);
+  }
+
+  advanceAha(pct: number, source: UnitState): void {
+    if (this.aha) this.advanceAction(this.aha, pct, source);
   }
 
   addAhaSpd(amount: number): void {
@@ -2591,10 +2604,10 @@ export class Battle implements BattleApi {
     return this._ahaInstant ? this._ahaInstant.fixedPunchline : this.soloPunchline;
   }
 
-  queueElationSkill(unit: UnitState, opts?: { fixedPunchline?: number; after?: () => void }): void {
+  queueElationSkill(unit: UnitState, opts?: { fixedPunchline?: number | (() => number); before?: () => void; after?: () => void }): void {
     if (!this.meta(unit).kit?.abilities.elationSkill) return;
     this.queueReadyUlts();
-    this.actionQueue.push({ type: 'elationSkill', unit, fixedPunchline: opts?.fixedPunchline, after: opts?.after });
+    this.actionQueue.push({ type: 'elationSkill', unit, fixedPunchline: opts?.fixedPunchline, before: opts?.before, after: opts?.after });
   }
 
   private playElationSkill(unit: UnitState, fixedPunchline: number | undefined): void {
@@ -2610,9 +2623,11 @@ export class Battle implements BattleApi {
 
   private giveCertifiedBanger(u: UnitState, amount: number): BuffInstance | undefined {
     // Pearl (4.6): no duration and a maximum. What does not fit is not gained, so nobody can convert it either.
-    const own = this.meta(u).kit?.certifiedBanger;
+    const m = this.meta(u);
+    const own = m.kit?.certifiedBanger;
+    const max = own ? (m.ctx && own.maxNow ? own.maxNow(m.ctx) : own.max) : Infinity;
     const held = own ? u.buffs.reduce((sum, b) => sum + (b.def.flags?.includes(CERTIFIED_BANGER_FLAG) ? (b.data.punchline ?? 0) : 0), 0) : 0;
-    const punchline = own ? Math.min(amount, own.max - held) : amount;
+    const punchline = own ? Math.min(amount, max - held) : amount;
     if (punchline <= 1e-9) return undefined;
     const def: BuffDef = { id: `elation.certifiedBanger.${++this.bangers}`, name: 'Certified Banger', kind: 'buff', dispellable: false, duration: own ? undefined : CERTIFIED_BANGER_TURNS, flags: [CERTIFIED_BANGER_FLAG] };
     return this.addBuff(u, def, { source: u, data: { punchline } });
@@ -2637,6 +2652,7 @@ export class Battle implements BattleApi {
     }
     const fixed = instant.fixedPunchline;
     const taken = fixed ?? this._punchline;
+    instant.taken = taken;
     // "Characters participating in the Aha Instant": not the ones a Territory sent away (lee 2026-12-23).
     for (const u of this.elationCharacters()) if (!cannotAct(u)) this.giveCertifiedBanger(u, taken);
     this._ahaInstant = undefined;
