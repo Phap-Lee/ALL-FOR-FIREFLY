@@ -48,6 +48,8 @@ export function resolveLevels(kit: CharacterKit, build: CharacterBuild): Record<
   if (build.abilityLevels?.enhancedSkill === undefined) levels.enhancedSkill = levels.skill;
   // An Assist Skill (4.4) belongs to the Talent (nanoka lists both under the same trace).
   if (build.abilityLevels?.assistSkill === undefined) levels.assistSkill = levels.talent;
+  // A Basic ATK used by another effect (4.8) is a Basic ATK like the others.
+  if (build.abilityLevels?.linkBasic === undefined) levels.linkBasic = levels.basic;
   return levels;
 }
 

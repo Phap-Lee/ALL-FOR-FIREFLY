@@ -7,7 +7,7 @@
  * and crowd control with these names so every "vs Burned / Shocked / Slowed enemies" effect
  * picks them up.
  */
-import type { AttackInfo, BattleApi, BuffDef, BuffInstance, DamageRequest, DamageResult, KitContext, UnitState } from '../core/types';
+import type { ActionInfo, AttackInfo, BattleApi, BuffDef, BuffInstance, DamageRequest, DamageResult, KitContext, UnitState } from '../core/types';
 import { DEPARTED_FLAG, isDeparted, UNBROKEN_SUPER_BREAK_FLAG } from '../core/types';
 
 export type StatusName =
@@ -123,6 +123,89 @@ export function duringOwnAction(ctx: KitContext, slots: string[], def: BuffDef):
     if (unit.id !== ctx.self.id || !slot || !slots.includes(slot)) return;
     ctx.api.removeBuff(ctx.self, def.id);
   });
+}
+
+/** What one attack of the team has dealt so far (`tallyAttacks`). */
+export interface AttackTally {
+  /** The unit whose action it is. */
+  unit: UnitState;
+  /** Every damage instance dealt to enemies: hits, Break, Super Break, all Additional DMG. No True DMG. */
+  total: number;
+  /** Who dealt the first hit, once a kit filled it in. */
+  attacker?: UnitState;
+  /** Enemies the kit marked during the attack, with a count each. */
+  struck: Map<UnitState, number>;
+}
+
+/**
+ * For "X% of this attack's total DMG" (Tribbie's E1, Astra Yao's E1). Additional DMG of other kits comes after the hits, so the total is only
+ * known when the action ends: `settle` runs then. A joint attack is two attacks: the memomaster's half is settled when the memosprite's begins
+ * (lee 2026-12-22). Returns a function that finds the tally of the attack `unit` is making, for `afterAttack` handlers.
+ */
+export function tallyAttacks(ctx: KitContext, settle: (tally: AttackTally) => void): (unit: UnitState) => AttackTally | undefined {
+  const { self } = ctx;
+  const open: AttackTally[] = [];
+  ctx.on('beforeAction', ({ unit }) => {
+    open.push({ unit, total: 0, struck: new Map() });
+  });
+  ctx.on('damageDealt', ({ result }) => {
+    const top = open[open.length - 1];
+    if (!top || top.unit.side !== self.side || result.request.target.side === self.side || result.request.tags.includes('trueDmg')) return;
+    top.total += result.damage;
+  });
+  ctx.on('afterAction', ({ unit }) => {
+    const i = open.map((t) => t.unit).lastIndexOf(unit);
+    if (i < 0) return;
+    const [tally] = open.splice(i, 1);
+    if (tally) settle(tally);
+  });
+  ctx.on('beforeAttack', ({ unit }) => {
+    const top = open[open.length - 1];
+    if (!top || !isMemospriteOf(unit, top.unit)) return;
+    settle(top);
+    open[open.length - 1] = { unit: top.unit, total: 0, struck: new Map() };
+  });
+  return (unit) => [...open].reverse().find((t) => t.unit === unit || isMemospriteOf(unit, t.unit));
+}
+
+/**
+ * "When an ally target attacks" (4.8): `fn` runs once for every attack of the team, at its start. Queued follow-ups fire no beforeAttack, so for
+ * them it runs right after the hits. Characters, memosprites and summons (which act under their owner's name) all come through here.
+ */
+export function onTeamAttack(ctx: KitContext, fn: (info: ActionInfo) => void): void {
+  const { self } = ctx;
+  const started = new Set<string>();
+  ctx.on('beforeAttack', (info) => {
+    if (info.unit.side !== self.side) return;
+    started.add(info.unit.id);
+    fn(info);
+  });
+  ctx.on('afterAttack', (info) => {
+    if (info.unit.side === self.side && !started.delete(info.unit.id)) fn(info);
+  });
+  ctx.on('afterAction', ({ unit }) => { started.delete(unit.id); });
+}
+
+/**
+ * For a buff made from its giver's own live stat that reaches the giver too (Astra Yao's Skill: "24% of Astra Yao's ATK" for the whole team).
+ * Reading that stat would read this very buff again, without end; inside its own reading it is worth 0, so it never counts itself.
+ */
+export function notCountingItself(read: () => number): () => number {
+  let reading = false;
+  return () => {
+    if (reading) return 0;
+    reading = true;
+    try {
+      return read();
+    } finally {
+      reading = false;
+    }
+  };
+}
+
+/** "Dispels Crowd Control debuffs" (4.8): every debuff that costs turns or control, whether it can be dispelled otherwise or not. */
+export function dispelCrowdControl(api: BattleApi, u: UnitState): void {
+  for (const b of [...u.buffs]) if (b.def.kind === 'debuff' && b.def.flags?.some((f) => f === 'cc' || f === 'skipTurn')) api.removeBuff(u, b.def.id);
 }
 
 /** Random element of a list using the battle's seeded RNG. */

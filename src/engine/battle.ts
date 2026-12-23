@@ -79,6 +79,7 @@ import type {
   LightConeDef,
   MemospriteAction,
   MemospriteDef,
+  QueuedAbility,
   QueuedAction,
   QueueFollowUpOptions,
   RelicSetDef,
@@ -255,14 +256,16 @@ const MAX_RESPAWN_CHAIN = 50;
 type QueuedEntry =
   /** `during` = the action that was playing when it was queued (QueueFollowUpOptions.oncePerAction). */
   | { type: 'followUp'; unit: UnitState; action: QueuedAction; during?: ActionRecord }
-  | { type: 'extraTurn'; unit: UnitState; label?: string; allowUlt: boolean; sameTurn?: boolean; onStart?: () => void; onEnd?: () => void }
+  | { type: 'extraTurn'; unit: UnitState; label?: string; allowUlt: boolean; sameTurn?: boolean; ultFirst?: boolean; onStart?: () => void; onEnd?: () => void }
   | { type: 'ult'; unit: UnitState }
   /** An extra turn of Aha (4.0). `unit` = Aha. */
   | { type: 'aha'; unit: UnitState; instant: AhaInstant }
   /** One Elation Skill without Aha (4.2). */
   | { type: 'elationSkill'; unit: UnitState; fixedPunchline?: number | (() => number); before?: () => void; after?: () => void }
   /** An Assist Skill (4.4). `unit` = its owner. */
-  | { type: 'assist'; unit: UnitState; use: AssistUse };
+  | { type: 'assist'; unit: UnitState; use: AssistUse }
+  /** One step of queueAbilities (4.8). */
+  | { type: 'ability'; unit: UnitState; step: QueuedAbility };
 
 export class Battle implements BattleApi {
   readonly timeline = new Timeline();
@@ -602,6 +605,12 @@ export class Battle implements BattleApi {
           if (action.uses) this.withCoupDeMain(unit, action.uses, () => this.runFollowUp(unit, action));
           else this.runFollowUp(unit, action);
         }
+      } else if (next.type === 'extraTurn' && next.ultFirst && this.ultIsWanted(next.unit)) {
+        // 4.8: "an extra turn in which the Ultimate can be used": the Ultimate first, the extra turn stays right behind it.
+        const waiting = this.actionQueue.findIndex((x) => x.type === 'ult' && x.unit === next.unit);
+        if (waiting >= 0) this.actionQueue.splice(waiting, 1);
+        this.actionQueue.unshift({ ...next, ultFirst: false });
+        this.castQueuedUlt(next.unit);
       } else if (next.type === 'extraTurn') {
         if (next.unit.alive) {
           const prevLock = this.ultLockedBy;
@@ -619,6 +628,12 @@ export class Battle implements BattleApi {
         if (next.unit.alive) next.after?.();
       } else if (next.type === 'assist') {
         this.playAssistSkill(next.unit, next.use);
+      } else if (next.type === 'ability') {
+        if (next.unit.alive) {
+          next.step.before?.();
+          this.performAbility(next.unit, next.step.slot, next.step.target?.(), 'linked', next.step.cause);
+          next.step.after?.();
+        }
       } else {
         this.castQueuedUlt(next.unit);
       }
@@ -818,7 +833,7 @@ export class Battle implements BattleApi {
   }
 
   private defaultEnergy(slot: AbilitySlot): number {
-    if (slot === 'basic' || slot === 'enhancedBasic') return ENERGY_BASIC;
+    if (slot === 'basic' || slot === 'enhancedBasic' || slot === 'linkBasic') return ENERGY_BASIC;
     if (slot === 'skill' || slot === 'enhancedSkill') return ENERGY_SKILL;
     if (slot === 'ult') return ENERGY_ULT;
     return 0;
@@ -826,7 +841,7 @@ export class Battle implements BattleApi {
 
   private simActionFor(slot: AbilitySlot | undefined, kind: ActionKind): SimAction {
     if (kind === 'followUp' || kind === 'counter') return 'followup';
-    if (slot === 'basic' || slot === 'enhancedBasic') return 'basic';
+    if (slot === 'basic' || slot === 'enhancedBasic' || slot === 'linkBasic') return 'basic';
     if (slot === 'skill' || slot === 'enhancedSkill' || slot === 'assistSkill') return 'skill';
     if (slot === 'ult') return 'ult';
     if (slot === 'elationSkill') return 'elation';
@@ -912,7 +927,7 @@ export class Battle implements BattleApi {
   }
 
   /** Use an ability: SP, run its script (or the default hit), energy, and log it. */
-  performAbility(unit: UnitState, slot: AbilitySlot, wanted: UnitState | undefined, kind: ActionKind): void {
+  performAbility(unit: UnitState, slot: AbilitySlot, wanted: UnitState | undefined, kind: ActionKind, cause?: string): void {
     const m = this.meta(unit);
     const kit = m.kit!;
     const ability = kit.abilities[slot];
@@ -928,7 +943,7 @@ export class Battle implements BattleApi {
     // displayName (3.1): one slot that plays two abilities (Mydei's Kingslayer / Godslayer) names the one used.
     const shownName = ability.displayName?.(m.ctx!) ?? ability.name;
     const copy = this.isCopy(unit);
-    const info: ActionInfo = { unit, kind, ...((typeof ability.notCounted === 'function' ? ability.notCounted(m.ctx!) : ability.notCounted) ? {} : { slot: ability.countsAs ?? slot }), ...(slot === 'assistSkill' && this._assistSkill ? { assist: this._assistSkill } : {}), label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}), ...(ability.spentSpBefore?.(m.ctx!) ? { spentSpBefore: true } : {}) };
+    const info: ActionInfo = { unit, kind, ...((typeof ability.notCounted === 'function' ? ability.notCounted(m.ctx!) : ability.notCounted) ? {} : { slot: ability.countsAs ?? slot }), ...(slot === 'assistSkill' && this._assistSkill ? { assist: this._assistSkill } : {}), label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}${cause ? ` (${cause})` : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}), ...(ability.spentSpBefore?.(m.ctx!) ? { spentSpBefore: true } : {}) };
 
     const prev = this.current;
     this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target, {
@@ -1089,8 +1104,13 @@ export class Battle implements BattleApi {
    */
   private playUltsPressedInTurn(): void {
     const waiting = () =>
-      this.units.some((u) => u.side === 'ally' && u.alive && !cannotAct(u) && this.meta(u).kit?.abilities.ult?.pressedInTurn && this.ultReady(u) && !this.ultLocked(u) && this.wantsUlt(u) !== false);
+      this.units.some((u) => u.side === 'ally' && u.alive && !cannotAct(u) && this.meta(u).kit?.abilities.ult?.pressedInTurn && this.ultIsWanted(u));
     if (waiting()) this.resolveQueue(waiting);
+  }
+
+  /** Would this Ultimate go off right now? */
+  private ultIsWanted(u: UnitState): boolean {
+    return !cannotAct(u) && this.ultReady(u) && !this.ultLocked(u) && this.wantsUlt(u) !== false;
   }
 
   /** The policy's answer: false = hold it, true = auto target, a unit = aim at that unit. */
@@ -1587,6 +1607,26 @@ export class Battle implements BattleApi {
       if (about(a.modifiers) && this.unit(a.sourceId)?.alive && a.appliesTo(u)) mods.push(...a.modifiers);
     }
     return mods;
+  }
+
+  /** Guards buffProviders: an aura that asks for the providers itself (Ellen's A2) must not start over. */
+  private listingProviders = false;
+
+  /** BattleApi.buffProviders (4.8): see types.ts. */
+  buffProviders(unit: UnitState, hit?: HitInfo): UnitState[] {
+    if (this.listingProviders) return [];
+    this.listingProviders = true;
+    try {
+      const q: StatQuery = { api: this, holder: unit, hit };
+      const ids = new Set(unit.buffs.filter((b) => b.def.kind === 'buff').map((b) => b.sourceId));
+      const active = (m: StatModifier) => (typeof m.value === 'function' ? m.value(q) : m.value) !== 0;
+      for (const a of this.auras) {
+        if (!ids.has(a.sourceId) && this.unit(a.sourceId)?.alive && a.appliesTo(unit) && a.modifiers.some(active)) ids.add(a.sourceId);
+      }
+      return this.units.filter((u) => ids.has(u.id) && u !== unit && u.side === unit.side && u.kind !== 'summon');
+    } finally {
+      this.listingProviders = false;
+    }
   }
 
   getStat(unit: UnitState, stat: StatKey, hit?: HitInfo, opts?: StatReadOptions): number {
@@ -2326,12 +2366,20 @@ export class Battle implements BattleApi {
     return true;
   }
 
-  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean; sameTurn?: boolean; onStart?: () => void; onEnd?: () => void }): void {
+  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean; sameTurn?: boolean; ultFirst?: boolean; onStart?: () => void; onEnd?: () => void }): void {
     this.queueReadyUlts();
-    const entry: QueuedEntry = { type: 'extraTurn', unit, label: opts?.label, allowUlt: opts?.allowUlt ?? true, sameTurn: opts?.sameTurn, onStart: opts?.onStart, onEnd: opts?.onEnd };
+    const entry: QueuedEntry = { type: 'extraTurn', unit, label: opts?.label, allowUlt: opts?.allowUlt ?? true, sameTurn: opts?.sameTurn, ultFirst: opts?.ultFirst, onStart: opts?.onStart, onEnd: opts?.onEnd };
     // front (2.6, Rappa): plays right after the current action, ahead of everything already waiting.
     if (opts?.front) this.actionQueue.unshift(entry);
     else this.actionQueue.push(entry);
+  }
+
+  /** BattleApi.queueAbilities (4.8). */
+  queueAbilities(steps: QueuedAbility[], opts?: { front?: boolean }): void {
+    this.queueReadyUlts();
+    const entries = steps.map((step): QueuedEntry => ({ type: 'ability', unit: step.unit, step }));
+    if (opts?.front) this.actionQueue.unshift(...entries);
+    else this.actionQueue.push(...entries);
   }
 
   addSummon(owner: UnitState, def: SummonDef): UnitState {

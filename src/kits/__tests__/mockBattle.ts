@@ -147,6 +147,7 @@ export class MockBattle implements BattleApi {
   maxHp(u: UnitState) { return this.maxHps.get(u.id) ?? this.total(u, 'hp'); }
   maxEnergy(u: UnitState) { return u.side === 'ally' ? 120 : 0; }
   abilityTargets(): TargetType[] { return []; }
+  buffProviders(unit: UnitState) { const ids = new Set(unit.buffs.map((b) => b.sourceId)); return this.units.filter((u) => u !== unit && ids.has(u.id)); }
   dealDamage(req: DamageRequest): DamageResult {
     this.calls.push({ fn: 'dealDamage', args: [req] });
     this.emit('beforeHit', { req });
@@ -238,6 +239,7 @@ export class MockBattle implements BattleApi {
   gainCertifiedBanger(unit: UnitState, amount: number) { this.calls.push({ fn: 'gainCertifiedBanger', args: [unit.id, amount] }); return undefined; }
   queueFollowUp(unit: UnitState, action: QueuedAction) { this.calls.push({ fn: 'queueFollowUp', args: [unit.id, action.label] }); this.queue.push({ unit, action }); return true; }
   queueExtraTurn(unit: UnitState, opts?: { label?: string }) { this.calls.push({ fn: 'queueExtraTurn', args: [unit.id, opts?.label] }); }
+  queueAbilities(steps: { unit: UnitState; slot: string }[]) { this.calls.push({ fn: 'queueAbilities', args: steps.map((s) => [s.unit.id, s.slot]) }); }
   addSummon(owner: UnitState, def: SummonDef): UnitState {
     const u = makeUnit({ id: `${owner.id}.${def.id}`, side: owner.side, kind: 'summon', ownerId: owner.id });
     this.static.set(u.id, { base: { hp: 1, atk: 0, def: 0, spd: def.spd }, mods: [] });
