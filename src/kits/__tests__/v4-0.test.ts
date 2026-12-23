@@ -9,7 +9,9 @@ import { Battle, type EnemyInput, type TeamMemberInput } from '../../engine/batt
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { E2_CRIT_DMG, FARMED, LIVESTREAM, THRILL, sparxie } from '../characters/sparxie';
 import { GREAT_BOON, RES_PEN, WOE, ZONE, yaoGuang } from '../characters/yaoguang';
+import { archer } from '../characters/archer';
 import { seele } from '../characters/seele';
+import { sparkle } from '../characters/sparkle';
 import { V4_0_CHARACTERS } from '../characters/v4-0';
 import { certifiedBanger, isCertifiedBanger } from '../elation';
 import { CHARACTERS, RELIC_SETS } from '../index';
@@ -377,6 +379,22 @@ describe('Sparxie', () => {
     expect(b.punchline - p).toBe(4 + 2);
   });
 
+  it('3 per livestream beats pity, and the pity it saved up comes first in the next livestream and starts over', () => {
+    const s = { random: () => 0 };
+    const { b, self, foe } = live({}, 5, line(1), [], s);
+    self.resources[THRILL] = 30;
+    use(b, self, 'skill', self);
+    // Draws 4 to 20 are 17 Unreal Bangers in a row, far past the pity of 7.
+    use(b, self, 'enhancedBasic', foe);
+    Object.assign(b, { random: () => 0.999 });
+    self.resources[THRILL] = 0;
+    b.gainSP(1 - b.sp);
+    const p = b.punchline;
+    use(b, self, 'skill', self);
+    // Straight Fire by pity at once, then its 2 Skill Points buy 2 misses: the counter started over.
+    expect(b.punchline - p).toBe(2 + 1 + 1);
+  });
+
   it('at most 3 "Straight Fires" and 20 uses per livestream', () => {
     const { b, self } = live({}, 5, line(1), [], { random: () => 0 });
     self.resources[THRILL] = 30;
@@ -574,6 +592,28 @@ describe('light cones', () => {
     expect(spent).toEqual([]);
   });
 
+  it('Dazzled by a Flowery World: another Elation character leaving changes nothing', () => {
+    const { b, units } = setup([withLc(member(sparxie), dazzledByAFloweryWorld), member(yaoGuang), ally('p')]);
+    b.gainSP(9);
+    b.addBuff(units[1]!, { id: 'x.away', name: 'x', kind: 'neutral', flags: [DEPARTED_FLAG, CANNOT_ACT_FLAG] }, { source: units[2]!, field: true });
+    expect([b.sp, b.maxSp]).toEqual([7, 7]);
+  });
+
+  it('Sparkle and Archer follow the same rule: Skill Points above 5 are lost while they are away, and nobody consumed them', () => {
+    const { b, units } = setup([member(sparkle, { eidolon: 4 }), member(archer, { traces: only('a2') }), withLc(member(sparxie), dazzledByAFloweryWorld), ally('p')]);
+    const spent: number[] = [];
+    b.on('spChanged', ({ delta }) => { if (delta < 0) spent.push(delta); });
+    b.gainSP(20);
+    expect([b.sp, b.maxSp]).toEqual([11, 11]);
+    b.departTeammates(units[3]!);
+    expect([b.sp, b.maxSp]).toEqual([5, 5]);
+    b.returnTeammates(units[3]!);
+    expect([b.sp, b.maxSp]).toEqual([5, 11]);
+    expect(spent).toEqual([]);
+    expect(b.getBuff(units[0]!, 'sparkle.figment')).toBeUndefined();
+    expect(b.getBuff(units[2]!, FLOWERY)).toBeUndefined();
+  });
+
   it('Dazzled by a Flowery World: Skill Points of different turns do not add up', () => {
     const { b, self, units } = setup([withLc(member(yaoGuang), dazzledByAFloweryWorld), ally('a')]);
     b.gainSP(-2, units[1]!);
@@ -632,6 +672,16 @@ describe('relic sets', () => {
     b.gainPunchline(500);
     expect(ignore()).toBeCloseTo(0.2, 9);
     expect(stat(b, self, 'defIgnore', 'basic')).toBe(0);
+  });
+
+  it('Ever-Glorious Magical Girl: the Punchline after an Aha Instant counts as gained, off-field characters included', () => {
+    const { b, self, units, aha } = setup([withSet(member(yaoGuang), everGloriousMagicalGirl), member(sparxie), ally('p')]);
+    b.addBuff(units[1]!, { id: 'x.away', name: 'x', kind: 'neutral', flags: [DEPARTED_FLAG, CANNOT_ACT_FLAG] }, { source: units[2]!, field: true });
+    b.gainPunchline(1);
+    turn(b, aha);
+    expect(b.punchline).toBe(2);
+    // 2 + 1 + 2 gained = 5: one stack.
+    expect(stat(b, self, 'defIgnore', 'elation')).toBeCloseTo(0.11, 9);
   });
 
   it('Diviner of Distant Reach: CRIT Rate from pre-battle SPD, 10% Elation for the team once', () => {

@@ -2,10 +2,10 @@
  * Light cones of the Path of Elation (the first ones came with 4.0). Punchline, Aha Instants and Elation Skills are explained in
  * docs/ENGINE.md 5z.
  */
-import type { BuffInstance, LightConeDef, UnitState } from '../../core/types';
-import { DEPARTED_FLAG, isDeparted } from '../../core/types';
+import type { LightConeDef, UnitState } from '../../core/types';
+import { isDeparted } from '../../core/types';
 import { elationCharacters } from '../elation';
-import { isTeamUnit } from '../helpers';
+import { isTeamUnit, maxSpWhileOnField } from '../helpers';
 import { buffSelf, lcMeta } from './common';
 
 // ───────────── Version 4.0 ─────────────
@@ -56,7 +56,8 @@ export const dazzledByAFloweryWorld: LightConeDef = {
   name: 'Dazzled by a Flowery World',
   rarity: 5,
   path: 'elation',
-  meta: lcMeta(23053, '4.0', ['When the wearer leaves the field and the maximum drops, Skill Points above it are lost. That does not count as consuming them.'], [
+  meta: lcMeta(23053, '4.0', [], [
+    'Confirmed by lee 2026-12-23: When the wearer leaves the field and the maximum drops, Skill Points above it are lost. That does not count as consuming them. Another Elation character leaving changes nothing.',
     'Confirmed by lee 2026-12-23: Maximum Skill Points: the starting Skill Points stay 3. The wearer is an Elation character too. While the wearer is off the field (Phainon\'s Territory) the maximum is lower.',
     'Confirmed by lee 2026-12-23: The DEF ignore stacks and "Stream Promo" stay for the whole battle (the text gives no duration).',
     'Confirmed by lee 2026-12-23: "If 4 or more Skill Points are consumed in the same turn": from one unit\'s turn start to the next, all allies\' Skill Points together, as for Tengoku@Livestream. Thrill counts.',
@@ -75,18 +76,9 @@ export const dazzledByAFloweryWorld: LightConeDef = {
       const { api, self } = ctx;
       self.data[FLOWERY] = true;
       const wearers = () => api.allies(self, { includeDeparted: true }).filter((u) => u.data[FLOWERY]);
-      // "While the wearer is on the field": the first wearer who is there gives the maximum Skill Points.
-      let given = 0;
-      const updateMaxSp = () => {
-        const mine = wearers().find((u) => u.alive && !isDeparted(u))?.id === self.id;
-        const want = mine ? Math.min(ctx.lc('maxSp'), elationCharacters(api, self).length) : 0;
-        if (want !== given) api.addMaxSp(want - given);
-        given = want;
-      };
-      updateMaxSp();
-      const departs = ({ buff }: { buff: BuffInstance }) => { if (buff.def.flags?.includes(DEPARTED_FLAG)) updateMaxSp(); };
-      ctx.on('buffApplied', departs);
-      ctx.on('buffRemoved', departs);
+      // With several wearers the first one on the field gives it. Elation characters who are away still count: they are in the team.
+      const leadsMaxSp = () => wearers().find((u) => u.alive && !isDeparted(u))?.id === self.id;
+      maxSpWhileOnField(ctx, () => (leadsMaxSp() ? Math.min(ctx.lc('maxSp'), elationCharacters(api, self).length) : 0));
 
       let spent = 0;
       ctx.on('turnStart', () => { spent = 0; });

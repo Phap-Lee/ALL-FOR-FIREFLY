@@ -309,7 +309,8 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
 ## 5k. Skill Point maximum, overflow and stacking DoTs (2.0 batch)
 
 - `api.addMaxSp(n)` changes the team's Skill Point maximum (Sparkle's Talent: +2, E4 +3, from the
-  start of the fight). `maxSp` is now a getter on Battle. Lowering it cuts current Skill Points.
+  start of the fight). `maxSp` is now a getter on Battle. Lowering it cuts current Skill Points
+  without an event: nobody consumed them. "While X is on the field" maxima use `maxSpWhileOnField` (helpers.ts, lee 2026-12-23).
 - `gainSP` puts `overflow` on the `spChanged` event: points recovered past the maximum and lost. The
   event now also fires when the whole recovery overflowed (`delta: 0`), so "including Skill Points
   that exceed the limit" (Earthly Escapade) sees a Basic ATK at full Skill Points.
@@ -653,7 +654,8 @@ All of it lives in one block of `battle.ts` ("Punchline, Aha and Certified Bange
    plays, by `CharacterKit.participantId`. Ultimates, follow-ups and extra turns wait in the queue until it is over.
 4. Every Elation character on the field (not in someone's Territory) gets **Certified Banger** with the Punchline taken into account. Each one is its own buff (flag
    `CERTIFIED_BANGER_FLAG`, amount in `data.punchline`) with its own 2 turns; helper `certifiedBanger(unit)` adds them up.
-5. The Punchline goes back to 1 per Elation character.
+5. All Punchline is consumed. Then the team gains 1 per Elation character in the team again, on the field or not, and that counts as
+   gained Punchline (Ever-Glorious Magical Girl).
 
 - Aha's turn fires no `turnStart` / `turnEnd`. It is nobody's turn, so "once per turn" and "in the same turn" effects do not reset.
 - `queueAhaExtraTurn(by, fixed)` (Yao Guang's Ultimate): an Aha Instant at the back of the action queue with a fixed Punchline. Step 4
@@ -669,11 +671,9 @@ Elation Skill in the team.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open, from lee's review of the 4.0 batch: Sparxie's gift pool is full again in every livestream (`meta.guesses`), the Skill Points lost
-when the wearer of Dazzled by a Flowery World leaves the field (`meta.guesses`), and that the reset after an Aha Instant still gives 1
-Punchline for an Elation character who is off the field.
+Nothing is open.
 
-Confirmed by lee on 2026-12-23 (the 4.0 batch): the other guesses of Yao Guang, Sparxie, the 6 light cones, the 2 cavern sets and the
+Confirmed by lee on 2026-12-23 (the 4.0 batch): all guesses of Yao Guang, Sparxie, the 6 light cones, the 2 cavern sets and the
 engine, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-0.test.ts`.
 
 Confirmed by lee on 2026-12-23 (the 3.7 and 3.8 batch): all guesses of Cyrene, The Dahlia, their light cones and the two planar

@@ -147,8 +147,9 @@ export const sparxie: CharacterKit = {
       'Confirmed by lee 2026-12-23: E6: extra bounces = the Punchline taken into account when the Elation Skill starts (the fixed 20 or 40 in an extra turn of Aha).',
       'Confirmed by lee 2026-12-23: Technique on: 50% ATK Fire DMG to all enemies and 2 Skill Points at the start of the battle, no Toughness.',
       'Confirmed by lee 2026-12-23: Auto-play: livestream whenever she has a Skill Point or Thrill, and farm until both are gone (at most 20), so she takes every Skill Point. Ultimate as soon as it is ready.',
+      'Confirmed by lee 2026-12-23: Engagement Farming: every livestream starts with a full pool. A "Straight Fire" from pity is taken out of the pool too and resets the pity; with all 3 gone, pity gives an "Unreal Banger".',
     ],
-    guesses: ['Engagement Farming: every livestream starts with a full pool, and a "Straight Fire" from pity is taken out of the pool too.'],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1047.816, atk: 640.332, def: 460.845, spd: 107 },

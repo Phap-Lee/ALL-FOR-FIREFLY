@@ -257,7 +257,8 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
 
 ## 3h. Skill Point economy, Arcana and Ultimate hit counters (added with the 2.0 batch)
 
-- **More Skill Points** (Sparkle's Talent): call `api.addMaxSp(2)` in `setup`.
+- **More Skill Points** (Sparkle's Talent): call `maxSpWhileOnField(ctx, () => 2)` (`helpers.ts`) in `setup` for "while she is on the
+  field", or `api.addMaxSp(2)` for a bonus that never leaves.
 - **"Whenever an ally consumes 1 Skill Point"** (Sparkle, Misha): listen to `spChanged`; spending is
   `delta < 0` and `by` is the ally who paid. Count `-delta` points (Imbibitor Lunae pays 3 at once).
 - **Skill Points that overflow** (Sparkle's record, Earthly Escapade): `spChanged.overflow` is what was

@@ -8,7 +8,7 @@
  * picks them up.
  */
 import type { AttackInfo, BattleApi, BuffDef, BuffInstance, DamageResult, KitContext, UnitState } from '../core/types';
-import { UNBROKEN_SUPER_BREAK_FLAG } from '../core/types';
+import { DEPARTED_FLAG, isDeparted, UNBROKEN_SUPER_BREAK_FLAG } from '../core/types';
 
 export type StatusName =
   | 'burn'
@@ -327,4 +327,25 @@ export function highestBreakEffect(api: BattleApi, units: readonly UnitState[]):
     const diff = api.getStat(u, 'breakEffect') - api.getStat(best, 'breakEffect');
     return diff > 1e-9 || (Math.abs(diff) <= 1e-9 && api.total(u, 'atk') > api.total(best, 'atk')) ? u : best;
   }, undefined);
+}
+
+/**
+ * "While X is on the field, the maximum number of Skill Points increases by N" (Sparkle, Archer, Dazzled by a Flowery World; lee
+ * 2026-12-23). `amount` is asked again whenever somebody leaves the field or comes back, and counts as 0 while the owner is away.
+ * Skill Points that no longer fit are gone, and nobody consumed them (BattleApi.addMaxSp).
+ */
+export function maxSpWhileOnField(ctx: Pick<KitContext, 'api' | 'self' | 'on'>, amount: () => number): void {
+  const { api, self } = ctx;
+  let given = 0;
+  const update = () => {
+    const now = self.alive && !isDeparted(self) ? amount() : 0;
+    if (now !== given) api.addMaxSp(now - given);
+    given = now;
+  };
+  const moved = ({ buff }: { buff: BuffInstance }) => {
+    if (buff.def.flags?.includes(DEPARTED_FLAG)) update();
+  };
+  ctx.on('buffApplied', moved);
+  ctx.on('buffRemoved', moved);
+  update();
 }

@@ -8,7 +8,7 @@
  * snapshot of her own CRIT DMG (like Bronya's Ultimate), and a team-wide "enemies take more DMG"
  * aura whose size depends on WHO attacks (allies with Cipher get more).
  */
-import { isTeamUnit } from '../helpers';
+import { isTeamUnit, maxSpWhileOnField } from '../helpers';
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { BuffDef, BuffInstance, CharacterKit, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { autoTargetEnemy } from '../runtime';
@@ -213,7 +213,7 @@ export const sparkle: CharacterKit = {
     const figment = () => api.getBuff(self, FIGMENT)?.stacks ?? 0;
 
     // Talent: Max Skill Points +2 (E4 +1) while she is on the field.
-    api.addMaxSp(ctx.param('talent', 'maxSp') + (ctx.eidolon >= 4 ? 1 : 0));
+    maxSpWhileOnField(ctx, () => ctx.param('talent', 'maxSp') + (ctx.eidolon >= 4 ? 1 : 0));
 
     // Figment: enemies take more DMG; more from allies with Cipher. E2: DEF -10% per stack.
     api.addAura(self, 'sparkle.figment', isFoe, [

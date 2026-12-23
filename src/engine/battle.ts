@@ -2479,6 +2479,8 @@ export class Battle implements BattleApi {
     for (const u of this.elationCharacters()) if (!cannotAct(u)) this.giveCertifiedBanger(u, taken);
     this._ahaInstant = undefined;
     if (fixed === undefined) {
+      // Everything is consumed, then the team gains 1 per Elation character again, as at the start of the battle (wiki "Punchline" and
+      // "Aha Instant"). "In the team": also for one who is off the field.
       this.setPunchline(0);
       this.gainPunchline(this.elationCharacters().length);
     }
