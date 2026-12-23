@@ -687,8 +687,8 @@ export const godsMomentOfJoy: RelicSetDef = {
   id: 'gods-moment-of-joy',
   name: "God's Moment of Joy",
   kind: 'planar',
-  meta: relicMeta(329, '4.7', [
-    'Checked once when the battle starts, with Elation from Traces and from teammates that is there from the start.',
+  meta: relicMeta(329, '4.7', [], [
+    'Confirmed by lee 2026-12-23: Checked once when the battle starts, with Elation from Traces and from teammates that is there from the start.',
   ]),
   bonuses: {
     2: {
@@ -710,20 +710,19 @@ export const subspaceAscCenter: RelicSetDef = {
   id: 'subspace-asc-center',
   name: 'Subspace ASC Center',
   kind: 'planar',
-  meta: relicMeta(330, '4.7', [
-    'Checked once when the battle starts. The Break Effect then stays for the whole battle, also when SPD drops below 145 later, and reaches memosprites.',
+  meta: relicMeta(330, '4.7', [], [
+    'Confirmed by lee 2026-12-23: The 145 SPD is checked live, like Fleet of the Ageless: the Break Effect comes and goes with the wearer\'s SPD. It reaches memosprites, and several wearers give it once.',
   ]),
   bonuses: {
     2: {
-      text: "Increases the wearer's SPD by 6%. If the wearer's SPD is 145 or higher, all allies' Break Effect +18% after entering combat. This effect cannot stack.",
+      text: "Increases the wearer's SPD by 6%. While the wearer's SPD is 145 or higher, all allies' Break Effect +18% after entering combat. This effect cannot stack.",
       modifiers: [{ stat: 'spdPct', value: 0.06 }],
       setup(ctx) {
         const { api, self } = ctx;
-        ctx.on('battleStart', () => {
-          if (api.total(self, 'spd') < 145 - 1e-9) return;
-          // One id for every wearer: it does not add up.
-          for (const u of api.allies(self)) if (isTeamUnit(u)) api.addBuff(u, { id: ASC_CENTER, name: 'Subspace ASC Center', kind: 'buff', dispellable: false, modifiers: [{ stat: 'breakEffect', value: 0.18 }] }, { source: self });
-        });
+        self.data[ASC_CENTER] = true;
+        // "Cannot stack": only the first wearer who is fast enough gives it.
+        const leads = () => api.allies(self, { includeDeparted: true }).find((u) => u.data[ASC_CENTER] && api.total(u, 'spd') >= 145 - 1e-9)?.id === self.id;
+        api.addAura(self, `${ASC_CENTER}.${self.id}`, (u) => u.side === self.side && isTeamUnit(u), [{ stat: 'breakEffect', value: () => (leads() ? 0.18 : 0) }]);
       },
     },
   },

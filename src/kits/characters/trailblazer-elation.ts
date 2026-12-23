@@ -120,12 +120,10 @@ export const trailblazerElation: CharacterKit = {
       'Confirmed by lee 2026-12-23: E4 and E6: both land before the damage of the same Elation Skill. E4 always lands (the text names no chance) and raises all DMG taken.',
       'Confirmed by lee 2026-12-23: Technique: the game only says "low" and "high" chance. Built as 20% for the 30% Elation and 80% for the 20% Elation (HEARTY_LAUGHTER_CHANCE), rolled once per battle. It reaches memosprites.',
       'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as it is ready, Skill whenever there is a Skill Point, else Basic ATK. Without a pick in the team planner the Ultimate goes to the Elation teammate with the highest Participant ID (Silver Wolf LV.999, then Evanescia, Sparxie, Yao Guang), else to the teammate with the highest ATK.',
-    ],
-    guesses: [
-      'Faces of Elation ★ Plot Armor: every ally gets the whole CRIT DMG of the Ultimate (50% + 20%), memosprites too. E2\'s Elation stays with the target.',
-      'Faces of Elation ★ Plot Armor: the extra Elation Skill only comes when the target is Aeon ★ Aha. +200% of the original = 3 times the DMG (E2 of Aeon ★ Aha: 4 times). It takes the highest Party Trick of one ally at that moment, the Trailblazer included.',
-      'Faces of Elation ★ Plot Armor: the extra Elation Skill counts as a used one (A6, E4, E6, the Talent\'s Energy and Punchline). Great Boon on it does not count for the True DMG. E4 of Aeon ★ Aha raises that True DMG too.',
-      'Auto-play: while Faces of Elation is up the Ultimate goes to Aeon ★ Aha. In test fights that was up to 37% better than the damage dealer (one short fight with Sparxie: 1% worse).',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Plot Armor: every ally gets the whole CRIT DMG of the Ultimate, memosprites too: the value of its level (50% at Lv. 10, 54% at Lv. 12) + 20%. E2\'s Elation stays with the target.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Plot Armor: the extra Elation Skill only comes when the target is Aeon ★ Aha. +200% of the original = 3 times the DMG (E2 of Aeon ★ Aha: 4 times). It takes the highest Party Trick of one ally at that moment, the Trailblazer included.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Plot Armor: the extra Elation Skill counts as a used one (A6, E4, E6, the Talent\'s Energy and Punchline). Great Boon on it does not count for the True DMG. E4 of Aeon ★ Aha raises that True DMG too.',
+      'Confirmed by lee 2026-12-23: Auto-play: while Faces of Elation is up the Ultimate goes to Aeon ★ Aha. In test fights that was up to 37% better than the damage dealer (one short fight with Sparxie: 1% worse).',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).

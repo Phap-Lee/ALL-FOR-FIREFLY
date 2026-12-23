@@ -314,6 +314,23 @@ describe('Aeon ★ Aha', () => {
     expect(wishes(self)).toBe(2);
   });
 
+  it('A4: only what THEY receive counts, also from the memosprite of a teammate', () => {
+    const { b, self, mate, units } = setup([member(aeonAha, { traces: only('a4') }), member(CHARACTERS['hyacine']!), ally('x')]);
+    self.resources[WISHPOWER] = 0;
+    self.data['ahaA4Used'] = false;
+    b.heal(mate, units[2]!, 100, 'heal');
+    b.addBuff(units[2]!, { id: 's', name: 'S', kind: 'buff', flags: ['shield'] }, { source: mate, data: { shield: 500 } });
+    expect(wishes(self)).toBe(0);
+    use(b, mate, 'skill', self); // summons Little Ica
+    const ica = b.units.find((u) => u.kind === 'memosprite')!;
+    self.resources[WISHPOWER] = 0;
+    self.data['ahaA4Used'] = false;
+    b.heal(ica, units[2]!, 100, 'heal');
+    expect(wishes(self)).toBe(0);
+    b.heal(ica, self, 100, 'heal');
+    expect(wishes(self)).toBe(1);
+  });
+
   it('A6: Elation at 125 and 150 SPD, and a 30% advance at the start', () => {
     const at = (spdFlat: number) => {
       const s = setup([member(aeonAha, { traces: only('a6'), relicStats: { spdFlat } }), ally('x')]);
@@ -332,10 +349,16 @@ describe('Aeon ★ Aha', () => {
     expect(b.punchline).toBe(1);
   });
 
-  it("Evanescia's A2 takes half of THEIR Certified Banger (Participant ID 0)", () => {
-    const { b, self } = setup([member(aeonAha), member(evanescia, { traces: only('a2') })]);
-    setBanger(b, self, 40);
-    expect(certifiedBanger(self)).toBe(20);
+  it("Evanescia's A2 leaves THEIR Certified Banger alone (Participant ID 0), her A6 takes half when it ends", () => {
+    const { b, self, mate, units } = setup([member(aeonAha), member(evanescia, { traces: only('a2', 'a6') }), member(yaoGuang)]);
+    for (const u of units) u.buffs.filter(isCertifiedBanger).forEach((x) => b.removeBuff(u, x.def.id));
+    setBanger(b, mate, 0);
+    const banger = b.gainCertifiedBanger(self, 40)!;
+    expect([certifiedBanger(self), certifiedBanger(mate)]).toEqual([40, 0]);
+    b.removeBuff(self, banger.def.id);
+    expect(certifiedBanger(mate)).toBe(20);
+    b.gainCertifiedBanger(units[2]!, 40); // Yao Guang, 116: A2 as before
+    expect([certifiedBanger(units[2]!), certifiedBanger(mate)]).toEqual([20, 40]);
   });
 
   it('Elation Debt: 25% of the HP lost, at most 10% of Max HP; no HP goes with one HP bar', () => {
@@ -382,6 +405,21 @@ describe('Aeon ★ Aha', () => {
     expect(left(b, aha)).toBe(0);
     use(b, self, 'ult');
     expect(b.punchline).toBe(before + 100);
+  });
+
+  it('E6: the 100 Punchline set off the 40 Punchline Talent, unless it already came in this cycle', () => {
+    const run = (first: boolean) => {
+      const { b, self, mate } = setup([member(aeonAha, { eidolon: 6 }), ally('x')]);
+      if (first) b.gainPunchline(40, self);
+      self.resources[WISHPOWER] = 8;
+      const cd = stat(b, mate, 'critDmg');
+      // Only the Ultimate itself, before Aha takes the turn it was given.
+      use(b, self, 'ult');
+      return { wish: wishes(self), crit: stat(b, mate, 'critDmg') - cd };
+    };
+    expect(run(false).wish - run(true).wish).toBe(1);
+    expect(run(false).crit).toBeCloseTo(0.44, 6); // Talent Lv. 12 with E5
+    expect(run(true).crit).toBeCloseTo(0, 6);
   });
 
   it('auto-play: Skill on the Elation damage dealer, or on the pick from the team planner', () => {
@@ -453,6 +491,21 @@ describe('Faces of Elation in the other kits', () => {
     expect(ult()).toEqual([energy! + 30, punchline! + 10]);
   });
 
+  it('Yao Guang: the 12 / 30 Energy are fixed, Energy Regeneration Rate does not change them', () => {
+    const more = (level: 1 | 2) => {
+      const energy = (up: boolean) => {
+        const { b, self, mate } = setup([member(aeonAha), member(yaoGuang, { relicStats: { energyRegen: 0.5 } })]);
+        if (up) ascend(b, self, level);
+        mate.energy = 0;
+        use(b, mate, 'ult');
+        return mate.energy;
+      };
+      return energy(true) - energy(false);
+    };
+    expect(more(1)).toBeCloseTo(12, 6);
+    expect(more(2)).toBeCloseTo(30, 6);
+  });
+
   it('Pearl: holds up to 75, keeps what she has when the state ends', () => {
     const { b, self, mate } = setup([member(aeonAha), member(pearl)]);
     b.gainCertifiedBanger(mate, 500);
@@ -479,6 +532,24 @@ describe('Faces of Elation in the other kits', () => {
     expect(after()).toEqual([0, 60, -60]);
     expect(after(1)).toEqual([3, 60, -54]);
     expect(after(2)).toEqual([6, 60, -48]);
+  });
+
+  it("Pearl: the share that stays does not go to Evanescia's A6 at the end of the extra turn", () => {
+    const fromA6 = (level?: 1 | 2, eidolon: 0 | 2 = 0) => {
+      const { b, self, units } = setup([member(aeonAha), member(pearl, { eidolon }), member(silverWolfLv999), member(evanescia, { traces: only('a6') })]);
+      if (level) ascend(b, self, level);
+      const [, , idle, eva] = units;
+      setBanger(b, idle!, 0);
+      const ended: number[] = [];
+      b.on('buffRemoved', ({ buff }) => { if (buff.holderId === idle!.id && isCertifiedBanger(buff)) ended.push(buff.data.punchline ?? 0); });
+      expect(eva!.defId).toBe('evanescia');
+      use(b, units[1]!, 'ult', idle);
+      return ended[0]; // what the teammate still has after A6 took the other half
+    };
+    expect(fromA6()).toBeCloseTo(15, 6);
+    expect(fromA6(1)).toBeCloseTo(13.5, 6);
+    expect(fromA6(2)).toBeCloseTo(12, 6);
+    expect(fromA6(1, 2)).toBeCloseTo(27, 6);
   });
 
   it('Evanescia: overflow Energy comes back after the Ultimate, without Certified Banger', () => {
@@ -583,6 +654,19 @@ describe('Faces of Elation in the other kits', () => {
     expect(stat(b, units[2]!, 'critDmg') - cd).toBeCloseTo(0.7, 6);
   });
 
+  it('Trailblazer (Elation): the 20% / 30% come on top of the Ultimate at its level (Lv. 12 with E5)', () => {
+    const crit = (level?: 1 | 2) => {
+      const { b, self, mate } = setup([member(aeonAha), member(trailblazerElation, { eidolon: 5 })]);
+      if (level) ascend(b, self, level);
+      const cd = stat(b, self, 'critDmg');
+      use(b, mate, 'ult', self);
+      return stat(b, self, 'critDmg') - cd;
+    };
+    expect(crit()).toBeCloseTo(0.54, 6);
+    expect(crit(1)).toBeCloseTo(0.74, 6);
+    expect(crit(2)).toBeCloseTo(0.84, 6);
+  });
+
   it("Trailblazer (Elation): the own Elation Skill first, 3 times as strong, and Aeon ★ Aha's True DMG is 20% of it", () => {
     const { b, self, mate, units, actions } = setup([member(aeonAha), member(trailblazerElation), member(yaoGuang)], 2);
     ascend(b, self);
@@ -615,7 +699,7 @@ describe('Faces of Elation in the other kits', () => {
 });
 
 describe('light cones', () => {
-  it('Upon the First Echo of "Aha": base SPD, 10 Punchline once per turn, DEF ignore for all that does not add up', () => {
+  it('Upon the First Echo of "Aha": base SPD, 10 Punchline every other turn, DEF ignore for all that does not add up', () => {
     const { b, self, mate } = setup([withLc(member(aeonAha), uponTheFirstEchoOfAha), withLc(member(yaoGuang), uponTheFirstEchoOfAha, 5)]);
     expect(b.total(self, 'spd')).toBeCloseTo(94 + 12 + 5, 6);
     const p = b.punchline;
@@ -630,6 +714,11 @@ describe('light cones', () => {
     expect(hitsSince(b, n, 'Certified')[0]!.breakdown.defMult).toBeGreaterThan(hitsSince(plain.b, m, 'Certified')[0]!.breakdown.defMult);
     use(b, self, 'skill', mate);
     expect(b.punchline - p).toBe(10);
+    b.gainSP(5, self);
+    turn(b, self);
+    expect(b.punchline - p).toBe(10); // the gap
+    turn(b, self);
+    expect(b.punchline - p).toBe(20);
     turn(b, self);
     expect(b.punchline - p).toBe(20);
     expect(b.getBuff(mate, IMPROV_TOUR)?.stacks).toBe(1);
@@ -667,5 +756,14 @@ describe('planar sets', () => {
     };
     expect(be(0)).toBe(0);
     expect(be(60)).toBeCloseTo(0.18, 6);
+  });
+
+  it('Subspace ASC Center: follows the SPD during the battle', () => {
+    const { b, self, mate } = setup([withSet(member(aeonAha), subspaceAscCenter), ally('x')]);
+    expect(stat(b, mate, 'breakEffect')).toBe(0);
+    b.addBuff(self, { id: 'fast', name: 'fast', kind: 'buff', modifiers: [{ stat: 'spdFlat', value: 60 }] }, { source: self });
+    expect(stat(b, mate, 'breakEffect')).toBeCloseTo(0.18, 6);
+    b.removeBuff(self, 'fast');
+    expect(stat(b, mate, 'breakEffect')).toBe(0);
   });
 });

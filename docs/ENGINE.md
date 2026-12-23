@@ -770,8 +770,11 @@ Two names that are easy to mix up: **Aha** is the unit on the Action Order that 
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open (the 4.7 batch): the `meta.guesses` of Aeon ★ Aha, the two light cones and planar sets, and the "Faces of Elation" lines in the 7 other Elation kits.
-Tests are in `src/kits/__tests__/v4-7.test.ts`.
+Confirmed by lee on 2026-12-23 (the 4.7 batch): all guesses of Aeon ★ Aha, the two light cones and planar sets, and the "Faces of Elation" lines in the 7 other
+Elation kits, now in their `meta.notes`. Tests are in `src/kits/__tests__/v4-7.test.ts`. Two readings to check again if a clip or test turns up: Evanescia's A2
+leaves Aeon ★ Aha's Certified Banger alone (player testing, against the plain text), and no damage test of Elation Debt was found.
+
+"At most once after a gap of every N turns" (Upon the First Echo of "Aha") is not "once every N turns": N turns are skipped after the one that triggered it.
 
 Confirmed by lee on 2026-12-23 (the 4.6 batch): all guesses of Pearl, Colors for Tomorrow, Dreamlit Actor and The Edacious Heretic, now in their
 `meta.notes`. Tests are in `src/kits/__tests__/v4-6.test.ts`. Two readings rest on the wiki and one guide, not on a damage test of our own: the 60% and 240%

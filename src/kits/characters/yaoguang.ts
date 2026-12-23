@@ -91,9 +91,7 @@ export const yaoGuang: CharacterKit = {
       'Confirmed by lee 2026-12-23: E4: 150% of the original DMG only for the Elation Skills in that extra turn, not for Great Boon after them.',
       'Confirmed by lee 2026-12-23: E6: both multipliers of the Elation Skill double (100% to 200%, 20% to 40%).',
       'Confirmed by lee 2026-12-23: Auto-play: Skill only when the Zone is not up and there is a Skill Point, else Basic ATK. Ultimate as soon as it is ready.',
-    ],
-    guesses: [
-      'Faces of Elation ★ Mind Reading: the 12 / 30 Energy and 10 Punchline come after her Ultimate is over, before the extra turn of Aha it gives.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Mind Reading: the 12 / 30 Energy and 10 Punchline come after her Ultimate is over, before the extra turn of Aha it gives.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).

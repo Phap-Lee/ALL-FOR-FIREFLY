@@ -150,10 +150,8 @@ export const sparxie: CharacterKit = {
       'Confirmed by lee 2026-12-23: Technique on: 50% ATK Fire DMG to all enemies and 2 Skill Points at the start of the battle, no Toughness.',
       'Confirmed by lee 2026-12-23: Auto-play: livestream whenever she has a Skill Point or Thrill, and farm until both are gone (at most 20), so she takes every Skill Point. Ultimate as soon as it is ready.',
       'Confirmed by lee 2026-12-23: Engagement Farming: every livestream starts with a full pool. A "Straight Fire" from pity is taken out of the pool too and resets the pity; with all 3 gone, pity gives an "Unreal Banger".',
-    ],
-    guesses: [
-      'Faces of Elation ★ Hat Trick: +50% of the original for every hit of her Elation Skill. The DEF ignore is for all DMG of all allies, memosprites too.',
-      'Faces of Elation ★ Hat Trick: full steps of 10 Party Trick, those Sparxie herself holds when the "Straight Fire" comes.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Hat Trick: +50% of the original for every hit of her Elation Skill. The DEF ignore is for all DMG of all allies, memosprites too.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Hat Trick: full steps of 10 Party Trick, those Sparxie herself holds when the "Straight Fire" comes.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).

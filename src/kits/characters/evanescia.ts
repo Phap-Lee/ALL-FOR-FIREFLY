@@ -11,7 +11,7 @@
  */
 import { basic, flat, skill, ult } from '../../core/scaling';
 import type { BuffDef, BuffInstance, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
-import { ascension, byAscension, certifiedBanger, dealElation, elationSkillPunchline, hasElationSkill, isCertifiedBanger } from '../elation';
+import { AEON_AHA, ascension, byAscension, certifiedBanger, dealElation, elationSkillPunchline, hasElationSkill, isCertifiedBanger } from '../elation';
 import { pickRandom } from '../helpers';
 import { multiHit, openingToughness } from '../runtime';
 
@@ -87,7 +87,7 @@ export const evanescia: CharacterKit = {
       'Toughness: Basic 10, Skill 20 / 10, Ultimate 20 to all and 5 per bounce, Master Fox 10 to all, Elation Skill 20 to all, Technique 20.',
       'Hit split (wiki): Skill, main target 20% + 20% + 20% + 40%.',
       'Energy Regeneration Rate does not change the 120 Energy of E6 (wiki list). Energy from Certified Banger is not on that list, and the HoYoLAB guide says it does count there.',
-      'Participant ID 146 (wiki): Yao Guang (116), Trailblazer (Elation) (120) and Sparxie (144) are lower, Silver Wolf LV.999 (999) is not.',
+      'Participant ID 146 (wiki): Yao Guang (116), Trailblazer (Elation) (120) and Sparxie (144) are lower, Silver Wolf LV.999 (999) is not. Aeon ★ Aha (0) is left out of A2.',
       'E1 (wiki): the additional Elation Skill is an extra turn and uses the team\'s Punchline for its damage.',
       'Her Innate Trace "Faces of Elation ★ Pages to Petals" works while Aeon ★ Aha (4.7) holds "Faces of Elation", with higher numbers from Aeon ★ Aha\'s E2 on.',
       'Confirmed by lee 2026-12-23: Talent: Certified Banger that came from Energy gives no Energy back, and Energy that came from Certified Banger gives no Certified Banger back.',
@@ -111,11 +111,9 @@ export const evanescia: CharacterKit = {
       'Confirmed by lee 2026-12-23: E6: the merrymake grows in full steps of 100 Certified Banger (250 held = +4%). The 120 Energy come after the 1st, 5th, 9th ... Ultimate.',
       'Confirmed by lee 2026-12-23: Technique: 100% ATK to all enemies, 20 Toughness if she starts the fight, then the 20 Certified Banger.',
       'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as she has 240 Energy, Skill whenever there is a Skill Point, else Basic ATK.',
-    ],
-    guesses: [
-      'Faces of Elation ★ Pages to Petals: overflow Energy is counted after Energy Regeneration Rate and only collected during Faces of Elation. It comes back after her Ultimate if the state is up then, else it waits for a later Ultimate. It counts toward Master Fox.',
-      'Faces of Elation ★ Pages to Petals: "every 480 Party Trick accumulated" adds up everything she gains during Faces of Elation, over several of them. What is above 480 carries over. While the bonus waits, a second one is lost.',
-      'Faces of Elation ★ Pages to Petals: once she has the bonus it stays until her next Ultimate, also when Faces of Elation is over. It is for all hits of that Ultimate, the ATK part and the Elation part.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Pages to Petals: overflow Energy is counted after Energy Regeneration Rate and only collected during Faces of Elation. It comes back after her Ultimate if the state is up then, else it waits for a later Ultimate. It counts toward Master Fox.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Pages to Petals: "every 480 Party Trick accumulated" adds up everything she gains during Faces of Elation, over several of them. What is above 480 carries over. While the bonus waits, a second one is lost.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Pages to Petals: once she has the bonus it stays until her next Ultimate, also when Faces of Elation is over. It is for all hits of that Ultimate, the ATK part and the Elation part.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -283,7 +281,8 @@ export const evanescia: CharacterKit = {
       api.addAura(self, 'evanescia.a2', me, [{ stat: 'critRate', value: 0.3 }]);
       ctx.on('buffApplied', ({ buff }) => {
         const mate = teammateOf(buff);
-        if (mate && hasElationSkill(mate) && mate.participantId! < PARTICIPANT_ID) takeShare(buff, 0.5);
+        // Not Aeon ★ Aha's, although THEIR Participant ID is 0 (lee 2026-12-23, from player testing).
+        if (mate && mate.defId !== AEON_AHA && hasElationSkill(mate) && mate.participantId! < PARTICIPANT_ID) takeShare(buff, 0.5);
       });
     }
     if (ctx.traces.a6) {

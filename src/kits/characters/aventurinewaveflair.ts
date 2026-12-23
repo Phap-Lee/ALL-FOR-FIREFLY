@@ -125,10 +125,8 @@ export const aventurineWaveflair: CharacterKit = {
       'Confirmed by lee 2026-12-23: Auto-play: Skill whenever there is a Skill Point, else Basic ATK. Saving the Skill until the 6 triggers of A6 are used up was 5% better in one test team against 3 enemies and 2% to 20% worse everywhere else.',
       'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as it is ready. Holding it until its SPD bonus runs out was between equal and 5% worse.',
       'Confirmed by lee 2026-12-23: The app keeps the DMG Boost Planar Sphere for him (nanoka recommends it): it helps the normal DMG of Skill and Ultimate, no main stat of a Sphere helps his Elation DMG.',
-    ],
-    guesses: [
-      'Faces of Elation ★ Three-Card Monte: who is in the team is settled at the start of the battle. It needs his A4, and he keeps A4\'s version for teams with other Elation characters as well.',
-      'Faces of Elation ★ Three-Card Monte: the SPD reaches memosprites. The extra Fervor and Punchline come with every teammate attack, on top of the Talent and A4 (3 Punchline and 2 Fervor in total, at E2 of Aeon ★ Aha 4 and 3).',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Three-Card Monte: who is in the team is settled at the start of the battle. It needs his A4, and he keeps A4\'s version for teams with other Elation characters as well.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Three-Card Monte: the SPD reaches memosprites. The extra Fervor and Punchline come with every teammate attack, on top of the Talent and A4 (3 Punchline and 2 Fervor in total, at E2 of Aeon ★ Aha 4 and 3).',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).

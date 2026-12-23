@@ -231,11 +231,9 @@ export const silverWolfLv999: CharacterKit = {
       'Confirmed by lee 2026-12-23: E6: "Absolute Weakness" also lands on the enemies of the first wave, always lands, lasts for the whole fight and cannot be dispelled. Decided per Type by the Base RES alone: at 0 or below it gets RES -20%, otherwise it goes to 0%.',
       'Confirmed by lee 2026-12-23: Technique: the Loot Box at the start of the wave opens before the first turn of every wave (fights in the sim have one wave so far; a respawned enemy is no new wave), needs no Godmode and always counts 99 Certified Banger.',
       'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as she has 60 Hidden MMR. Outside Godmode Skill whenever there is a Skill Point, else Basic ATK.',
-    ],
-    guesses: [
-      'Faces of Elation ★ Holographic Mirage: when the state ends while she holds more than 300 Hidden MMR, she keeps it, but gains no more until she is below 300.',
-      'Faces of Elation ★ Holographic Mirage: every Certified Banger she gets during the state counts, from an Aha Instant or from a teammate.',
-      'Faces of Elation ★ Holographic Mirage: her E2 goes on past 240, one extra turn and one more use for every 120 Hidden MMR (up to 8 with 999). The odds of the Top Loot Box still look at 300 as full.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Holographic Mirage: when the state ends while she holds more than 300 Hidden MMR, she keeps it, but gains no more until she is below 300.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Holographic Mirage: every Certified Banger she gets during the state counts, from an Aha Instant or from a teammate.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Holographic Mirage: her E2 goes on past 240, one extra turn and one more use for every 120 Hidden MMR (up to 8 with 999). The odds of the Top Loot Box still look at 300 as full.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).

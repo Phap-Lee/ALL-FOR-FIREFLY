@@ -178,10 +178,8 @@ export const pearl: CharacterKit = {
       'Confirmed by lee 2026-12-23: Auto-play: Ultimate as soon as it is ready. Waiting until the 3 Charge are used up cost 2% to 9% damage over long test fights in teams with other Elation characters.',
       'Confirmed by lee 2026-12-23: Auto-play: Enhanced Basic ATK whenever there is Charge. Otherwise Skill only when an ally is at 50% HP or lower (a memosprite below 60%) and there is a Skill Point, else Basic ATK. With other Elation characters she nearly always has Charge.',
       'Confirmed by lee 2026-12-23: Auto-play, Archetype without a pick in the team planner: the Elation teammate with the highest Participant ID (Silver Wolf LV.999, then Evanescia, Sparxie), else the highest ATK. The guides name the damage dealer too, but in most test fights Yao Guang was 2% to 17% better, because her own Ultimate comes back faster.',
-    ],
-    guesses: [
-      'Faces of Elation ★ Leaping Off the Page: when the state ends while she holds more than 50 Certified Banger, she keeps them, but gains no more until she is below 50.',
-      'Faces of Elation ★ Leaping Off the Page: of the 30 Certified Banger and 60 Punchline for the extra turn 3 and 6 stay (E2 of Aeon ★ Aha: 6 and 12; double with her own E2). The kept Certified Banger is a normal one with 2 turns.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Leaping Off the Page: when the state ends while she holds more than 50 Certified Banger, she keeps them, but gains no more until she is below 50.',
+      'Confirmed by lee 2026-12-23: Faces of Elation ★ Leaping Off the Page: of the 30 Certified Banger and 60 Punchline for the extra turn 3 and 6 stay (E2 of Aeon ★ Aha: 6 and 12; double with her own E2). The kept Certified Banger is a normal one with 2 turns, so only the other 27 end with the extra turn (Evanescia\'s A6 gets half of 27, not of 30).',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
