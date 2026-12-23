@@ -33,13 +33,13 @@ export function elationSkillPunchline(api: BattleApi): number {
 /**
  * One hit of Elation DMG: `multiplier` 0.5 = "50% Elation DMG". Its only tag is 'elation': it is not Basic ATK, Skill or Ultimate
  * DMG, also when one of those abilities deals it. `source` defaults to the kit's own character and gives the Type, CRIT, RES PEN
- * and DEF ignore. `followUp` (4.5, Aventurine • Waveflair): this Elation DMG is also Follow-Up ATK DMG.
+ * and DEF ignore. `statsFrom` (4.6, Pearl): CRIT, Elation and RES PEN of another unit instead. `followUp` (4.5, Aventurine • Waveflair): this Elation DMG is also Follow-Up ATK DMG.
  */
 export function dealElation(
   ctx: Pick<KitContext, 'api' | 'self'>,
   target: UnitState,
   multiplier: number,
-  opts: { label: string; punchline: number; followUp?: boolean } & Partial<Pick<DamageRequest, 'source' | 'slot' | 'toughness' | 'elationFrom' | 'notAnAttack'>>,
+  opts: { label: string; punchline: number; followUp?: boolean } & Partial<Pick<DamageRequest, 'source' | 'slot' | 'toughness' | 'elationFrom' | 'statsFrom' | 'notAnAttack'>>,
 ): DamageResult {
   const { followUp, ...request } = opts;
   const source = opts.source ?? ctx.self;

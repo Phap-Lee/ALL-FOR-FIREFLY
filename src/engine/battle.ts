@@ -255,7 +255,7 @@ const MAX_RESPAWN_CHAIN = 50;
 type QueuedEntry =
   /** `during` = the action that was playing when it was queued (QueueFollowUpOptions.oncePerAction). */
   | { type: 'followUp'; unit: UnitState; action: QueuedAction; during?: ActionRecord }
-  | { type: 'extraTurn'; unit: UnitState; label?: string; allowUlt: boolean; sameTurn?: boolean }
+  | { type: 'extraTurn'; unit: UnitState; label?: string; allowUlt: boolean; sameTurn?: boolean; onStart?: () => void; onEnd?: () => void }
   | { type: 'ult'; unit: UnitState }
   /** An extra turn of Aha (4.0). `unit` = Aha. */
   | { type: 'aha'; unit: UnitState; instant: AhaInstant }
@@ -606,7 +606,9 @@ export class Battle implements BattleApi {
         if (next.unit.alive) {
           const prevLock = this.ultLockedBy;
           if (!next.allowUlt) this.ultLockedBy = next.unit;
+          next.onStart?.();
           this.takeTurn(next.unit, true);
+          next.onEnd?.();
           this.ultLockedBy = prevLock;
         }
       } else if (next.type === 'aha') {
@@ -1371,15 +1373,28 @@ export class Battle implements BattleApi {
     const reduction = 1 - Math.min(1, this.getStat(target, 'dmgReduction', hit));
     const damage = Math.max(0, raw * defMult * (1 - res) * vuln * reduction);
 
+    // Repellency (4.6, Pearl) offsets part of the hit before any Shield sees it.
+    let toShields = damage;
+    this.emit('damageIncoming', {
+      target, attacker: enemy, damage, cause,
+      remaining: () => toShields,
+      block: (source, amount, label) => {
+        const blocked = Math.max(0, Math.min(amount, toShields));
+        toShields -= blocked;
+        this.recordHp('absorb', source, target, blocked, blocked, label);
+        return blocked;
+      },
+    });
+
     // Shields do not add up (lee 2026-12-22): every Shield takes the whole hit at the same time, so the
     // hit is reduced by the biggest one only. That one gets the credit in the survival results.
     const shields = target.buffs.filter((b) => b.def.flags?.includes('shield') && (b.data.shield ?? 0) > 0).sort((a, b) => b.data.shield! - a.data.shield!);
     const biggest = shields[0];
-    const absorbed = biggest ? Math.min(damage, biggest.data.shield!) : 0;
-    const left = damage - absorbed;
+    const absorbed = biggest ? Math.min(toShields, biggest.data.shield!) : 0;
+    const left = toShields - absorbed;
     if (biggest) this.recordHp('absorb', this.unit(biggest.sourceId) ?? target, target, absorbed, absorbed, biggest.def.name);
     for (const sh of shields) {
-      sh.data.shield! -= damage;
+      sh.data.shield! -= toShields;
       if (sh.data.shield! <= 1e-9) this.dropBuff(target, sh.def.id, 'removed');
     }
     // A memosprite that dies at 0 HP (3.2, Netherwing) really loses it all; everyone else stops at 1.
@@ -1662,7 +1677,8 @@ export class Battle implements BattleApi {
     return target.side === 'enemy' && !native.includes(element) ? ENEMY_BASE_RES : 0;
   }
 
-  private defenderZones(source: UnitState, target: UnitState, element: Element, hit: HitInfo): DefenderZones {
+  /** `resPenFrom`: whose RES PEN counts (DamageRequest.statsFrom), normally the source's. */
+  private defenderZones(source: UnitState, target: UnitState, element: Element, hit: HitInfo, resPenFrom = source): DefenderZones {
     const reduction = this.getStat(target, 'dmgReduction', hit);
     return {
       attackerLevel: this.meta(source).level,
@@ -1671,7 +1687,7 @@ export class Battle implements BattleApi {
       defIgnore: this.getStat(source, 'defIgnore', hit),
       defBonus: this.getStat(target, 'defPct', hit),
       res: this.resistance(target, element, hit),
-      resPen: this.getStat(source, 'resPen', hit) + this.getStat(source, `${element}ResPen`, hit),
+      resPen: this.getStat(resPenFrom, 'resPen', hit) + this.getStat(resPenFrom, `${element}ResPen`, hit),
       vulnerability: this.getStat(target, 'vulnerability', hit),
       mitigation: reduction ? [reduction] : [],
       isBroken: target.broken,
@@ -1727,7 +1743,7 @@ export class Battle implements BattleApi {
     this.currentRequest = req;
 
     const hit: HitInfo = { attacker: source, target, tags: req.tags, element: req.element, slot: req.slot, ...(req.bySummon ? { bySummon: true } : {}) };
-    const zones = this.defenderZones(source, target, req.element, hit);
+    const zones = this.defenderZones(source, target, req.element, hit, req.statsFrom);
     // "Not affected by other buffs": drop the attacker's side, keep the target's.
     if (req.noAttackerBuffs) Object.assign(zones, { defIgnore: 0, resPen: 0 });
     const be = this.getStat(source, 'breakEffect', hit);
@@ -1759,16 +1775,17 @@ export class Battle implements BattleApi {
         }) *
         this.finalDmgFactor(source, hit, req);
     } else if (req.tags.includes('elation')) {
-      const critRate = this.getStat(source, 'critRate', hit);
+      const stats = req.statsFrom ?? source;
+      const critRate = this.getStat(stats, 'critRate', hit);
       let critMode: CritMode = this.critMode;
       if (critMode === 'crit') critMode = this.random() < critRate ? 'crit' : 'noCrit';
       const e = elationDamage({
         ...zones,
         multiplier: req.multiplier,
         critRate,
-        critDmg: this.getStat(source, 'critDmg', hit),
+        critDmg: this.getStat(stats, 'critDmg', hit),
         critMode,
-        elation: this.getStat(req.elationFrom ?? source, 'elation', hit),
+        elation: this.getStat(req.elationFrom ?? stats, 'elation', hit),
         punchline: req.punchline ?? 0,
         merrymake: this.getStat(source, 'merrymake', hit),
       });
@@ -2306,9 +2323,9 @@ export class Battle implements BattleApi {
     return true;
   }
 
-  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean; sameTurn?: boolean }): void {
+  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean; sameTurn?: boolean; onStart?: () => void; onEnd?: () => void }): void {
     this.queueReadyUlts();
-    const entry: QueuedEntry = { type: 'extraTurn', unit, label: opts?.label, allowUlt: opts?.allowUlt ?? true, sameTurn: opts?.sameTurn };
+    const entry: QueuedEntry = { type: 'extraTurn', unit, label: opts?.label, allowUlt: opts?.allowUlt ?? true, sameTurn: opts?.sameTurn, onStart: opts?.onStart, onEnd: opts?.onEnd };
     // front (2.6, Rappa): plays right after the current action, ahead of everything already waiting.
     if (opts?.front) this.actionQueue.unshift(entry);
     else this.actionQueue.push(entry);
@@ -2587,14 +2604,18 @@ export class Battle implements BattleApi {
     this.soloPunchline = undefined;
   }
 
-  gainCertifiedBanger(unit: UnitState, amount: number): void {
-    this.giveCertifiedBanger(unit, amount);
+  gainCertifiedBanger(unit: UnitState, amount: number): BuffInstance | undefined {
+    return this.giveCertifiedBanger(unit, amount);
   }
 
-  private giveCertifiedBanger(u: UnitState, punchline: number): void {
-    if (punchline <= 0) return;
-    const def: BuffDef = { id: `elation.certifiedBanger.${++this.bangers}`, name: 'Certified Banger', kind: 'buff', dispellable: false, duration: CERTIFIED_BANGER_TURNS, flags: [CERTIFIED_BANGER_FLAG] };
-    this.addBuff(u, def, { source: u, data: { punchline } });
+  private giveCertifiedBanger(u: UnitState, amount: number): BuffInstance | undefined {
+    // Pearl (4.6): no duration and a maximum. What does not fit is not gained, so nobody can convert it either.
+    const own = this.meta(u).kit?.certifiedBanger;
+    const held = own ? u.buffs.reduce((sum, b) => sum + (b.def.flags?.includes(CERTIFIED_BANGER_FLAG) ? (b.data.punchline ?? 0) : 0), 0) : 0;
+    const punchline = own ? Math.min(amount, own.max - held) : amount;
+    if (punchline <= 1e-9) return undefined;
+    const def: BuffDef = { id: `elation.certifiedBanger.${++this.bangers}`, name: 'Certified Banger', kind: 'buff', dispellable: false, duration: own ? undefined : CERTIFIED_BANGER_TURNS, flags: [CERTIFIED_BANGER_FLAG] };
+    return this.addBuff(u, def, { source: u, data: { punchline } });
   }
 
   /**
