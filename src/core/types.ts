@@ -545,8 +545,11 @@ export interface DamageResult {
 
 // ───────────────────────────── Events ─────────────────────────────
 
-/** 'ahaInstant' (4.0): an Elation Skill, used because Aha took action, or by itself (4.2, BattleApi.queueElationSkill). */
-export type ActionKind = 'turn' | 'extraTurn' | 'followUp' | 'ult' | 'counter' | 'technique' | 'ahaInstant';
+/**
+ * 'ahaInstant' (4.0): an Elation Skill, used because Aha took action, or by itself (4.2, BattleApi.queueElationSkill).
+ * 'linked' (4.8): an ability another effect made the unit use outside its turn (BattleApi.queueAbilities). Gives Energy, moves no Skill Points.
+ */
+export type ActionKind = 'turn' | 'extraTurn' | 'followUp' | 'ult' | 'counter' | 'technique' | 'ahaInstant' | 'linked';
 
 export interface ActionInfo {
   unit: UnitState;
@@ -844,6 +847,19 @@ export interface JointPart {
   run: () => void;
 }
 
+/** One step of BattleApi.queueAbilities (4.8): `unit` uses its own ability `slot` once. */
+export interface QueuedAbility {
+  unit: UnitState;
+  slot: AbilitySlot;
+  /** Asked when the step begins. Nothing = the auto-battle target of that ability. */
+  target?: () => UnitState | undefined;
+  /** The effect behind it, shown on the timeline in brackets ("Zoned In on Zero"). */
+  cause?: string;
+  /** Right before / right after exactly this use. */
+  before?: () => void;
+  after?: () => void;
+}
+
 /** Extra placement rules for BattleApi.queueFollowUp. */
 export interface QueueFollowUpOptions {
   /**
@@ -1115,6 +1131,12 @@ export interface BattleApi {
    * with no kit.
    */
   abilityTargets(unit: UnitState): TargetType[];
+  /**
+   * 4.8 ("every ally target that provides Ellen with at least 1 active buff"): the other allies, memosprites too, whose buff is on `unit` right
+   * now. Buffs (kind 'buff') and auras both count, light cone and relic ones too. An aura counts while one of its values is not 0. Pass the hit
+   * when a modifier asks.
+   */
+  buffProviders(unit: UnitState, hit?: HitInfo): UnitState[];
 
   dealDamage(req: DamageRequest): DamageResult;
   /** Heal `amount` (before the source's Outgoing Healing, which the engine adds). Emits `healed`. */
@@ -1284,7 +1306,17 @@ export interface BattleApi {
    * onStart / onEnd (4.6, Pearl): run right before and right after exactly this extra turn, for "at the start of this extra turn ... removed
    * at the end of the extra turn". extraTurnStart / extraTurnEnd fire for every extra turn and cannot tell them apart.
    */
-  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean; sameTurn?: boolean; onStart?: () => void; onEnd?: () => void }): void;
+  /**
+   * ultFirst: true (4.8, Astra Yao: "1 extra turn in which she can insert the use of Ultimate") = when this extra turn comes up and the unit's
+   * Ultimate is ready and wanted, the Ultimate goes first, then the extra turn. Normally it would wait behind the extra turn.
+   */
+  queueExtraTurn(unit: UnitState, opts?: { label?: string; allowUlt?: boolean; front?: boolean; sameTurn?: boolean; ultFirst?: boolean; onStart?: () => void; onEnd?: () => void }): void;
+  /**
+   * 4.8 (Ellen and Astra Yao's Zoned In on Zero): units use abilities of their own one after the other, outside their turns. Every step is a
+   * normal use of that ability (all events, its Energy) with kind 'linked', and it moves no Skill Points. Each one is an entry of its own in the
+   * action queue, so what a step puts at the front plays before the next step. `front`: the whole chain comes right after the current action.
+   */
+  queueAbilities(steps: QueuedAbility[], opts?: { front?: boolean }): void;
 
   /**
    * Put a summon on the timeline with a full Action Gauge (see SummonDef). Returns its unit;
@@ -1379,6 +1411,8 @@ export type AbilitySlot =
   | 'elationSkill'
   /** Assist Skill (4.4): an extra ability its owner lends to teammates, see AssistOffer. Its level is the Talent's. */
   | 'assistSkill'
+  /** 4.8: a Basic ATK that only another effect uses (BattleApi.queueAbilities), never the unit on its own turn. Its level is the Basic ATK's. */
+  | 'linkBasic'
   | 'eidolon';
 
 export type TargetType =

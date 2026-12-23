@@ -8,18 +8,18 @@ import { isTeamUnit } from '../helpers';
 /** Live data version the numbers were checked against (nanoka.cc `hsr.live`). */
 export const LIVE = '4.7';
 
-export const nanokaLightCone = (id: number) => `https://static.nanoka.cc/hsr/${LIVE}/en/lightcone/${id}.json`;
+export const nanokaLightCone = (id: number, version = LIVE) => `https://static.nanoka.cc/hsr/${version}/en/lightcone/${id}.json`;
 
 /**
  * meta for a live light cone: nanoka id (also its in-game id), the version it came out in,
- * and any guesses made while reading the text.
+ * and any guesses made while reading the text. `version`: the data version its numbers come from, when that is not LIVE.
  */
-export function lcMeta(id: number, releasedIn: string, guesses?: string[], notes?: string[]): KitMeta {
+export function lcMeta(id: number, releasedIn: string, guesses?: string[], notes?: string[], version = LIVE): KitMeta {
   return {
-    gameVersion: LIVE,
+    gameVersion: version,
     releasedIn,
     status: 'live',
-    sources: [nanokaLightCone(id)],
+    sources: [nanokaLightCone(id, version)],
     ...(guesses ? { guesses } : {}),
     ...(notes ? { notes } : {}),
   };

@@ -747,6 +747,39 @@ export const theForeverVictual: LightConeDef = {
   },
 };
 
+// ───────────── Version 4.8 ─────────────
+
+export const OUR_MELODY = 'lc.ourMelody';
+
+export const shineBrightLikeHer: LightConeDef = {
+  id: 'shine-bright-like-her',
+  name: 'Shine Bright Like Her',
+  rarity: 5,
+  path: 'harmony',
+  meta: lcMeta(23067, '4.8', undefined, [
+    'Confirmed by lee 2026-12-23: The Action Advance and Our Melody come after the Ultimate\'s DMG, so that DMG has no CRIT DMG from it yet. Zoned In on Zero, which follows, does.',
+    'Confirmed by lee 2026-12-23: The Action Advance is for all characters and memosprites, the wearer too, but no summons. It is 24% at every Superimposition.',
+    'Confirmed by lee 2026-12-23: Our Melody counts down at the end of the wearer\'s turns, refreshes, and reaches memosprites. The text has no "cannot stack", so two wearers would add up.',
+  ], '4.8'),
+  baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
+  passive: {
+    name: 'Chant',
+    text:
+      "Increases the wearer's ATK by 36%. After the wearer uses their Ultimate, advances all allies' actions by 24%. At the same time, the wearer gains \"Our Melody\" for 4 turns: all allies' CRIT DMG +40%.",
+    params: { atk: [0.36, 0.45, 0.54, 0.63, 0.72], advance: [0.24, 0.24, 0.24, 0.24, 0.24], cd: [0.4, 0.5, 0.6, 0.7, 0.8], turns: [4, 4, 4, 4, 4] },
+    stats: (lc) => [{ stat: 'atkPct', value: lc('atk') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      ctx.on('afterAction', ({ unit, slot, kind }) => {
+        if (unit.id !== self.id || slot !== 'ult' || kind !== 'ult') return;
+        buffSelf(ctx, { id: OUR_MELODY, name: 'Our Melody', kind: 'buff', duration: ctx.lc('turns') });
+        for (const u of api.allies(self).filter(isTeamUnit)) api.advanceAction(u, ctx.lc('advance'), self);
+      });
+      api.addAura(self, OUR_MELODY, (u) => u.side === self.side && isTeamUnit(u), [{ stat: 'critDmg', value: () => (api.getBuff(self, OUR_MELODY) ? ctx.lc('cd') : 0) }]);
+    },
+  },
+};
+
 export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   chorus,
   meshingCogs,
@@ -768,4 +801,5 @@ export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   inPursuitOfTheWind,
   epochEtchedInGoldenBlood,
   theForeverVictual,
+  shineBrightLikeHer,
 ];

@@ -481,7 +481,7 @@ export const aglaea: CharacterKit = {
           api.addBuff(self, def, { source: self });
           const gm = gmOf();
           if (gm) api.addBuff(gm, def, { source: self });
-        } else if (kind === 'turn' || kind === 'extraTurn' || kind === 'ult') {
+        } else if (kind === 'turn' || kind === 'extraTurn' || kind === 'linked' || kind === 'ult') {
           clear();
         }
       });

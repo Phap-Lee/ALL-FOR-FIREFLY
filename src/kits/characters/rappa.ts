@@ -17,7 +17,7 @@
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { superBreakToughness } from '../helpers';
-import { autoTargetEnemy, openingToughness, totalWithoutConversions } from '../runtime';
+import { autoTargetEnemy, totalWithoutConversions } from '../runtime';
 
 const NAME = 'Rappa';
 const SEALFORM = 'rappa.sealform';
@@ -143,6 +143,7 @@ export const rappa: CharacterKit = {
       'Confirmed by lee 2026-12-20: "elite-level or higher" = elite and boss enemies. E1 DEF ignore covers all her Sealform DMG (Break and Super Break included); ERR boosts E1\'s 20 Energy.',
       'Confirmed by lee 2026-12-20: E4 +12% SPD (of base SPD) for every team character while she is in Sealform, not summons. E6 +5 Charge comes after the Talent hit spent the old Charge (cap 15).',
       'Confirmed by lee 2026-12-20: Technique hits EVERY enemy: each takes 30 Toughness (any Weakness) and 200% Imaginary Break DMG, and splashes 180% (no Toughness) on each of its neighbours. In [A, B, C]: A and C take 200% + 180%, B takes 200% + 180% + 180%. 10 Energy, ERR-boosted.',
+      'Confirmed by lee 2026-12-23: Technique: all of it (Toughness, Break DMG, Energy) needs Rappa to start the fight. After a teammate\'s attack Technique nothing of it happens, like Ellen\'s.',
       'Confirmed by lee 2026-12-20: Default policy: Ultimate whenever ready outside Sealform; in Sealform Enhanced Basic ATK; outside it Skill when there is a Skill Point, else Basic ATK.',
     ],
   },
@@ -311,7 +312,8 @@ export const rappa: CharacterKit = {
 
     ctx.on('battleStart', () => {
       if (ctx.eidolon >= 6) addCharge(ctx, 5);
-      if (!ctx.techniqueUsed) return;
+      // "After entering combat via attacking enemies": only when Rappa starts the fight, like Ellen (lee 2026-12-23).
+      if (!ctx.techniqueUsed || !api.startsFight(self)) return;
       // Every enemy takes 30 Toughness (any Weakness) + 200% Break DMG and splashes 180% Break DMG (no
       // Toughness) on each of its neighbours (lee 2026-12-20): in [A, B, C], B takes 200% + 180% + 180%.
       // Enemy by enemy in line order: its own hit, then its splashes.
@@ -322,7 +324,7 @@ export const rappa: CharacterKit = {
         if (e.alive) {
           api.dealDamage({
             source: self, target: e, label, tags: ['break', 'technique'], element: 'imaginary',
-            scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: openingToughness(ctx, ctx.param('technique', 'toughness')), ignoreWeakness: true, reduceToughness: true,
+            scaling: 'atk', multiplier: ctx.param('technique', 'dmg'), toughness: ctx.param('technique', 'toughness'), ignoreWeakness: true, reduceToughness: true,
           });
         }
         for (const adj of neighbours.get(e) ?? []) {

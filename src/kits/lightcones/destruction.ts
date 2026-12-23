@@ -737,6 +737,46 @@ export const iAmAsYouBehold: LightConeDef = {
   },
 };
 
+// ───────────── Version 4.8 ─────────────
+
+export const SNACK = 'lc.noShifts.snack';
+export const ICED_DRINK = 'lc.noShifts.icedDrink';
+
+export const noShiftsOnRainyDays: LightConeDef = {
+  id: 'no-shifts-on-rainy-days',
+  name: 'No Shifts on Rainy Days',
+  rarity: 5,
+  path: 'destruction',
+  meta: lcMeta(23066, '4.8', undefined, [
+    'Confirmed by lee 2026-12-23: Snack comes right before the Basic ATK and Iced Drink when the Ultimate is used, so the attack that gives them already has them. Both refresh and do not stack.',
+    'Confirmed by lee 2026-12-23: Any Basic ATK of the wearer counts, Enhanced ones and those of Zoned In on Zero too. Both durations count down at the end of the wearer\'s turns; the turn that gives them does not count.',
+    'Confirmed by lee 2026-12-23: Good Mood is no buff of its own: the second DEF ignore is there exactly as long as both others are.',
+  ], '4.8'),
+  baseStats: { hp: 952.56, atk: 582.12, def: 529.2 },
+  passive: {
+    name: 'Slack Off',
+    text:
+      'Increases the wearer\'s CRIT DMG by 24% and Energy Regeneration Rate by 12%. When the wearer uses Basic ATK, gains "Snack" for 2 turns: ATK +20%. When combat starts or when the wearer uses their ' +
+      'Ultimate, gains "Iced Drink" for 3 turns: Basic ATK DMG and Ultimate DMG ignore 12% of the target\'s DEF. With both at once, gains "Good Mood": they ignore another 12%.',
+    params: { cd: [0.24, 0.28, 0.32, 0.36, 0.4], err: [0.12, 0.14, 0.16, 0.18, 0.2], atk: [0.2, 0.23, 0.26, 0.29, 0.32], def: [0.12, 0.14, 0.16, 0.18, 0.2], mood: [0.12, 0.14, 0.16, 0.18, 0.2] },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }, { stat: 'energyRegen', value: lc('err') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      const drink = () =>
+        buffSelf(ctx, {
+          id: ICED_DRINK, name: 'Iced Drink', kind: 'buff', duration: 3,
+          modifiers: [{ stat: 'defIgnore', value: () => ctx.lc('def') + (api.getBuff(self, SNACK) ? ctx.lc('mood') : 0), when: { tags: ['basic', 'ult'] } }],
+        });
+      ctx.on('battleStart', drink);
+      ctx.on('ultUsed', ({ unit }) => { if (unit.id === self.id) drink(); });
+      ctx.on('beforeAction', ({ unit, slot }) => {
+        if (unit.id !== self.id || !slot || !BASIC_SLOTS.includes(slot)) return;
+        buffSelf(ctx, { id: SNACK, name: 'Snack', kind: 'buff', duration: 2, modifiers: [{ stat: 'atkPct', value: ctx.lc('atk') }] });
+      });
+    },
+  },
+};
+
 export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   collapsingSky,
   shatteredHome,
@@ -761,4 +801,5 @@ export const DESTRUCTION_LIGHT_CONES: LightConeDef[] = [
   aThanklessCoronation,
   aTrailOfBygoneBlood,
   iAmAsYouBehold,
+  noShiftsOnRainyDays,
 ];

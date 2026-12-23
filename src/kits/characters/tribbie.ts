@@ -14,7 +14,7 @@
  */
 import { basic, flat, skill } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, UnitState } from '../../core/types';
-import { attackedEnemies, isMemospriteOf } from '../helpers';
+import { attackedEnemies, tallyAttacks } from '../helpers';
 import { odeScale } from '../odes';
 import { autoTargetEnemy } from '../runtime';
 
@@ -244,19 +244,21 @@ export const tribbie: CharacterKit = {
       queueTalent(ctx);
     });
 
-    // E1 needs the WHOLE attack's damage, including Additional DMG dealt after the hits (her Zone, Robin's
-    // Concerto, ...) that other afterAttack handlers add later. So every action keeps a tally of the damage
-    // dealt to enemies while it runs (damageDealt), and the True DMG is dealt when the action ends. A joint attack is
-    // two attacks: the memomaster's half is settled when the memosprite's begins (lee 2026-12-22).
-    type Tally = { unit: UnitState; total: number; attacker?: UnitState; struck: Map<UnitState, number> };
-    const open: Tally[] = [];
-    ctx.on('beforeAction', ({ unit }) => {
-      open.push({ unit, total: 0, struck: new Map() });
-    });
-    ctx.on('damageDealt', ({ result }) => {
-      const top = open[open.length - 1];
-      if (!top || !team(top.unit) || !foe(result.request.target) || result.request.tags.includes('trueDmg')) return;
-      top.total += result.damage;
+    // E1: when the attack is over, the attacker deals True DMG = 24% of its total DMG (hits, Break, Super Break
+    // and every Additional DMG, not True DMG), split between the enemies the Zone hit in proportion to the
+    // Zone instances each took, so the total is never more than 24% (lee 2026-12-20).
+    const tallyOf = tallyAttacks(ctx, (tally) => {
+      if (ctx.eidolon < 1 || tally.struck.size === 0 || tally.total <= 0) return;
+      const attacker = tally.attacker ?? tally.unit;
+      if (attacker.side !== self.side) return;
+      const n = [...tally.struck.values()].reduce((a, b) => a + b, 0);
+      for (const [t, k] of tally.struck) {
+        if (!t.alive) continue;
+        api.dealDamage({
+          source: attacker, target: t, label: 'Rite of Sugar Scoop (True DMG)', tags: ['trueDmg'], element: 'quantum', scaling: 'hp', multiplier: 0,
+          fixedDamage: (0.24 * tally.total * k) / n,
+        });
+      }
     });
 
     ctx.on('afterAttack', ({ unit, hits }) => {
@@ -274,7 +276,7 @@ export const tribbie: CharacterKit = {
       // Living hit enemies in lineup order, so a tie goes to the one first in line.
       const highest = (): UnitState | undefined =>
         api.enemies(self).filter((f) => foes.includes(f)).reduce<UnitState | undefined>((b, u) => (!b || u.hp > b.hp ? u : b), undefined);
-      const tally = [...open].reverse().find((t) => t.unit === unit || isMemospriteOf(unit, t.unit));
+      const tally = tallyOf(unit);
       if (tally) tally.attacker = hits.find((h) => foe(h.request.target))?.request.source ?? unit;
       for (let i = 0; i < instances; i++) {
         // Instances resolve one by one: each goes to the hit enemy with the highest current HP right now
@@ -288,35 +290,6 @@ export const tribbie: CharacterKit = {
         });
         if (tally) tally.struck.set(target, (tally.struck.get(target) ?? 0) + 1);
       }
-    });
-
-    // E1: when the attack is over, the attacker deals True DMG = 24% of its total DMG (hits, Break, Super Break
-    // and every Additional DMG, not True DMG), split between the enemies the Zone hit in proportion to the
-    // Zone instances each took, so the total is never more than 24% (lee 2026-12-20).
-    const settle = (tally: Tally): void => {
-      if (ctx.eidolon < 1 || tally.struck.size === 0 || tally.total <= 0) return;
-      const attacker = tally.attacker ?? tally.unit;
-      if (attacker.side !== self.side) return;
-      const n = [...tally.struck.values()].reduce((a, b) => a + b, 0);
-      for (const [t, k] of tally.struck) {
-        if (!t.alive) continue;
-        api.dealDamage({
-          source: attacker, target: t, label: 'Rite of Sugar Scoop (True DMG)', tags: ['trueDmg'], element: 'quantum', scaling: 'hp', multiplier: 0,
-          fixedDamage: (0.24 * tally.total * k) / n,
-        });
-      }
-    };
-    ctx.on('afterAction', ({ unit }) => {
-      const i = open.map((t) => t.unit).lastIndexOf(unit);
-      if (i < 0) return;
-      const [tally] = open.splice(i, 1);
-      if (tally) settle(tally);
-    });
-    ctx.on('beforeAttack', ({ unit }) => {
-      const top = open[open.length - 1];
-      if (!top || !isMemospriteOf(unit, top.unit)) return;
-      settle(top);
-      open[open.length - 1] = { unit: top.unit, total: 0, struck: new Map() };
     });
   },
 
