@@ -242,9 +242,6 @@ export const robinSummeretto: CharacterKit = {
       'https://www.hoyolab.com/article/46494259',
       'https://www.sdwyzx.com/view/3116.html',
     ],
-    guesses: [
-      'Auto-play, next to Himeko • Nova without a Trailblaze Companion: she uses her own turns for her Skill and leaves the Assist Skill to the others, unless she is the pick in the team planner. In test fights her own Skill first was 42% better against 1 enemy and 15% against 3 (with Hyacine and Feixiao 4% and 7%).',
-    ],
     notes: [
       'Numbers from nanoka 4.8 (the same as in 4.7).',
       "Songbirds' SPD (wiki): base 171 = 180% of her base SPD, plus 180% of her SPD bonuses before the battle. SPD changes on her during the battle do not reach them.",
@@ -284,6 +281,7 @@ export const robinSummeretto: CharacterKit = {
       'Confirmed by lee 2026-12-23: Auto-play, Ultimate: as soon as it is ready, but it waits while its target is the next one to act (that would waste the advance). In test fights this was between equal and 22% better than using it at once.',
       'Confirmed by lee 2026-12-23: Auto-play, Ultimate target: the ally picked in the team planner, else the teammate with the highest ATK who is not Harmony, Abundance or Preservation. Next to Himeko • Nova and Mortenax Blade that is Himeko: 19% better than Blade against 1 enemy, 2% against 3.',
       'Confirmed by lee 2026-12-23: The app starts her with an HP% Planar Sphere, because her DMG and the A2 ATK both come from Max HP.',
+      'Confirmed by lee 2026-12-23: Auto-play, next to Himeko • Nova without a Trailblaze Companion: she uses her own turns for her Skill and leaves the Assist Skill to the others, unless she is the pick in the team planner. In test fights her own Skill first was 42% better against 1 enemy and 15% against 3 (with Hyacine and Feixiao 4% and 7%).',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).

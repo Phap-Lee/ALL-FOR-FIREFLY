@@ -736,9 +736,7 @@ Elation Skill in the team.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open: one auto-play rule of Robin • Summeretto next to Himeko • Nova (`OWN_TURN_FIRST` in helpers.ts), listed in her `meta.guesses`.
-
-Confirmed by lee on 2026-12-23 (the 4.5 batch): all other guesses of Robin • Summeretto, Aventurine • Waveflair and their light cones, now in
+Confirmed by lee on 2026-12-23 (the 4.5 batch): all guesses of Robin • Summeretto, Aventurine • Waveflair and their light cones, now in
 their `meta.notes`. Tests are in `src/kits/__tests__/v4-5.test.ts`. Two readings to check again if a clip or test turns up: her Skill gives no Vibes
 when it summons Bessie, and the SPD bonus of her E4 stays the same during a Fever.
 
