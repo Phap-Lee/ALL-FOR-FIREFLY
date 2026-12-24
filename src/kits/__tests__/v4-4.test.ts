@@ -291,7 +291,13 @@ describe('Himeko • Nova: Companion Protocols', () => {
     for (let i = 0; i < 5; i++) paidUlt(b, mate);
     expect(assists(actions)).toHaveLength(3);
     expect(hitsSince(b, n).filter((h) => h.label.startsWith('Himeko'))).toHaveLength(3 * 7);
-    expect(self.data[VERDICT_ULTS]).toBe(1);
+    // The counter stops at 2 on every Eidolon (lee 2026-12-24), so her Ultimate launches two.
+    expect(self.data[VERDICT_ULTS]).toBe(2);
+    actions.length = 0;
+    paidUlt(b, self);
+    expect(actions.slice(1)).toEqual([`${ASSIST} (free)`, `${ASSIST} (free)`]);
+    expect(self.data[VERDICT_ULTS]).toBe(0);
+    expect(self.data[FREE_USED]).toBe(2);
   });
 
   it("E1's extra random hit has the size of the version it belongs to: 4 x 24% free, 5 x 32% her own, none for a teammate's", () => {
