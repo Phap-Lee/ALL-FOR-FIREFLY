@@ -74,11 +74,16 @@ export function TeamSlot({ index, color, slot, catalog, team, onChange, presets,
                 <PathTag path={char.path} />
               </div>
               <div className="slot-stats">
+                <Stat label="HP" value={stats.hp.toFixed(0)} />
                 <Stat label="ATK" value={stats.atk.toFixed(0)} />
+                <Stat label="DEF" value={stats.def.toFixed(0)} />
                 <Stat label="SPD" value={stats.spd.toFixed(1)} />
                 <Stat label="CR" value={pct(stats.critRate)} />
                 <Stat label="CD" value={pct(stats.critDmg)} />
+                <Stat label="Break Effect" value={pct(stats.breakEffect)} />
                 <Stat label="ER" value={pct(stats.energyRegen)} />
+                <Stat label="Effect Hit Rate" value={pct(stats.effectHit)} />
+                <Stat label="Effect RES" value={pct(stats.effectRes)} />
                 {char.path === "Elation" && <Stat label="Elation" value={pct(stats.elation)} />}
               </div>
             </div>
@@ -221,8 +226,8 @@ export function TeamSlot({ index, color, slot, catalog, team, onChange, presets,
                 </div>
               </fieldset>
               <p className="note">
-                Stats above are out-of-combat (like the character screen). Set effects and light cone passives are
-                applied by the engine during the fight.
+                Stats above are out-of-combat (like the character screen). Always-on set and light cone bonuses are
+                counted. Bonuses with a condition and buffs only apply during the fight.
               </p>
             </div>
           )}

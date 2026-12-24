@@ -59,8 +59,10 @@ so idle time at the end of a fight counts against a team.
 **Stats** (`gear.ts`). Same formula the game uses:
 `ATK = (character base + light cone base) × (1 + ATK%) + flat ATK`.
 Characters start with 5% CRIT Rate and 50% CRIT DMG. Relic main stats are the
-+15 five-star values. The panel shows out-of-combat stats; set effects and
-light cone passives belong to the engine.
++15 five-star values. The panel shows out-of-combat stats: HP, ATK, DEF, SPD, CR,
+CD, Break Effect, ER, Effect Hit Rate and Effect RES (plus Elation on that Path).
+Always-on set and light cone bonuses are counted. Bonuses with a condition (such
+as Belobog's extra DEF at 50% Effect Hit Rate) and buffs only apply in the fight.
 
 ## Enemy line (Fight panel)
 
@@ -262,7 +264,10 @@ signature isn't in the sim yet, the slot keeps whatever cone it had.
 
 - **Change a chart colour:** the `--series-1..4` variables in `styles.css`.
   Slot 1 is always the first colour, whatever character is in it.
-- **Add a stat to a slot's summary line:** add a `<Stat>` in `TeamSlot.tsx`.
+- **Add a stat to a slot's panel:** add a `<Stat>` in `TeamSlot.tsx`. The numbers
+  come from `realStats()` in `realData.ts`; a stat it doesn't return yet also needs a
+  field in `FinalStats` (`gear.ts`). The two columns are `.slot-hero .slot-stats` in
+  `styles.css`.
 - **Add a new number per character:** add a field to `UnitSummary` in
   `metrics.ts`, fill it in the loop over events, then show it in `Results.tsx`.
 - **Add a substat:** add the key to `SUBSTAT_KEYS` and its roll sizes to `SUBSTAT_ROLL` in `gear.ts`.
