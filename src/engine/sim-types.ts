@@ -57,6 +57,23 @@ export interface SimEvent {
 }
 
 /**
+ * A turn or extra turn of a character or memosprite begins or ends (for the timeline). Kept apart from `events`, so
+ * nothing that counts actions or damage can trip over it. Everything between a 'start' and its 'end' happened inside
+ * that turn; follow-ups, Ultimates and Assist Skill attacks get no marks of their own.
+ */
+export interface TurnMark {
+  av: number;
+  phase: 'start' | 'end';
+  /** Whose results it belongs to: the unit itself, or the memomaster of a memosprite. */
+  actorId: string;
+  /** Who has the turn, e.g. "Welt" or "Garmentmaker". */
+  name: string;
+  extraTurn: boolean;
+  /** How many `events` were there already: this mark belongs right before `events[at]`. */
+  at: number;
+}
+
+/**
  * One change to an ally's HP or shields. The UI builds the "Damage taken" and
  * "Healing and shields" results from these. Summons are credited to their owner.
  *
@@ -108,4 +125,6 @@ export interface SimResult {
   events: SimEvent[];
   /** Every HP and shield change on the ally side, in time order (optional extra). */
   hpEvents?: HpEvent[];
+  /** Starts and ends of the allies' turns and extra turns, in the order they happened (optional extra). */
+  turnMarks?: TurnMark[];
 }

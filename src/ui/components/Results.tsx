@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import type { ActionKind } from "../contract";
-import { timelineLabel } from "../actionType";
+import { timelineLabel, turnLabel } from "../actionType";
 import { compact, cycleOf, cycleStarts, type FightSummary } from "../metrics";
 import { BarChart } from "../charts/BarChart";
 import { LineChart } from "../charts/LineChart";
@@ -227,19 +227,22 @@ export function Results({
                 </tr>
               </thead>
               <tbody>
-                {summary.timeline.map((e, i) => (
-                  <tr key={i}>
-                    <td className="num">{e.av.toFixed(1)}</td>
-                    <td className="num">{cycleOf(e.av)}</td>
-                    <td>
-                      <span className="viz-swatch" style={{ background: colorOf(e.actorId) }} />{" "}
-                      {allies.find((a) => a.id === e.actorId)?.name}
-                    </td>
-                    <td>{timelineLabel(e)}</td>
-                    <td className="num">{e.targetIds.length || ""}</td>
-                    <td className="num">{e.damage > 0 ? compact(e.damage) : ""}</td>
-                  </tr>
-                ))}
+                {summary.timelineRows.map((row, i) => {
+                  const e = row.type === "action" ? row.event : undefined;
+                  const at = row.type === "action" ? row.event : row.mark;
+                  return (
+                    <tr key={i} className={row.type === "turn" ? `turn-${row.mark.phase}` : undefined}>
+                      <td className="num">{at.av.toFixed(1)}</td>
+                      <td className="num">{cycleOf(at.av)}</td>
+                      <td>
+                        <span className="viz-swatch" style={{ background: colorOf(at.actorId) }} /> {nameOf(at.actorId)}
+                      </td>
+                      <td>{row.type === "action" ? timelineLabel(row.event) : turnLabel(row.mark)}</td>
+                      <td className="num">{e?.targetIds.length || ""}</td>
+                      <td className="num">{e && e.damage > 0 ? compact(e.damage) : ""}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

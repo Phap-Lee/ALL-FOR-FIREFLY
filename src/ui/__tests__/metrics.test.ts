@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { avForCycles, cycleOf, cycleStarts, summarize } from "../metrics";
-import type { SimResult } from "../contract";
+import { turnLabel } from "../actionType";
+import type { SimResult, TurnMark } from "../contract";
 
 describe("Memory of Chaos cycles", () => {
   it("cycle 0 is 150 AV, later cycles 100 AV", () => {
@@ -50,5 +51,16 @@ describe("summarize", () => {
     expect(s.allies[0]!.damageByCycle).toEqual([1000, 4000]);
     expect(s.allies[0]!.damageByKind).toEqual({ skill: 1000, ult: 3000, followup: 1000 });
     expect(s.allies[0]!.share).toBe(1);
+  });
+
+  it("puts turn starts and ends between the actions, and counts them nowhere", () => {
+    const mark = (phase: "start" | "end", at: number, av: number, extraTurn = false): TurnMark => ({ av, phase, actorId: "a", name: "A", extraTurn, at });
+    // Event 1 is an enemy attack: not shown, but it still counts for the places.
+    const marked = summarize({ ...result, turnMarks: [mark("start", 0, 50), mark("end", 1, 50), mark("start", 4, 200, true), mark("end", 5, 200, true)] });
+    expect(marked.timelineRows.map((r) => (r.type === "turn" ? turnLabel(r.mark) : r.event.action))).toEqual([
+      "A's turn starts", "skill", "A's turn ends", "skill", "ult", "A's extra turn starts", "followup", "A's extra turn ends",
+    ]);
+    expect(turnLabel({ ...mark("start", 0, 0), name: "Summer Songbirds" })).toBe("Summer Songbirds' turn starts");
+    expect({ ...marked, timelineRows: [] }).toEqual({ ...s, timelineRows: [] });
   });
 });

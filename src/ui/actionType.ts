@@ -11,7 +11,7 @@
  * To rename a type (say "Basic ATK" -> "Basic"), edit the tables below. Nothing else
  * reads these strings, so the change only affects what the timeline shows.
  */
-import type { SimEvent } from "./contract";
+import type { SimEvent, TurnMark } from "./contract";
 
 /** Tags checked in this order. The first one an event has decides its type. */
 const TAG_NAMES: [tag: string, name: string][] = [
@@ -84,4 +84,10 @@ export function timelineLabel(e: SimEvent): string {
   const m = /^(.*)\s\(([^()]*)\)$/.exec(label);
   if (m) return `${m[1]} (${type}, ${m[2]})`;
   return `${label} (${type})`;
+}
+
+/** The text of a turn row, e.g. "Welt's turn starts" or "Welt's extra turn ends". */
+export function turnLabel(m: TurnMark): string {
+  const whose = `${m.name}${m.name.endsWith("s") ? "'" : "'s"}`; // "Summer Songbirds' turn"
+  return `${whose} ${m.extraTurn ? "extra turn" : "turn"} ${m.phase === "start" ? "starts" : "ends"}`;
 }

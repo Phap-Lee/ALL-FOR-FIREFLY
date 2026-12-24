@@ -8,7 +8,7 @@
  * Memory of Chaos cycles: cycle 0 lasts 150 AV, every later cycle 100 AV.
  * An event exactly on a boundary (e.g. AV 150) counts in the earlier cycle.
  */
-import type { ActionKind, SimEvent, SimResult } from "./contract";
+import type { ActionKind, SimEvent, SimResult, TurnMark } from "./contract";
 
 export const FIRST_CYCLE_AV = 150;
 export const LATER_CYCLE_AV = 100;
@@ -62,6 +62,9 @@ export interface EnemyLineSummary {
   killsBy: Record<string, number>;
 }
 
+/** One row of the timeline table: an action, or the start / end of a turn. */
+export type TimelineRow = { type: "action"; event: SimEvent } | { type: "turn"; mark: TurnMark };
+
 export interface FightSummary {
   maxAv: number;
   cycles: number;
@@ -72,6 +75,8 @@ export interface FightSummary {
   teamByCycle: number[];
   /** Ally events in time order, for the timeline table. */
   timeline: SimEvent[];
+  /** The same events with the turn starts and ends in between. */
+  timelineRows: TimelineRow[];
   /** Enemy line, left to right. */
   enemies: EnemyLineSummary[];
   /** Total enemies defeated. */
@@ -81,6 +86,23 @@ export interface FightSummary {
 /** Kinds that are "a unit taking a turn" for the action counter. */
 // A memosprite's action (3.0) counts as an action of its memomaster, like a summon's follow-up.
 const TURN_KINDS = new Set<ActionKind>(["basic", "skill", "ult", "followup", "memosprite", "elation"]);
+
+/** Puts every turn mark back in its place between the events (`at` = its place in the full event list). */
+export function timelineRows(result: SimResult, shown: SimEvent[]): TimelineRow[] {
+  const isShown = new Set(shown);
+  const marks = result.turnMarks ?? [];
+  const rows: TimelineRow[] = [];
+  let next = 0;
+  const addMarks = (upTo: number) => {
+    for (; next < marks.length && marks[next]!.at <= upTo; next++) rows.push({ type: "turn", mark: marks[next]! });
+  };
+  result.events.forEach((event, i) => {
+    addMarks(i);
+    if (isShown.has(event)) rows.push({ type: "action", event });
+  });
+  addMarks(Infinity);
+  return rows;
+}
 
 export function summarize(result: SimResult): FightSummary {
   const maxAv = result.maxAv;
@@ -155,6 +177,7 @@ export function summarize(result: SimResult): FightSummary {
     allies: allies.map((a) => byId.get(a.id)!),
     teamByCycle,
     timeline: events,
+    timelineRows: timelineRows(result, events),
     enemies,
     kills: enemies.reduce((t, e) => t + e.defeated, 0),
   };

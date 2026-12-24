@@ -98,7 +98,7 @@ import type {
 import { CANNOT_ACT_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, isDeparted, NO_ALLY_ADVANCE_FLAG, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, ZERO_DEF_FLAG } from '../core/types';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
-import type { HpEvent, SimAction, SimEvent } from './sim-types';
+import type { HpEvent, SimAction, SimEvent, TurnMark } from './sim-types';
 
 /**
  * Energy an ally gets when hit by an enemy attack, when the enemy does not set `hitEnergy`.
@@ -273,6 +273,8 @@ export class Battle implements BattleApi {
   readonly events: SimEvent[] = [];
   /** HP and shield changes on allies (damage taken, heals, shields), for the survival results. */
   readonly hpEvents: HpEvent[] = [];
+  /** Starts and ends of the allies' turns and extra turns, for the timeline. */
+  readonly turnMarks: TurnMark[] = [];
   readonly log: BattleLogEntry[] = [];
 
   private _sp = SP_START;
@@ -294,6 +296,8 @@ export class Battle implements BattleApi {
   private hpPacketId = 0;
   private hpPacketDepth = 0;
   private actingUnit: UnitState | undefined;
+  /** The turn that has a start mark and no end mark yet (see takeTurn). */
+  private openTurn: { unit: UnitState; extra: boolean } | undefined;
   /** 3.5: the unit playing the free copy of a Coup de Main right now. */
   private copying: UnitState | undefined;
   /** Skill Points paid for a Coup de Main when the Skill was pressed (before the copy), and by whom; the original pays nothing more. */
@@ -644,13 +648,37 @@ export class Battle implements BattleApi {
     throw new Error('Queue guard hit: follow-ups or ults keep triggering each other.');
   }
 
+  /** One turn, with its start and end marks for the timeline. */
+  private takeTurn(unit: UnitState, extra: boolean): void {
+    // Allies only: no enemies, no summons (their action is a follow-up) and no Aha.
+    if (unit.side !== 'ally' || (unit.kind !== 'character' && unit.kind !== 'memosprite')) {
+      this.playTurn(unit, extra);
+      return;
+    }
+    // A turn can hold another one: an extra turn may play between two Skills of Archer's chain.
+    const outer = this.openTurn;
+    this.openTurn = { unit, extra };
+    this.markTurn('start');
+    this.playTurn(unit, extra);
+    this.markTurn('end');
+    this.openTurn = outer;
+  }
+
+  /** Adds a mark for the open turn. After 'end' it is closed, so a turn that was cut short is not ended twice. */
+  private markTurn(phase: TurnMark['phase']): void {
+    if (!this.openTurn) return;
+    const { unit, extra } = this.openTurn;
+    this.turnMarks.push({ av: this.av, phase, actorId: this.creditOf(unit).id, name: unit.name, extraTurn: extra, at: this.events.length });
+    if (phase === 'end') this.openTurn = undefined;
+  }
+
   /**
    * One turn. Extra turns are NOT real turns (rule from lee, 2026-12-17, for every kit unless a
    * kit says otherwise): no Action Gauge reset, no turnStart/turnEnd events (so "once per turn"
    * effects do not reset), no buff countdowns, and no turn-start effects (DoTs, Break effects,
    * Toughness recovery). Kits that need to know about them listen to extraTurnStart/extraTurnEnd.
    */
-  private takeTurn(unit: UnitState, extra: boolean): void {
+  private playTurn(unit: UnitState, extra: boolean): void {
     if (unit === this.aha) {
       this.timeline.resetGauge(unit.id);
       this.playAhaInstant({});
@@ -2481,6 +2509,7 @@ export class Battle implements BattleApi {
       // caster and is not extended (lee 2026-12-22).
       const ownTurns = (b: UnitState['buffs'][number]) => !b.def.tick || b.def.tick === 'holderTurnEnd' || b.def.tick === 'holderTurnStart';
       for (const b of acting.buffs) if (b.def.kind === 'buff' && b.remaining !== undefined && ownTurns(b)) b.remaining += 1;
+      this.markTurn('end');
     }
     for (const u of team) {
       this.freezeGauge(u);

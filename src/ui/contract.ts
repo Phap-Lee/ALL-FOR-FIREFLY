@@ -87,6 +87,22 @@ export interface HpEvent {
   distributed?: boolean;
 }
 
+/**
+ * A turn or extra turn of a character or memosprite begins or ends (same shape as the engine's TurnMark, sim-types.ts).
+ * Follow-ups, Ultimates and Assist Skill attacks have none of their own.
+ */
+export interface TurnMark {
+  av: number;
+  phase: "start" | "end";
+  /** The unit, or the memomaster of a memosprite. */
+  actorId: string;
+  /** Who has the turn, e.g. "Welt" or "Garmentmaker". */
+  name: string;
+  extraTurn: boolean;
+  /** The mark belongs right before `events[at]`. */
+  at: number;
+}
+
 export interface SimResult {
   /** The AV the fight was simulated up to (150 + 100 × (cycles − 1) under MoC rules). */
   maxAv: number;
@@ -94,6 +110,8 @@ export interface SimResult {
   events: SimEvent[];
   /** Every HP and shield change on the ally side, in time order. Missing = none recorded. */
   hpEvents?: HpEvent[];
+  /** Starts and ends of the allies' turns, in the order they happened. Missing = none recorded. */
+  turnMarks?: TurnMark[];
 }
 
 /* ---------- Catalog (what the dropdowns list) ---------- */
