@@ -1266,8 +1266,9 @@ export interface BattleApi {
   /**
    * 4.4: `owner` uses its ability 'assistSkill' in an Extra Turn. It joins the back of the action queue, or the front with `front`
    * (right after the turn that paid for it). Without `user` it is a free one. It can start a Coup de Main like any Skill.
+   * `first` (lee 2026-12-24): it plays before everything else that waits, even before what another effect puts at the front later on.
    */
-  queueAssistSkill(owner: UnitState, opts?: AssistUse & { front?: boolean }): void;
+  queueAssistSkill(owner: UnitState, opts?: AssistUse & { front?: boolean; first?: boolean }): void;
   /** 4.4: the Assist Skill being played right now, for the ability's own script. */
   readonly assistSkill: AssistUse | undefined;
 

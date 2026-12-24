@@ -335,6 +335,55 @@ describe('Himeko • Nova: Companion Protocols', () => {
   });
 });
 
+describe('Himeko • Nova: a free Assist Skill goes first (lee 2026-12-24)', () => {
+  const FREE = `${ASSIST} (free)`;
+
+  it('plays before an Ultimate, a follow-up and an extra turn that were already waiting, and before one put at the front later', () => {
+    const { b, self, mate, units, foe, actions } = setup([member(himekoNova), ally('welt'), ally('x')], line(3));
+    const x = units[2]!;
+    turn(b, mate);
+    self.data[DECIMATION_CHARGE] = 8;
+    actions.length = 0;
+    x.energy = b.maxEnergy(x);
+    held.delete('x');
+    b.queueFollowUp(mate, { label: 'follow-up', tags: ['followUp'], run: () => {} });
+    b.queueExtraTurn(mate, {});
+    // Queued after the free one, in the same action, at the front.
+    b.on('afterAction', (e) => { if (e.label.includes('trigger')) b.queueFollowUp(mate, { label: 'front', tags: ['followUp'], run: () => {} }, { front: true }); });
+    b.queueFollowUp(x, { label: 'trigger', tags: ['followUp'], run: () => b.dealDamage({ source: x, target: foe, label: 'trigger', tags: ['followUp'], element: 'fire', scaling: 'atk', multiplier: 1 }) }, { front: true });
+    internals(b).resolveQueue();
+    held.add('x');
+    expect(actions.slice(0, 4)).toEqual(['trigger', FREE, 'front', 'x Ult']);
+    expect(actions.indexOf('follow-up')).toBeGreaterThan(3);
+    expect(assists(actions)).toEqual([FREE]);
+  });
+
+  it("a teammate's Assist Skill that fills the counter: the free one, then the extra turn of A4", () => {
+    const { b, self, mate, actions } = setup([member(himekoNova, { traces: only('a4') }), ally('welt')], line(3));
+    turn(b, mate);
+    self.resources[ASSIST_USES] = 1;
+    self.data[DECIMATION_CHARGE] = 6;
+    actions.length = 0;
+    turn(b, mate);
+    expect(actions.slice(0, 2)).toEqual([`${ASSIST} (used by ${mate.name})`, FREE]);
+    expect(actions).toHaveLength(3);
+  });
+
+  it('beams of her Ultimate that wait for the next enemies still come before it', () => {
+    const { b, self, mate, actions } = setup([member(himekoNova), ally('welt')], [withHp('mob', 1e9, true)]);
+    turn(b, mate);
+    self.data[DECIMATION_CHARGE] = 8;
+    self.data[FREE_USED] = 1;
+    b.enemies(self)[0]!.hp = 1;
+    actions.length = 0;
+    paidUlt(b, self);
+    expect(actions[0]).toBe('Himeko • Nova We, Too, Stride the Stars');
+    expect(actions[1]).toMatch(/beams left/);
+    expect(actions.slice(2)).toEqual([FREE]);
+    expect(self.data[FREE_USED]).toBe(1);
+  });
+});
+
 describe('Himeko • Nova: the Ultimate', () => {
   it("A6: Pulse, 3 beams, Pulse, 3 beams, Pulse, Final Hit; 762% + A6's 270% on one enemy, 48 Toughness", () => {
     const { b, self, foe } = setup([member(himekoNova, { traces: only('a6') })], [{ id: 'e', def: sleepy({ weaknesses: ['fire'], toughness: 1000 }) }]);

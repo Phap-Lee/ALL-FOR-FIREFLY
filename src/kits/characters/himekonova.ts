@@ -33,6 +33,8 @@ export const VERDICT_ULTS = 'himekonovaVerdictUlts';
 export const DECIMATION_CHARGE = 'himekonovaDecimationCharge';
 /** An Assist Skill was used in this battle (E4). */
 const ASSISTED = 'himekonovaAssisted';
+/** Beams of the current Ultimate are waiting for the next enemies: it is not over, so free Assist Skills wait for its end. */
+const BEAMS_WAIT = 'himekonovaBeamsWait';
 export const ULT_LABEL = `${NAME} We, Too, Stride the Stars`;
 
 const A2_ENERGY = 5;
@@ -143,7 +145,7 @@ function enterProtocol(ctx: KitContext, next: Protocol): void {
 const needed = (ctx: KitContext, p: Protocol): number =>
   p === 'verdict' ? ctx.param('assistSkill', 'verdictUlts') - (ctx.eidolon >= 1 ? E1.ults : 0) : ctx.param('assistSkill', 'charge') - (ctx.eidolon >= 1 ? E1.charge : 0);
 
-/** The counter of the active protocol goes up; a full one launches a free Assist Skill, or waits until her Ultimate allows new ones. */
+/** The counter of the active protocol goes up; a full one launches a free Assist Skill, or waits until her Ultimate allows new ones or is over. */
 function count(ctx: KitContext, p: Protocol, n: number): void {
   if (protocolNow(ctx.self) !== p) return;
   const key = p === 'verdict' ? VERDICT_ULTS : DECIMATION_CHARGE;
@@ -151,15 +153,17 @@ function count(ctx: KitContext, p: Protocol, n: number): void {
   launchFree(ctx);
 }
 
+/** It goes before everything that waits in the action queue (lee 2026-12-24). */
 function launchFree(ctx: KitContext): void {
   const { api, self } = ctx;
+  if (self.data[BEAMS_WAIT]) return;
   const p = protocolNow(self);
   if (!p || num(ctx, FREE_USED) >= ctx.param('assistSkill', 'free') + (ctx.eidolon >= 1 ? E1.free : 0)) return;
   const key = p === 'verdict' ? VERDICT_ULTS : DECIMATION_CHARGE;
   if (num(ctx, key) < needed(ctx, p)) return;
   self.data[key] = 0;
   self.data[FREE_USED] = num(ctx, FREE_USED) + 1;
-  api.queueAssistSkill(self, { cause: p });
+  api.queueAssistSkill(self, { cause: p, first: true });
 }
 
 // ───────────── The Ultimate ─────────────
@@ -189,14 +193,17 @@ function starblazer(ctx: KitContext, beams: number, strike: Strike): void {
     if (target) strike(target, ctx.param('ult', 'final'), { toughness: 4 });
   }
   if (beams === 0) return;
+  self.data[BEAMS_WAIT] = true;
   api.queueFollowUp(self, {
     label: `${ULT_LABEL} (${beams} beams left)`,
     tags: ['ult'],
     slot: 'ult',
     kind: 'ult',
-    run: () =>
+    run: () => {
+      self.data[BEAMS_WAIT] = false;
       starblazer(ctx, beams, (target, multiplier, opts) =>
-        api.dealDamage({ source: self, target, label: ULT_LABEL, slot: 'ult', tags: ['ult'], element: 'fire', scaling: 'atk', multiplier, ...STRIKE, ...opts })),
+        api.dealDamage({ source: self, target, label: ULT_LABEL, slot: 'ult', tags: ['ult'], element: 'fire', scaling: 'atk', multiplier, ...STRIKE, ...opts }));
+    },
   }, { front: true });
 }
 
@@ -253,7 +260,8 @@ export const himekoNova: CharacterKit = {
       "Confirmed by lee 2026-12-23: A free Assist Skill is the weaker version (160% + 3 x 24%): only the one Himeko • Nova uses in her own turn is 200% + 4 x 32%. E1's extra random hit is for her own and the free ones, because she launches them, not for those a teammate uses. It is as big as the others of that version: 4 x 24% on a free one, 5 x 32% on her own.",
       "Confirmed by lee 2026-12-23: A Companion's protocol is on before the attack, so that attack already profits. It has no end: it stays until the other protocol replaces it. Verdict's two DMG bonuses add up to +200% for her Ultimate.",
       "Confirmed by lee 2026-12-23: Verdict counts Ultimates of the other characters, when they are over. Decimation counts every enemy an ally attack hits, once per attack and enemy, killed ones too: her attacks, follow-ups, memosprites and summons all count, DoTs and Additional DMG alone do not. Only the active protocol counts, the other counter waits.",
-      "Confirmed by lee 2026-12-23: When the 2 free ones are used up, the counter stops at its maximum and the next free one starts right after her Ultimate. Free ones wait at the back of the action queue. Counter points past the maximum are lost.",
+      "Confirmed by lee 2026-12-23: When the 2 free ones are used up, the counter stops at its maximum and the next free one starts right after her Ultimate. Counter points past the maximum are lost.",
+      "Asked for by lee 2026-12-24: A free Assist Skill plays as soon as its counter is full: right after the action that filled it, before every Ultimate, follow-up and extra turn that waits (it used to wait at the back of the action queue).",
       "Confirmed by lee 2026-12-23: Cerydra's Coup de Main works on the Assist Skill if Himeko has Peerage, whoever uses it and also on a free one: the attack plays twice, with 18 Energy and one Sail each. The use, the user's 4 Energy and E6's Source Energy count once.",
       "Confirmed by lee 2026-12-23: Her Territory is always up while she is on the field, and only one can exist: Phainon cannot transform and Castorice cannot summon Netherwing in her team.",
       "Confirmed by lee 2026-12-23: Characters who act by themselves cannot use the Assist Skill: Gilgamesh always, Mydei in Vendetta. Memosprites cannot use it either.",
@@ -389,6 +397,7 @@ export const himekoNova: CharacterKit = {
     self.data[TERRITORY] = true;
     self.data[FREE_USED] = 0;
     self.data[ASSISTED] = false;
+    self.data[BEAMS_WAIT] = false;
     self.resources[ASSIST_USES] = 1;
     self.resources[SOURCE] = 0;
 
