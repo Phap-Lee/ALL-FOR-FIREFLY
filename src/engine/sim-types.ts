@@ -48,6 +48,8 @@ export interface SimEvent {
   tags?: DamageTag[];
   /** True when the action was taken in an extra turn (e.g. Seele's Resurgence). */
   extraTurn?: boolean;
+  /** Name of the ally an ability for one ally was aimed at (Bronya's Skill on Seele), the user included. */
+  allyTarget?: string;
   /**
    * Enemy attacks only: HP each ally lost (the part that got past shields), by ally id. Kept apart from
    * `damage` so it never counts toward the team's damage per AV. The survival results do not use this: they
