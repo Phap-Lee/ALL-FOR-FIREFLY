@@ -291,7 +291,13 @@ describe('Himeko • Nova: Companion Protocols', () => {
     for (let i = 0; i < 5; i++) paidUlt(b, mate);
     expect(assists(actions)).toHaveLength(3);
     expect(hitsSince(b, n).filter((h) => h.label.startsWith('Himeko'))).toHaveLength(3 * 7);
-    expect(self.data[VERDICT_ULTS]).toBe(1);
+    // The counter stops at 2 on every Eidolon (lee 2026-12-24), so her Ultimate launches two.
+    expect(self.data[VERDICT_ULTS]).toBe(2);
+    actions.length = 0;
+    paidUlt(b, self);
+    expect(actions.slice(1)).toEqual([`${ASSIST} (free)`, `${ASSIST} (free)`]);
+    expect(self.data[VERDICT_ULTS]).toBe(0);
+    expect(self.data[FREE_USED]).toBe(2);
   });
 
   it("E1's extra random hit has the size of the version it belongs to: 4 x 24% free, 5 x 32% her own, none for a teammate's", () => {
@@ -323,6 +329,31 @@ describe('Himeko • Nova: Companion Protocols', () => {
     expect(self.data[DECIMATION_CHARGE]).toBe(0);
   });
 
+  it('leftover Charge stays and stops at 9: at E2, 5 + 5 enemies hit = 9, a free one, 3 left (lee 2026-12-24)', () => {
+    const { b, self, mate, units, foe, actions } = setup([member(himekoNova, { eidolon: 2 }), ally('welt'), ally('x')], line(5));
+    turn(b, mate); // 5 enemies hit
+    expect(self.data[DECIMATION_CHARGE]).toBe(5);
+    actions.length = 0;
+    const hitAll = () => {
+      b.queueFollowUp(mate, { label: 'five', tags: ['followUp'], run: () => b.enemies(mate).forEach((target) => b.dealDamage({ source: mate, target, label: 'five', tags: ['followUp'], element: 'fire', scaling: 'atk', multiplier: 1 })) });
+      internals(b).resolveQueue();
+    };
+    hitAll();
+    expect(actions).toEqual(['five', `${ASSIST} (free)`]);
+    expect(self.data[DECIMATION_CHARGE]).toBe(3);
+    // 3 + 3 = exactly 6: nothing is left.
+    for (let i = 0; i < 3; i++) use(b, units[2]!, 'basic', foe);
+    expect(assists(actions)).toHaveLength(2);
+    expect(self.data[DECIMATION_CHARGE]).toBe(0);
+    // All free ones used up: Charge waits at 9, her Ultimate launches one and leaves 3.
+    self.data[FREE_USED] = 3;
+    for (let i = 0; i < 3; i++) hitAll();
+    expect(self.data[DECIMATION_CHARGE]).toBe(9);
+    paidUlt(b, self);
+    expect(assists(actions)).toHaveLength(3);
+    expect(self.data[DECIMATION_CHARGE]).toBe(3);
+  });
+
   it('the newest protocol replaces the other, and the counter of the old one waits', () => {
     const { b, self, units, foe } = setup([member(himekoNova), ally('welt'), ally('sunday')], line(3));
     turn(b, units[1]!);
@@ -332,6 +363,55 @@ describe('Himeko • Nova: Companion Protocols', () => {
     expect(stat(b, units[1]!, 'critDmg')).toBeCloseTo(0.5);
     use(b, units[1]!, 'basic', foe);
     expect(self.data[DECIMATION_CHARGE]).toBe(3);
+  });
+});
+
+describe('Himeko • Nova: a free Assist Skill goes first (lee 2026-12-24)', () => {
+  const FREE = `${ASSIST} (free)`;
+
+  it('plays before an Ultimate, a follow-up and an extra turn that were already waiting, and before one put at the front later', () => {
+    const { b, self, mate, units, foe, actions } = setup([member(himekoNova), ally('welt'), ally('x')], line(3));
+    const x = units[2]!;
+    turn(b, mate);
+    self.data[DECIMATION_CHARGE] = 8;
+    actions.length = 0;
+    x.energy = b.maxEnergy(x);
+    held.delete('x');
+    b.queueFollowUp(mate, { label: 'follow-up', tags: ['followUp'], run: () => {} });
+    b.queueExtraTurn(mate, {});
+    // Queued after the free one, in the same action, at the front.
+    b.on('afterAction', (e) => { if (e.label.includes('trigger')) b.queueFollowUp(mate, { label: 'front', tags: ['followUp'], run: () => {} }, { front: true }); });
+    b.queueFollowUp(x, { label: 'trigger', tags: ['followUp'], run: () => b.dealDamage({ source: x, target: foe, label: 'trigger', tags: ['followUp'], element: 'fire', scaling: 'atk', multiplier: 1 }) }, { front: true });
+    internals(b).resolveQueue();
+    held.add('x');
+    expect(actions.slice(0, 4)).toEqual(['trigger', FREE, 'front', 'x Ult']);
+    expect(actions.indexOf('follow-up')).toBeGreaterThan(3);
+    expect(assists(actions)).toEqual([FREE]);
+  });
+
+  it("a teammate's Assist Skill that fills the counter: the free one, then the extra turn of A4", () => {
+    const { b, self, mate, actions } = setup([member(himekoNova, { traces: only('a4') }), ally('welt')], line(3));
+    turn(b, mate);
+    self.resources[ASSIST_USES] = 1;
+    self.data[DECIMATION_CHARGE] = 6;
+    actions.length = 0;
+    turn(b, mate);
+    expect(actions.slice(0, 2)).toEqual([`${ASSIST} (used by ${mate.name})`, FREE]);
+    expect(actions).toHaveLength(3);
+  });
+
+  it('beams of her Ultimate that wait for the next enemies still come before it', () => {
+    const { b, self, mate, actions } = setup([member(himekoNova), ally('welt')], [withHp('mob', 1e9, true)]);
+    turn(b, mate);
+    self.data[DECIMATION_CHARGE] = 8;
+    self.data[FREE_USED] = 1;
+    b.enemies(self)[0]!.hp = 1;
+    actions.length = 0;
+    paidUlt(b, self);
+    expect(actions[0]).toBe('Himeko • Nova We, Too, Stride the Stars');
+    expect(actions[1]).toMatch(/beams left/);
+    expect(actions.slice(2)).toEqual([FREE]);
+    expect(self.data[FREE_USED]).toBe(1);
   });
 });
 

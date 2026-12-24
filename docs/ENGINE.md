@@ -177,6 +177,8 @@ A follow-up counts as an automatic attack in an extra turn.
   stays ahead). Seele's auto-Skill uses it to cut in front of any waiting Resurgence.
 - A second exception (4.1): `queueFollowUp(unit, action, { front: true })` puts the follow-up at the very front, right after the
   current action. Ashveil's Ultimate uses it ("then, immediately launches ..."). It is the same as `front` of `queueExtraTurn`.
+- A third one (lee 2026-12-24): `queueAssistSkill(owner, { first: true })`, the free Assist Skills of Himeko • Nova. `resolveQueue` looks for such an
+  entry before it takes the oldest one, so nothing that waits goes before it, not even what is put at the front later (5zc).
 - Seele's Resurgence: a kill queues it at the back of the line at the moment of the kill; her
   auto-Skill cuts in front of any waiting Resurgence, and its kill queues another Resurgence.
   Skill kill -> Ult kill -> auto-Skill kill plays as Skill, Ult, auto-Skill, then the
@@ -709,6 +711,10 @@ Aeon ★ Aha (4.7), see 5zf.
     events say `slot: 'skill'`, so "after using a Skill" effects of the owner work without a change. `ActionInfo.assist` marks it, and
     `HitInfo.slot` stays `assistSkill` for "Assist Skill DMG" bonuses. Its level is the Talent's.
   - `queueAssistSkill` without `user` is a free one; `cause` is a word of the kit's own for what launched it.
+  - Himeko • Nova's free ones are queued with `first: true` (lee 2026-12-24): right after the action that filled the counter, before every
+    Ultimate, follow-up and extra turn that waits, the user's extra turn from A4 included. Only beams of her own Ultimate that wait for the next
+    enemies come before them: that Ultimate is not over (`BEAMS_WAIT` in the kit). To send them to the back of the line again, drop
+    `first: true` in `launchFree`.
   - It starts a Coup de Main like any Skill on enemies.
   - `CharacterKit.actsAutomatically` = this character's action cannot be chosen (Gilgamesh, Mydei in Vendetta), so it is not asked.
 - **Joint Follow-Up ATK** (`QueuedAction.joint`, Archer + Rin, Saber + Gilgamesh): several attacks of different characters in one follow-up

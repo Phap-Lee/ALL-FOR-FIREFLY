@@ -262,8 +262,8 @@ type QueuedEntry =
   | { type: 'aha'; unit: UnitState; instant: AhaInstant }
   /** One Elation Skill without Aha (4.2). */
   | { type: 'elationSkill'; unit: UnitState; fixedPunchline?: number | (() => number); before?: () => void; after?: () => void }
-  /** An Assist Skill (4.4). `unit` = its owner. */
-  | { type: 'assist'; unit: UnitState; use: AssistUse }
+  /** An Assist Skill (4.4). `unit` = its owner. `first` = it plays before every other entry, wherever it stands. */
+  | { type: 'assist'; unit: UnitState; use: AssistUse; first?: boolean }
   /** One step of queueAbilities (4.8). */
   | { type: 'ability'; unit: UnitState; step: QueuedAbility };
 
@@ -585,6 +585,7 @@ export class Battle implements BattleApi {
    *  - Two extra turns triggered with an Ultimate pressed in between play as
    *    extra turn 1 -> Ultimate -> extra turn 2.
    * Anything triggered while an entry plays joins the back of the line.
+   * One entry jumps the line: an Assist Skill queued with `first`.
    * `goOn` (3.4): stop as soon as it answers false; the rest of the line waits.
    */
   private resolveQueue(goOn?: () => boolean): void {
@@ -595,7 +596,9 @@ export class Battle implements BattleApi {
       // Ultimates that became ready during the action that just ended join the line now.
       this.queueReadyUlts();
       // Teammates a Territory sent away (3.4, Phainon) cannot act: their entries stay in line until they are back.
-      const at = this.actionQueue.findIndex((x) => (x.type === 'aha' ? this.elationCast().length > 0 : !cannotAct(x.unit)));
+      // An Assist Skill queued with `first` goes before all of them (lee 2026-12-24, Himeko • Nova's free ones).
+      const first = this.actionQueue.findIndex((x) => x.type === 'assist' && x.first && !cannotAct(x.unit));
+      const at = first >= 0 ? first : this.actionQueue.findIndex((x) => (x.type === 'aha' ? this.elationCast().length > 0 : !cannotAct(x.unit)));
       if (at < 0) return;
       const next = this.actionQueue.splice(at, 1)[0]!;
       if (next.type === 'followUp') {
@@ -786,9 +789,9 @@ export class Battle implements BattleApi {
   }
 
   /** BattleApi.queueAssistSkill (4.4). */
-  queueAssistSkill(owner: UnitState, opts?: AssistUse & { front?: boolean }): void {
+  queueAssistSkill(owner: UnitState, opts?: AssistUse & { front?: boolean; first?: boolean }): void {
     this.queueReadyUlts();
-    const entry: QueuedEntry = { type: 'assist', unit: owner, use: { user: opts?.user, cause: opts?.cause } };
+    const entry: QueuedEntry = { type: 'assist', unit: owner, use: { user: opts?.user, cause: opts?.cause }, first: opts?.first };
     if (opts?.front) this.actionQueue.unshift(entry);
     else this.actionQueue.push(entry);
   }
