@@ -275,6 +275,10 @@ signature isn't in the sim yet, the slot keeps whatever cone it had.
   brackets, like `Feixiao Thunderhunt (from Skill)`, the type is merged in:
   `(Follow-up, from Skill)`.
 
+- **Reword the turn rows in the timeline** ("Welt's turn starts"): `turnLabel()` in
+  `actionType.ts`. Their look is `.turn-start` / `.turn-end` in `styles.css`. The engine
+  sends them as `turnMarks`; `timelineRows()` in `metrics.ts` puts them between the actions.
+
 ## Where the numbers come from
 
 - Characters, light cones, relic sets and enemies: the registries in

@@ -15,6 +15,7 @@
   --series-2: #f47230;
   --series-3: #00b894;
   --series-4: #a81488; /* berry magenta: was amber #f2a600, too close to slot 2's orange */
+  --aha: #ff1010; /* Aha in the timeline: bright red (lee 2026-12-24) */
   --thumb-bg: linear-gradient(160deg, #6b6f7a, #a3a8b3);
   --path-icon-filter: brightness(0) opacity(0.7); /* Path icons are white: darken them on light backgrounds */
 }
@@ -35,6 +36,7 @@
     --series-2: #e76624;
     --series-3: #00a888;
     --series-4: #bc0c9c; /* lighter magenta so it still reads on the dark surface */
+    --aha: #ff1010; /* Aha in the timeline: bright red (lee 2026-12-24) */
     --thumb-bg: linear-gradient(160deg, #3a3d45, #5d626d);
     --path-icon-filter: none;
   }
@@ -131,6 +133,10 @@ tr.total td { font-weight: 600; border-bottom: none; }
 .timeline { max-height: 420px; overflow-y: auto; margin-top: 8px; }
 /* Long action names wrap, so the damage column stays in view. */
 .timeline td:nth-child(4) { white-space: normal; }
+/* Turn starts and ends: quieter than the actions, with a line above the start and below the end. "once" = a single row (summon, countdown, Elation Skill without Aha). */
+.timeline :is(.turn-start, .turn-end, .turn-once) td { color: var(--text-secondary); background: var(--page); font-size: 12px; padding-block: 3px; }
+.timeline :is(.turn-start, .turn-once) td { border-top: 1px solid var(--axis); }
+.timeline .turn-end td { border-bottom: 1px solid var(--axis); }
 
 /* ---- charts ---- */
 .viz-frame { position: relative; width: 100%; }

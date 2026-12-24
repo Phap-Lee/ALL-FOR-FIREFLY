@@ -57,6 +57,28 @@ export interface SimEvent {
 }
 
 /**
+ * Somebody's turn begins or ends (for the timeline). Kept apart from `events`, so nothing that counts actions or damage can
+ * trip over it. Everything between a 'start' and its 'end' happened inside that turn; follow-ups, Ultimates and Assist Skill
+ * attacks get no marks of their own.
+ *
+ *   turn, extraTurn      a character or memosprite: 'start' and 'end'
+ *   ahaInstant           Aha's turn or extra turn with all its Elation Skills: 'start' and 'end'
+ *   summon, countdown    Lightning-Lord, Complete Combustion...: only 'once', right before what it does
+ *   soloElation          an Elation Skill without an Aha Instant (Evanescia's E1): only 'once', right before it
+ */
+export interface TurnMark {
+  av: number;
+  kind: 'turn' | 'extraTurn' | 'ahaInstant' | 'summon' | 'countdown' | 'soloElation';
+  phase: 'start' | 'end' | 'once';
+  /** Whose results it belongs to: the unit itself, the memomaster of a memosprite, or who a summon acts for. */
+  actorId: string;
+  /** Who has the turn, e.g. "Welt" or "Garmentmaker". */
+  name: string;
+  /** How many `events` were there already: this mark belongs right before `events[at]`. */
+  at: number;
+}
+
+/**
  * One change to an ally's HP or shields. The UI builds the "Damage taken" and
  * "Healing and shields" results from these. Summons are credited to their owner.
  *
@@ -108,4 +130,6 @@ export interface SimResult {
   events: SimEvent[];
   /** Every HP and shield change on the ally side, in time order (optional extra). */
   hpEvents?: HpEvent[];
+  /** Starts and ends of the turns on the allies' side, in the order they happened (optional extra). */
+  turnMarks?: TurnMark[];
 }

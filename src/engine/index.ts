@@ -8,7 +8,7 @@ import type { SimInput, SimResult, SimUnitInfo } from './sim-types';
 
 export { Battle } from './battle';
 export type { BattleOptions, EnemyInput, EnemySpawnInfo, TeamMemberInput } from './battle';
-export type { HpEvent, SimAction, SimEvent, SimInput, SimResult, SimUnitInfo } from './sim-types';
+export type { HpEvent, SimAction, SimEvent, SimInput, SimResult, SimUnitInfo, TurnMark } from './sim-types';
 export { Timeline } from './timeline';
 
 export function simulate(input: SimInput): SimResult {
@@ -37,5 +37,6 @@ export function simulate(input: SimInput): SimResult {
     }),
     events: battle.events,
     hpEvents: battle.hpEvents,
+    turnMarks: battle.turnMarks,
   };
 }

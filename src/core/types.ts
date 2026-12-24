@@ -918,6 +918,8 @@ export interface SummonDef {
    * while the owner is off the timeline, Action Advance / Delay on the owner moves the owner's next summon with this flag.
    */
   takesOwnerAdvance?: boolean;
+  /** Its turn gets no row in the timeline, because what follows has its own (Khaslana's extra turns, lee 2026-12-24). */
+  noTurnMark?: boolean;
   /**
    * A countdown rather than a summoned target (2.5): copied to UnitState.countdown so effects that
    * look for "a target summoned by the wearer" (The Wondrous BananAmusement Park) leave it out.

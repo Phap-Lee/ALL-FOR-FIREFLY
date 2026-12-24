@@ -87,6 +87,22 @@ export interface HpEvent {
   distributed?: boolean;
 }
 
+/**
+ * Somebody's turn begins or ends (same shape as the engine's TurnMark, sim-types.ts). Summons, countdowns and
+ * Elation Skills without an Aha Instant have a single mark ("once"). Follow-ups, Ultimates and Assist Skill attacks have none of their own.
+ */
+export interface TurnMark {
+  av: number;
+  kind: "turn" | "extraTurn" | "ahaInstant" | "summon" | "countdown" | "soloElation";
+  phase: "start" | "end" | "once";
+  /** The unit, the memomaster of a memosprite, who a summon acts for, or Aha (not one of the units). */
+  actorId: string;
+  /** Who has the turn, e.g. "Welt" or "Garmentmaker". */
+  name: string;
+  /** The mark belongs right before `events[at]`. */
+  at: number;
+}
+
 export interface SimResult {
   /** The AV the fight was simulated up to (150 + 100 × (cycles − 1) under MoC rules). */
   maxAv: number;
@@ -94,6 +110,8 @@ export interface SimResult {
   events: SimEvent[];
   /** Every HP and shield change on the ally side, in time order. Missing = none recorded. */
   hpEvents?: HpEvent[];
+  /** Starts and ends of the turns on the allies' side, in the order they happened. Missing = none recorded. */
+  turnMarks?: TurnMark[];
 }
 
 /* ---------- Catalog (what the dropdowns list) ---------- */
