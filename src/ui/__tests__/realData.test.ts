@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptySlot } from "../gear";
 import { dataNotes, realCatalog, realStats, toBuild } from "../realData";
-import { CHARACTERS } from "../../kits";
+import { CHARACTERS, LIGHT_CONES } from "../../kits";
 
 describe("real kit data in the UI", () => {
   it("lists every registered character", () => {
@@ -22,6 +22,25 @@ describe("real kit data in the UI", () => {
     const traceCr = kit.traces.minor.critRate ?? 0;
     expect(s.critRate).toBeCloseTo(0.05 + 0.324 + 0.15 + traceCr);
     expect(s.spd).toBeGreaterThan(kit.baseStats.spd);
+  });
+
+  it("works out HP, DEF, Effect Hit Rate, Effect RES and Break Effect", () => {
+    const kit = CHARACTERS["bronya"]!;
+    const cone = LIGHT_CONES["but-the-battle-isnt-over"]!;
+    const minor = kit.traces.minor;
+    const s = realStats({
+      ...emptySlot(),
+      characterId: "bronya",
+      lightConeId: cone.id,
+      planarSet: "broken-keel", // Effect RES +10%
+      mainStats: { body: "effect_hit", feet: "spd", sphere: "hp_pct", rope: "break_effect" },
+      substatRolls: { hp: 1, def: 2, def_pct: 1, effect_hit: 2, effect_res: 3, break_effect: 1 },
+    })!;
+    expect(s.hp).toBeCloseTo((kit.baseStats.hp + cone.baseStats.hp) * (1 + 0.432 + (minor.hpPct ?? 0)) + 705.6 + 38.103795);
+    expect(s.def).toBeCloseTo((kit.baseStats.def + cone.baseStats.def) * (1 + 0.0486 + (minor.defPct ?? 0)) + 2 * 19.051877);
+    expect(s.effectHit).toBeCloseTo(0.432 + 2 * 0.03888 + (minor.effectHitRate ?? 0));
+    expect(s.effectRes).toBeCloseTo(0.1 + 3 * 0.03888 + (minor.effectRes ?? 0));
+    expect(s.breakEffect).toBeCloseTo(0.648 + 0.05832 + (minor.breakEffect ?? 0));
   });
 
   it("shows Elation from traces and light cones", () => {
