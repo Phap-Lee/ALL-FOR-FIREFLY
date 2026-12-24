@@ -323,6 +323,31 @@ describe('Himeko • Nova: Companion Protocols', () => {
     expect(self.data[DECIMATION_CHARGE]).toBe(0);
   });
 
+  it('leftover Charge stays and stops at 9: at E2, 5 + 5 enemies hit = 9, a free one, 3 left (lee 2026-12-24)', () => {
+    const { b, self, mate, units, foe, actions } = setup([member(himekoNova, { eidolon: 2 }), ally('welt'), ally('x')], line(5));
+    turn(b, mate); // 5 enemies hit
+    expect(self.data[DECIMATION_CHARGE]).toBe(5);
+    actions.length = 0;
+    const hitAll = () => {
+      b.queueFollowUp(mate, { label: 'five', tags: ['followUp'], run: () => b.enemies(mate).forEach((target) => b.dealDamage({ source: mate, target, label: 'five', tags: ['followUp'], element: 'fire', scaling: 'atk', multiplier: 1 })) });
+      internals(b).resolveQueue();
+    };
+    hitAll();
+    expect(actions).toEqual(['five', `${ASSIST} (free)`]);
+    expect(self.data[DECIMATION_CHARGE]).toBe(3);
+    // 3 + 3 = exactly 6: nothing is left.
+    for (let i = 0; i < 3; i++) use(b, units[2]!, 'basic', foe);
+    expect(assists(actions)).toHaveLength(2);
+    expect(self.data[DECIMATION_CHARGE]).toBe(0);
+    // All free ones used up: Charge waits at 9, her Ultimate launches one and leaves 3.
+    self.data[FREE_USED] = 3;
+    for (let i = 0; i < 3; i++) hitAll();
+    expect(self.data[DECIMATION_CHARGE]).toBe(9);
+    paidUlt(b, self);
+    expect(assists(actions)).toHaveLength(3);
+    expect(self.data[DECIMATION_CHARGE]).toBe(3);
+  });
+
   it('the newest protocol replaces the other, and the counter of the old one waits', () => {
     const { b, self, units, foe } = setup([member(himekoNova), ally('welt'), ally('sunday')], line(3));
     turn(b, units[1]!);

@@ -145,11 +145,14 @@ function enterProtocol(ctx: KitContext, next: Protocol): void {
 const needed = (ctx: KitContext, p: Protocol): number =>
   p === 'verdict' ? ctx.param('assistSkill', 'verdictUlts') - (ctx.eidolon >= 1 ? E1.ults : 0) : ctx.param('assistSkill', 'charge') - (ctx.eidolon >= 1 ? E1.charge : 0);
 
+/** The most a counter can hold. Charge stops at 9 on every Eidolon, although E1 only needs 6 for a free Assist Skill (lee 2026-12-24). */
+const counterCap = (ctx: KitContext, p: Protocol): number => (p === 'decimation' ? ctx.param('assistSkill', 'charge') : needed(ctx, p));
+
 /** The counter of the active protocol goes up; a full one launches a free Assist Skill, or waits until her Ultimate allows new ones or is over. */
 function count(ctx: KitContext, p: Protocol, n: number): void {
   if (protocolNow(ctx.self) !== p) return;
   const key = p === 'verdict' ? VERDICT_ULTS : DECIMATION_CHARGE;
-  ctx.self.data[key] = Math.min(needed(ctx, p), num(ctx, key) + n);
+  ctx.self.data[key] = Math.min(counterCap(ctx, p), num(ctx, key) + n);
   launchFree(ctx);
 }
 
@@ -161,7 +164,8 @@ function launchFree(ctx: KitContext): void {
   if (!p || num(ctx, FREE_USED) >= ctx.param('assistSkill', 'free') + (ctx.eidolon >= 1 ? E1.free : 0)) return;
   const key = p === 'verdict' ? VERDICT_ULTS : DECIMATION_CHARGE;
   if (num(ctx, key) < needed(ctx, p)) return;
-  self.data[key] = 0;
+  // What is left over stays for the next one.
+  self.data[key] = num(ctx, key) - needed(ctx, p);
   self.data[FREE_USED] = num(ctx, FREE_USED) + 1;
   api.queueAssistSkill(self, { cause: p, first: true });
 }
@@ -260,7 +264,8 @@ export const himekoNova: CharacterKit = {
       "Confirmed by lee 2026-12-23: A free Assist Skill is the weaker version (160% + 3 x 24%): only the one Himeko • Nova uses in her own turn is 200% + 4 x 32%. E1's extra random hit is for her own and the free ones, because she launches them, not for those a teammate uses. It is as big as the others of that version: 4 x 24% on a free one, 5 x 32% on her own.",
       "Confirmed by lee 2026-12-23: A Companion's protocol is on before the attack, so that attack already profits. It has no end: it stays until the other protocol replaces it. Verdict's two DMG bonuses add up to +200% for her Ultimate.",
       "Confirmed by lee 2026-12-23: Verdict counts Ultimates of the other characters, when they are over. Decimation counts every enemy an ally attack hits, once per attack and enemy, killed ones too: her attacks, follow-ups, memosprites and summons all count, DoTs and Additional DMG alone do not. Only the active protocol counts, the other counter waits.",
-      "Confirmed by lee 2026-12-23: When the 2 free ones are used up, the counter stops at its maximum and the next free one starts right after her Ultimate. Counter points past the maximum are lost.",
+      "Confirmed by lee 2026-12-23: When the 2 free ones are used up, the counter stops at its maximum and the next free one starts right after her Ultimate.",
+      "Confirmed by lee 2026-12-24, against the kit text (\"consumes all Charge\"): a free Assist Skill from Decimation only takes the Charge it needs, and the rest stays. Charge stops at 9 on every Eidolon. So from E1 on (6 needed): 5 Charge + 5 enemies hit = 9, and 3 are left after the free one. At E0 nothing can be left over.",
       "Confirmed by lee 2026-12-24: A free Assist Skill plays as soon as its counter is full: right after the action that filled it, before every Ultimate, follow-up and extra turn that waits, also the extra turn A4 gives a teammate (it used to wait at the back of the action queue). Only beams of her own Ultimate that wait for the next enemies come before it.",
       "Confirmed by lee 2026-12-23: Cerydra's Coup de Main works on the Assist Skill if Himeko has Peerage, whoever uses it and also on a free one: the attack plays twice, with 18 Energy and one Sail each. The use, the user's 4 Energy and E6's Source Energy count once.",
       "Confirmed by lee 2026-12-23: Her Territory is always up while she is on the field, and only one can exist: Phainon cannot transform and Castorice cannot summon Netherwing in her team.",
