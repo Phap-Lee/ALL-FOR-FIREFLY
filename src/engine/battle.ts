@@ -2573,7 +2573,7 @@ export class Battle implements BattleApi {
     const s = m.summon;
     this.timeline.resetGauge(unit.id);
     if (!s || !s.owner.alive) return;
-    this.addTurnMark(unit.countdown ? 'countdown' : 'summon', 'once', unit, s.def.actor ?? s.owner);
+    if (!s.def.noTurnMark) this.addTurnMark(unit.countdown ? 'countdown' : 'summon', 'once', unit, s.def.actor ?? s.owner);
     const prevActing = this.actingUnit;
     this.actingUnit = unit;
     m.freshBuffs.clear();
@@ -2697,6 +2697,7 @@ export class Battle implements BattleApi {
 
   private playElationSkill(unit: UnitState, fixedPunchline: number | undefined): void {
     if (!unit.alive) return;
+    this.addTurnMark('soloElation', 'once', unit);
     this.soloPunchline = fixedPunchline;
     this.performAbility(unit, 'elationSkill', undefined, 'ahaInstant');
     this.soloPunchline = undefined;

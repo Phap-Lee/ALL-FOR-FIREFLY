@@ -88,12 +88,12 @@ export interface HpEvent {
 }
 
 /**
- * Somebody's turn begins or ends (same shape as the engine's TurnMark, sim-types.ts). Summons and countdowns have a
- * single mark ("once"). Follow-ups, Ultimates and Assist Skill attacks have none of their own.
+ * Somebody's turn begins or ends (same shape as the engine's TurnMark, sim-types.ts). Summons, countdowns and
+ * Elation Skills without an Aha Instant have a single mark ("once"). Follow-ups, Ultimates and Assist Skill attacks have none of their own.
  */
 export interface TurnMark {
   av: number;
-  kind: "turn" | "extraTurn" | "ahaInstant" | "summon" | "countdown";
+  kind: "turn" | "extraTurn" | "ahaInstant" | "summon" | "countdown" | "soloElation";
   phase: "start" | "end" | "once";
   /** The unit, the memomaster of a memosprite, who a summon acts for, or Aha (not one of the units). */
   actorId: string;

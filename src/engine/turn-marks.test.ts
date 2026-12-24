@@ -86,6 +86,19 @@ describe('turn marks', () => {
     expect(ff[0]).toMatchObject({ phase: 'once', name: 'Complete Combustion', actorId: 'firefly' });
   });
 
+  it('an Elation Skill without an Aha Instant gets one mark of its own, right before it', () => {
+    const { events, turnMarks = [] } = team('trailblazer-elation', 'evanescia');
+    const solo = turnMarks.filter((m) => m.kind === 'soloElation');
+    expect(solo.length).toBeGreaterThan(0);
+    for (const m of solo) expect(events[m.at]).toMatchObject({ action: 'elation', actorId: m.actorId });
+  });
+
+  it("Khaslana's countdowns stay quiet: his extra turns already have their rows", () => {
+    const { turnMarks = [] } = team('phainon', 'sunday', 'bronya', 'tingyun');
+    expect(turnMarks.some((m) => m.kind === 'countdown')).toBe(false);
+    expect(turnMarks.some((m) => m.kind === 'extraTurn' && m.name === 'Phainon')).toBe(true);
+  });
+
   it('every start has its end, also with a chain of Skills and when Phainon cuts a turn short', () => {
     for (const ids of [['archer', 'phainon', 'sunday', 'bronya'], ['boothill', 'phainon', 'seele', 'sparkle'], ['castorice', 'hyacine', 'aglaea', 'phainon']]) {
       const { turnMarks = [] } = team(...ids);

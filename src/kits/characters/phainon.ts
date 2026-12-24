@@ -128,7 +128,7 @@ function addExtraTurns(ctx: KitContext): void {
   for (let i = 1; i <= turns; i++) {
     const marker = api.addSummon(self, {
       id: COUNTDOWN, name: "Khaslana's Extra Turn", label: "Khaslana's Extra Turn", spd: countdownSpd(ctx), liveSpd: () => countdownSpd(ctx),
-      takesOwnerAdvance: true, countdown: true, canAct: () => false, onTurn: () => {},
+      takesOwnerAdvance: true, countdown: true, noTurnMark: true, canAct: () => false, onTurn: () => {},
     });
     // Evenly spaced over one full gauge: 1/8, 2/8, ... 8/8.
     api.advanceAction(marker, 1 - i / turns, self);

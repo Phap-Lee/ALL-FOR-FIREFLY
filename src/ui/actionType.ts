@@ -90,6 +90,7 @@ export function timelineLabel(e: SimEvent): string {
 export function turnLabel(m: TurnMark): string {
   if (m.kind === "summon") return `${m.name} takes its turn`;
   if (m.kind === "countdown") return `${m.name} countdown takes its turn`;
+  if (m.kind === "soloElation") return `${m.name} uses an Elation Skill without Aha`;
   const verb = m.phase === "start" ? "starts" : "ends";
   if (m.kind === "ahaInstant") return `Aha Instant ${verb}`;
   const whose = `${m.name}${m.name.endsWith("s") ? "'" : "'s"}`; // "Summer Songbirds' turn"

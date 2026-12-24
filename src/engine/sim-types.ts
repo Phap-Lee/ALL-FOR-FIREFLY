@@ -64,10 +64,11 @@ export interface SimEvent {
  *   turn, extraTurn      a character or memosprite: 'start' and 'end'
  *   ahaInstant           Aha's turn or extra turn with all its Elation Skills: 'start' and 'end'
  *   summon, countdown    Lightning-Lord, Complete Combustion...: only 'once', right before what it does
+ *   soloElation          an Elation Skill without an Aha Instant (Evanescia's E1): only 'once', right before it
  */
 export interface TurnMark {
   av: number;
-  kind: 'turn' | 'extraTurn' | 'ahaInstant' | 'summon' | 'countdown';
+  kind: 'turn' | 'extraTurn' | 'ahaInstant' | 'summon' | 'countdown' | 'soloElation';
   phase: 'start' | 'end' | 'once';
   /** Whose results it belongs to: the unit itself, the memomaster of a memosprite, or who a summon acts for. */
   actorId: string;

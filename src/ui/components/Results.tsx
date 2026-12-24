@@ -230,14 +230,14 @@ export function Results({
                 {summary.timelineRows.map((row, i) => {
                   const e = row.type === "action" ? row.event : undefined;
                   const at = row.type === "action" ? row.event : row.mark;
-                  // Aha stands in no team slot: its own name and a neutral colour.
+                  // Aha stands in no team slot: its own name and colour.
                   const aha = row.type === "turn" && row.mark.kind === "ahaInstant";
                   return (
                     <tr key={i} className={row.type === "turn" ? `turn-${row.mark.phase}` : undefined}>
                       <td className="num">{at.av.toFixed(1)}</td>
                       <td className="num">{cycleOf(at.av)}</td>
                       <td>
-                        <span className="viz-swatch" style={{ background: aha ? "var(--axis)" : colorOf(at.actorId) }} />{" "}
+                        <span className="viz-swatch" style={{ background: aha ? "var(--aha)" : colorOf(at.actorId) }} />{" "}
                         {aha ? "Aha" : nameOf(at.actorId)}
                       </td>
                       <td>{row.type === "action" ? timelineLabel(row.event) : turnLabel(row.mark)}</td>
