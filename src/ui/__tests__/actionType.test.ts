@@ -27,6 +27,22 @@ describe("timeline action type labels", () => {
     expect(timelineLabel(ev({ action: "dot", label: "Wind Shear" }))).toBe("Wind Shear (DoT)");
   });
 
+  it("says which ally an ability was aimed at", () => {
+    expect(timelineLabel(ev({ action: "skill", slot: "skill", label: "Bronya Combat Redeployment", allyTarget: "Seele" }))).toBe("Bronya Combat Redeployment (Skill, on Seele)");
+    expect(timelineLabel(ev({ action: "skill", slot: "skill", label: "Welt X", allyTarget: "Seele", extraTurn: true }))).toBe("Welt X (Skill, Extra Turn, on Seele)");
+    expect(timelineLabel(ev({ action: "ult", slot: "ult", label: "A Ult (free)", allyTarget: "B" }))).toBe("A Ult (Ultimate, on B, free)");
+    const labels = (...ids: string[]) => {
+      const { result } = runFight(ids.map((id) => ({ ...emptySlot(), characterId: id })), DEFAULT_SETTINGS);
+      return result.events.map(timelineLabel);
+    };
+    const team = labels("seele", "bronya", "tingyun");
+    expect(team).toContain("Bronya Combat Redeployment (Skill, on Seele)");
+    expect(team.some((l) => /^Tingyun Amidst the Rejoicing Clouds \(Ultimate, on (Seele|Bronya)\)$/.test(l))).toBe(true);
+    // Abilities for the whole team or for enemies name nobody.
+    expect(team).toContain("Bronya The Belobog March (Ultimate)");
+    expect(team).toContain("Seele Sheathed Blade (Skill)");
+  });
+
   it("marks extra turns", () => {
     expect(actionTypeName(ev({ action: "skill", slot: "skill", extraTurn: true }))).toBe("Skill, Extra Turn");
     expect(actionTypeName(ev({ action: "followup", tags: ["skill"] }))).toBe("Skill");

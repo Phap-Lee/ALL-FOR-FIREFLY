@@ -46,6 +46,8 @@ export interface SimEvent {
   tags?: string[];
   /** True if this happened in an extra turn (Seele's Resurgence, for example). */
   extraTurn?: boolean;
+  /** Name of the ally an ability for one ally was aimed at (Bronya's Skill on Seele), the user included. */
+  allyTarget?: string;
 }
 
 export interface SimUnit {

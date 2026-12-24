@@ -930,6 +930,8 @@ then update the matching test.
   `SummonDef.noTurnMark`), `playElationSkill` one for an Elation Skill without Aha. Enemies get none. Marks live in `battle.turnMarks`, apart from `events`, so no damage or action
   count sees them; `at` is the place between the events. The end comes after the turn-end countdowns and before the queue
   (follow-ups, Ultimates, extra turns). `departTeammates` ends the open turn early.
+- **Whom an ability for one ally was aimed at** ("Skill, on Seele"): `newRecord` writes `SimEvent.allyTarget` for every ability or
+  memosprite action with target `'singleAlly'`, so a new kit gets it for free.
 - **Debugging a run**: `battle.log` has every action, hit (with the full zone breakdown)
   and note; `battle.timeline.snapshot()` shows everyone's AV to their next turn.
 

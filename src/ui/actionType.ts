@@ -72,12 +72,14 @@ export function actionTypeName(e: SimEvent): string | undefined {
  * The full timeline text: label plus type in brackets.
  *  - "Seele Sheathed Blade" + Skill               -> "Seele Sheathed Blade (Skill)"
  *  - "Feixiao Thunderhunt (from Skill)" + Follow-up -> "Feixiao Thunderhunt (Follow-up, from Skill)"
+ *  - "Bronya Combat Redeployment" + Skill aimed at Seele -> "Bronya Combat Redeployment (Skill, on Seele)"
  *  - "Quantum Weakness Break" + Break             -> unchanged (the name already says it)
  */
 export function timelineLabel(e: SimEvent): string {
   const label = e.label ?? e.action;
-  const type = actionTypeName(e);
-  if (!type) return label;
+  const name = actionTypeName(e);
+  if (!name) return label;
+  const type = e.allyTarget ? `${name}, on ${e.allyTarget}` : name;
   // Skip the bracket when the name already ends with the type ("Seele Technique").
   if (label.toLowerCase().endsWith(type.toLowerCase())) return label;
   // Merge with a bracket the kit already wrote, so we never print "(...) (...)".

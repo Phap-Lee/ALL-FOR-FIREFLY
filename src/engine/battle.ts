@@ -983,6 +983,7 @@ export class Battle implements BattleApi {
     const prev = this.current;
     this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target, {
       tags: ability.tags,
+      targetType: ability.target,
       // An Elation Skill in an extra turn of Aha (4.0) or without Aha (4.2) is marked the same way.
       extraTurn: kind === 'extraTurn' || (kind === 'ahaInstant' && (!this._ahaInstant || this._ahaInstant.fixedPunchline !== undefined)),
     });
@@ -2903,6 +2904,7 @@ export class Battle implements BattleApi {
     const prev = this.current;
     this.current = this.newRecord(owner, 'memosprite', action.label, targets, this.meta(owner).kit, slot, target, {
       tags: action.tags,
+      targetType: action.target,
       extraTurn: kind === 'extraTurn',
     });
     this.logAction(owner, kind, slot, action.label);
@@ -3036,7 +3038,7 @@ export class Battle implements BattleApi {
     kit: CharacterKit | undefined,
     slot: AbilitySlot | undefined,
     mainTarget: UnitState | undefined,
-    extras: { tags?: readonly DamageTag[]; extraTurn?: boolean } = {},
+    extras: { tags?: readonly DamageTag[]; extraTurn?: boolean; targetType?: TargetType } = {},
   ): ActionRecord {
     const event: SimEvent = {
         av: this.av,
@@ -3052,6 +3054,7 @@ export class Battle implements BattleApi {
     if (slot) event.slot = slot;
     if (extras.tags && extras.tags.length > 0) event.tags = [...extras.tags];
     if (extras.extraTurn) event.extraTurn = true;
+    if (extras.targetType === 'singleAlly' && mainTarget) event.allyTarget = mainTarget.name;
     // Pushed now (not when finished) so the log stays in the order actions started.
     this.events.push(event);
     return {
