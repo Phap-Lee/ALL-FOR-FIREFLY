@@ -4,7 +4,7 @@ import { CHARACTERS } from '../kits';
 import { dummyEnemy, simpleBuild, simpleKit } from './fixtures';
 import { Battle, simulate, type SimResult } from './index';
 
-/** Turn starts and ends for the timeline (asked by lee, 2026-12-24): only turns and extra turns of characters and memosprites. */
+/** Turn starts and ends for the timeline (asked by lee, 2026-12-24): turns and extra turns of characters and memosprites, Aha Instants, and one mark for a summon or countdown. */
 
 /** Events and marks in one list, enemies left out: "[ a" = a's turn starts, "] a*" = a's extra turn ends. */
 function story(r: Pick<SimResult, 'events' | 'turnMarks'>): string[] {
@@ -13,7 +13,7 @@ function story(r: Pick<SimResult, 'events' | 'turnMarks'>): string[] {
   for (let i = 0; i <= r.events.length; i++) {
     while (marks[0] && marks[0].at === i) {
       const m = marks.shift()!;
-      out.push(`${m.phase === 'start' ? '[' : ']'} ${m.name}${m.extraTurn ? '*' : ''}`);
+      out.push(`${{ start: '[', end: ']', once: '-' }[m.phase]} ${m.name}${m.kind === 'extraTurn' ? '*' : ''}`);
     }
     const e = r.events[i];
     if (e && e.action !== 'enemy') out.push(e.label ?? e.action);
@@ -61,7 +61,29 @@ describe('turn marks', () => {
   it("a memosprite's marks carry its own name and its memomaster's id", () => {
     const r = team('aglaea', 'sunday');
     const m = r.turnMarks!.find((x) => x.name === 'Garmentmaker')!;
-    expect(m).toMatchObject({ actorId: 'aglaea', phase: 'start', extraTurn: false });
+    expect(m).toMatchObject({ actorId: 'aglaea', phase: 'start', kind: 'turn' });
+  });
+
+  it('an Aha Instant wraps all its Elation Skills, in its own turn and in the extra turn from Yao Guang', () => {
+    const r = team('sparxie', 'yaoguang');
+    const marks = r.turnMarks!.filter((m) => m.kind === 'ahaInstant');
+    expect(marks.map((m) => m.phase).slice(0, 4)).toEqual(['start', 'end', 'start', 'end']);
+    // Every Elation Skill of this team is inside a pair (nobody here has one without Aha).
+    const inside = r.events.filter((e, i) => e.action === 'elation' && marks.some((m, k) => m.phase === 'start' && m.at <= i && marks[k + 1]!.at > i));
+    const all = r.events.filter((e) => e.action === 'elation');
+    expect(inside).toEqual(all);
+    expect(all.some((e) => e.extraTurn) && all.some((e) => !e.extraTurn)).toBe(true);
+    // Both characters in one Instant.
+    expect(new Set(r.events.slice(marks[0]!.at, marks[1]!.at).filter((e) => e.action === 'elation').map((e) => e.actorId)).size).toBe(2);
+  });
+
+  it('a summon and a countdown get one mark each time, right before what they do', () => {
+    const jy = team('jingyuan');
+    const lord = jy.turnMarks!.filter((m) => m.kind === 'summon');
+    expect(lord[0]).toMatchObject({ phase: 'once', name: 'Lightning-Lord', actorId: 'jingyuan' });
+    for (const m of lord) expect(jy.events[m.at]!.label).toBe('Jing Yuan Lightning-Lord');
+    const ff = team('firefly', 'ruanmei').turnMarks!.filter((m) => m.kind === 'countdown');
+    expect(ff[0]).toMatchObject({ phase: 'once', name: 'Complete Combustion', actorId: 'firefly' });
   });
 
   it('every start has its end, also with a chain of Skills and when Phainon cuts a turn short', () => {
@@ -70,7 +92,8 @@ describe('turn marks', () => {
       expect(turnMarks.length).toBeGreaterThan(20);
       const open: string[] = [];
       for (const m of turnMarks) {
-        const key = `${m.name} ${m.extraTurn}`;
+        if (m.phase === 'once') continue;
+        const key = `${m.name} ${m.kind}`;
         if (m.phase === 'start') open.push(key);
         else expect(open.pop()).toBe(key);
       }

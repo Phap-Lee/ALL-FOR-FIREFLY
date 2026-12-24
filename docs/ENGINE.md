@@ -925,7 +925,8 @@ then update the matching test.
   `core/types.ts`, implement it in `Battle`, and add a test in `battle.test.ts` that uses
   a small `simpleKit(...)` from `engine/fixtures.ts`.
 - **Turn starts and ends in the timeline**: `takeTurn` adds a `TurnMark` (`sim-types.ts`) before and after `playTurn`, which does the
-  turn itself. Only characters and memosprites get them. Marks live in `battle.turnMarks`, apart from `events`, so no damage or action
+  turn itself. That is for characters and memosprites. `playAhaInstant` marks the
+  start and end of an Aha Instant, `summonTurn` adds one `'once'` mark for a summon or countdown. Enemies get none. Marks live in `battle.turnMarks`, apart from `events`, so no damage or action
   count sees them; `at` is the place between the events. The end comes after the turn-end countdowns and before the queue
   (follow-ups, Ultimates, extra turns). `departTeammates` ends the open turn early.
 - **Debugging a run**: `battle.log` has every action, hit (with the full zone breakdown)

@@ -57,18 +57,22 @@ export interface SimEvent {
 }
 
 /**
- * A turn or extra turn of a character or memosprite begins or ends (for the timeline). Kept apart from `events`, so
- * nothing that counts actions or damage can trip over it. Everything between a 'start' and its 'end' happened inside
- * that turn; follow-ups, Ultimates and Assist Skill attacks get no marks of their own.
+ * Somebody's turn begins or ends (for the timeline). Kept apart from `events`, so nothing that counts actions or damage can
+ * trip over it. Everything between a 'start' and its 'end' happened inside that turn; follow-ups, Ultimates and Assist Skill
+ * attacks get no marks of their own.
+ *
+ *   turn, extraTurn      a character or memosprite: 'start' and 'end'
+ *   ahaInstant           Aha's turn or extra turn with all its Elation Skills: 'start' and 'end'
+ *   summon, countdown    Lightning-Lord, Complete Combustion...: only 'once', right before what it does
  */
 export interface TurnMark {
   av: number;
-  phase: 'start' | 'end';
-  /** Whose results it belongs to: the unit itself, or the memomaster of a memosprite. */
+  kind: 'turn' | 'extraTurn' | 'ahaInstant' | 'summon' | 'countdown';
+  phase: 'start' | 'end' | 'once';
+  /** Whose results it belongs to: the unit itself, the memomaster of a memosprite, or who a summon acts for. */
   actorId: string;
   /** Who has the turn, e.g. "Welt" or "Garmentmaker". */
   name: string;
-  extraTurn: boolean;
   /** How many `events` were there already: this mark belongs right before `events[at]`. */
   at: number;
 }
@@ -125,6 +129,6 @@ export interface SimResult {
   events: SimEvent[];
   /** Every HP and shield change on the ally side, in time order (optional extra). */
   hpEvents?: HpEvent[];
-  /** Starts and ends of the allies' turns and extra turns, in the order they happened (optional extra). */
+  /** Starts and ends of the turns on the allies' side, in the order they happened (optional extra). */
   turnMarks?: TurnMark[];
 }

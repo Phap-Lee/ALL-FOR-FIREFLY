@@ -88,17 +88,17 @@ export interface HpEvent {
 }
 
 /**
- * A turn or extra turn of a character or memosprite begins or ends (same shape as the engine's TurnMark, sim-types.ts).
- * Follow-ups, Ultimates and Assist Skill attacks have none of their own.
+ * Somebody's turn begins or ends (same shape as the engine's TurnMark, sim-types.ts). Summons and countdowns have a
+ * single mark ("once"). Follow-ups, Ultimates and Assist Skill attacks have none of their own.
  */
 export interface TurnMark {
   av: number;
-  phase: "start" | "end";
-  /** The unit, or the memomaster of a memosprite. */
+  kind: "turn" | "extraTurn" | "ahaInstant" | "summon" | "countdown";
+  phase: "start" | "end" | "once";
+  /** The unit, the memomaster of a memosprite, who a summon acts for, or Aha (not one of the units). */
   actorId: string;
   /** Who has the turn, e.g. "Welt" or "Garmentmaker". */
   name: string;
-  extraTurn: boolean;
   /** The mark belongs right before `events[at]`. */
   at: number;
 }
@@ -110,7 +110,7 @@ export interface SimResult {
   events: SimEvent[];
   /** Every HP and shield change on the ally side, in time order. Missing = none recorded. */
   hpEvents?: HpEvent[];
-  /** Starts and ends of the allies' turns, in the order they happened. Missing = none recorded. */
+  /** Starts and ends of the turns on the allies' side, in the order they happened. Missing = none recorded. */
   turnMarks?: TurnMark[];
 }
 

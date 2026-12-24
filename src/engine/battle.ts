@@ -273,7 +273,7 @@ export class Battle implements BattleApi {
   readonly events: SimEvent[] = [];
   /** HP and shield changes on allies (damage taken, heals, shields), for the survival results. */
   readonly hpEvents: HpEvent[] = [];
-  /** Starts and ends of the allies' turns and extra turns, for the timeline. */
+  /** Starts and ends of the turns on the allies' side, for the timeline. */
   readonly turnMarks: TurnMark[] = [];
   readonly log: BattleLogEntry[] = [];
 
@@ -650,7 +650,7 @@ export class Battle implements BattleApi {
 
   /** One turn, with its start and end marks for the timeline. */
   private takeTurn(unit: UnitState, extra: boolean): void {
-    // Allies only: no enemies, no summons (their action is a follow-up) and no Aha.
+    // Characters and memosprites. Summons and Aha add their own marks (summonTurn, playAhaInstant); enemies get none.
     if (unit.side !== 'ally' || (unit.kind !== 'character' && unit.kind !== 'memosprite')) {
       this.playTurn(unit, extra);
       return;
@@ -665,11 +665,15 @@ export class Battle implements BattleApi {
   }
 
   /** Adds a mark for the open turn. After 'end' it is closed, so a turn that was cut short is not ended twice. */
-  private markTurn(phase: TurnMark['phase']): void {
+  private markTurn(phase: 'start' | 'end'): void {
     if (!this.openTurn) return;
     const { unit, extra } = this.openTurn;
-    this.turnMarks.push({ av: this.av, phase, actorId: this.creditOf(unit).id, name: unit.name, extraTurn: extra, at: this.events.length });
+    this.addTurnMark(extra ? 'extraTurn' : 'turn', phase, unit);
     if (phase === 'end') this.openTurn = undefined;
+  }
+
+  private addTurnMark(kind: TurnMark['kind'], phase: TurnMark['phase'], unit: UnitState, credit = this.creditOf(unit)): void {
+    this.turnMarks.push({ av: this.av, kind, phase, actorId: credit.id, name: unit.name, at: this.events.length });
   }
 
   /**
@@ -2569,6 +2573,7 @@ export class Battle implements BattleApi {
     const s = m.summon;
     this.timeline.resetGauge(unit.id);
     if (!s || !s.owner.alive) return;
+    this.addTurnMark(unit.countdown ? 'countdown' : 'summon', 'once', unit, s.def.actor ?? s.owner);
     const prevActing = this.actingUnit;
     this.actingUnit = unit;
     m.freshBuffs.clear();
@@ -2722,6 +2727,7 @@ export class Battle implements BattleApi {
   private playAhaInstant(instant: AhaInstant): void {
     const cast = this.elationCast();
     if (!this.aha || cast.length === 0) return;
+    this.addTurnMark('ahaInstant', 'start', this.aha);
     for (const u of cast) for (const b of [...u.buffs]) if (b.def.kind === 'debuff' && b.def.flags?.some((f) => f === 'cc' || f === 'skipTurn')) this.dropBuff(u, b.def.id, 'dispelled');
     this._ahaInstant = instant;
     this.emit('ahaInstantStart', instant);
@@ -2747,6 +2753,7 @@ export class Battle implements BattleApi {
     this.refreshSpeeds();
     this.note(this.aha, `Aha Instant ends (${taken} Punchline taken into account${fixed === undefined ? '' : ', fixed'})`);
     this.emit('ahaInstantEnd', instant);
+    this.addTurnMark('ahaInstant', 'end', this.aha);
   }
 
   // =====================================================================

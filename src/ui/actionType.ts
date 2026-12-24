@@ -86,8 +86,12 @@ export function timelineLabel(e: SimEvent): string {
   return `${label} (${type})`;
 }
 
-/** The text of a turn row, e.g. "Welt's turn starts" or "Welt's extra turn ends". */
+/** The text of a turn row, e.g. "Welt's extra turn ends", "Aha Instant starts" or "Lightning-Lord takes its turn". */
 export function turnLabel(m: TurnMark): string {
+  if (m.kind === "summon") return `${m.name} takes its turn`;
+  if (m.kind === "countdown") return `${m.name} countdown takes its turn`;
+  const verb = m.phase === "start" ? "starts" : "ends";
+  if (m.kind === "ahaInstant") return `Aha Instant ${verb}`;
   const whose = `${m.name}${m.name.endsWith("s") ? "'" : "'s"}`; // "Summer Songbirds' turn"
-  return `${whose} ${m.extraTurn ? "extra turn" : "turn"} ${m.phase === "start" ? "starts" : "ends"}`;
+  return `${whose} ${m.kind === "extraTurn" ? "extra turn" : "turn"} ${verb}`;
 }

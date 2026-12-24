@@ -54,9 +54,9 @@ describe("summarize", () => {
   });
 
   it("puts turn starts and ends between the actions, and counts them nowhere", () => {
-    const mark = (phase: "start" | "end", at: number, av: number, extraTurn = false): TurnMark => ({ av, phase, actorId: "a", name: "A", extraTurn, at });
+    const mark = (phase: "start" | "end", at: number, av: number, kind: TurnMark["kind"] = "turn"): TurnMark => ({ av, kind, phase, actorId: "a", name: "A", at });
     // Event 1 is an enemy attack: not shown, but it still counts for the places.
-    const marked = summarize({ ...result, turnMarks: [mark("start", 0, 50), mark("end", 1, 50), mark("start", 4, 200, true), mark("end", 5, 200, true)] });
+    const marked = summarize({ ...result, turnMarks: [mark("start", 0, 50), mark("end", 1, 50), mark("start", 4, 200, "extraTurn"), mark("end", 5, 200, "extraTurn")] });
     expect(marked.timelineRows.map((r) => (r.type === "turn" ? turnLabel(r.mark) : r.event.action))).toEqual([
       "A's turn starts", "skill", "A's turn ends", "skill", "ult", "A's extra turn starts", "followup", "A's extra turn ends",
     ]);
