@@ -678,6 +678,12 @@ export interface AttackInfo extends ActionInfo {
 
 /** Event name -> payload. Kits subscribe with ctx.on(name, handler). */
 export interface BattleEvents {
+  /**
+   * The very first thing of every wave (lee 2026-12-25, Himeko • Nova's Technique): in the first wave before `battleStart` and before Aha
+   * enters, in later waves before `waveStart`. Only for effects that must come before every other opening effect: what those set up
+   * at `battleStart` is not there yet.
+   */
+  waveOpening: { wave: number };
   battleStart: Record<string, never>;
   waveStart: { wave: number };
   /**
@@ -1386,7 +1392,7 @@ export interface BattleApi {
   /**
    * 3.5: use one of the unit's own abilities right now, outside its turn and without Skill Points, for "automatically uses
    * Skill once" (Cerydra's Technique). It counts as using that ability and gives its Energy. Only call it outside
-   * another action (battleStart / waveStart).
+   * another action (waveOpening / battleStart / waveStart).
    */
   useAbility(unit: UnitState, slot: AbilitySlot, target?: UnitState): void;
   /**

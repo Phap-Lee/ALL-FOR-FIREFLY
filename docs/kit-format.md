@@ -43,7 +43,7 @@ UI should show those guesses next to the results.
 
 ## 2. Events you can listen to
 
-From `BattleEvents` in `types.ts`: `battleStart`, `waveStart`, `turnStart`,
+From `BattleEvents` in `types.ts`: `waveOpening`, `battleStart`, `waveStart`, `turnStart`,
 `turnEnd`, `extraTurnStart`, `extraTurnEnd`, `beforeAction`, `afterAction`, `beforeAttack`, `afterAttack`,
 `beforeHit` (you may push extra modifiers onto `req.extraModifiers`),
 `afterHit`, `unitDefeated`, `weaknessBreak`, `buffApplied`, `buffRemoved`,
@@ -761,6 +761,8 @@ Engine side: ENGINE.md 5w. Kit side, with Cerydra (`cerydra.ts`) and Hysilens (`
   no Energy. Leave it out for ordinary follow-ups.
 - **"Automatically uses Skill once"** (her Technique): `api.useAbility(self, 'skill', target)` in `waveStart`, when every
   character and light cone has done its battle-start work.
+- **"The very first thing of the battle and of every wave"** (Himeko • Nova's Technique, lee 2026-12-25): the same call in `waveOpening`.
+  It fires before `battleStart`, so opening attacks of teammates already profit, but nothing from `battleStart` is there yet.
 - **"For each DoT an enemy takes"** (Hysilens' Zone): count in `damageDealt` with the tag `'dot'` (it sees Break DoTs, kit
   DoTs, detonations and splashes), then answer in `turnStartDots` (an enemy's turn start) and `afterAttack` with
   `api.triggerDot(enemy, zoneDebuff, dot, { label, times })`. The Zone's own DoT carries the debuff's id as `dotId`, which

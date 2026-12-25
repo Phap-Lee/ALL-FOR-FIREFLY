@@ -246,6 +246,11 @@ Every character build has `technique` (default `true`). Kits read it as `ctx.tec
 and skip their technique effects when it is `false`. In the UI it is the
 "Technique used before the fight" checkbox on each team slot.
 
+**Order at the start** (`Battle.start`): every `setup` runs (it only subscribes and switches on what is always on), then the events
+`waveOpening`, `battleStart` and `waveStart`, then `openingAttack` and the action queue. Inside one event the kits go in team order.
+`waveOpening` is for what must be the very first thing of a wave: Himeko • Nova's Technique Skill (lee 2026-12-25). It even comes before
+Aha enters. If the sim gets more waves one day, send `waveOpening` and then `waveStart` at the start of each.
+
 ## 5e. Summons (Jing Yuan's Lightning-Lord)
 
 A kit calls `api.addSummon(owner, def)` (usually at `battleStart`). The summon is a unit of
@@ -654,7 +659,7 @@ All of it lives in one block of `battle.ts` ("Punchline, Aha and Certified Bange
 
 **The loop of a fight:**
 
-1. `enterElation()`, before `battleStart`: 1 Punchline and 20 Certified Banger per Elation character, and Aha joins the timeline.
+1. `enterElation()`, after `waveOpening` and before `battleStart`: 1 Punchline and 20 Certified Banger per Elation character, and Aha joins the timeline.
    Aha is a countdown unit with the id `aha`. SPD (`ahaSpd`, live) = 80 + 1/5, 1/10, 1/20, 1/40 of the Elation characters' SPD, fastest first.
 2. Kits add Punchline with `gainPunchline`. The team shares one number (`api.punchline`).
 3. Aha's turn is an **Aha Instant** (`playAhaInstant`): crowd control on the Elation characters goes away, then every Elation Skill
@@ -788,6 +793,7 @@ Built for Ellen and Astra Yao (`ellen.ts`, `astrayao.ts`, their joint effect in 
     after Ice Sea Diving), and fresh enemies can enter in between.
   - It does not ask `canUse`: Ice Sea Diving works without points and Cadenza Cascade without the Skill.
   - `useAbility` (3.5) stays the tool for "uses the Skill once at the start of the battle". It runs at once and must not be called during an action.
+    Call it from `waveStart`, or from `waveOpening` when it must come before everything else (see 5c).
 - **Slot `linkBasic`**: a Basic ATK that only such a chain uses (Minuet Pianissimo). Level = the Basic ATK's. `countsAs: 'enhancedBasic'` makes "after a Basic
   ATK" effects see it.
 - **`queueExtraTurn(unit, { ultFirst: true })`**: "1 extra turn in which the Ultimate can be used". When that extra turn comes up and the Ultimate is ready and

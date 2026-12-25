@@ -537,7 +537,7 @@ export class Battle implements BattleApi {
   // Main loop
   // =====================================================================
 
-  /** Run kit/LC/relic setup scripts, fire battleStart, and allow Ultimates before turn 1. */
+  /** Run kit/LC/relic setup scripts, fire waveOpening, battleStart and waveStart, and allow Ultimates before turn 1. */
   start(members: TeamMemberInput[] = []): void {
     if (this.started) return;
     this.started = true;
@@ -561,6 +561,8 @@ export class Battle implements BattleApi {
         m.enemy.setup(this.enemyContext(u));
       }
     }
+    // Before anything else, so every other opening effect already profits from it (lee 2026-12-25, Himeko • Nova's Technique).
+    this.emit('waveOpening', { wave: 1 });
     this.enterElation();
     this.emit('battleStart', {});
     this.emit('waveStart', { wave: 1 });
