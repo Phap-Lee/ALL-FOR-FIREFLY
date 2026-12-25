@@ -89,6 +89,8 @@ export const boothill: CharacterKit = {
     ],
     notes: [
       'Confirmed by lee 2026-12-25: the Standoff ends when the whole attack is over, not at the Break. One attack that Breaks and defeats the enemy gives 2 Pocket Trickshot with A6 for both (3 with Fugue\'s second bar), also when a later hit or the Talent defeats it, and E2 once. The 30% more DMG (E4: 42%) counts for all of its hits and the Talent.',
+      'Confirmed by lee 2026-12-25: the stack of a Break counts at once for the Talent and E6 of the same attack, the stack of a defeat arrives after the attack and is kept for the next one.',
+      'Confirmed by lee 2026-12-25: an attack of a teammate works the same way. Super Break and Additional DMG still belong to the attack. A defeat outside any attack (DoT at a turn start) ends the Standoff at once.',
       'No rework and no EX Eidolon: 4.7 live and 4.7.55 beta have the same kit.',
       'Wiki hit splits: Enhanced Basic ATK 6 equal hits, Ultimate 20% + 80%, Talent Break DMG 3 instances 20% + 20% + 60%.',
       'Standoff on the enemy is a Taunt and cannot be dispelled. The enemy in it takes 30% more DMG from Boothill (E4: 42%); Boothill takes 15% more DMG from it (E4: 3%).',

@@ -92,6 +92,8 @@ export const boothillRework: CharacterKit = {
     guesses: [],
     notes: [
       'Confirmed by lee 2026-12-25: the Standoff ends when the whole attack is over, not at the Break. One attack that Breaks and defeats the enemy gives 2 Pocket Trickshot with A6 for both (3 with Fugue\'s second bar), also when a later hit or the Talent defeats it, and E2 once. The 30% more DMG (E4: 42%) counts for all of its hits and the Talent.',
+      'Confirmed by lee 2026-12-25: the stack of a Break counts at once for the Talent and E6 of the same attack, the stack of a defeat arrives after the attack and is kept for the next one.',
+      'Confirmed by lee 2026-12-25: an attack of a teammate works the same way. Super Break and Additional DMG still belong to the attack. A defeat outside any attack (DoT at a turn start) ends the Standoff at once.',
       'BETA: the 5.0 rework ("enhanced" kit on nanoka, build 4.8.51 of 2026-12-25). Everything the rework does not change follows the live kit and its confirmed rules.',
       'Confirmed by lee 2026-12-25: every enemy that is Broken or defeated, by anyone, gives a Pocket Trickshot.',
       'Confirmed by lee 2026-12-25: the Talent\'s Break DMG is 180% also with 0 stacks.',
