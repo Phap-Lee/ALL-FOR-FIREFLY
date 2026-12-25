@@ -15,8 +15,8 @@ import { autoTargetEnemy, hpPct } from '../runtime';
 
 const NAME = 'Lingsha';
 const BEFOG = 'lingsha-rework.befog';
-/** The Break Effect of her Ultimate goes away with Finality Chorus, like every other Contra-Break effect of her kit. false = it always lasts its 3 turns. */
-const BREAK_EFFECT_ENDS_WITH_CHORUS = true;
+/** false = the Break Effect of her Ultimate lasts its 3 turns, also after Finality Chorus (lee 2026-12-25). true = it goes away with Finality Chorus. */
+const BREAK_EFFECT_ENDS_WITH_CHORUS = false;
 export const BREAK_EFFECT = 'lingsha-rework.breakEffect';
 const FUYUAN_COUNT = 'lingsha-rework.fuyuanActions';
 const A6_COOLDOWN = 'lingsha-rework.embersEcho';
@@ -158,15 +158,13 @@ export const lingshaRework: CharacterKit = {
     releasedIn: '2.5',
     status: 'beta',
     sources: ['https://hsr.nanoka.cc/character/1222', 'https://static.nanoka.cc/hsr/4.8.51/en/character/1222.json'],
-    guesses: [
-      'The Break Effect of her Ultimate is a Contra-Break effect, so it is gone when Finality Chorus ends, although the text says 3 turns. The switch is BREAK_EFFECT_ENDS_WITH_CHORUS.',
-    ],
+    guesses: [],
     notes: [
       'BETA: the 5.0 rework ("enhanced" kit on nanoka, build 4.8.51 of 2026-12-25). Everything the rework does not change follows the live kit and its confirmed rules.',
       'Befog raises Break DMG taken, so it works for Contra-Break DMG too.',
       'Confirmed by lee 2026-12-25: In Finality: Contra-Break her Basic ATK and the 4 extra hits of E6 stay normal Fire DMG, because no text changes them.',
       'Confirmed by lee 2026-12-25: Ultimate: Befog, Break Effect +40% (in her state) and E2 come before its DMG, so they count for it.',
-      'Confirmed by lee 2026-12-25: Every Contra-Break effect of her kit only works during Finality Chorus. The Break Effect of her Ultimate reaches every ally and memosprite for 3 of their own turns.',
+      'Confirmed by lee 2026-12-25: Every Contra-Break effect of her kit only works during Finality Chorus. The Break Effect of her Ultimate reaches every ally and memosprite for 3 of their own turns, also after Finality Chorus has ended.',
       'Confirmed by lee 2026-12-25: E2: Break DMG +20% is the Break DMG increase of the formula, so it works for Weakness Break, Super Break and Contra-Break DMG.',
       'Confirmed by lee 2026-12-25: A4: every attack of an ally counts, also follow-ups and Fuyuan\'s own (it heals Lingsha). The attacker is healed first, then the ally with the lowest HP percentage at that moment. If that is the same ally, they are healed twice.',
       'Confirmed by lee 2026-12-25: A6: the CRIT Rate and CRIT DMG work whenever Fuyuan is on the field, in and outside of Finality Chorus.',
@@ -215,7 +213,7 @@ export const lingshaRework: CharacterKit = {
       text:
         'Inflicts Befog on all enemies for 2 turns (Break DMG taken +25%), deals Fire DMG equal to 150% of her ATK to all enemies and restores HP equal to ' +
         '12% of her ATK plus 480 for all allies. Fuyuan\'s action is Advanced by 100%. ' +
-        'Finality: Contra-Break: first all allies gain Break Effect +40% for 3 turns (at most until Finality Chorus ends), and the DMG is 200% Fire Contra-Break DMG instead.',
+        'Finality: Contra-Break: first all allies gain Break Effect +40% for 3 turns, and the DMG is 200% Fire Contra-Break DMG instead.',
       tags: ['ult'],
       target: 'allEnemies',
       energy: 5,

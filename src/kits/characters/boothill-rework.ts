@@ -88,10 +88,9 @@ export const boothillRework: CharacterKit = {
     releasedIn: '2.2',
     status: 'beta',
     sources: ['https://hsr.nanoka.cc/character/1315', 'https://static.nanoka.cc/hsr/4.8.51/en/character/1315.json'],
-    guesses: [
-      'When one hit Breaks and defeats the enemy in the Standoff, both give a Pocket Trickshot, but only the first one gives E2 and A6, because the Standoff ends with it.',
-    ],
+    guesses: [],
     notes: [
+      'Confirmed by lee 2026-12-25: When one hit Breaks and defeats the enemy in the Standoff, both Pocket Trickshot give A6. An enemy that is Broken first and defeated later gives A6 only for the Break, because the Standoff ended with it. E2 stays at once per turn.',
       'BETA: the 5.0 rework ("enhanced" kit on nanoka, build 4.8.51 of 2026-12-25). Everything the rework does not change follows the live kit and its confirmed rules.',
       'Confirmed by lee 2026-12-25: every enemy that is Broken or defeated, by anyone, gives a Pocket Trickshot.',
       'Confirmed by lee 2026-12-25: the Talent\'s Break DMG is 180% also with 0 stacks.',
@@ -307,14 +306,22 @@ export const boothillRework: CharacterKit = {
     // gives E2 and A6 (lee 2026-12-25).
     // Also while he is off the field (Phainon's Territory), confirmed by lee 2026-12-22.
     const e2Once = oncePerTurn(ctx, 'boothillE2');
-    const enemyDown = (enemy: UnitState) => {
-      if (enemy.side === self.side || !self.alive) return;
+    const enemyDown = (enemy: UnitState, sameHit = false): boolean => {
+      if (enemy.side === self.side || !self.alive) return false;
       const dueled = enemy.id === self.data[FOE_ID] && self.buffs.some((b) => b.def.id === STANDOFF);
-      gainTrickshot(ctx, dueled, e2Once);
+      gainTrickshot(ctx, dueled || sameHit, e2Once);
       if (dueled) endStandoff(ctx);
+      return dueled;
     };
-    ctx.on('weaknessBreak', ({ target }) => enemyDown(target));
-    ctx.on('unitDefeated', ({ unit }) => enemyDown(unit));
+    // When one hit Breaks and defeats an enemy, `unitDefeated` comes first and `weaknessBreak` follows on the defeated enemy. The defeat has already
+    // ended the Standoff then, but the Break still counts as the dueled enemy's (lee 2026-12-25). A Break first and a defeat later is not the same hit.
+    let fellInStandoff: UnitState | undefined;
+    ctx.on('unitDefeated', ({ unit }) => {
+      if (enemyDown(unit)) fellInStandoff = unit;
+    });
+    ctx.on('weaknessBreak', ({ target }) => {
+      enemyDown(target, !target.alive && target === fellInStandoff);
+    });
   },
 
   policy: boothillPolicy,

@@ -219,7 +219,7 @@ describe('Lingsha (5.0)', () => {
     expect(mine[2]!.breakdown!.breakEffectMult! / ((1 + be + 0.432) * 1.2)).toBeCloseTo(1, 9);
     expect(mine.slice(4).every((h) => h.request.bySummon)).toBe(true);
     internals(b).endChorus();
-    for (const u of units) expect(b.getBuff(u, BREAK_EFFECT)).toBeUndefined();
+    for (const u of units) expect(b.getBuff(u, BREAK_EFFECT)?.remaining).toBe(3); // stays after Finality Chorus
   });
 
   it('A4 in her state: the attacker and the lowest HP percentage heal, only with Fuyuan', () => {
@@ -282,6 +282,18 @@ describe('Boothill (5.0)', () => {
     expect(stat(b, self, 'breakEffect')).toBeCloseTo(0.5 + (boothillRework.traces.minor.breakEffect ?? 0), 9);
     internals(b).applyDamage(units[1]!, foes[0]!, 1e13, ['basic']); // defeated later: 1 more, but no Standoff any more
     expect([trickshotNailed(self), (self.resources.energy ?? self.energy) - energy]).toEqual([3, 10]);
+  });
+
+  it.each([['the hit', 400], ['its Break DMG', 1000]])('the dueled enemy Broken and defeated by one hit (by %s): both Pocket Trickshot give A6, E2 once', (_by, hp) => {
+    const { b, self, foe } = setup([member(boothillRework, { eidolon: 2, traces: only('a6') }), ally()], 1, { toughness: 30, baseStats: { hp, atk: 500, spd: 1 } });
+    use(b, self, 'skill', foe);
+    foe.toughness = 1;
+    const [energy, sp] = [self.energy, b.sp];
+    const hit = b.dealDamage({ source: self, target: foe, label: 'one hit', slot: 'basic', tags: ['basic'], element: 'physical', scaling: 'atk', multiplier: 1, toughness: 10 });
+    expect(hit.killed).toBe(hp < 500);
+    expect([foe.alive, foe.broken]).toEqual([false, true]);
+    expect([trickshotNailed(self), b.sp - sp]).toEqual([2, 1]);
+    expect(self.energy - energy).toBeCloseTo(20 + 10, 9); // A6 twice, and 10 for the kill
   });
 
   it('the Talent: 180% + 20% per stack, capped at 160 Max Toughness, and uses up the Trickshot Nailed', () => {
