@@ -67,6 +67,10 @@ Always-on set and light cone bonuses are counted. Bonuses with a condition (such
 as Belobog's extra DEF at 50% Effect Hit Rate) and buffs only apply in the fight.
 The "Stat Traces" line below them shows how much of that comes from the character's
 stat Traces (`traces.minor` in the kit file, all unlocked).
+The elemental DMG line also counts bonuses to all DMG from the light cone and sets, as
+far as the character's own build decides them: always-on ones, and ones that read the
+wearer's stats or Max Energy (Glamoth). Ones that need an enemy, a teammate, HP, a Shield
+or a type of attack only apply in the fight. (`allDmg()` and `SETUP_ALL_DMG` in `realData.ts`.)
 
 ## Enemy line (Fight panel)
 

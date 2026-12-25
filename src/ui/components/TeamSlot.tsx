@@ -235,7 +235,8 @@ export function TeamSlot({ index, color, slot, catalog, team, onChange, presets,
               </fieldset>
               <p className="note">
                 Stats above are out-of-combat (like the character screen). Stat Traces and always-on set and light cone
-                bonuses are counted. Bonuses with a condition and buffs only apply during the fight.
+                bonuses are counted. So are bonuses to all DMG that depend only on this character's stats or Max
+                Energy. Other bonuses with a condition and buffs only apply during the fight.
               </p>
             </div>
           )}
