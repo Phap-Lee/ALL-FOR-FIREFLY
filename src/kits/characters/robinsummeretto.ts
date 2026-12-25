@@ -13,7 +13,7 @@
  *  - A countdown that ends the state only when a resource runs out.
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
-import type { BuffDef, CharacterKit, KitContext, MemospriteDef, RotationPolicy, UnitState } from '../../core/types';
+import type { BuffDef, CharacterKit, KitContext, MemospriteDef, RotationPolicy, StatModifier, UnitState } from '../../core/types';
 import { isDeparted, NO_ALLY_ADVANCE_FLAG } from '../../core/types';
 import { isMemospriteOf, isTeamUnit, OWN_TURN_FIRST } from '../helpers';
 import { autoTargetEnemy } from '../runtime';
@@ -74,14 +74,18 @@ function gainVibes(ctx: KitContext, n: number, by?: UnitState): void {
   bandTakesStage(ctx);
 }
 
-/** A2: ATK for an ally with more ATK than her, else CRIT DMG. The values are those of this moment. */
+/**
+ * A2: ATK for an ally with more ATK than her, else CRIT DMG. The values are those of this moment. They go in the options of addBuff,
+ * not in the definition: a refresh keeps the old definition, but takes new modifiers from the options.
+ */
 function deviatedChords(ctx: KitContext, ally: UnitState): void {
   const { api, self } = ctx;
-  const buff = (id: string, modifiers: BuffDef['modifiers']): BuffDef => ({ id, name: 'Deviated Chords', kind: 'buff', duration: 2, modifiers });
+  const give = (id: string, modifiers: StatModifier[]) =>
+    api.addBuff(ally, { id, name: 'Deviated Chords', kind: 'buff', duration: 2 }, { source: self, modifiers });
   if (api.total(ally, 'atk') > api.total(self, 'atk') + 1e-9) {
-    api.addBuff(ally, buff(A2_ATK, [{ stat: 'atkFlat', value: (0.16 + 0.004 * vibes(self)) * api.maxHp(self), conversion: true }]), { source: self });
+    give(A2_ATK, [{ stat: 'atkFlat', value: (0.16 + 0.004 * vibes(self)) * api.maxHp(self), conversion: true }]);
   } else {
-    api.addBuff(ally, buff(A2_CRIT, [{ stat: 'critDmg', value: 0.4 + 0.015 * vibes(self) }]), { source: self });
+    give(A2_CRIT, [{ stat: 'critDmg', value: 0.4 + 0.015 * vibes(self) }]);
   }
 }
 
