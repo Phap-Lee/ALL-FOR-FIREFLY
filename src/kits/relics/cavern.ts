@@ -907,10 +907,10 @@ export const loyalDreamwardEmpressguard: RelicSetDef = {
   id: 'loyal-dreamward-empressguard',
   name: 'Loyal Dreamward Empressguard',
   kind: 'relic',
-  meta: betaRelicMeta(135, '5.0', '4.8.51', [
-    'The Break Effect comes right after the first Contra-Break DMG, so the later hits of the same attack already have it.',
-    'Once per turn = once per turn of the wearer. The 2 turns are the wearer\'s own, and each new trigger refreshes them (no stacking).',
-    'All Contra-Break DMG with the wearer as its source counts: abilities, upgraded Weakness Breaks, and full Contra-Toughness bars when the wearer is the Leader. For the DEF ignore too.',
+  meta: betaRelicMeta(135, '5.0', '4.8.51', [], [
+    'Confirmed by lee 2026-12-25: The Break Effect comes right after the first Contra-Break DMG, so the later hits of the same attack already have it.',
+    'Confirmed by lee 2026-12-25: Once per turn = once per turn of the wearer. The 2 turns are the wearer\'s own, and each new trigger refreshes them (no stacking).',
+    'Confirmed by lee 2026-12-25: All Contra-Break DMG with the wearer as its source counts: abilities, upgraded Weakness Breaks, and full Contra-Toughness bars when the wearer is the Leader. For the DEF ignore too.',
   ]),
   bonuses: {
     2: { text: 'Increases SPD by 6%.', modifiers: [{ stat: 'spdPct', value: 0.06 }] },
@@ -932,10 +932,9 @@ export const devilHunterWhoKissesSin: RelicSetDef = {
   id: 'devil-hunter-who-kisses-sin',
   name: 'Devil Hunter Who Kisses Sin',
   kind: 'relic',
-  meta: betaRelicMeta(136, '5.0', '4.8.51', [
-    'Several wearers add up (the text has no "cannot stack" line).',
-    '"All allies" includes memosprites. The bonus is gone when the wearer is defeated, and stays while they are Departed.',
-  ], [
+  meta: betaRelicMeta(136, '5.0', '4.8.51', [], [
+    'Confirmed by lee 2026-12-25: Several wearers add up (the text has no "cannot stack" line).',
+    'Confirmed by lee 2026-12-25: "All allies" includes memosprites. The bonus is gone when the wearer is defeated, and stays while they are Departed.',
     'A "Finality-type Innate Trace" is "Finality\'s Chronocosm": Trailblazer (Finality) and Firefly • Afterflare have it. The set also works for Hearthlorn and the 4 reworked characters (lee 2026-12-25).',
   ]),
   bonuses: {

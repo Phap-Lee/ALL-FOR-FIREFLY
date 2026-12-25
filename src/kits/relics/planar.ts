@@ -736,9 +736,10 @@ export const testPlanarOrnament1: RelicSetDef = {
   id: 'test-planar-ornament-1',
   name: 'Test Planar Ornament 1',
   kind: 'planar',
-  meta: betaRelicMeta(331, '5.0', '4.8.51', [
-    'The 12% replace the 8%, they do not add up to 20%. Checked live: the CRIT Rate comes and goes with the wearer\'s Break Effect, buffs of the fight included.',
-  ], [NO_NAME]),
+  meta: betaRelicMeta(331, '5.0', '4.8.51', [], [
+    'Confirmed by lee 2026-12-25: The 12% replace the 8%, they do not add up to 20%. Checked live: the CRIT Rate comes and goes with the wearer\'s Break Effect, buffs of the fight included.',
+    NO_NAME,
+  ]),
   bonuses: {
     2: {
       text: "Increases the wearer's Break Effect by 40%. While the wearer's Break Effect is at least 100% / 160%, their CRIT Rate +8% / 12%.",
@@ -760,10 +761,11 @@ export const testPlanarOrnament2: RelicSetDef = {
   id: 'test-planar-ornament-2',
   name: 'Test Planar Ornament 2',
   kind: 'planar',
-  meta: betaRelicMeta(332, '5.0', '4.8.51', [
-    'The 40% replace the 24%, they do not add up to 64%. Checked live with the whole ATK of the wearer, buffs and converted ATK included.',
-    'Contra-Break DMG counts as Contra-Time DMG here too, so it also gets the CRIT DMG.',
-  ], [NO_NAME]),
+  meta: betaRelicMeta(332, '5.0', '4.8.51', [], [
+    'Confirmed by lee 2026-12-25: The 40% replace the 24%, they do not add up to 64%. Checked live with the whole ATK of the wearer, buffs and converted ATK included.',
+    'Confirmed by lee 2026-12-25: Contra-Break DMG counts as Contra-Time DMG here too, so it also gets the CRIT DMG.',
+    NO_NAME,
+  ]),
   bonuses: {
     2: {
       text: "Increases the wearer's ATK by 12%. While the wearer's ATK is at least 2000 / 3000, the CRIT DMG of their Contra-Time DMG +24% / 40%.",

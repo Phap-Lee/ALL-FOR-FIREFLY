@@ -98,10 +98,11 @@ export const aBorrowedRestForTheWeary: LightConeDef = {
   name: 'A Borrowed Rest for the Weary',
   rarity: 4,
   path: 'finality',
-  meta: betaMeta(21063, [
-    'Contra-Break DMG counts as Contra-Time DMG here too, so it also gets the CRIT DMG.',
-    'Several wearers add up (the text has no "cannot stack" line). "All allies" includes memosprites and the wearer.',
-  ], ['Works for every wearer on the Path of Finality, the Leader or not.']),
+  meta: betaMeta(21063, [], [
+    'Confirmed by lee 2026-12-25: Contra-Break DMG counts as Contra-Time DMG here too, so it also gets the CRIT DMG.',
+    'Confirmed by lee 2026-12-25: Several wearers add up (the text has no "cannot stack" line). "All allies" includes memosprites and the wearer.',
+    'Works for every wearer on the Path of Finality, the Leader or not.',
+  ]),
   baseStats: { hp: 1058.4, atk: 476.28, def: 396.9 },
   passive: {
     name: 'Refreshing',
@@ -122,9 +123,10 @@ export const candyColoredScheme: LightConeDef = {
   name: 'Candy-Colored Scheme',
   rarity: 4,
   path: 'finality',
-  meta: betaMeta(21067, [
-    'The CRIT DMG is for all DMG of the wearer, and is gone as soon as Finality Chorus ends.',
-  ], ['The Leader never changes during a battle, so "when this Chorus begins" makes no difference so far.']),
+  meta: betaMeta(21067, [], [
+    'Confirmed by lee 2026-12-25: The CRIT DMG is for all DMG of the wearer, and is gone as soon as Finality Chorus ends.',
+    'The Leader never changes during a battle, so "when this Chorus begins" makes no difference so far.',
+  ]),
   baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
   passive: {
     name: 'Candy-Coated Cannonball',
