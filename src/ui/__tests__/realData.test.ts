@@ -49,6 +49,15 @@ describe("real kit data in the UI", () => {
     expect(realStats({ ...emptySlot(), characterId: "seele" })!.elation).toBe(0);
   });
 
+  it("adds up the DMG bonus for the character's own element only", () => {
+    const bronya = { ...emptySlot(), characterId: "bronya" }; // 22.4% from Traces, 38.8803% from the Wind DMG sphere
+    expect(realStats(bronya)!.dmgBonus).toBeCloseTo(0.224 + 0.388803);
+    expect(realStats({ ...bronya, relicSet: "eagle-of-twilight-line" })!.dmgBonus).toBeCloseTo(0.224 + 0.388803 + 0.1);
+    expect(realStats({ ...bronya, relicSet: "hunter-of-glacial-forest" })!.dmgBonus).toBeCloseTo(0.224 + 0.388803);
+    // A light cone that raises all DMG is not elemental DMG.
+    expect(realStats({ ...emptySlot(), characterId: "pela", lightConeId: "patience-is-all-you-need" })!.dmgBonus).toBeCloseTo(0.224 + 0.388803);
+  });
+
   it("lists what the stat Traces give", () => {
     expect(traceBonuses({ ...emptySlot(), characterId: "firefly" })).toEqual([
       { label: "SPD", value: 5, flat: true },

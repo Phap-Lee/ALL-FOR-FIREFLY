@@ -61,7 +61,8 @@ so idle time at the end of a fight counts against a team.
 `ATK = (character base + light cone base) × (1 + ATK%) + flat ATK`.
 Characters start with 5% CRIT Rate and 50% CRIT DMG. Relic main stats are the
 +15 five-star values. The panel shows out-of-combat stats: HP, ATK, DEF, SPD, CR,
-CD, Break Effect, ER, Effect Hit Rate and Effect RES (plus Elation on that Path).
+CD, Break Effect, ER, Effect Hit Rate, Effect RES and the DMG bonus for the
+character's own element (plus Elation on that Path).
 Always-on set and light cone bonuses are counted. Bonuses with a condition (such
 as Belobog's extra DEF at 50% Effect Hit Rate) and buffs only apply in the fight.
 The "Stat Traces" line below them shows how much of that comes from the character's

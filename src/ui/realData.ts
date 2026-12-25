@@ -141,7 +141,8 @@ export function realStats(slot: SlotConfig): FinalStats | null {
     spd: finalPrimary(base.spd, sum("spdPct"), sum("spdFlat")),
     critRate: sum("critRate"),
     critDmg: sum("critDmg"),
-    dmgBonus: sum("dmgBoost") + sum(`${kit.element}DmgBoost`),
+    // Only the character's own element, like the in-game page. "Increases DMG dealt" for every element is not part of it.
+    dmgBonus: sum(`${kit.element}DmgBoost`),
     breakEffect: sum("breakEffect"),
     effectHit: sum("effectHitRate"),
     effectRes: sum("effectRes"),

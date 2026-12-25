@@ -256,6 +256,7 @@ export interface FinalStats {
   spd: number;
   critRate: number;
   critDmg: number;
+  /** DMG bonus for the character's own element (sphere, stat Traces, sets like Hunter of Glacial Forest). */
   dmgBonus: number;
   breakEffect: number;
   effectHit: number;

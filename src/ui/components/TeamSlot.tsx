@@ -85,6 +85,7 @@ export function TeamSlot({ index, color, slot, catalog, team, onChange, presets,
                 <Stat label="ER" value={pct(stats.energyRegen)} />
                 <Stat label="Effect Hit Rate" value={pct(stats.effectHit)} />
                 <Stat label="Effect RES" value={pct(stats.effectRes)} />
+                <Stat label={`${char.element} DMG`} value={pct(stats.dmgBonus)} />
                 {char.path === "Elation" && <Stat label="Elation" value={pct(stats.elation)} />}
               </div>
               {/* What the stat Traces give. The stats above already count it. */}
