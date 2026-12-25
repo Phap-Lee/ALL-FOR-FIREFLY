@@ -667,10 +667,10 @@ Engine side: ENGINE.md 5t. Kit side, with Castorice (`castorice.ts`) and Anaxa (
   `queueExtraTurn(self, { front: true })` from `afterAttack` (front = ahead of any Ultimate). Remember the target in
   `self.data` and let the policy pick the Skill (with `sp: 0` and the Skill Point paid in `run` unless it is the
   free one).
-- **"Deals X% of the original DMG"**: one additive bucket per hit (lee 2026-12-22: 1 + the sum of the bonuses).
+- **"Deals X% of the original DMG"**: every source multiplies (lee 2026-12-25).
   On everything the unit deals (Anaxa E6, Break DMG included): a `finalDmgBoost` aura (+0.3 = x1.3). On some hits
-  only (Acheron's The Abyss, Feixiao E1, Tribbie E2, Castorice E1): ADD to the request in `beforeHit`,
-  `req.finalMultiplier = (req.finalMultiplier ?? 1) + 0.4`, or pass `finalMultiplier` on the hit.
+  only (Acheron's The Abyss, Feixiao E1, Tribbie E2, Castorice E1): MULTIPLY the request in `beforeHit`,
+  `req.finalMultiplier = (req.finalMultiplier ?? 1) * 1.4`, or pass `finalMultiplier` on the hit.
 - **"After summoning, advance the owner 100%" and the owner acts first** (Castorice E2): `api.advanceAction(self, 1,
   self)` in `memospriteSummoned`. On an exact tie the lineup order wins, and a memosprite sits right after its owner.
 

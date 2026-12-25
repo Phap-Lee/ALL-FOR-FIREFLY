@@ -420,7 +420,7 @@ export const silverWolfLv999: CharacterKit = {
     ctx.on('beforeHit', ({ req }) => {
       if (!self.data[ON_STAGE] || !me(req.source)) return;
       const steps = Math.min(ctx.param('enhancedBasic', 'maxStacks'), Math.floor(hiddenMmr(self) / ctx.param('enhancedBasic', 'perMmr') + 1e-9));
-      if (steps > 0) req.finalMultiplier = (req.finalMultiplier ?? 1) + steps * ctx.param('enhancedBasic', 'bonus');
+      if (steps > 0) req.finalMultiplier = (req.finalMultiplier ?? 1) * (1 + steps * ctx.param('enhancedBasic', 'bonus'));
     });
     ctx.on('turnStart', ({ unit }) => {
       if (me(unit)) self.data[EXTENDED] = false;

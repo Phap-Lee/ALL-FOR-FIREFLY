@@ -123,7 +123,7 @@ export const feixiao: CharacterKit = {
         // Engine already deducted the 6 points (ultResource.cost).
         const tags = a.traces.a4 ? (['ult', 'followUp'] as const) : (['ult'] as const);
         // E1: every Blitz/Skyward adds 10% of the original DMG to the rest of this Ult, up to 5 stacks. It goes
-        // in the "X% of the original DMG" bucket (finalMultiplier), whose bonuses add up (lee 2026-12-22).
+        // in the "X% of the original DMG" bucket (finalMultiplier): her own stacks add up, other effects of that kind multiply (lee 2026-12-25).
         const e1 = (stacks: number) => (a.eidolon >= 1 ? 1 + 0.1 * Math.min(5, stacks) : 1);
         for (let i = 0; i < 6; i++) {
           const t = a.target.alive ? a.target : autoTargetEnemy(a);

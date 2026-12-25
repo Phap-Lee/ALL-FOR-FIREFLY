@@ -105,7 +105,7 @@ export type StatKey =
   /**
    * 3.2 (Anaxa E6: "the DMG dealt by Anaxa is 130% of the original DMG"): every kind of damage this attacker
    * deals (normal hits, Break DMG, Super Break, Break DoTs) x (1 + value), on top of everything else. Several
-   * sources add up. For an effect on some hits only, set DamageRequest.finalMultiplier in beforeHit instead.
+   * sources multiply (lee 2026-12-25): 140% and 150% = 210%. For an effect on some hits only, set DamageRequest.finalMultiplier in beforeHit instead.
    */
   | 'finalDmgBoost'
   /**
@@ -519,9 +519,9 @@ export interface DamageRequest {
   dotId?: string;
   /**
    * The "X% of the original DMG" bucket of this hit (2.1): "the DMG dealt increases to 160% of the original DMG"
-   * (Acheron's The Abyss). It multiplies on top of every other zone instead of adding to DMG Boost. lee 2026-12-22:
-   * the bonuses of this bucket ADD UP (1 + sum), with the attacker's `finalDmgBoost` stat too, so a `beforeHit`
-   * handler adds its part: `req.finalMultiplier = (req.finalMultiplier ?? 1) + 0.6`. Not used for fixed / True DMG.
+   * (Acheron's The Abyss). It multiplies on top of every other zone instead of adding to DMG Boost. lee 2026-12-25:
+   * every source MULTIPLIES, the attacker's `finalDmgBoost` stat too, so a `beforeHit` handler multiplies its part in:
+   * `req.finalMultiplier = (req.finalMultiplier ?? 1) * 1.6`. Not used for fixed / True DMG.
    */
   finalMultiplier?: number;
   /**

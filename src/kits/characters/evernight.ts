@@ -222,7 +222,7 @@ export const evernight: CharacterKit = {
       'Confirmed by lee 2026-12-22: A6: Remembrance characters are counted live, Evernight included, also ones that are off the field.',
       'Confirmed by lee 2026-12-22: Technique on: the Skill\'s CRIT DMG (with A6) starts with its normal 2 turns, plus 1 Memoria. She does not pay HP for it, and nothing else of the Skill happens.',
       'Confirmed by lee 2026-12-22: "While Evernight is on the field" (E1, E4, E6): off in Phainon\'s Territory. Darkest Riddle and the Skill\'s CRIT DMG stay.',
-      'Confirmed by lee 2026-12-22: E1: enemies are counted live before every hit. It uses the "X% of the original DMG" bucket, where bonuses add up.',
+      'Confirmed by lee 2026-12-22: E1: enemies are counted live before every hit. "X% of the original DMG" effects of other sources multiply with it (lee 2026-12-25): with Castorice\'s E1, 140% x 150% = 210%.',
       'Confirmed by lee 2026-12-22: E2: +2 for every single gain (each HP loss, each ability, the Skill, the Technique, E6).',
       'Confirmed by lee 2026-12-22: E6: 30% of the Memoria consumed, rounded down.',
       'Confirmed by lee 2026-12-22: Basic ATK, Ultimate and Dew are one hit per enemy (placeholder: no hit split listed for them).',

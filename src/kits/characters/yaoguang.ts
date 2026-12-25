@@ -264,7 +264,7 @@ export const yaoGuang: CharacterKit = {
     if (ctx.eidolon >= 4) {
       ctx.on('beforeHit', ({ req }) => {
         if (req.slot !== 'elationSkill' || req.source.side !== self.side || api.ahaInstant?.by?.id !== self.id) return;
-        req.finalMultiplier = (req.finalMultiplier ?? 1) + 0.5;
+        req.finalMultiplier = (req.finalMultiplier ?? 1) * 1.5;
       });
     }
     if (ctx.eidolon >= 6) api.addAura(self, 'yaoguang.e6', team, [{ stat: 'merrymake', value: 0.25 }]);

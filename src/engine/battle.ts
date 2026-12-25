@@ -3189,10 +3189,10 @@ export class Battle implements BattleApi {
    * DMG (they skip the formula) or "not affected by other buffs" hits.
    */
   private finalDmgFactor(source: UnitState, hit: HitInfo, req?: DamageRequest): number {
-    // One additive bucket (lee 2026-12-22): 1 + every "X% of the original DMG" bonus, the request's and the stat's.
-    const own = (req?.finalMultiplier ?? 1) - 1;
-    if (req?.noAttackerBuffs) return 1 + own;
-    return 1 + own + this.getStat(source, 'finalDmgBoost', hit);
+    // Every "X% of the original DMG" multiplies, the request's and the stat's (lee 2026-12-25, was one additive bucket before).
+    const own = req?.finalMultiplier ?? 1;
+    if (req?.noAttackerBuffs) return own;
+    return own * (1 + this.getStat(source, 'finalDmgBoost', hit));
   }
 
   /** A memosprite whose HP can reach 0 (MemospriteDef.diesAtZeroHp, 3.2). */

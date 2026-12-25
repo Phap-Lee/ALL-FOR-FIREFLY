@@ -309,7 +309,7 @@ export const hysilens: CharacterKit = {
     // E1: 116% of the original DMG for kit DoTs (Weakness Break DoTs fire no beforeHit, and do not get it).
     if (ctx.eidolon >= 1) {
       ctx.on('beforeHit', ({ req }) => {
-        if (!isFoe(req.source) && req.tags.includes('dot')) req.finalMultiplier = (req.finalMultiplier ?? 1) + 0.16;
+        if (!isFoe(req.source) && req.tags.includes('dot')) req.finalMultiplier = (req.finalMultiplier ?? 1) * 1.16;
       });
     }
 

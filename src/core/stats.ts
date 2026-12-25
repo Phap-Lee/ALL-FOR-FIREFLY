@@ -51,7 +51,7 @@ export function matchesFilter(f: HitFilter | undefined, q: StatQuery): boolean {
   return true;
 }
 
-/** Add up all modifiers for `stat` that apply to this query (HitFilter honored). DMG reductions multiply instead. */
+/** Add up all modifiers for `stat` that apply to this query (HitFilter honored). DMG reductions and "X% of the original DMG" multiply instead. */
 export function sumStat(mods: readonly StatModifier[], stat: StatKey, q: StatQuery): number {
   let total = 0;
   for (const m of mods) {
@@ -59,7 +59,10 @@ export function sumStat(mods: readonly StatModifier[], stat: StatKey, q: StatQue
     if (!matchesFilter(m.when, q)) continue;
     const value = typeof m.value === 'function' ? m.value(q) : m.value;
     // DMG reductions multiply (wiki, "DMG Mitigation"): 90% and 50% leave 0.1 x 0.5 = 5% of the DMG.
-    total = stat === 'dmgReduction' ? 1 - (1 - total) * (1 - Math.min(1, value)) : total + value;
+    if (stat === 'dmgReduction') total = 1 - (1 - total) * (1 - Math.min(1, value));
+    // "Deals X% of the original DMG" multiplies per source (lee 2026-12-25): 140% and 150% = 210%.
+    else if (stat === 'finalDmgBoost') total += value + total * value;
+    else total += value;
   }
   return total;
 }

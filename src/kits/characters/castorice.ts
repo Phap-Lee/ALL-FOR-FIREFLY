@@ -607,8 +607,8 @@ export const castorice: CharacterKit = {
         if (!E1_ABILITIES.some((n) => req.label.endsWith(n))) return;
         const pct = req.target.hp / api.maxHp(req.target);
         const m = pct <= 0.5 ? 1.4 : pct <= 0.8 ? 1.2 : 1;
-        // "X% of the original DMG" bucket: bonuses add up (lee 2026-12-22).
-        if (m > 1) req.finalMultiplier = (req.finalMultiplier ?? 1) + (m - 1);
+        // "X% of the original DMG" effects multiply (lee 2026-12-25).
+        if (m > 1) req.finalMultiplier = (req.finalMultiplier ?? 1) * m;
       });
     }
     // E4: incoming healing +20% for all allies while she is on the field.

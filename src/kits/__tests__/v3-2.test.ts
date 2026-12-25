@@ -177,9 +177,11 @@ describe('engine additions (3.2)', () => {
     b.addBuff(a!, { id: 'test.final', name: 'test', kind: 'buff', modifiers: [{ stat: 'finalDmgBoost', value: 0.5 }] }, { source: a! });
     const after = [b.dealDamage(req([])).damage, b.dealDamage(req(['break'])).damage, b.dealDamage(req(['superBreak'])).damage];
     after.forEach((d, i) => expect(d / before[i]!).toBeCloseTo(1.5));
-    // lee 2026-12-22: one additive "X% of the original DMG" bucket: 1 + 0.4 + 0.5 = 1.9, not 1.4 x 1.5.
+    // lee 2026-12-25: every "X% of the original DMG" multiplies: 1.4 x 1.5 = 2.1 (was 1.9 before).
     const both = b.dealDamage({ ...req([]), finalMultiplier: 1.4 });
-    expect(both.breakdown!.finalMult).toBeCloseTo(1.9);
+    expect(both.breakdown!.finalMult).toBeCloseTo(2.1);
+    b.addBuff(a!, { id: 'test.final2', name: 'test', kind: 'buff', modifiers: [{ stat: 'finalDmgBoost', value: 0.2 }] }, { source: a! });
+    expect(b.getStat(a!, 'finalDmgBoost')).toBeCloseTo(1.5 * 1.2 - 1);
   });
 
   it('HP-loss packets: one per HP cost or enemy attack; asOneHpLoss groups a drain of several allies', () => {
