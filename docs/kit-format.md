@@ -223,6 +223,8 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
   `self.data.skillTargetId` first and fall back to the kit's own pick, then add
   `buffTarget: { uses: 'Skill', auto: 'highest ATK' }` to the kit. That line makes the "Buff target" dropdown appear in
   the team planner. A test fails if a kit has one without the other (`team-plan.test.ts`).
+  Three optional fields (`BuffTargetDef` in `types.ts`, all used by Himeko • Nova): `label` renames the dropdown, `secondFrom: 2` adds a second
+  one from E2 on (read `self.data.secondTargetId` too), `spendsTurn: true` leaves out characters who always act by themselves.
 - **An Ultimate that gives teammates Energy** (Tingyun, Huohuo, Sunday): `givesTeamEnergy: true` on the `ult`, so it lets
   the allies who get the Energy use a full Ultimate first. With `target: 'singleAlly'` it waits only for the ally that
   `policy.wantsUlt` returns, so return the target there, not just `true`. The same test file plays every kit and

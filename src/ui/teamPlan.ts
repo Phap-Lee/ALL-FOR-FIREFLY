@@ -1,6 +1,7 @@
 /**
  * teamPlan.ts — the two choices that depend on who is in the team, not on one character's gear:
- *   - "Buff target": which teammate a support like Bronya or Tingyun buffs (SlotConfig.buffTarget),
+ *   - "Buff target": which teammate a support like Bronya or Tingyun buffs (SlotConfig.buffTarget), or which one or two
+ *     teammates use Himeko • Nova's Assist Skill (SlotConfig.secondTarget is the second one),
  *   - "Ultimate order": who goes first when several Ultimates are ready (FightSettings.ultOrder).
  *
  * Both are stored as SLOT numbers (0 to 3), not as character ids. So you can swap the damage dealer in
@@ -10,6 +11,7 @@
  * numbers into the engine's team positions.
  */
 import type { CatalogCharacter } from "./contract";
+import type { SlotConfig } from "./gear";
 
 /** The character in each slot, in slot order. undefined = empty slot. */
 export type Lineup = (CatalogCharacter | undefined)[];
@@ -22,14 +24,29 @@ export function finalityLeaderSlot(team: Lineup): number | undefined {
   return filledSlots(team).find((i) => team[i]!.path === "Finality");
 }
 
-/** The slots a support can buff: every other slot with a character in it. */
+/** The slots a support can buff: every other slot with a character in it, but nobody who always acts alone if it costs a turn. */
 export function buffTargetSlots(team: Lineup, self: number): number[] {
-  return filledSlots(team).filter((i) => i !== self);
+  const spendsTurn = team[self]?.buffTarget?.spendsTurn;
+  return filledSlots(team).filter((i) => i !== self && !(spendsTurn && team[i]!.actsAutomatically));
 }
 
 /** The picked buff target, or undefined (= automatic) when that slot is empty now. */
 export function activeBuffTarget(team: Lineup, self: number, picked: number | undefined): number | undefined {
   return picked !== undefined && buffTargetSlots(team, self).includes(picked) ? picked : undefined;
+}
+
+/** True when this support may have two teammates picked at this Eidolon (BuffTargetDef.secondFrom). */
+export function allowsSecondTarget(team: Lineup, self: number, eidolon: number): boolean {
+  return eidolon >= (team[self]?.buffTarget?.secondFrom ?? Infinity);
+}
+
+/**
+ * The picks that count now, at most two; an empty list = automatic. If the first pick's slot is empty, the second one moves up.
+ * The engine does the same (Battle.assignBuffTargets), so the dropdowns show what the fight uses.
+ */
+export function activeTargets(team: Lineup, self: number, slot: Pick<SlotConfig, "buffTarget" | "secondTarget" | "eidolon">): number[] {
+  const picks = [slot.buffTarget, allowsSecondTarget(team, self, slot.eidolon) ? slot.secondTarget : undefined];
+  return [...new Set(picks.flatMap((p) => activeBuffTarget(team, self, p) ?? []))];
 }
 
 /**

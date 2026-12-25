@@ -188,7 +188,7 @@ export const gilgamesh: CharacterKit = {
     },
   },
 
-  actsAutomatically: () => true,
+  actsAutomatically: true,
 
   traces: {
     minor: { critRate: 0.187, atkPct: 0.18, lightningDmgBoost: 0.08 },

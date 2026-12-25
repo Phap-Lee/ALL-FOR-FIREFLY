@@ -6,7 +6,7 @@ import { addPreset, applyPreset, emptyStore, slotMatchesPreset, switchCharacter 
 import { realCatalog, toBuild } from "../realData";
 import { Battle } from "../../engine";
 import { CHARACTERS, ENEMIES } from "../../kits";
-import { activeBuffTarget, activeUltOrder, automaticUltOrder, buffTargetSlots, cleanUltOrder, finalityLeaderSlot, moveUlt, ultOrderFor, type Lineup } from "../teamPlan";
+import { activeBuffTarget, activeTargets, activeUltOrder, allowsSecondTarget, automaticUltOrder, buffTargetSlots, cleanUltOrder, finalityLeaderSlot, moveUlt, ultOrderFor, type Lineup } from "../teamPlan";
 
 const catalog = realCatalog();
 const lineup = (...ids: (string | null)[]): Lineup => ids.map((id) => catalog.characters.find((c) => c.id === id));
@@ -64,6 +64,49 @@ describe("buff target", () => {
 
   it("stays when you switch the support, so you can compare two of them", () => {
     expect(switchCharacter(slot("bronya", { buffTarget: 2 }), "sunday", emptyStore()).buffTarget).toBe(2);
+  });
+});
+
+describe("Himeko • Nova: who uses the Assist Skill", () => {
+  const team = lineup("himekonova", "danheng", "gilgamesh", "bronya");
+  const nova = (more: Partial<SlotConfig>) => slot("himekonova", more);
+
+  it("allows a second pick from E2 on, and only for her", () => {
+    expect([0, 1, 2, 6].map((e) => allowsSecondTarget(team, 0, e))).toEqual([false, false, true, true]);
+    expect(allowsSecondTarget(team, 3, 6)).toBe(false);
+  });
+
+  it("does not offer Gilgamesh, whose turns nobody controls; Bronya may still buff him", () => {
+    expect(buffTargetSlots(team, 0)).toEqual([1, 3]);
+    expect(buffTargetSlots(team, 3)).toEqual([0, 1, 2]);
+  });
+
+  it("counts one pick at E0 and E1, two from E2 on; an empty slot or a double pick drops out", () => {
+    expect(activeTargets(team, 0, nova({ eidolon: 1, buffTarget: 1, secondTarget: 3 }))).toEqual([1]);
+    expect(activeTargets(team, 0, nova({ eidolon: 2, buffTarget: 1, secondTarget: 3 }))).toEqual([1, 3]);
+    expect(activeTargets(team, 0, nova({ eidolon: 2, buffTarget: 2, secondTarget: 3 }))).toEqual([3]);
+    expect(activeTargets(team, 0, nova({ eidolon: 2, buffTarget: 1, secondTarget: 1 }))).toEqual([1]);
+    expect(activeTargets(team, 0, nova({ eidolon: 2 }))).toEqual([]);
+  });
+
+  it("the fight follows the picks the dropdowns show, also with an empty slot in between", () => {
+    const users = (eidolon: number, buffTarget?: number, secondTarget?: number) => {
+      const { result } = runFight([slot("bronya"), nova({ eidolon, buffTarget, secondTarget }), slot(null), slot("seele"), slot("danheng")], settings({ cycles: 5 }));
+      const labels = result.events.map((e) => timelineLabel(e)).join("\n");
+      // Teammates who are not picked only take a use that is left right before her turn, so the picks lead.
+      const count = (n: string) => labels.split(`used by ${n})`).length - 1;
+      return ["Bronya", "Seele", "Dan Heng"].filter((n) => count(n) > 0).sort((a, b) => count(b) - count(a));
+    };
+    expect(users(0)).toEqual(["Dan Heng"]);
+    expect(users(1, 0, 3)).toEqual(["Bronya"]);
+    expect(users(2, 0, 3)).toEqual(["Bronya", "Seele"]);
+    expect(users(2, 2, 3)[0]).toBe("Seele");
+  });
+
+  it("the second pick is about the team too, so presets leave it alone", () => {
+    const { preset } = addPreset(emptyStore(), nova({ eidolon: 2, buffTarget: 1, secondTarget: 3 }), "e2");
+    expect(preset.build).not.toHaveProperty("secondTarget");
+    expect(applyPreset(nova({ secondTarget: 2 }), preset).secondTarget).toBe(2);
   });
 });
 

@@ -33,6 +33,8 @@ export const VERDICT_ULTS = 'himekonovaVerdictUlts';
 export const DECIMATION_CHARGE = 'himekonovaDecimationCharge';
 /** An Assist Skill was used in this battle (E4). */
 const ASSISTED = 'himekonovaAssisted';
+/** Two picks in the team planner: the ids of who used an Assist Skill since the uses were last recovered. */
+const USED_BY = 'himekonovaUsedBy';
 /** Beams of the current Ultimate are waiting for the next enemies: it is not over, so free Assist Skills wait for its end. */
 const BEAMS_WAIT = 'himekonovaBeamsWait';
 export const ULT_LABEL = `${NAME} We, Too, Stride the Stars`;
@@ -57,7 +59,9 @@ const usesCap = (ctx: KitContext): number => (ctx.eidolon >= 2 ? E2.cap : 1);
 
 function recoverUses(ctx: KitContext, n: number): void {
   ctx.self.resources[ASSIST_USES] = Math.min(usesCap(ctx), assistUses(ctx.self) + n);
+  ctx.self.data[USED_BY] = [];
 }
+const usedBy = (self: UnitState): string[] => (self.data[USED_BY] as string[] | undefined) ?? [];
 
 function gainSource(ctx: KitContext, n: number): void {
   ctx.self.resources[SOURCE] = Math.min(sourceCap(ctx), sourceEnergy(ctx.self) + n);
@@ -66,8 +70,8 @@ const sourceCap = (ctx: KitContext): number => (ctx.eidolon >= 6 ? E6.cap : ctx.
 
 /**
  * Auto-play. She: Skill first, and the Assist Skill in every turn while Navigator's Semaphore is up (or without a Skill Point).
- * Teammates: only the one picked in the team planner, else every Trailblaze Companion (A4 gives their turn back). Without another Companion
- * in the team everybody uses it, except who needs their own turns (OWN_TURN_FIRST, Robin • Summeretto). From E2 on everybody gets the turn
+ * Teammates with a pick in the team planner: see pickedWants. Without one: every Trailblaze Companion (A4 gives their turn back).
+ * Without another Companion in the team everybody uses it, except who needs their own turns (OWN_TURN_FIRST, Robin • Summeretto). From E2 on everybody gets the turn
  * back, so the others help too, but leave the last use to a Companion.
  */
 function wantsAssist(ctx: KitContext, user: UnitState, extraTurn: boolean): boolean {
@@ -76,13 +80,26 @@ function wantsAssist(ctx: KitContext, user: UnitState, extraTurn: boolean): bool
   if (user.id === self.id) return (hasBuff(self, SEMAPHORE) || api.sp < 1) && (ctx.traces.a2 || uses > 0);
   // The extra turn A4 gives is for an ability of their own.
   if (extraTurn || uses < 1) return false;
-  const picked = self.data.skillTargetId as string | undefined;
-  if (picked) return user.id === picked;
+  const picks = [self.data.skillTargetId as string | undefined, self.data.secondTargetId as string | undefined].filter(Boolean);
+  const turnBack = ctx.traces.a4 && (ctx.eidolon >= 2 || isCompanion(user));
+  if (picks.length > 0) return pickedWants(ctx, user, picks, turnBack);
   if (isCompanion(user)) return true;
   const others = api.allies(self).filter((u) => u.id !== self.id && isCompanion(u));
-  const turnBack = ctx.eidolon >= 2 && ctx.traces.a4;
   if (others.length === 0) return turnBack || !user.data[OWN_TURN_FIRST];
   return turnBack && uses > 1;
+}
+
+/**
+ * With one or two picks (lee 2026-12-25): they use it in every turn, but two picks share, so each takes 1 until the uses are recovered.
+ * Anybody else only takes a use that would go to waste, when Himeko • Nova is the next character to have a turn, and only if they get
+ * their own turn back.
+ */
+function pickedWants(ctx: KitContext, user: UnitState, picks: (string | undefined)[], turnBack: boolean): boolean {
+  const { api, self } = ctx;
+  if (picks.length > 1 && usedBy(self).includes(user.id)) return false;
+  if (picks.includes(user.id)) return true;
+  const next = api.turnOrder().find((u) => u.kind === 'character');
+  return turnBack && next?.id === self.id;
 }
 
 function useAssist(ctx: KitContext, user: UnitState, extraTurn: boolean): void {
@@ -91,6 +108,7 @@ function useAssist(ctx: KitContext, user: UnitState, extraTurn: boolean): void {
   if (!own || !ctx.traces.a2) self.resources[ASSIST_USES] = assistUses(self) - 1;
   api.note(user, `${user.name}: uses the Assist Skill of ${NAME}`);
   if (!own) {
+    self.data[USED_BY] = [...usedBy(self), user.id];
     api.gainEnergy(user, ctx.param('talent', 'energy'), { by: self });
     if (ctx.traces.a4 && !extraTurn && (isCompanion(user) || ctx.eidolon >= 2)) api.queueExtraTurn(user, { front: true });
   }
@@ -274,7 +292,13 @@ export const himekoNova: CharacterKit = {
       "Confirmed by lee 2026-12-23: Her Territory is always up while she is on the field, and only one can exist: Phainon cannot transform and Castorice cannot summon Netherwing in her team.",
       "Confirmed by lee 2026-12-23: Characters who act by themselves cannot use the Assist Skill: Gilgamesh always, Mydei in Vendetta. Memosprites cannot use it either.",
       "Confirmed by lee 2026-12-23: Auto-play, Himeko: Skill when Navigator's Semaphore is not up (and there is a Skill Point), else the Assist Skill in every turn. She never uses her Basic ATK as long as A2 is on. Ultimate as soon as it is ready.",
-      "Confirmed by lee 2026-12-23: Auto-play, teammates: the one picked as \"Buff target\" uses every use. Without a pick, every Trailblaze Companion whose turn comes while a use is left. With no other Companion in the team, every teammate does. At E2 the others help too, but leave the last use to a Companion. Only in real turns, never in an extra turn.",
+      "Confirmed by lee 2026-12-23: Auto-play, teammates without a pick in the team planner: every Trailblaze Companion whose turn comes while a use is left. With no other Companion in the team, every teammate does. At E2 the others help too, but leave the last use to a Companion. Only in real turns, never in an extra turn.",
+      "Confirmed by lee 2026-12-25: Picks in the team planner: 1 teammate, from E2 on up to 2. They use it in every real turn of their own while a use is left. With two picks it is first come, first served, but each uses only 1 until Himeko • Nova recovers uses; a single pick may use both. Himeko's own and the free ones are not affected. Gilgamesh cannot be picked.",
+      "Confirmed by lee 2026-12-25: The picks have priority, but a use must not go to waste: another teammate takes one that is left if Himeko • Nova is the next character to have a turn after them.",
+      'Confirmed by lee 2026-12-25: "The next character": enemies, summons and memosprites between that turn and hers do not matter.',
+      'Confirmed by lee 2026-12-25: With two picks, one who has used theirs does not take the last use either, also right before her turn.',
+      'Confirmed by lee 2026-12-25: A teammate who is not picked never gives up their turn for a use that is left. So at E0 and E1 only Trailblaze Companions take it (A4 gives their turn back), from E2 on everybody.',
+      'Confirmed by lee 2026-12-25: A Companion who takes a use that is left also switches her protocol to theirs, although they were not picked.',
       "Confirmed by lee 2026-12-23: Auto-play, Ultimate: a Pulse as soon as Source Energy is full (3, E6: 6), else a beam: Pulse, 3 beams, Pulse, 3 beams, Pulse, Final Hit. Source Energy left over stays for the next Ultimate.",
       "Confirmed by lee 2026-12-23: If a beam or Pulse defeats everyone, no Final Hit is spent on the empty field. The beams that are left are fired at the next enemies as soon as they arrive, before anything else, with a Pulse and the one Final Hit of this Ultimate. With no beam left the Final Hit is lost.",
       "Confirmed by lee 2026-12-23: A2's 5 Energy are checked after Semaphore gave its use back, so she gets them in nearly every turn with Semaphore. Energy Regeneration Rate raises them.",
@@ -379,7 +403,8 @@ export const himekoNova: CharacterKit = {
     },
   },
 
-  buffTarget: { uses: 'only this teammate uses the Assist Skill', auto: 'every Trailblaze Companion whose turn comes while a use is left; without one, every teammate' },
+  // From E2 on there are 2 uses and everybody gets the turn back, so two teammates can share them (lee 2026-12-25).
+  buffTarget: { label: 'Assist Skill user', uses: 'who you pick goes first', auto: 'Trailblaze Companions first, else everyone', secondFrom: 2, spendsTurn: true },
 
   traces: {
     minor: { atkPct: 0.28, critRate: 0.12, fireDmgBoost: 0.08 },
@@ -406,6 +431,7 @@ export const himekoNova: CharacterKit = {
     self.data[FREE_USED] = 0;
     self.data[ASSISTED] = false;
     self.data[BEAMS_WAIT] = false;
+    self.data[USED_BY] = [];
     self.resources[ASSIST_USES] = 1;
     self.resources[SOURCE] = 0;
 

@@ -4,14 +4,14 @@
  * every change through onChange; App.tsx owns the state.
  */
 import { useState } from "react";
-import type { Catalog, CatalogSet } from "../contract";
+import type { Catalog, CatalogCharacter, CatalogSet } from "../contract";
 import { statsForSlot } from "../adapter";
 import { CharacterPicker } from "./CharacterPicker";
 import { Picker, type PickerOption } from "./Picker";
 import { ElementTag, PathTag, Stars, Thumb } from "./Badges";
 import { PresetBar } from "./PresetBar";
 import { switchCharacter, switchLightCone, type PresetStore } from "../presets";
-import { activeBuffTarget, buffTargetSlots, finalityLeaderSlot, type Lineup } from "../teamPlan";
+import { activeTargets, allowsSecondTarget, buffTargetSlots, finalityLeaderSlot, type Lineup } from "../teamPlan";
 import {
   formatStat,
   MAIN_STAT_OPTIONS,
@@ -130,16 +130,7 @@ export function TeamSlot({ index, color, slot, catalog, team, onChange, presets,
 
           {/* Only supports whose kit lets you pick (CharacterKit.buffTarget), and only with a teammate to pick. */}
           {char.buffTarget && buffTargetSlots(team, index).length > 0 && (
-            <label className="buff-target">
-              Buff target ({char.buffTarget.uses})
-              <select
-                value={activeBuffTarget(team, index, slot.buffTarget) ?? ""}
-                onChange={(e) => set("buffTarget", e.target.value === "" ? undefined : Number(e.target.value))}
-              >
-                <option value="">Automatic ({char.buffTarget.auto})</option>
-                {buffTargetSlots(team, index).map((i) => <option key={i} value={i}>Slot {i + 1}: {team[i]!.name}</option>)}
-              </select>
-            </label>
+            <BuffTargets index={index} slot={slot} team={team} rules={char.buffTarget} onChange={onChange} />
           )}
 
           <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>
@@ -243,6 +234,42 @@ export function TeamSlot({ index, color, slot, catalog, team, onChange, presets,
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * The "Buff target" dropdown, and a second one when the kit allows two teammates at this Eidolon (Himeko • Nova from E2 on).
+ * Choosing "Automatic" in the first one clears both. Nobody can be in both: each list leaves out the other's pick.
+ */
+function BuffTargets({ index, slot, team, rules, onChange }: Pick<Props, "index" | "slot" | "team" | "onChange"> & { rules: NonNullable<CatalogCharacter["buffTarget"]> }) {
+  const [first, second] = activeTargets(team, index, slot);
+  const pick = (value: string) => (value === "" ? undefined : Number(value));
+  // Both are written every time. When the second pick moved up (the first one's slot is empty), it is saved as the first.
+  // Below the Eidolon for two, the second pick is kept for when you go back up.
+  const two = allowsSecondTarget(team, index, slot.eidolon);
+  const setFirst = (value: string) => onChange({ ...slot, buffTarget: pick(value), secondTarget: value === "" ? undefined : two ? second : slot.secondTarget });
+  const options = (without?: number) =>
+    buffTargetSlots(team, index).filter((i) => i !== without).map((i) => <option key={i} value={i}>Slot {i + 1}: {team[i]!.name}</option>);
+
+  return (
+    <div className="buff-target">
+      <label>
+        {rules.label ?? "Buff target"} ({rules.uses})
+        <select value={first ?? ""} onChange={(e) => setFirst(e.target.value)}>
+          <option value="">Automatic ({rules.auto})</option>
+          {options(second)}
+        </select>
+      </label>
+      {two && buffTargetSlots(team, index).length > 1 && (
+        <label>
+          Second pick (from E{rules.secondFrom} on)
+          <select value={second ?? ""} disabled={first === undefined} onChange={(e) => onChange({ ...slot, buffTarget: first, secondTarget: pick(e.target.value) })}>
+            <option value="">{first === undefined ? "Automatic" : "Nobody else"}</option>
+            {options(first)}
+          </select>
+        </label>
+      )}
+    </div>
   );
 }
 

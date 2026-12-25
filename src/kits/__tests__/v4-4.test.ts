@@ -211,9 +211,13 @@ describe('Himeko • Nova: the Assist Skill', () => {
     }
   });
 
+  /** Himeko • Nova's next turn is far away, so no teammate helps out right before it. */
+  const later = (b: Battle, self: UnitState) => (b as unknown as { timeline: { delay(id: string, by: number): void } }).timeline.delay(self.id, 1e6);
+
   it('auto-play: a picked teammate is the only user; without a Companion everybody helps; at E2 the last use is for a Companion', () => {
     const who = (team: TeamMemberInput[], uses = 1) => {
       const { b, self, units } = setup(team);
+      later(b, self);
       return units.slice(1).filter((u) => {
         self.resources[ASSIST_USES] = uses;
         turn(b, u);
@@ -228,10 +232,62 @@ describe('Himeko • Nova: the Assist Skill', () => {
     expect(who([nova(2), ally('danheng'), ally('x')], 2)).toEqual(['danheng', 'x']);
   });
 
+  it('two picks (lee 2026-12-25): from E2 on both use it and nobody else does; below E2 only the first one counts', () => {
+    const users = (eidolon: 0 | 1 | 2 | 6, buffTarget?: number, secondTarget?: number) => {
+      const { b, self, units } = setup([
+        { ...member(himekoNova, { eidolon, traces: only('a4') }), buffTarget, secondTarget }, ally('danheng'), ally('x'), ally('y'),
+      ]);
+      later(b, self);
+      return units.slice(1).filter((u) => {
+        self.resources[ASSIST_USES] = 1;
+        turn(b, u);
+        return assistUses(self) < 1;
+      }).map((u) => u.id);
+    };
+    for (const e of [2, 6] as const) expect(users(e, 2, 3)).toEqual(['x', 'y']);
+    for (const e of [0, 1] as const) expect(users(e, 2, 3)).toEqual(['x']);
+    expect(users(2, 2)).toEqual(['x']);
+    expect(users(2, undefined, 3)).toEqual(['y']);
+    expect(users(0, undefined, 3)).toEqual(['danheng']);
+  });
+
+  it('two picks: 1 use each until she recovers uses; a single pick at E2 may take both', () => {
+    const { b, self, units, actions } = setup([{ ...member(himekoNova, { eidolon: 2 }), buffTarget: 1, secondTarget: 2 }, ally('x'), ally('y')]);
+    const [x, y] = [units[1]!, units[2]!];
+    self.resources[ASSIST_USES] = 2;
+    for (const u of [x, x, y]) turn(b, u);
+    expect(assists(actions)).toEqual([`${ASSIST} (used by x)`, `${ASSIST} (used by y)`]);
+    use(b, self, 'skill');
+    turn(b, x);
+    expect(assists(actions)).toHaveLength(3);
+
+    const one = setup([{ ...member(himekoNova, { eidolon: 2 }), buffTarget: 1 }, ally('x'), ally('y')]);
+    one.self.resources[ASSIST_USES] = 2;
+    for (let i = 0; i < 3; i++) turn(one.b, one.mate);
+    expect(assists(one.actions)).toHaveLength(2);
+  });
+
+  it('a teammate who is not picked takes a use that is left, only right before her turn and only if they keep their own turn (lee 2026-12-25)', () => {
+    const helps = (id: string, eidolon: 0 | 1 | 2, before: (b: Battle, self: UnitState) => void = () => {}) => {
+      const { b, self, units, actions } = setup([{ ...member(himekoNova, { eidolon, traces: only('a4') }), buffTarget: 1 }, ally('x'), ally(id)]);
+      before(b, self);
+      turn(b, units[2]!);
+      return assists(actions).length === 1;
+    };
+    // A4 gives the turn back to Companions, from E2 on to everybody.
+    for (const eidolon of [0, 1, 2] as const) expect(helps('danheng', eidolon), `E${eidolon}`).toBe(true);
+    for (const eidolon of [0, 1, 2] as const) expect(helps('y', eidolon), `E${eidolon}`).toBe(eidolon === 2);
+    expect(helps('danheng', 2, later)).toBe(false);
+    expect(helps('danheng', 2, (_, self) => { self.resources[ASSIST_USES] = 0; })).toBe(false);
+  });
+
   it('characters who act by themselves never use it: Gilgamesh, Mydei in Vendetta', () => {
-    const gil = setup([{ ...member(himekoNova), buffTarget: 1 }, member(gilgamesh)]);
+    const gil = setup([{ ...member(himekoNova), buffTarget: 1 }, member(gilgamesh), ally('danheng')]);
     turn(gil.b, gil.mate);
     expect(assists(gil.actions)).toHaveLength(0);
+    // Picking him counts as no pick: the automatic rule plays.
+    turn(gil.b, gil.units[2]!);
+    expect(assists(gil.actions)).toHaveLength(1);
     const my = setup([{ ...member(himekoNova), buffTarget: 1 }, member(mydei)]);
     my.b.addBuff(my.mate, { id: VENDETTA, name: 'Vendetta', kind: 'buff' }, { source: my.mate });
     turn(my.b, my.mate);

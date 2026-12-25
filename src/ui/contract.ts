@@ -150,8 +150,13 @@ export interface CatalogCharacter {
   exEidolon?: { name: string; text: string };
   /** The beta version its rework comes from ("5.0 beta (4.8.51)"), if it has one. The slot shows a toggle for it. */
   betaVersion?: string;
-  /** This support buffs one teammate you can pick: `uses` = with what ("Skill"), `auto` = who it picks on its own ("highest ATK"). */
-  buffTarget?: { uses: string; auto: string };
+  /**
+   * This support buffs one teammate you can pick: `uses` = with what ("Skill"), `auto` = who it picks on its own ("highest ATK").
+   * `label` replaces "Buff target", `secondFrom` = the Eidolon from which you may pick two, `spendsTurn` = it costs the teammate a turn.
+   */
+  buffTarget?: { uses: string; auto: string; label?: string; secondFrom?: number; spendsTurn?: boolean };
+  /** Always acts by itself (Gilgamesh), so it cannot be picked for something that takes a turn (BuffTargetDef.spendsTurn). */
+  actsAutomatically?: boolean;
   /** The Ultimate gives Energy to one teammate or to the whole team, so it waits for them in the automatic Ultimate order. */
   ultGivesEnergy?: "one" | "team";
 }
