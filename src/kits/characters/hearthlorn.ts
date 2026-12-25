@@ -3,7 +3,7 @@
  * depends on the "Filmset": buffs for Skill DMG without a Finality character in the team, for Contra-Time and Contra-Break DMG with one.
  *
  * Shows (5.0 engine additions, see docs/ENGINE.md 5zh):
- *  - A unit that teammates cannot advance (`NOT_ADVANCED_BY_ALLIES_FLAG`, Voyage).
+ *  - A unit that nothing can advance (`CANNOT_BE_ADVANCED_FLAG`, Voyage).
  *  - A character outside the Path of Finality with a Finality state and a "Contra-Time Overture" (`finalityChorusStart`).
  * And, with tools that were already there:
  *  - An Enhanced Skill that also comes as a Follow-Up ATK (`queueFollowUp` with `uses`), one function for both (`joinMyVoyage`).
@@ -11,7 +11,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { CharacterKit, DamageTag, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
-import { DIRECT_UPGRADE_FLAG, isDeparted, NOT_ADVANCED_BY_ALLIES_FLAG } from '../../core/types';
+import { CANNOT_BE_ADVANCED_FLAG, DIRECT_UPGRADE_FLAG, isDeparted } from '../../core/types';
 import { finalityState, FINALITY_TRACE, hasFinalityCharacter, setFinalityState } from '../finality';
 import { combatStarter, isTeamUnit, onTeamAttack } from '../helpers';
 import { autoTargetEnemy } from '../runtime';
@@ -110,35 +110,36 @@ export const hearthlorn: CharacterKit = {
     status: 'beta',
     sources: ['https://hsr.nanoka.cc/character/1602', 'https://static.nanoka.cc/hsr/4.8.51/en/character/1602.json'],
     guesses: [
-      'Course comes when an attack of the First Mate begins, so it already counts for that attack. Every attack of the First Mate counts, Follow-Up ATKs too, attacks of their memosprite do not.',
       'The CRIT DMG only works while there is a First Mate, for both of them. The First Mate keeps everything after Voyage ends, until the Skill names somebody else.',
-      'Voyage lasts 3 of his turns and loses 1 at the start of each: Skill, Enhanced Skill, Enhanced Skill, and at the start of the third turn it ends, so he can use the Skill again. With E1 it is Skill, Enhanced Skill, Skill.',
-      'The end of Voyage deducts 75% of Course, rounded down: 20 becomes 5, 10 becomes 3.',
-      'In Voyage no other ally can advance him, with any effect. His own effects still can.',
-      'Enhanced Skill as a Follow-Up ATK: counts as using a Skill and as a Follow-Up ATK, its DMG is both, and it gives 30 Energy. It gives 1 Course and has E1 and E6 like the normal one. It can be used outside Voyage.',
-      'Trailblaze Filmset: "outside of their turn" = not between the start and the end of a turn or extra turn of the First Mate. The 30% come on top of the 60%.',
-      'Trailblaze Filmset: the Follow-Up ATK comes after the First Mate\'s Ultimate is over.',
-      'Finality Filmset: the 15% for all allies\' base Contra-Time DMG is always on, also outside Finality Chorus.',
-      'Finality Filmset: the First Mate\'s DMG is upgraded for as long as Hearthlorn is in his state. A new First Mate gets it at once and the old one loses it.',
-      'Overture: comes once per Finality Chorus. It is used up after 4 times without a turn of his own in between. The 15% last 3 turns of the First Mate and stay with whoever got them.',
       'A2: the First Mate\'s Skill, Enhanced Skill and Assist Skill all count. The Follow-Up ATK comes after that Skill is over. It is ready from the start of the battle.',
-      'A4: a Departed First Mate is not "on the field". The CRIT Rate also counts for the 100% itself, so anything above is wasted.',
-      'A6: whole points of SPD above 120, checked live with all SPD buffs. With E4 everything doubles, the first 30% too.',
-      'E1: the DEF reduction comes before the DMG of the same Enhanced Skill and cannot be resisted.',
-      'E6: "continuous buff effects" = the Talent\'s bonuses, the Overture\'s 15%, E2\'s and E6\'s bonuses, for Hearthlorn himself too. The Energy or Finality Energy of the Skill is not doubled, the CRIT DMG neither.',
-      'E6: the 3 extra hits are Skill DMG of the same Enhanced Skill and take no Toughness (nanoka lists none).',
-      'E6 in the Trailblaze Filmset: 120% of the original DMG is a multiplier of its own, only for DMG that counts as Skill DMG.',
-      'Technique: the ally who starts the fight becomes the First Mate: the one picked in the team planner, else the first one whose attack Technique starts it, else the one with the highest Break Effect (the same rule as The Dahlia). The Skill gives its 30 Energy.',
-      'The Ultimate takes 20 Toughness from every enemy. nanoka also lists 5 for a single target, but the text has no single hit.',
-      'Hit split: the beta names none, so every attack is one hit per enemy.',
-      'Himeko • Nova: he is a Trailblaze Companion and starts Companion Protocol: Decimation. nanoka does not say which protocol it is.',
-      'Auto-play: Skill whenever Voyage is over and there is a Skill Point, Enhanced Skill during Voyage, Ultimate as soon as it is ready. The First Mate is the ally picked in the team planner, else a Finality teammate other than the Trailblazer, else the Trailblazer (Finality), else the highest ATK.',
+      'E6: the Overture\'s 15% go to Hearthlorn too. They are a timed buff, so "continuous buff effects" may not mean them (lee 2026-12-25: to be checked).',
     ],
     notes: [
       'BETA: numbers from nanoka build 4.8.51 (2026-12-25), they can change until release.',
       'Confirmed by lee 2026-12-25: the Skill\'s 350 Finality Energy are fixed and always count, whoever leads.',
       'Confirmed by lee 2026-12-25: E1: Course is no longer deducted when Voyage ends.',
       'Energy (nanoka sp_base): Basic ATK 20, Skill 30, Enhanced Skill 30, Ultimate 5.',
+      'Confirmed by lee 2026-12-25: Course comes when an attack of the First Mate begins, so it already counts for that attack. Every attack of the First Mate counts, Follow-Up ATKs too, attacks of their memosprite do not.',
+      'Confirmed by lee 2026-12-25: Voyage lasts 3 of his turns and loses 1 at the start of each: Skill, Enhanced Skill, Enhanced Skill, and at the start of the third turn it ends, so he can use the Skill again. With E1 it is Skill, Enhanced Skill, Skill.',
+      'Confirmed by lee 2026-12-25: The end of Voyage deducts 75% of Course, rounded down: 20 becomes 5, 10 becomes 3.',
+      'Confirmed by lee 2026-12-25: In Voyage nothing can advance him, not even his own effects (Eagle of Twilight Line, Dance! Dance! Dance!).',
+      'Confirmed by lee 2026-12-25: Enhanced Skill as a Follow-Up ATK: counts as using a Skill and as a Follow-Up ATK, its DMG is both, and it gives 30 Energy. It gives 1 Course and has E1 and E6 like the normal one. It can be used outside Voyage.',
+      'Confirmed by lee 2026-12-25: Trailblaze Filmset: "outside of their turn" = not between the start and the end of a turn or extra turn of the First Mate. The 30% come on top of the 60%.',
+      'Confirmed by lee 2026-12-25: Trailblaze Filmset: the Follow-Up ATK comes after the First Mate\'s Ultimate is over.',
+      'Confirmed by lee 2026-12-25: Finality Filmset: the 15% for all allies\' base Contra-Time DMG is always on, also outside Finality Chorus.',
+      'Confirmed by lee 2026-12-25: Finality Filmset: the First Mate\'s DMG is upgraded for as long as Hearthlorn is in his state. A new First Mate gets it at once and the old one loses it.',
+      'Confirmed by lee 2026-12-25: Overture: comes once per Finality Chorus. It is used up after 4 times without a turn of his own in between. The 15% last 3 turns of the First Mate and stay with whoever got them.',
+      'Confirmed by lee 2026-12-25: A4: a Departed First Mate is not "on the field". The CRIT Rate also counts for the 100% itself, so anything above is wasted.',
+      'Confirmed by lee 2026-12-25: A6: whole points of SPD above 120, checked live with all SPD buffs. With E4 everything doubles, the first 30% too.',
+      'Confirmed by lee 2026-12-25: E1: the DEF reduction comes before the DMG of the same Enhanced Skill and cannot be resisted.',
+      'Confirmed by lee 2026-12-25: E6: "continuous buff effects" = the Talent\'s, E2\'s and E6\'s bonuses, for Hearthlorn himself too. The Energy or Finality Energy of the Skill is not doubled, the CRIT DMG neither.',
+      'Confirmed by lee 2026-12-25: E6: the 3 extra hits are Skill DMG of the same Enhanced Skill and take no Toughness (nanoka lists none).',
+      'Confirmed by lee 2026-12-25: E6 in the Trailblaze Filmset: 120% of the original DMG is a multiplier of its own, only for DMG that counts as Skill DMG.',
+      'Confirmed by lee 2026-12-25: Technique: the ally who starts the fight becomes the First Mate: the one picked in the team planner, else the first one whose attack Technique starts it, else the one with the highest Break Effect (the same rule as The Dahlia). The Skill gives its 30 Energy.',
+      'Confirmed by lee 2026-12-25: The Ultimate takes 20 Toughness from every enemy. nanoka also lists 5 for a single target, but the text has no single hit.',
+      'Confirmed by lee 2026-12-25: Hit split: the beta names none, so every attack is one hit per enemy.',
+      'Confirmed by lee 2026-12-25: Himeko • Nova: he is a Trailblaze Companion and starts Companion Protocol: Decimation.',
+      'Confirmed by lee 2026-12-25: Auto-play: Skill whenever Voyage is over and there is a Skill Point, Enhanced Skill during Voyage, Ultimate as soon as it is ready. The First Mate is the ally picked in the team planner, else a Finality teammate other than the Trailblazer, else the Trailblazer (Finality), else the highest ATK.',
     ],
   },
   baseStats: { hp: 1164.24, atk: 620.928, def: 485.1, spd: 102 },
@@ -179,7 +180,7 @@ export const hearthlorn: CharacterKit = {
         if (hasFinalityCharacter(api, self)) api.gainFinalityEnergy(self, a.param('skill', 'finalityEnergy'), { fixed: true });
         else api.gainEnergy(target, a.param('skill', 'energy'), { fixed: true, by: self });
         const duration = a.param('skill', 'turns') - (a.eidolon >= 1 ? 1 : 0);
-        api.addBuff(self, { id: VOYAGE, name: 'Voyage', kind: 'buff', dispellable: false, duration, tick: 'holderTurnStart', flags: [NOT_ADVANCED_BY_ALLIES_FLAG] }, { source: self });
+        api.addBuff(self, { id: VOYAGE, name: 'Voyage', kind: 'buff', dispellable: false, duration, tick: 'holderTurnStart', flags: [CANNOT_BE_ADVANCED_FLAG] }, { source: self });
         if (a.eidolon >= 1) queueVoyageAttack(a, 'E1');
       },
     },

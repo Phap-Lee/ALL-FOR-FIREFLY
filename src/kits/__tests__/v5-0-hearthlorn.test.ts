@@ -87,7 +87,7 @@ describe('Hearthlorn: numbers and Voyage', () => {
     expect(course(self)).toBe(5);
   });
 
-  it('Voyage: teammates cannot advance him, he himself still can', () => {
+  it('Voyage: nothing can advance him, not even himself; delays still work', () => {
     const { b, self, mate } = setup([hl(), ally('a')]);
     const left = () => internals(b).timeline.distanceOf(self.id);
     use(b, self, 'skill', mate);
@@ -95,7 +95,9 @@ describe('Hearthlorn: numbers and Voyage', () => {
     b.advanceAction(self, 0.5, mate);
     expect(left()).toBe(before);
     b.advanceAction(self, 0.5, self);
-    expect(left()).toBeLessThan(before);
+    expect(left()).toBe(before);
+    b.delayAction(self, 0.1, mate);
+    expect(left()).toBeGreaterThan(before);
     b.removeBuff(self, VOYAGE);
     const free = left();
     b.advanceAction(self, 0.2, mate);

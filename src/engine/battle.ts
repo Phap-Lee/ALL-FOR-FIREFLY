@@ -99,7 +99,7 @@ import type {
   AssistOffer,
   AssistUse,
 } from '../core/types';
-import { BREAK_UPGRADE_FLAG, CANNOT_ACT_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, DIRECT_UPGRADE_FLAG, isDeparted, NO_ALLY_ADVANCE_FLAG, NOT_ADVANCED_BY_ALLIES_FLAG, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, WEAKNESS_PROTECTED_FLAG, ZERO_DEF_FLAG } from '../core/types';
+import { BREAK_UPGRADE_FLAG, CANNOT_ACT_FLAG, CANNOT_BE_ADVANCED_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, DIRECT_UPGRADE_FLAG, isDeparted, NO_ALLY_ADVANCE_FLAG, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, WEAKNESS_PROTECTED_FLAG, ZERO_DEF_FLAG } from '../core/types';
 import { isAttackDamage } from '../kits/helpers';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
@@ -2442,16 +2442,16 @@ export class Battle implements BattleApi {
 
   advanceAction(unit: UnitState, pct: number, source?: UnitState): void {
     const id = this.gaugeOf(unit);
-    if (!id || (source && this.mayNotAdvance(source, unit))) return;
+    if (!id || unit.buffs.some((b) => b.def.flags?.includes(CANNOT_BE_ADVANCED_FLAG)) || (source && this.mayNotAdvance(source, unit))) return;
     this.timeline.advance(id, pct);
     this.emit('actionAdvanced', { unit, pct, source });
   }
 
-  /** NO_ALLY_ADVANCE_FLAG (4.5): the character, its memosprites and its summons move nobody but themselves. NOT_ADVANCED_BY_ALLIES_FLAG (5.0): nobody else moves the unit. */
+  /** NO_ALLY_ADVANCE_FLAG (4.5): the character, its memosprites and its summons move nobody but themselves. */
   private mayNotAdvance(source: UnitState, unit: UnitState): boolean {
     const character = (u: UnitState) => u.ownerId ?? u.id;
     if (source.side !== unit.side || character(source) === character(unit)) return false;
-    return !!this.unit(character(source))?.buffs.some((b) => b.def.flags?.includes(NO_ALLY_ADVANCE_FLAG)) || unit.buffs.some((b) => b.def.flags?.includes(NOT_ADVANCED_BY_ALLIES_FLAG));
+    return !!this.unit(character(source))?.buffs.some((b) => b.def.flags?.includes(NO_ALLY_ADVANCE_FLAG));
   }
 
   delayAction(unit: UnitState, pct: number, source?: UnitState): void {

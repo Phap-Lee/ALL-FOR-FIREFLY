@@ -791,11 +791,12 @@ export const intoTheNextStorm: LightConeDef = {
   rarity: 5,
   path: 'harmony',
   meta: {
-    ...lcMeta(23069, '5.0', [
-      'Vortex comes before the first hit of the Skill, so that Skill already deals 20% more. Every Skill that attacks counts, also one that counts as a Follow-Up ATK.',
-      '"All allies" includes memosprites. With several wearers the Skill DMG and the Acquisition Rate add up, Vortex does not.',
-      'The Finality Energy Acquisition Rate does not raise fixed amounts, like every other bonus to it.',
-    ], ['"Finality characters" = characters on the Path of Finality.'], '4.8.51'),
+    ...lcMeta(23069, '5.0', [], [
+      'Confirmed by lee 2026-12-25: Vortex comes before the first hit of the Skill, so that Skill already deals 20% more. Every Skill that attacks counts, also one that counts as a Follow-Up ATK.',
+      'Confirmed by lee 2026-12-25: "All allies" includes memosprites. With several wearers the Skill DMG and the Acquisition Rate add up, Vortex does not.',
+      'Confirmed by lee 2026-12-25: The Finality Energy Acquisition Rate does not raise fixed amounts, like every other bonus to it.',
+      '"Finality characters" = characters on the Path of Finality.',
+    ], '4.8.51'),
     gameVersion: '5.0 beta (4.8.51)',
     status: 'beta',
   },
