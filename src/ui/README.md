@@ -61,9 +61,16 @@ so idle time at the end of a fight counts against a team.
 `ATK = (character base + light cone base) × (1 + ATK%) + flat ATK`.
 Characters start with 5% CRIT Rate and 50% CRIT DMG. Relic main stats are the
 +15 five-star values. The panel shows out-of-combat stats: HP, ATK, DEF, SPD, CR,
-CD, Break Effect, ER, Effect Hit Rate and Effect RES (plus Elation on that Path).
+CD, Break Effect, ER, Effect Hit Rate, Effect RES and the DMG bonus for the
+character's own element (plus Elation on that Path).
 Always-on set and light cone bonuses are counted. Bonuses with a condition (such
 as Belobog's extra DEF at 50% Effect Hit Rate) and buffs only apply in the fight.
+The "Stat Traces" line below them shows how much of that comes from the character's
+stat Traces (`traces.minor` in the kit file, all unlocked).
+The elemental DMG line also counts bonuses to all DMG from the light cone and sets, as
+far as the character's own build decides them: always-on ones, and ones that read the
+wearer's stats or Max Energy (Glamoth). Ones that need an enemy, a teammate, HP, a Shield
+or a type of attack only apply in the fight. (`allDmg()` and `SETUP_ALL_DMG` in `realData.ts`.)
 
 ## Enemy line (Fight panel)
 
@@ -279,6 +286,9 @@ signature isn't in the sim yet, the slot keeps whatever cone it had.
   come from `realStats()` in `realData.ts`; a stat it doesn't return yet also needs a
   field in `FinalStats` (`gear.ts`). The two columns are `.slot-hero .slot-stats` in
   `styles.css`.
+- **Change the "Stat Traces" line:** names and order are `TRACE_LABEL` in
+  `realData.ts`, the look is `.slot-traces` / `.trace` in `styles.css`. The numbers
+  are each kit's `traces.minor`.
 - **Add a new number per character:** add a field to `UnitSummary` in
   `metrics.ts`, fill it in the loop over events, then show it in `Results.tsx`.
 - **Add a substat:** add the key to `SUBSTAT_KEYS` and its roll sizes to `SUBSTAT_ROLL` in `gear.ts`.

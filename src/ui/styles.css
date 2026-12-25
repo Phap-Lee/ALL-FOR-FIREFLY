@@ -262,6 +262,9 @@ button:disabled { opacity: 0.5; cursor: default; }
 .slot-hero-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; }
 /* Two columns of stats: name on the left, number on the right. They fill row by row, in TeamSlot.tsx order. */
 .slot-hero .slot-stats { display: grid; grid-template-columns: 1fr 1.25fr; gap: 2px 14px; margin: 4px 0 0; }
+/* The "Stat Traces" line under the stats: small tags that wrap. */
+.slot-traces { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.trace { padding: 0 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--page); white-space: nowrap; }
 .slot-stats .stat { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; white-space: nowrap; }
 .el-icon.el-physical { filter: var(--path-icon-filter); } /* the Physical icon is white like the Path icons */
 

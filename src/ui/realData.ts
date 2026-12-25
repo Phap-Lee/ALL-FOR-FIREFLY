@@ -8,7 +8,7 @@
  */
 import { BETA_KITS, CHARACTERS, ENEMIES, LIGHT_CONES, PLANAR_SETS, RELIC_SETS } from "../kits";
 import { buildStaticSheet, finalPrimary } from "../core/stats";
-import type { CharacterBuild, CharacterKit, KitMeta, StatBlock, StatKey as CoreStatKey } from "../core/types";
+import type { CharacterBuild, CharacterKit, KitMeta, LightConeDef, StatBlock, StatKey as CoreStatKey, StatModifier, StatQuery } from "../core/types";
 import type { Catalog } from "./contract";
 import { characterImage, lightConeImage, setImage } from "./images";
 import { relicBonuses, type FinalStats, type SlotConfig, type StatKey } from "./gear";
@@ -118,6 +118,45 @@ export function toBuild(slot: SlotConfig, kit: CharacterKit): CharacterBuild {
   };
 }
 
+const maxEnergyOf = (kit: CharacterKit) => (kit.ultResource.key === "energy" ? kit.ultResource.max : 0);
+
+/**
+ * Bonuses to all DMG that are known before the fight: the always-on ones, and the ones that only
+ * read the wearer's own stats or Max Energy (Glamoth's SPD, Destiny's Threads Forewoven's DEF).
+ * A computed bonus gets a stand-in battle with no enemies, no teammates and no Shields, so
+ * whatever needs those is worth 0 here. Bonuses with a `when` (Skill DMG, burning enemies) are left out.
+ */
+function allDmg(kit: CharacterKit, modifiers: StatModifier[], totals: { hp: number; atk: number; def: number; spd: number }): number {
+  const query = {
+    api: { total: (_: unknown, stat: keyof typeof totals) => totals[stat], maxEnergy: () => maxEnergyOf(kit), allies: () => [] },
+    holder: { buffs: [] },
+  } as unknown as StatQuery;
+  return modifiers
+    .filter((m) => m.stat === "dmgBoost" && !m.when)
+    .reduce((t, m) => t + (typeof m.value === "function" ? m.value(query) : m.value), 0);
+}
+
+/**
+ * The same kind of bonus from gear that hands it out in a script (`setup`) when the fight starts, so it is
+ * not in the stat sheet. Only what the wearer always gets themselves. Add new gear like that here.
+ */
+const SETUP_ALL_DMG: Record<string, (kit: CharacterKit, lc: (param: string) => number) => number> = {
+  // Allies of the wearer's own Type, so always the wearer too.
+  "planetary-rendezvous": (_, lc) => lc("dmg"),
+  // Only on Trailblazer (Remembrance).
+  "fly-into-a-pink-tomorrow": (kit, lc) => (kit.id === "trailblazer-remembrance" ? lc("dmg") : 0),
+  // 0.2% for every point of Max Energy above 200, up to 32%.
+  "cosmic-life-sciences-institute": (kit) => Math.max(0, Math.min(0.32, 0.002 * (maxEnergyOf(kit) - 200))),
+};
+
+function setupAllDmg(kit: CharacterKit, build: CharacterBuild, cone: LightConeDef | undefined): number {
+  const s = build.lightCone?.superimposition ?? 1;
+  const lc = (param: string) => cone?.passive.params[param]?.[s - 1] ?? 0;
+  // A light cone's passive only works on its own Path.
+  const ids = [...(cone && cone.path === kit.path ? [cone.id] : []), ...build.relicSets.map((r) => r.id)];
+  return ids.reduce((t, id) => t + (SETUP_ALL_DMG[id]?.(kit, lc) ?? 0), 0);
+}
+
 /**
  * Out-of-combat stats: base + minor traces + relics + light cone passive + set bonuses,
  * counting only always-on, unconditional modifiers (like the in-game character screen).
@@ -134,14 +173,18 @@ export function realStats(slot: SlotConfig): FinalStats | null {
       .flatMap((s) => s.modifiers)
       .filter((m) => m.stat === stat && !m.when && typeof m.value === "number")
       .reduce((t, m) => t + (m.value as number), 0);
-  return {
+  const totals = {
     hp: finalPrimary(base.hp, sum("hpPct"), sum("hpFlat")),
     atk: finalPrimary(base.atk, sum("atkPct"), sum("atkFlat")),
     def: finalPrimary(base.def, sum("defPct"), sum("defFlat")),
     spd: finalPrimary(base.spd, sum("spdPct"), sum("spdFlat")),
+  };
+  return {
+    ...totals,
     critRate: sum("critRate"),
     critDmg: sum("critDmg"),
-    dmgBonus: sum("dmgBoost") + sum(`${kit.element}DmgBoost`),
+    // The character's own element plus bonuses to all DMG, which count for every element (lee 2026-12-25).
+    dmgBonus: sum(`${kit.element}DmgBoost`) + allDmg(kit, sources.flatMap((s) => s.modifiers), totals) + setupAllDmg(kit, build, cone),
     breakEffect: sum("breakEffect"),
     effectHit: sum("effectHitRate"),
     effectRes: sum("effectRes"),
@@ -149,6 +192,42 @@ export function realStats(slot: SlotConfig): FinalStats | null {
     outgoingHeal: sum("healBoost"),
     elation: sum("elation"),
   };
+}
+
+/**
+ * Every stat a stat Trace (minor Trace) can give, in the order the panel lists them, with its label.
+ * A stat missing here would not show; realData.test.ts checks that every kit is covered.
+ */
+const TRACE_LABEL: [CoreStatKey, string][] = [
+  ["hpPct", "HP"],
+  ["atkPct", "ATK"],
+  ["defPct", "DEF"],
+  ["spdFlat", "SPD"],
+  ["critRate", "CR"],
+  ["critDmg", "CD"],
+  ["breakEffect", "Break Effect"],
+  ["effectHitRate", "Effect Hit Rate"],
+  ["effectRes", "Effect RES"],
+  ["elation", "Elation"],
+  ...["physical", "fire", "ice", "lightning", "wind", "quantum", "imaginary"].map(
+    (e): [CoreStatKey, string] => [`${e}DmgBoost` as CoreStatKey, `${cap(e)} DMG`],
+  ),
+];
+
+export interface TraceBonus {
+  label: string;
+  /** A fraction (0.28 = 28%), or plain SPD when `flat`. */
+  value: number;
+  flat: boolean;
+}
+
+/** What the character's stat Traces add up to. realStats() already counts these. */
+export function traceBonuses(slot: SlotConfig): TraceBonus[] {
+  const minor = kitOf(slot)?.traces.minor ?? {};
+  return TRACE_LABEL.flatMap(([stat, label]) => {
+    const value = minor[stat];
+    return value ? [{ label, value, flat: stat === "spdFlat" }] : [];
+  });
 }
 
 export interface DataNote {

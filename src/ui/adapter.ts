@@ -12,7 +12,7 @@ import { simulate, type EnemyInput, type TeamMemberInput } from "../engine";
 import { ENEMIES, LIGHT_CONES, PLANAR_SETS, RELIC_SETS } from "../kits";
 import type { Catalog, SimResult } from "./contract";
 import type { FinalStats, SlotConfig } from "./gear";
-import { kitOf, realCatalog, realStats, toBuild } from "./realData";
+import { kitOf, realCatalog, realStats, toBuild, traceBonuses, type TraceBonus } from "./realData";
 import type { TargetPriority } from "../core/types";
 import { activeUltOrder, cleanUltOrder } from "./teamPlan";
 import { cleanOverrides, slotRes, slotWeaknesses, type EnemyElementOverrides } from "./enemyRes";
@@ -108,6 +108,11 @@ export function getCatalog(): Catalog {
 /** Out-of-combat stats for one slot, or null if no character is picked. */
 export function statsForSlot(_catalog: Catalog, slot: SlotConfig): FinalStats | null {
   return realStats(slot);
+}
+
+/** The part of those stats that comes from the character's stat Traces. */
+export function traceBonusesForSlot(slot: SlotConfig): TraceBonus[] {
+  return traceBonuses(slot);
 }
 
 export interface FightRun {
