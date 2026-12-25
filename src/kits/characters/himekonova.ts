@@ -91,14 +91,15 @@ function wantsAssist(ctx: KitContext, user: UnitState, extraTurn: boolean): bool
 
 /**
  * With one or two picks (lee 2026-12-25): they use it in every turn, but two picks share, so each takes 1 until the uses are recovered.
- * Anybody else only takes a use that would go to waste: when Himeko • Nova is the next character to have a turn.
+ * Anybody else only takes a use that would go to waste, when Himeko • Nova is the next character to have a turn, and only if they get
+ * their own turn back.
  */
 function pickedWants(ctx: KitContext, user: UnitState, picks: (string | undefined)[], turnBack: boolean): boolean {
   const { api, self } = ctx;
   if (picks.length > 1 && usedBy(self).includes(user.id)) return false;
   if (picks.includes(user.id)) return true;
   const next = api.turnOrder().find((u) => u.kind === 'character');
-  return next?.id === self.id && (turnBack || !user.data[OWN_TURN_FIRST]);
+  return turnBack && next?.id === self.id;
 }
 
 function useAssist(ctx: KitContext, user: UnitState, extraTurn: boolean): void {
@@ -294,10 +295,10 @@ export const himekoNova: CharacterKit = {
       "Confirmed by lee 2026-12-23: Auto-play, teammates without a pick in the team planner: every Trailblaze Companion whose turn comes while a use is left. With no other Companion in the team, every teammate does. At E2 the others help too, but leave the last use to a Companion. Only in real turns, never in an extra turn.",
       "Confirmed by lee 2026-12-25: Picks in the team planner: 1 teammate, from E2 on up to 2. They use it in every real turn of their own while a use is left. With two picks it is first come, first served, but each uses only 1 until Himeko • Nova recovers uses; a single pick may use both. Himeko's own and the free ones are not affected. Gilgamesh cannot be picked.",
       "Confirmed by lee 2026-12-25: The picks have priority, but a use must not go to waste: another teammate takes one that is left if Himeko • Nova is the next character to have a turn after them.",
-      'GUESS: "The next character": enemies, summons and memosprites between that turn and hers do not matter.',
-      'GUESS: With two picks, one who has used theirs does not take the last use either, also right before her turn.',
-      'GUESS: A Companion who takes a use that is left also switches her protocol to theirs, although they were not picked.',
-      'GUESS: Robin • Summeretto never takes a use that is left if it costs her the turn (E0, E1): she needs it to start Fever. The same as without a pick.',
+      'Confirmed by lee 2026-12-25: "The next character": enemies, summons and memosprites between that turn and hers do not matter.',
+      'Confirmed by lee 2026-12-25: With two picks, one who has used theirs does not take the last use either, also right before her turn.',
+      'Confirmed by lee 2026-12-25: A teammate who is not picked never gives up their turn for a use that is left. So at E0 and E1 only Trailblaze Companions take it (A4 gives their turn back), from E2 on everybody.',
+      'Confirmed by lee 2026-12-25: A Companion who takes a use that is left also switches her protocol to theirs, although they were not picked.',
       "Confirmed by lee 2026-12-23: Auto-play, Ultimate: a Pulse as soon as Source Energy is full (3, E6: 6), else a beam: Pulse, 3 beams, Pulse, 3 beams, Pulse, Final Hit. Source Energy left over stays for the next Ultimate.",
       "Confirmed by lee 2026-12-23: If a beam or Pulse defeats everyone, no Final Hit is spent on the empty field. The beams that are left are fired at the next enemies as soon as they arrive, before anything else, with a Pulse and the one Final Hit of this Ultimate. With no beam left the Final Hit is lost.",
       "Confirmed by lee 2026-12-23: A2's 5 Energy are checked after Semaphore gave its use back, so she gets them in nearly every turn with Semaphore. Energy Regeneration Rate raises them.",

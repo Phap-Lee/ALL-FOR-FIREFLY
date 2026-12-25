@@ -177,8 +177,8 @@ the kit's own pick (highest ATK for most).
 **Himeko • Nova** has the same dropdown under the name "Assist Skill user": the teammate you pick uses her Assist Skill first. From E2 on a
 second dropdown appears, so two teammates can share it (`SlotConfig.secondTarget`, `allowsSecondTarget()` and `activeTargets()` in
 `teamPlan.ts`), 1 use each until she recovers them. Anybody else only takes a use that is left when she is the next character to
-have a turn (`pickedWants()` in `himekonova.ts`). "Automatic" in the first one clears both. At E0 and E1 the second pick is ignored,
-but kept for when you go back to E2.
+have a turn, and only if it does not cost them their own turn (`pickedWants()` in `himekonova.ts`). "Automatic" in the first one
+clears both. At E0 and E1 the second pick is ignored, but kept for when you go back to E2.
 
 1. The dropdown saves a **slot number** in `SlotConfig.buffTarget`. So you can swap the damage dealer in slot 2 to
    compare two of them and Bronya keeps buffing slot 2. An empty slot means automatic. Presets do not store it.

@@ -267,27 +267,18 @@ describe('Himeko • Nova: the Assist Skill', () => {
     expect(assists(one.actions)).toHaveLength(2);
   });
 
-  it('a teammate who is not picked takes a use that is left, only when Himeko • Nova is the next character (lee 2026-12-25)', () => {
-    for (const eidolon of [0, 2] as const) {
-      const helps = (before: (b: Battle, self: UnitState) => void) => {
-        const { b, self, units, actions } = setup([{ ...member(himekoNova, { eidolon }), buffTarget: 1 }, ally('x'), ally('y')]);
-        before(b, self);
-        turn(b, units[2]!);
-        return assists(actions).length === 1;
-      };
-      expect(helps(() => {})).toBe(true);
-      expect(helps(later)).toBe(false);
-      expect(helps((_, self) => { self.resources[ASSIST_USES] = 0; })).toBe(false);
-    }
-  });
-
-  it('Robin • Summeretto only takes a use that is left when she gets the turn back', () => {
-    for (const [eidolon, n] of [[0, 0], [2, 1]] as const) {
-      const { b, self, units, actions } = setup([{ ...member(himekoNova, { eidolon, traces: only('a4') }), buffTarget: 1 }, ally('x'), member(CHARACTERS['robinsummeretto']!)]);
-      b.advanceAction(self, 0.5); // else Robin is faster and has the next turn again
+  it('a teammate who is not picked takes a use that is left, only right before her turn and only if they keep their own turn (lee 2026-12-25)', () => {
+    const helps = (id: string, eidolon: 0 | 1 | 2, before: (b: Battle, self: UnitState) => void = () => {}) => {
+      const { b, self, units, actions } = setup([{ ...member(himekoNova, { eidolon, traces: only('a4') }), buffTarget: 1 }, ally('x'), ally(id)]);
+      before(b, self);
       turn(b, units[2]!);
-      expect(assists(actions), `E${eidolon}`).toHaveLength(n);
-    }
+      return assists(actions).length === 1;
+    };
+    // A4 gives the turn back to Companions, from E2 on to everybody.
+    for (const eidolon of [0, 1, 2] as const) expect(helps('danheng', eidolon), `E${eidolon}`).toBe(true);
+    for (const eidolon of [0, 1, 2] as const) expect(helps('y', eidolon), `E${eidolon}`).toBe(eidolon === 2);
+    expect(helps('danheng', 2, later)).toBe(false);
+    expect(helps('danheng', 2, (_, self) => { self.resources[ASSIST_USES] = 0; })).toBe(false);
   });
 
   it('characters who act by themselves never use it: Gilgamesh, Mydei in Vendetta', () => {
