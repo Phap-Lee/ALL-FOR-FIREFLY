@@ -16,16 +16,15 @@ export const voyageBeginsWhereRoadsEnd: LightConeDef = {
   name: 'Voyage Begins Where Roads End',
   rarity: 5,
   path: 'finality',
-  meta: betaMeta(23070, [
-    'The wearer and the Leader are often the same character: the Contra-Break DMG Boost then counts once.',
-    'Crosslume needs the Trailblazer\'s own state to be Finality: Contra-Break. Firefly • Afterflare gets it only while the Trailblazer is in it.',
-    'Crosslume is a Break DMG increase, so it also raises Super Break DMG and upgraded Weakness Breaks, like every other Break DMG increase here.',
-    'The extra Crosslume for Joint Follow-Up ATKs is only for the two hits of the joint attack, not for Weakness Breaks or Contra-Breaks they cause.',
-    'Doubled charge: every Ultimate that gives Firefly • Afterflare Starwish gives 2 instead of 1, so each one launches the joint attack. It also works outside Finality Chorus.',
-    'Several of these cones: only the Trailblazer can use the special effects, so they never add up.',
-  ], [
+  meta: betaMeta(23070, [], [
     'The special effects are only for Trailblazer (Finality). Anyone else gets the Break Effect.',
     'The 20 Energy is the same at every Superimposition.',
+    'Confirmed by lee 2026-12-25: The wearer and the Leader are often the same character: the Contra-Break DMG Boost then counts once.',
+    'Confirmed by lee 2026-12-25: Crosslume needs the Trailblazer\'s own state to be Finality: Contra-Break. Firefly • Afterflare gets it only while the Trailblazer is in it.',
+    'Confirmed by lee 2026-12-25: Crosslume is a Break DMG increase, so it also raises Super Break DMG and upgraded Weakness Breaks, like every other Break DMG increase here.',
+    'Confirmed by lee 2026-12-25: The extra Crosslume for Joint Follow-Up ATKs is only for the two hits of the joint attack, not for Weakness Breaks or Contra-Breaks they cause.',
+    'Confirmed by lee 2026-12-25: Doubled charge: every Ultimate that gives Firefly • Afterflare Starwish gives 2 instead of 1, so each one launches the joint attack. It also works outside Finality Chorus.',
+    'Confirmed by lee 2026-12-25: Several of these cones: only the Trailblazer can use the special effects, so they never add up.',
   ]),
   baseStats: { hp: 846.72, atk: 635.04, def: 529.2 },
   passive: {
@@ -62,13 +61,12 @@ export const thusDoesLifeShine: LightConeDef = {
   name: 'Thus Does Life Shine',
   rarity: 5,
   path: 'finality',
-  meta: betaMeta(23068, [
-    'Dawnlight: only while the wearer is in Finality: Contra-Break, but the wearer does not have to be the Leader for it.',
-    'Dawnlight comes after the first Contra-Break DMG of any ally, the wearer included, so this first hit itself does not have it. Upgraded Weakness Breaks and full Contra-Toughness bars count.',
-    '"All allies" for the Weakness Break Efficiency = characters and memosprites, with the wearer (once, not twice).',
-    'Several wearers: each one\'s effects count for themselves. Only the Leader\'s cone gives Weakness Break Efficiency.',
-  ], [
+  meta: betaMeta(23068, [], [
     'The DEF ignore is for all DMG of the wearer. A triggered Contra-Break has it when the wearer is the Leader.',
+    'Confirmed by lee 2026-12-25: Dawnlight: only while the wearer is in Finality: Contra-Break, but the wearer does not have to be the Leader for it.',
+    'Confirmed by lee 2026-12-25: Dawnlight comes after the first Contra-Break DMG of any ally, the wearer included, so this first hit itself does not have it. Upgraded Weakness Breaks and full Contra-Toughness bars count.',
+    'Confirmed by lee 2026-12-25: "All allies" for the Weakness Break Efficiency = characters and memosprites, with the wearer (once, not twice).',
+    'Confirmed by lee 2026-12-25: Several wearers: each one\'s effects count for themselves. Only the Leader\'s cone gives Weakness Break Efficiency.',
   ]),
   baseStats: { hp: 1164.24, atk: 529.2, def: 463.05 },
   passive: {

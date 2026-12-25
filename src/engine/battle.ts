@@ -998,7 +998,7 @@ export class Battle implements BattleApi {
     // displayName (3.1): one slot that plays two abilities (Mydei's Kingslayer / Godslayer) names the one used.
     const shownName = ability.displayName?.(m.ctx!) ?? ability.name;
     const copy = this.isCopy(unit);
-    const info: ActionInfo = { unit, kind, ...((typeof ability.notCounted === 'function' ? ability.notCounted(m.ctx!) : ability.notCounted) ? {} : { slot: ability.countsAs ?? slot }), ...(slot === 'assistSkill' && this._assistSkill ? { assist: this._assistSkill } : {}), label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}${cause ? ` (${cause})` : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}), ...(ability.spentSpBefore?.(m.ctx!) ? { spentSpBefore: true } : {}) };
+    const info: ActionInfo = { unit, kind, ...((typeof ability.notCounted === 'function' ? ability.notCounted(m.ctx!) : ability.notCounted) ? {} : { slot: ability.countsAs ?? slot }), ...(slot === 'assistSkill' && this._assistSkill ? { assist: this._assistSkill } : {}), label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}${cause ? ` (${cause})` : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}), ...(ability.spentSpBefore?.(m.ctx!) ? { spentSpBefore: true } : {}), ...(slot === 'finalitySkill' ? { notAnAction: true } : {}) };
 
     const prev = this.current;
     this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target, {

@@ -365,12 +365,11 @@ export const fireflyAfterflare: CharacterKit = {
     }
 
     // Talent: Starwish. E1: Finality Energy after her actions.
-    ctx.on('afterAction', ({ unit, slot }) => {
+    ctx.on('afterAction', ({ unit, slot, notAnAction }) => {
       if (me(unit)) {
         enhanced = false;
         self.data['ffaInUlt'] = false;
-        // The Finality Skill starts Finality Chorus, it is no action during it (lee 2026-12-25).
-        if (ctx.eidolon >= 1 && slot !== 'finalitySkill' && api.finalityChorus && num(self, E1_GAINED) < 800) {
+        if (ctx.eidolon >= 1 && !notAnAction && api.finalityChorus && num(self, E1_GAINED) < 800) {
           self.data[E1_GAINED] = num(self, E1_GAINED) + 50;
           api.gainFinalityEnergy(self, 50, { fixed: true });
         }

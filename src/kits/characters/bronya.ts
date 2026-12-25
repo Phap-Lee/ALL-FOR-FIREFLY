@@ -215,8 +215,8 @@ export const bronya: CharacterKit = {
 
     // E2: SPD +30% for the Skill target after it acts.
     if (ctx.eidolon >= 2) {
-      ctx.on('afterAction', ({ unit }) => {
-        if (unit.id !== self.data.e2TargetId) return;
+      ctx.on('afterAction', ({ unit, notAnAction }) => {
+        if (unit.id !== self.data.e2TargetId || notAnAction) return;
         self.data.e2TargetId = undefined;
         api.addBuff(
           unit,

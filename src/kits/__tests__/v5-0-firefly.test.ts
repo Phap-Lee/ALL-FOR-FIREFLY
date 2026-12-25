@@ -320,6 +320,15 @@ describe('Firefly • Afterflare: Technique, Weakness Protected and Eidolons', (
     expect(self.data['ffaE1Gained']).toBe(800);
   });
 
+  it('the Finality Skill is marked as no action, everything else is one', () => {
+    const { b, self, foe } = setup([ff()]);
+    const marks: [string | undefined, boolean][] = [];
+    b.on('afterAction', ({ slot, notAnAction }) => marks.push([slot, !!notAnAction]));
+    startChorus(b);
+    use(b, self, 'enhancedSkill', foe);
+    expect(marks).toEqual([['finalitySkill', true], ['enhancedSkill', false]]);
+  });
+
   it('E2: the Ultimate takes a fixed 20% of Max Toughness more, from the Contra-Toughness side too', () => {
     const { b, self, foe } = setup([ff({ eidolon: 2 })], line(1, { toughness: 1000, weaknesses: [] }));
     startChorus(b);
@@ -396,6 +405,38 @@ describe('Firefly • Afterflare: Technique, Weakness Protected and Eidolons', (
     mate.data[STARWISH] = 1;
     use(b, mate, 'ult', foe);
     expect([...poppers]).toEqual([self]);
+    expect(real).toBeCloseTo(0.2 * hers, 4);
+  });
+
+  it('E6: a bar that fills up in the Trailblazer\'s half of the joint attack has her 25%, but gives no True DMG', () => {
+    const { b, self, mate, foe } = setup([ff({ eidolon: 6 }), tb()], line(1, { toughness: 40 }));
+    startChorus(b);
+    foe.toughness = 0;
+    foe.broken = true;
+    const filledBy: UnitState[] = [];
+    // The bar starts empty before her half, and is 10 short of full before the Trailblazer's (20 Toughness each).
+    b.on('beforeAction', ({ unit, kind }) => {
+      if (unit !== self || kind !== 'followUp') return;
+      foe.contraToughness!.amount = 0;
+      filledBy.length = 0; // the Ultimate before the joint attack does not matter here
+    });
+    b.on('afterAttack', ({ unit, kind }) => { if (unit === self && kind === 'followUp') foe.contraToughness!.amount = 30; });
+    let amp: number | undefined;
+    b.on('contraBreak', ({ by, leader, result }) => {
+      expect(leader).toBe(self);
+      amp = result.breakdown!.finalAmpMult;
+      filledBy.push(by);
+    });
+    let hers = 0;
+    let real = 0;
+    b.on('damageDealt', ({ result: { request: r, damage } }) => {
+      if (r.tags.includes('trueDmg')) real += damage;
+      else if (r.source === self && r.slot === 'talent') hers += damage;
+    });
+    self.data[STARWISH] = 1;
+    use(b, mate, 'ult', foe);
+    expect(filledBy).toEqual([mate]);
+    expect(amp).toBeCloseTo(1.25, 9);
     expect(real).toBeCloseTo(0.2 * hers, 4);
   });
 

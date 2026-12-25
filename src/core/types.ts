@@ -643,6 +643,11 @@ export interface ActionInfo {
   spentSpBefore?: boolean;
   /** 4.4: this is an Assist Skill. `slot` says what it counts as ('skill'), `unit` is its owner, whoever pressed it. */
   assist?: AssistUse;
+  /**
+   * 5.0: the Finality Skill. It starts Finality Chorus for the whole team and is no action of the character (lee 2026-12-25), so effects for
+   * "takes action" / "after each action" leave it out. beforeAction / afterAction still fire for it: kits reset their own bookkeeping there.
+   */
+  notAnAction?: boolean;
 }
 
 /**

@@ -166,7 +166,7 @@ export const trailblazerFinality: CharacterKit = {
       'Confirmed by lee 2026-12-25: The state is checked all the time, not only when Finality Chorus begins: if the Harbinger changes, or enters Contra-Break later, the Trailblazer follows at once.',
       'Confirmed by lee 2026-12-25: Skill: "Contra-Break" and "other Finality states" mean the Trailblazer\'s own state. The +40% come and go with it, the CRIT Rate always stays. There is no time limit, and only characters can be the Harbinger, not memosprites.',
       'Confirmed by lee 2026-12-25: Talent: Charge has no maximum and is saved up outside Finality Chorus. Entering a state with 12 Charge launches two Follow-Up ATKs.',
-      'Confirmed by lee 2026-12-25: Talent: "takes action" = Basic ATK, Skill, Ultimate and Finality Skill, 1 Charge each. Follow-Up ATKs give none.',
+      'Confirmed by lee 2026-12-25: Talent: "takes action" = Basic ATK, Skill and Ultimate, 1 Charge each. Follow-Up ATKs and the Finality Skill give none.',
       'Confirmed by lee 2026-12-25: Talent: the Weakness comes before the first hit of the attack, so this hit already counts as hitting a Weakness. Basic ATK, Ultimate and Follow-Up ATK give 1 to every enemy they hit, without a chance to miss.',
       'Confirmed by lee 2026-12-25: Talent: Types the enemy does not have go first: team Types, then any other. With all 7 a random one is refreshed. Every Type is a debuff of its own with its own 3 turns, and the enemy\'s RES stays the same.',
       'Confirmed by lee 2026-12-25: Talent: the extra 100% is a second hit with 5 Toughness, after the first hit has landed on every enemy.',
@@ -334,8 +334,8 @@ export const trailblazerFinality: CharacterKit = {
     ctx.on('afterAttack', ({ unit }) => { if (me(unit)) given.clear(); });
 
     // Talent: Charge.
-    ctx.on('afterAction', ({ unit, slot, kind }) => {
-      if (!me(unit) || kind === 'followUp') return; // Follow-Up ATKs give no Charge (lee 2026-12-25)
+    ctx.on('afterAction', ({ unit, slot, kind, notAnAction }) => {
+      if (!me(unit) || kind === 'followUp' || notAnAction) return; // Follow-Up ATKs and the Finality Skill give no Charge (lee 2026-12-25)
       self.data[CHARGE] = count(self, CHARGE) + 1 + (ctx.traces.a6 && slot === 'basic' ? 1 : 0);
       useCharge(ctx);
     });

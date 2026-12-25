@@ -808,6 +808,8 @@ Everything here comes from the beta (nanoka build 4.8.51) and can change until r
   `finalityEnergyRate` of `by`, unless the text says "a fixed X".
 - **The Finality Skill** (slot `finalitySkill`) is used like an Ultimate: no turn, for the whole bar. `queueReadyUlts` puts it in front of Ultimates that are ready at
   the same moment. `RotationPolicy.wantsFinalitySkill` can hold it back.
+- The Finality Skill is no action of the character (lee 2026-12-25): its `ActionInfo` has `notAnAction`. An effect for "takes action" or "after each action" asks
+  for that one flag (Trailblazer's Charge, Firefly • Afterflare's E1, Bronya's E2).
 - **Finality Chorus** starts right before the Finality Skill runs (`finalityChorusStart`, "Contra-Time Overture") and ends when the Finality Countdown takes action
   (`finalityChorusEnd`). It lasts 10000 / SPD: 143 AV at SPD 70, 125 AV at SPD 80. The timeline shows both moments (`TurnMark` kind `chorus`).
   Nothing changes the countdown's SPD or place. It also goes on during Phainon's Territory (lee 2026-12-25, for now), and at exactly the same AV allies act before it, enemies after.

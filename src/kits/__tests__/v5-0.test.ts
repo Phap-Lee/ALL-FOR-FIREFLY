@@ -344,8 +344,9 @@ describe('Trailblazer (Finality)', () => {
     for (let i = 0; i < 5; i++) use(b, self, 'basic', foe);
     expect(self.data[CHARGE]).toBe(11);
     expect(actions.some((a) => a.kind === 'followUp')).toBe(false);
-    startChorus(b, self); // the Finality Skill is an action: 12
-    // 12 Charge = 2 Follow-Up ATKs.
+    startChorus(b, self); // the Finality Skill is no action: still 11 (lee 2026-12-25)
+    expect(actions.filter((a) => a.kind === 'followUp').length).toBe(1);
+    use(b, self, 'skill', mate);
     expect(actions.filter((a) => a.kind === 'followUp').length).toBe(2);
     expect(self.data[CHARGE]).toBe(0); // the Follow-Up ATKs give none (lee 2026-12-25)
   });
