@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptySlot } from "../gear";
-import { dataNotes, realCatalog, realStats, toBuild } from "../realData";
-import { CHARACTERS, LIGHT_CONES } from "../../kits";
+import { dataNotes, realCatalog, realStats, toBuild, traceBonuses } from "../realData";
+import { BETA_KITS, CHARACTERS, LIGHT_CONES } from "../../kits";
 
 describe("real kit data in the UI", () => {
   it("lists every registered character", () => {
@@ -47,6 +47,25 @@ describe("real kit data in the UI", () => {
     expect(realStats({ ...emptySlot(), characterId: "sparxie" })!.elation).toBeCloseTo(0.28);
     expect(realStats({ ...emptySlot(), characterId: "sparxie", lightConeId: "mushy-shroomys-adventures" })!.elation).toBeCloseTo(0.4);
     expect(realStats({ ...emptySlot(), characterId: "seele" })!.elation).toBe(0);
+  });
+
+  it("lists what the stat Traces give", () => {
+    expect(traceBonuses({ ...emptySlot(), characterId: "firefly" })).toEqual([
+      { label: "SPD", value: 5, flat: true },
+      { label: "Break Effect", value: 0.373, flat: false },
+      { label: "Effect RES", value: 0.18, flat: false },
+    ]);
+    expect(traceBonuses({ ...emptySlot(), characterId: "bronya" }).map((t) => t.label)).toEqual(["CD", "Effect RES", "Wind DMG"]);
+    expect(traceBonuses(emptySlot())).toEqual([]);
+  });
+
+  it("leaves no stat Trace of any character out", () => {
+    for (const [beta, kits] of [[false, CHARACTERS], [true, BETA_KITS]] as const) {
+      for (const kit of Object.values(kits)) {
+        const shown = traceBonuses({ ...emptySlot(), characterId: kit.id, beta }).map((t) => t.value).sort();
+        expect(shown, kit.id).toEqual(Object.values(kit.traces.minor).sort());
+      }
+    }
   });
 
   it("collects data notes once per item", () => {

@@ -151,6 +151,42 @@ export function realStats(slot: SlotConfig): FinalStats | null {
   };
 }
 
+/**
+ * Every stat a stat Trace (minor Trace) can give, in the order the panel lists them, with its label.
+ * A stat missing here would not show; realData.test.ts checks that every kit is covered.
+ */
+const TRACE_LABEL: [CoreStatKey, string][] = [
+  ["hpPct", "HP"],
+  ["atkPct", "ATK"],
+  ["defPct", "DEF"],
+  ["spdFlat", "SPD"],
+  ["critRate", "CR"],
+  ["critDmg", "CD"],
+  ["breakEffect", "Break Effect"],
+  ["effectHitRate", "Effect Hit Rate"],
+  ["effectRes", "Effect RES"],
+  ["elation", "Elation"],
+  ...["physical", "fire", "ice", "lightning", "wind", "quantum", "imaginary"].map(
+    (e): [CoreStatKey, string] => [`${e}DmgBoost` as CoreStatKey, `${cap(e)} DMG`],
+  ),
+];
+
+export interface TraceBonus {
+  label: string;
+  /** A fraction (0.28 = 28%), or plain SPD when `flat`. */
+  value: number;
+  flat: boolean;
+}
+
+/** What the character's stat Traces add up to. realStats() already counts these. */
+export function traceBonuses(slot: SlotConfig): TraceBonus[] {
+  const minor = kitOf(slot)?.traces.minor ?? {};
+  return TRACE_LABEL.flatMap(([stat, label]) => {
+    const value = minor[stat];
+    return value ? [{ label, value, flat: stat === "spdFlat" }] : [];
+  });
+}
+
 export interface DataNote {
   name: string;
   status: KitMeta["status"];

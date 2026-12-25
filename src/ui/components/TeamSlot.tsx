@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import type { Catalog, CatalogCharacter, CatalogSet } from "../contract";
-import { statsForSlot } from "../adapter";
+import { statsForSlot, traceBonusesForSlot } from "../adapter";
 import { CharacterPicker } from "./CharacterPicker";
 import { Picker, type PickerOption } from "./Picker";
 import { ElementTag, PathTag, Stars, Thumb } from "./Badges";
@@ -86,6 +86,13 @@ export function TeamSlot({ index, color, slot, catalog, team, onChange, presets,
                 <Stat label="Effect Hit Rate" value={pct(stats.effectHit)} />
                 <Stat label="Effect RES" value={pct(stats.effectRes)} />
                 {char.path === "Elation" && <Stat label="Elation" value={pct(stats.elation)} />}
+              </div>
+              {/* What the stat Traces give. The stats above already count it. */}
+              <div className="slot-traces" title="Bonuses from this character's stat Traces, all unlocked. The stats above already include them.">
+                <span className="stat-label">Stat Traces</span>
+                {traceBonusesForSlot(slot).map((t) => (
+                  <span key={t.label} className="trace">{t.label} +{t.flat ? t.value : pct(t.value)}</span>
+                ))}
               </div>
             </div>
           </div>
@@ -226,8 +233,8 @@ export function TeamSlot({ index, color, slot, catalog, team, onChange, presets,
                 </div>
               </fieldset>
               <p className="note">
-                Stats above are out-of-combat (like the character screen). Always-on set and light cone bonuses are
-                counted. Bonuses with a condition and buffs only apply during the fight.
+                Stats above are out-of-combat (like the character screen). Stat Traces and always-on set and light cone
+                bonuses are counted. Bonuses with a condition and buffs only apply during the fight.
               </p>
             </div>
           )}
