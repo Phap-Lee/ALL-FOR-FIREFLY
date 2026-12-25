@@ -283,6 +283,22 @@ describe('Robin • Summeretto', () => {
     expect(b.total(mate, 'atk')).toBeCloseTo(3000 + 0.2 * b.maxHp(self), 6);
   });
 
+  it('A2: every new gain replaces the value with the one of that moment, higher or lower', () => {
+    const { b, self, mate, units, foe } = setup([member(robinSummeretto, { traces: only('a2') }), ally('a', 3000), ally('c', 100)]);
+    const atkAt = (n: number) => 3000 + (0.16 + 0.004 * n) * b.maxHp(self);
+    const critAt = (n: number) => 0.4 + 0.015 * n;
+    // Each attack gives 1 Vibe before the buff.
+    for (const before of [7, 29, 12]) {
+      self.resources[VIBES] = before;
+      use(b, mate, 'basic', foe);
+      expect(b.total(mate, 'atk')).toBeCloseTo(atkAt(before + 1), 6);
+      self.resources[VIBES] = before;
+      use(b, units[2]!, 'basic', foe);
+      expect(stat(b, units[2]!, 'critDmg') - 0.5).toBeCloseTo(critAt(before + 1), 9);
+    }
+    expect(mate.buffs.filter((x) => x.def.id === A2_ATK)).toHaveLength(1);
+  });
+
   it('A4: a heal from a teammate gives 12 Groove, the first Vibes in a turn turn 1 into a fixed 3 Energy', () => {
     const { b, self, mate, foe } = setup([member(robinSummeretto, { traces: only('a4'), relicStats: { energyRegen: 1 } }), ally('a')]);
     turn(b, foe);
