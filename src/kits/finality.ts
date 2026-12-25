@@ -8,7 +8,7 @@
  *
  * Contra-Time DMG needs no helper: it is a normal hit with the tag 'contraTime' next to its other tags.
  */
-import type { BuffInstance, DamageRequest, DamageResult, DamageTag, KitContext, UnitState } from '../core/types';
+import type { BattleApi, BuffInstance, DamageRequest, DamageResult, DamageTag, KitContext, UnitState } from '../core/types';
 import { BREAK_UPGRADE_FLAG, CONTRA_BREAK_STATE_FLAG, CONTRA_TIME_STATE_FLAG, DIRECT_UPGRADE_FLAG } from '../core/types';
 
 /** Kit ids that other kits and light cones ask for. */
@@ -19,6 +19,10 @@ export const JOINT_CHARGE_FLAG = 'finality.jointCharge';
 
 /** On `unit.data` of every character with a Finality-type Innate Trace ("Finality's Chronocosm"): their kits set it in setup, so it is there at battleStart. */
 export const FINALITY_TRACE = 'finality.innateTrace';
+
+/** "There are Finality characters in the team": anyone on the Path of Finality, also while Departed. */
+export const hasFinalityCharacter = (api: BattleApi, of: UnitState): boolean =>
+  api.allies(of, { includeDeparted: true }).some((u) => u.kind === 'character' && u.path === 'finality');
 
 export type FinalityState = 'contraBreak' | 'contraTime';
 

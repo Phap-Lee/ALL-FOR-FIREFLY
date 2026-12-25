@@ -22,6 +22,8 @@ const COMPANIONS: Readonly<Record<string, Protocol | undefined>> = {
   evernight: 'decimation',
   welt: 'decimation',
   himeko: 'decimation',
+  // GUESS (5.0 beta): nanoka lists Hearthlorn as a Companion, but not which protocol he gives.
+  hearthlorn: 'decimation',
   himekonova: undefined,
 };
 

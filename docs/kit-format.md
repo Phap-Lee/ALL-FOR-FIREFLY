@@ -1020,6 +1020,14 @@ Things to play with: `ellenPolicy` (from how many points she dives), `astraPolic
 
 Things to play with in `firefly-afterflare.ts`: `fireflyPolicy`, `highestHpEnemy` (who the single hits aim at), and `emberglow` in the Talent's `params` (0.08 = 8%).
 
+- **A supporter that is not on the Path of Finality** (Hearthlorn): `hasFinalityCharacter(api, self)` chooses the Filmset, `setFinalityState` works for every Path, and
+  "Contra-Time Overture" is a listener on `finalityChorusStart`. A kit with a Finality-type Innate Trace sets `self.data[FINALITY_TRACE] = true` in setup.
+- **One ability that is also a Follow-Up ATK**: one function with the hits (`joinMyVoyage`), called by the ability with the tags `['skill']` and by `queueFollowUp` with
+  `['skill', 'followUp']` and `uses: 'enhancedSkill'`.
+
+Things to play with in `hearthlorn.ts`: `hearthlornPolicy`, `firstMateTarget` (who becomes the First Mate without a pick in the team planner), and his protocol for
+Himeko • Nova in `companions.ts`.
+
 Things to play with in `trailblazer-finality.ts`: `trailblazerPolicy` (when to use the Skill and the Finality Skill), `harbingerTarget` (who becomes the Harbinger without a
 pick in the team planner), the numbers in `params`. The Lv80 base of Contra-Break DMG is `CONTRA_BREAK_LEVEL_MULTIPLIER` in `src/core/constants.ts`.
 
@@ -1114,7 +1122,7 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    From the 4.3 batch: `mortenaxblade.ts` (a Zone on a countdown, two Ultimates on one bar, an extra Skill paid with Charge).
    From the 4.7 batch: `aeonaha.ts` (a state that switches on Traces in other kits, True DMG from a team total).
    From the 4.8 batch: `ellen.ts` and `astrayao.ts` (two characters with one joint effect, see 3zg).
-   From the 5.0 beta: `trailblazer-finality.ts` and `firefly-afterflare.ts` (the Path of Finality, see 3zh).
+   From the 5.0 beta: `trailblazer-finality.ts`, `firefly-afterflare.ts` and `hearthlorn.ts` (the Path of Finality, see 3zh).
    From the 4.4 batch: `himekonova.ts` (Assist Skill), `rintohsaka.ts` (a resource that switches the Skill), `gilgamesh.ts` (SPD per ally action).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.

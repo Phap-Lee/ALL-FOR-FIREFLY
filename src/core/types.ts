@@ -1089,6 +1089,12 @@ export const ULT_AS_FOLLOW_UP_FLAG = 'ultAsFollowUp';
  */
 export const NO_ALLY_ADVANCE_FLAG = 'noAllyAdvance';
 
+/**
+ * Buff flag (5.0, Hearthlorn's Voyage: "cannot receive action advance effects from ally targets"), the other way round: while a unit has a buff with
+ * it, `advanceAction` does nothing when the `source` is another ally. Its own advances and delays still work.
+ */
+export const NOT_ADVANCED_BY_ALLIES_FLAG = 'notAdvancedByAllies';
+
 /** Buff flag (3.1, Mydei's Vendetta "DEF remains at 0"): the holder's DEF is 0 while it has the buff. */
 export const ZERO_DEF_FLAG = 'zeroDef';
 

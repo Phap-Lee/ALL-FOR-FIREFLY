@@ -797,7 +797,7 @@ Built for Ellen and Astra Yao (`ellen.ts`, `astrayao.ts`, their joint effect in 
 
 ## 5zh. The Path of Finality: Finality Chorus, Contra-Time and Contra-Break DMG (5.0 beta)
 
-Everything here comes from the beta (nanoka build 4.8.51) and can change until release. Built for Trailblazer (Finality) and Firefly • Afterflare.
+Everything here comes from the beta (nanoka build 4.8.51) and can change until release. Built for Trailblazer (Finality), Firefly • Afterflare and Hearthlorn.
 
 **The team's bar and Finality Chorus** (`battle.ts`, section "Finality Energy and Finality Chorus")
 
@@ -845,6 +845,9 @@ Everything here comes from the beta (nanoka build 4.8.51) and can change until r
 Weaknesses and what was left of its bar. `toughnessDealt` stays the part that really counted.
 
 **Joint Follow-Up ATK**: its hits have the tag `jointFollowUp`, so a light cone can boost only them (`when: { tags: ['jointFollowUp'] }`, see `lightcones/finality.ts`).
+
+**Not advanced by allies** (Hearthlorn's Voyage): while a unit has a buff with `NOT_ADVANCED_BY_ALLIES_FLAG`, `advanceAction` does nothing when the `source` is another
+ally. The other way round from `NO_ALLY_ADVANCE_FLAG` (4.5), so here too: always pass `source`.
 
 **Weakness Protected**: a buff with `WEAKNESS_PROTECTED_FLAG` locks an enemy's Toughness. No enemy has one yet.
 
