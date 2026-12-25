@@ -182,7 +182,7 @@ export const ruanmei: CharacterKit = {
       }
       if (!target.alive) return;
       const mult = ctx.param('talent', 'breakDmg') + (ctx.eidolon >= 6 ? 2 : 0);
-      api.dealDamage({ source: self, target, label: 'Ruan Mei Somatotypical Helix', slot: 'talent', tags: ['break'], element: 'ice', scaling: 'atk', multiplier: mult });
+      api.dealDamage({ source: self, target, label: 'Ruan Mei Somatotypical Helix', slot: 'talent', tags: ['break'], element: 'ice', scaling: 'atk', multiplier: mult, ownRecord: true });
     });
 
     // Zone: ally attacks put Thanatoplum Rebloom on the enemies they hit.

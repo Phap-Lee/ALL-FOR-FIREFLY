@@ -331,6 +331,7 @@ export function additionalDamage(
     element: opts.element ?? source.element ?? 'physical',
     scaling: opts.scaling ?? 'atk',
     multiplier,
+    ownRecord: true, // counts for `source`, also during a teammate's attack
   });
 }
 

@@ -27,6 +27,7 @@ npm test         # unit tests for the DPAV math and the turn loop
    │
    └─ components/Results.tsx
         ├─ charts/BarChart.tsx        DPAV by character
+        ├─ charts/PieChart.tsx        share of team damage by character
         ├─ charts/LineChart.tsx       cumulative damage by AV, cycle lines
         ├─ charts/StackedColumns.tsx  damage per cycle
         └─ tables                     breakdown + action timeline
@@ -264,6 +265,10 @@ signature isn't in the sim yet, the slot keeps whatever cone it had.
 
 - **Change a chart colour:** the `--series-1..4` variables in `styles.css`.
   Slot 1 is always the first colour, whatever character is in it.
+- **Change the pie chart:** `charts/PieChart.tsx`. `RADIUS` is its size and
+  `MIN_LABEL_SHARE` the thinnest slice that still gets a number on the pie (4%).
+  What goes into it is the `parts` list in `Results.tsx`: swap `a.totalDamage` for
+  another number of `UnitSummary` (say `a.kills`) and the pie shows that instead.
 - **Add a stat to a slot's panel:** add a `<Stat>` in `TeamSlot.tsx`. The numbers
   come from `realStats()` in `realData.ts`; a stat it doesn't return yet also needs a
   field in `FinalStats` (`gear.ts`). The two columns are `.slot-hero .slot-stats` in

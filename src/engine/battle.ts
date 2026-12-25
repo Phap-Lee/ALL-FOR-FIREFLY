@@ -1824,7 +1824,7 @@ export class Battle implements BattleApi {
     if (req.ownRecord && this.current.event.actorId !== source.id) {
       // Dealt during another unit's action but credited to the source (Robin's Concerto, 2.2).
       const outer = this.current;
-      this.current = this.newRecord(source, 'other', req.label, [], this.meta(source).kit, req.slot, undefined, { tags: req.tags });
+      this.current = this.newRecord(source, req.tags.includes('break') ? 'break' : 'other', req.label, [], this.meta(source).kit, req.slot, undefined, { tags: req.tags });
       try {
         // ownRecord off for the inner call: a memosprite's record is filed under its memomaster (3.2 fix).
         return this.dealDamage({ ...req, ownRecord: false });

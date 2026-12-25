@@ -1,5 +1,5 @@
 /**
- * Results: headline numbers, three charts, and the tables behind them.
+ * Results: headline numbers, four charts, and the tables behind them.
  * Everything here is computed from the FightSummary built in metrics.ts.
  */
 import { useState } from "react";
@@ -8,6 +8,7 @@ import { timelineLabel, turnLabel } from "../actionType";
 import { compact, cycleOf, cycleStarts, type FightSummary } from "../metrics";
 import { BarChart } from "../charts/BarChart";
 import { LineChart } from "../charts/LineChart";
+import { PieChart } from "../charts/PieChart";
 import { StackedColumns } from "../charts/StackedColumns";
 import type { DataNote } from "../realData";
 import type { SurvivalSummary } from "../survival";
@@ -94,6 +95,22 @@ export function Results({
               `${(a.share * 100).toFixed(1)}% of team damage`,
               `${compact(a.totalDamage)} total, ${a.actions} actions`,
             ],
+          }))}
+        />
+      </section>
+
+      <section className="panel">
+        <h2>Share of team damage</h2>
+        <PieChart
+          label="Share of team damage"
+          totalLabel="Team"
+          format={compact}
+          parts={allies.map((a) => ({
+            key: a.id,
+            label: a.name,
+            value: a.totalDamage,
+            color: colorOf(a.id),
+            detail: [`${compact(a.totalDamage)} of ${compact(summary.teamDamage)} damage`, `${compact(a.dpav)} per AV`],
           }))}
         />
       </section>
