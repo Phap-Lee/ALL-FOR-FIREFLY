@@ -13,7 +13,7 @@
 import { basic, flat, skill, ult } from '../../core/scaling';
 import { ELEMENTS } from '../../core/types';
 import type { BuffDef, CharacterKit, Element, KitContext, RotationPolicy, UnitState } from '../../core/types';
-import { dealContraBreak, finalityState, FIREFLY_AFTERFLARE, isFinalityStateBuff, setFinalityState } from '../finality';
+import { dealContraBreak, finalityState, FINALITY_TRACE, FIREFLY_AFTERFLARE, isFinalityStateBuff, setFinalityState } from '../finality';
 import { isAttackDamage } from '../helpers';
 import { pickRandom } from '../runtime';
 import { implantWeakness, trackImplants, weaknessCount } from '../weakness';
@@ -291,6 +291,7 @@ export const trailblazerFinality: CharacterKit = {
 
   setup(ctx) {
     const { api, self } = ctx;
+    self.data[FINALITY_TRACE] = true;
     const me = (u: UnitState) => u.id === self.id;
     for (const el of ELEMENTS) trackImplants(ctx, implantId(el));
 

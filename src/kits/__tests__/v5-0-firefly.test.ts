@@ -8,6 +8,7 @@ import { valueAt } from '../../core/scaling';
 import { Battle, type EnemyInput, type TeamMemberInput } from '../../engine/battle';
 import { LIGHT_CONES } from '../lightcones';
 import { DAWNLIGHT } from '../lightcones/finality';
+import { RELIC_SETS, PLANAR_SETS } from '../relics';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { DREAMWARD, EMBERGLOW, fireflyAfterflare, STARWISH } from '../characters/firefly-afterflare';
 import { CHARGE, trailblazerFinality } from '../characters/trailblazer-finality';
@@ -508,5 +509,85 @@ describe('light cones of the Path of Finality', () => {
     const second = setup([tb(), cone(SHINE, ff())]);
     startChorus(second.b);
     expect(stat(second.b, second.mate, 'breakEfficiency')).toBe(0);
+  });
+});
+
+describe('4-star light cones and sets of 5.0', () => {
+  const cone = (id: string, m: TeamMemberInput): TeamMemberInput => ({ ...m, lightCone: LIGHT_CONES[id]!, build: { ...m.build, lightCone: { id, superimposition: 1 } } });
+  const wear = (id: string, m: TeamMemberInput, relicStats: CharacterBuild['relicStats'] = {}): TeamMemberInput => {
+    const set = (RELIC_SETS[id] ?? PLANAR_SETS[id])!;
+    return { ...m, relicSets: [set], build: { ...m.build, relicStats: { ...m.build.relicStats, ...relicStats }, relicSets: [{ id, pieces: set.kind === 'relic' ? 4 : 2 }] } };
+  };
+  const endChorus = (b: Battle) => (b as unknown as { endChorus(): void }).endChorus();
+
+  it('A Borrowed Rest for the Weary: CRIT DMG of Contra-Time and Contra-Break DMG for the team, only in Finality Chorus', () => {
+    const { b, self, mate } = setup([cone('a-borrowed-rest-for-the-weary', ff()), ally('a')]);
+    const extra = () => [self, mate].map((u) => stat(b, u, 'critDmg', 'contraTime') - stat(b, u, 'critDmg', 'basic'));
+    expect(extra()).toEqual([0, 0]);
+    startChorus(b);
+    expect(extra()).toEqual([expect.closeTo(0.16, 9), expect.closeTo(0.16, 9)]);
+    endChorus(b);
+    expect(extra()).toEqual([0, 0]);
+  });
+
+  it('Candy-Colored Scheme: 20% CRIT DMG in Finality Chorus, 28% for the Leader', () => {
+    const gain = (team: TeamMemberInput[], i: number) => {
+      const { b, units } = setup(team);
+      const before = stat(b, units[i]!, 'critDmg');
+      startChorus(b);
+      return stat(b, units[i]!, 'critDmg') - before;
+    };
+    const id = 'candy-colored-scheme';
+    expect(gain([cone(id, ff()), ally('a')], 0) - gain([ff(), ally('a')], 0)).toBeCloseTo(0.28, 9);
+    expect(gain([tb(), cone(id, ff())], 1) - gain([tb(), ff()], 1)).toBeCloseTo(0.2, 9);
+  });
+
+  it('Loyal Dreamward Empressguard: 15% DEF ignore for Contra-Break DMG, 45% Break Effect once per turn', () => {
+    const { b, self, foe } = setup([wear('loyal-dreamward-empressguard', ff()), ally('a')]);
+    expect([stat(b, self, 'defIgnore', 'break', 'contraBreak'), stat(b, self, 'defIgnore', 'basic')]).toEqual([0.15, 0]);
+    startChorus(b);
+    const be = stat(b, self, 'breakEffect');
+    let given = 0;
+    b.on('buffApplied', ({ buff }) => { if (buff.def.id === 'relic.loyalDreamwardEmpressguard') given++; });
+    use(b, self, 'enhancedSkill', foe);
+    use(b, self, 'enhancedSkill', foe);
+    expect(stat(b, self, 'breakEffect') - be).toBeCloseTo(0.45, 9);
+    expect(given).toBe(1);
+    turn(b, self);
+    expect(given).toBe(2);
+  });
+
+  it('Devil Hunter Who Kisses Sin: needs a Finality-type Innate Trace, 10% CRIT DMG for the team, 18% in Finality Chorus', () => {
+    const { b, self, mate } = setup([wear('devil-hunter-who-kisses-sin', ff()), ally('a')]);
+    const plain = setup([ff(), ally('a')]);
+    const more = () => [stat(b, self, 'critDmg') - stat(plain.b, plain.self, 'critDmg'), stat(b, mate, 'critDmg') - stat(plain.b, plain.mate, 'critDmg')];
+    expect(stat(b, self, 'spdPct') - stat(plain.b, plain.self, 'spdPct')).toBeCloseTo(0.08, 9);
+    expect(more()).toEqual([expect.closeTo(0.1, 9), expect.closeTo(0.1, 9)]);
+    startChorus(b);
+    startChorus(plain.b);
+    expect(more()).toEqual([expect.closeTo(0.18, 9), expect.closeTo(0.18, 9)]);
+    const other = setup([ff(), wear('devil-hunter-who-kisses-sin', ally('a'))]);
+    expect(stat(other.b, other.mate, 'spdPct')).toBe(0);
+    expect(stat(other.b, other.mate, 'critDmg')).toBeCloseTo(stat(plain.b, plain.mate, 'critDmg'), 9);
+  });
+
+  it('the two planar sets switch at 100% / 160% Break Effect and at 2000 / 3000 ATK', () => {
+    const { b, self } = setup([wear('test-planar-ornament-1', ff()), ally('a')]);
+    const base = stat(b, self, 'breakEffect');
+    const crit = (be: number) => {
+      b.removeBuff(self, 'be');
+      b.addBuff(self, { id: 'be', name: 'be', kind: 'buff', modifiers: [{ stat: 'breakEffect', value: be - base }] }, { source: self });
+      return stat(b, self, 'critRate');
+    };
+    const none = crit(0.99);
+    expect([crit(1), crit(1.59), crit(1.6)].map((c) => c - none)).toEqual([0.08, 0.08, 0.12].map((x) => expect.closeTo(x, 9)));
+    const two = setup([wear('test-planar-ornament-2', ally('a')), ff()]);
+    const atk = two.b.total(two.self, 'atk');
+    const cd = (n: number) => {
+      two.b.removeBuff(two.self, 'atk');
+      two.b.addBuff(two.self, { id: 'atk', name: 'atk', kind: 'buff', modifiers: [{ stat: 'atkFlat', value: n - atk }] }, { source: two.self });
+      return stat(two.b, two.self, 'critDmg', 'contraTime') - stat(two.b, two.self, 'critDmg', 'basic');
+    };
+    expect([1999, 2000, 2999, 3000].map(cd)).toEqual([0, 0.24, 0.24, 0.4].map((x) => expect.closeTo(x, 9)));
   });
 });

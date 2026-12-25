@@ -7,7 +7,8 @@ import type { KitContext, RelicSetDef, UnitState } from '../../core/types';
 import { buffWithMemosprite, countDebuffs, countDots, hasDebuff, hasStatus, hpPct, isBareBreakDmg, isDefReduced, isMemospriteOf, isTeamUnit, lowersDef, onDebuffInflicted } from '../helpers';
 import { oncePerTurn } from '../runtime';
 import { certifiedBanger } from '../elation';
-import { NANOKA_RELICS, relicMeta } from './common';
+import { FINALITY_TRACE } from '../finality';
+import { betaRelicMeta, NANOKA_RELICS, relicMeta } from './common';
 
 const isSkill = (slot?: string) => slot === 'skill' || slot === 'enhancedSkill';
 const buffSelf = (ctx: KitContext, def: Parameters<KitContext['api']['addBuff']>[1]) => ctx.api.addBuff(ctx.self, def, { source: ctx.self });
@@ -898,6 +899,62 @@ export const theEdaciousHeretic: RelicSetDef = {
   },
 };
 
+// ───────────── Version 5.0 (beta) ─────────────
+
+const EMPRESSGUARD = 'relic.loyalDreamwardEmpressguard';
+
+export const loyalDreamwardEmpressguard: RelicSetDef = {
+  id: 'loyal-dreamward-empressguard',
+  name: 'Loyal Dreamward Empressguard',
+  kind: 'relic',
+  meta: betaRelicMeta(135, '5.0', '4.8.51', [
+    'The Break Effect comes right after the first Contra-Break DMG, so the later hits of the same attack already have it.',
+    'Once per turn = once per turn of the wearer. The 2 turns are the wearer\'s own, and each new trigger refreshes them (no stacking).',
+    'All Contra-Break DMG with the wearer as its source counts: abilities, upgraded Weakness Breaks, and full Contra-Toughness bars when the wearer is the Leader. For the DEF ignore too.',
+  ]),
+  bonuses: {
+    2: { text: 'Increases SPD by 6%.', modifiers: [{ stat: 'spdPct', value: 0.06 }] },
+    4: {
+      text: "The wearer's Contra-Break DMG ignores 15% of the target's DEF. After the wearer deals Contra-Break DMG, their Break Effect +45% for 2 turn(s), at most once per turn.",
+      modifiers: [{ stat: 'defIgnore', value: 0.15, when: { tags: ['contraBreak'] } }],
+      setup(ctx) {
+        const first = oncePerTurn(ctx, EMPRESSGUARD);
+        ctx.on('damageDealt', ({ result: { request } }) => {
+          if (request.source.id !== ctx.self.id || !request.tags.includes('contraBreak') || !first()) return;
+          buffSelf(ctx, { id: EMPRESSGUARD, name: 'Loyal Dreamward Empressguard', kind: 'buff', duration: 2, modifiers: [{ stat: 'breakEffect', value: 0.45 }] });
+        });
+      },
+    },
+  },
+};
+
+export const devilHunterWhoKissesSin: RelicSetDef = {
+  id: 'devil-hunter-who-kisses-sin',
+  name: 'Devil Hunter Who Kisses Sin',
+  kind: 'relic',
+  meta: betaRelicMeta(136, '5.0', '4.8.51', [
+    'Several wearers add up (the text has no "cannot stack" line).',
+    '"All allies" includes memosprites. The bonus is gone when the wearer is defeated, and stays while they are Departed.',
+  ], [
+    'A "Finality-type Innate Trace" is "Finality\'s Chronocosm": Trailblazer (Finality) and Firefly • Afterflare have it. The set also works for Hearthlorn and the 4 reworked characters (lee 2026-12-25).',
+  ]),
+  bonuses: {
+    2: { text: 'Increases CRIT Rate by 8%.', modifiers: [{ stat: 'critRate', value: 0.08 }] },
+    4: {
+      text:
+        "When entering combat, if the wearer has a Finality-type Innate Trace, the wearer's SPD +8% and all allies' CRIT DMG +10%. During Finality Chorus the CRIT DMG is 18% instead.",
+      setup(ctx) {
+        const { api, self } = ctx;
+        ctx.on('battleStart', () => {
+          if (!self.data[FINALITY_TRACE]) return;
+          buffSelf(ctx, { id: 'relic.devilHunter.spd', name: 'Devil Hunter Who Kisses Sin', kind: 'buff', dispellable: false, modifiers: [{ stat: 'spdPct', value: 0.08 }] });
+          api.addAura(self, `relic.devilHunter.${self.id}`, (u) => u.side === self.side && isTeamUnit(u), [{ stat: 'critDmg', value: () => (api.finalityChorus ? 0.18 : 0.1) }]);
+        });
+      },
+    },
+  },
+};
+
 export const CAVERN_RELICS: RelicSetDef[] = [
   passerbyOfWanderingCloud,
   musketeerOfWildWheat,
@@ -933,4 +990,6 @@ export const CAVERN_RELICS: RelicSetDef[] = [
   divineQueryingMasterSmith,
   dreamlitActor,
   theEdaciousHeretic,
+  loyalDreamwardEmpressguard,
+  devilHunterWhoKissesSin,
 ];

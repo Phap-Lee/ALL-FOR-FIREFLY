@@ -93,4 +93,50 @@ export const thusDoesLifeShine: LightConeDef = {
   },
 };
 
-export const FINALITY_LIGHT_CONES: LightConeDef[] = [voyageBeginsWhereRoadsEnd, thusDoesLifeShine];
+export const aBorrowedRestForTheWeary: LightConeDef = {
+  id: 'a-borrowed-rest-for-the-weary',
+  name: 'A Borrowed Rest for the Weary',
+  rarity: 4,
+  path: 'finality',
+  meta: betaMeta(21063, [
+    'Contra-Break DMG counts as Contra-Time DMG here too, so it also gets the CRIT DMG.',
+    'Several wearers add up (the text has no "cannot stack" line). "All allies" includes memosprites and the wearer.',
+  ], ['Works for every wearer on the Path of Finality, the Leader or not.']),
+  baseStats: { hp: 1058.4, atk: 476.28, def: 396.9 },
+  passive: {
+    name: 'Refreshing',
+    text: "The wearer's CRIT Rate +12%. During Finality Chorus, the CRIT DMG of all allies' Contra-Time DMG +16%.",
+    params: { cr: [0.12, 0.14, 0.16, 0.18, 0.2], cd: [0.16, 0.2, 0.24, 0.28, 0.32] },
+    stats: (lc) => [{ stat: 'critRate', value: lc('cr') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      api.addAura(self, `lc.aBorrowedRest.${self.id}`, (u) => u.side === self.side && isTeamUnit(u), [
+        { stat: 'critDmg', value: () => (api.finalityChorus ? ctx.lc('cd') : 0), when: { tags: ['contraTime'] } },
+      ]);
+    },
+  },
+};
+
+export const candyColoredScheme: LightConeDef = {
+  id: 'candy-colored-scheme',
+  name: 'Candy-Colored Scheme',
+  rarity: 4,
+  path: 'finality',
+  meta: betaMeta(21067, [
+    'The CRIT DMG is for all DMG of the wearer, and is gone as soon as Finality Chorus ends.',
+  ], ['The Leader never changes during a battle, so "when this Chorus begins" makes no difference so far.']),
+  baseStats: { hp: 952.56, atk: 423.36, def: 396.9 },
+  passive: {
+    name: 'Candy-Coated Cannonball',
+    text: "During Finality Chorus, the wearer's CRIT DMG +20%, and 8% more if the wearer is the Finality Leader.",
+    params: { cd: [0.2, 0.25, 0.3, 0.35, 0.4], leader: [0.08, 0.1, 0.12, 0.14, 0.16] },
+    setup(ctx) {
+      const { api, self } = ctx;
+      api.addAura(self, `lc.candyColoredScheme.${self.id}`, (u) => u.id === self.id, [
+        { stat: 'critDmg', value: () => (api.finalityChorus ? ctx.lc('cd') + (api.finalityLeader === self ? ctx.lc('leader') : 0) : 0) },
+      ]);
+    },
+  },
+};
+
+export const FINALITY_LIGHT_CONES: LightConeDef[] = [voyageBeginsWhereRoadsEnd, thusDoesLifeShine, aBorrowedRestForTheWeary, candyColoredScheme];

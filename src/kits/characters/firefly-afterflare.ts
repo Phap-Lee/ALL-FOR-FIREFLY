@@ -13,7 +13,7 @@
 import { basic, flat, skill } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { BREAK_UPGRADE_FLAG, isDeparted, WEAKNESS_PROTECTED_FLAG } from '../../core/types';
-import { dealContraBreak, finalityState, JOINT_CHARGE_FLAG, setFinalityState, TRAILBLAZER_FINALITY } from '../finality';
+import { dealContraBreak, finalityState, FINALITY_TRACE, JOINT_CHARGE_FLAG, setFinalityState, TRAILBLAZER_FINALITY } from '../finality';
 import { isAttackDamage } from '../helpers';
 import { autoTargetEnemy, oncePerTurn, openingToughness, randomEnemy } from '../runtime';
 
@@ -271,6 +271,7 @@ export const fireflyAfterflare: CharacterKit = {
 
   setup(ctx) {
     const { api, self } = ctx;
+    self.data[FINALITY_TRACE] = true;
     const me = (u: UnitState) => u.id === self.id;
     const ally = (u: UnitState) => u.side === self.side;
     const foe = (u: UnitState) => u.side !== self.side;

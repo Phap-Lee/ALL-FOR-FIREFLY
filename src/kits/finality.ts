@@ -17,6 +17,9 @@ export const FIREFLY_AFTERFLARE = 'firefly-afterflare';
 /** A buff with this flag on an ally doubles the Starwish of Firefly • Afterflare (Trailblazer's light cone). */
 export const JOINT_CHARGE_FLAG = 'finality.jointCharge';
 
+/** On `unit.data` of every character with a Finality-type Innate Trace ("Finality's Chronocosm"): their kits set it in setup, so it is there at battleStart. */
+export const FINALITY_TRACE = 'finality.innateTrace';
+
 export type FinalityState = 'contraBreak' | 'contraTime';
 
 /** What a state is called, its own flag, and the damage it upgrades. */
