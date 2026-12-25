@@ -277,6 +277,7 @@ export const seele: CharacterKit = {
             scaling: 'atk',
             multiplier: 0,
             fixedDamage: 0.3 * (mark.data.ultDamage ?? 0),
+            ownRecord: true,
           });
         }
       });

@@ -349,7 +349,10 @@ carry `levelBoosts`, which `resolveLevels` adds like E3/E5.
 - `DamageRequest.maxToughnessCap` caps the target's Max Toughness used by a `'break'` hit (Boothill's
   Talent: 16 x 10 = 160).
 - `DamageRequest.ownRecord`: when the hit happens inside another unit's action, it opens its own entry
-  (`action: 'other'`) credited to the source, so the team results give the damage to the right character.
+  (`action: 'other'`, or `'break'` for a hit tagged `'break'`) credited to the source, so the team results give
+  the damage to the right character. It never changes how much damage is dealt, only who it is filed under.
+  `additionalDamage()` (`src/kits/runtime.ts`) always sets it. `creditedDamage.test.ts` checks that every hit
+  counts for its source.
 
 ## 5n. Turn order and Technique toggles (2.4 batch)
 

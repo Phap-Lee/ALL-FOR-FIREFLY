@@ -227,6 +227,7 @@ export const timeWaitsForNoOne: LightConeDef = {
           multiplier: 0,
           flat: record * ctx.lc('dmg'),
           noAttackerBuffs: true,
+          ownRecord: true,
         });
       });
     },

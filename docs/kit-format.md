@@ -343,8 +343,8 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
 - **"Additional DMG with a fixed CRIT Rate / CRIT DMG"**: `fixedCrit: { rate, dmg }` on the request. Extra
   CRIT DMG that only this hit gets (Robin E6) is added to `dmg`.
 - **Damage one character deals inside another's action** (Concerto after each ally attack): pass
-  `ownRecord: true`, or the damage counts toward the attacker's action in the results. Leave it off for
-  Super Break, which the game credits to the attacker.
+  `ownRecord: true`, or the damage counts toward the attacker's action in the results (and in the pie chart).
+  `additionalDamage()` already does it. Super Break doesn't need it: its `source` is the attacker.
 - **"After an ally attacks, hits a random enemy that was hit"**: `attackedEnemies(self, hits)` in
   `afterAttack`, then pick with `api.rng()`.
 - **A duel** (Boothill's Standoff): a debuff on the enemy (flag `'taunt'`, `dispellable: false`) and a
