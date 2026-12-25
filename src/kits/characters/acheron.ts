@@ -430,7 +430,7 @@ export const acheron: CharacterKit = {
     ctx.on('beforeHit', ({ req }) => {
       if (req.source.id !== self.id) return;
       const t = req.tags;
-      if (abyss !== 1 && (t.includes('basic') || t.includes('skill') || t.includes('ult'))) req.finalMultiplier = (req.finalMultiplier ?? 1) + (abyss - 1);
+      if (abyss !== 1 && (t.includes('basic') || t.includes('skill') || t.includes('ult'))) req.finalMultiplier = (req.finalMultiplier ?? 1) * abyss;
       if (ctx.eidolon >= 1 && isDebuffed(req.target)) req.extraModifiers?.push({ stat: 'critRate', value: 0.18 });
       if (ctx.eidolon >= 6 && t.includes('ult')) req.extraModifiers?.push({ stat: 'resPen', value: 0.2 });
     });

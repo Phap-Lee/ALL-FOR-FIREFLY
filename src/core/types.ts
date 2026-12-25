@@ -38,7 +38,8 @@ export type Path =
   | 'preservation'
   | 'abundance'
   | 'remembrance'
-  | 'elation';
+  | 'elation'
+  | 'finality';
 
 /** Base taunt (aggro) per Path. Used when a kit does not override it. */
 export const PATH_TAUNT: Record<Path, number> = {
@@ -50,6 +51,7 @@ export const PATH_TAUNT: Record<Path, number> = {
   preservation: 150,
   abundance: 100,
   remembrance: 100,
+  finality: 100, // Finality Path (5.0 beta). nanoka's base aggro of the Trailblazer and of Firefly • Afterflare.
   elation: 100, // Elation Path (Yao Guang, Sparxie, Aha, ...). Base aggro 100 checked on nanoka.cc.
 };
 
@@ -103,7 +105,7 @@ export type StatKey =
   /**
    * 3.2 (Anaxa E6: "the DMG dealt by Anaxa is 130% of the original DMG"): every kind of damage this attacker
    * deals (normal hits, Break DMG, Super Break, Break DoTs) x (1 + value), on top of everything else. Several
-   * sources add up. For an effect on some hits only, set DamageRequest.finalMultiplier in beforeHit instead.
+   * sources multiply (lee 2026-12-25): 140% and 150% = 210%. For an effect on some hits only, set DamageRequest.finalMultiplier in beforeHit instead.
    */
   | 'finalDmgBoost'
   /**
@@ -130,7 +132,27 @@ export type StatKey =
    * merrymakes by X%", a multiplier of its own. Neither does anything for other damage. "Takes X% more Elation DMG" is
    * `vulnerability` and "ignores X% DEF when dealing Elation DMG" is `defIgnore`, both with `when: { tags: ['elation'] }`.
    */
-  | 'elation' | 'merrymake';
+  | 'elation' | 'merrymake'
+  /**
+   * 5.0, the Path of Finality. `contraTimeBase`: "base Contra-Time DMG increases by X%", `contraBreakBase`: the same for Contra-Break DMG. For
+   * Contra-Break DMG both add up in one zone. `contraTimeBoost` / `contraBreakBoost`: "Contra-Time / Contra-Break DMG Boost", a second zone that
+   * works the same way. "Takes X% more Contra-Time DMG" is `vulnerability` with `when: { tags: ['contraTime'] }`; Contra-Break DMG has that tag too.
+   */
+  | 'contraTimeBase' | 'contraBreakBase' | 'contraTimeBoost' | 'contraBreakBoost'
+  /**
+   * 5.0, "gains X% Final Amplification": a multiplier of its own, (1 + the sum of all Final Amplification), apart from DMG Boost and from "X% of the original DMG"
+   * (lee 2026-12-25). Contra-Break DMG has it too. The texts limit it to Contra-Time DMG: `when: { tags: ['contraTime'] }`.
+   */
+  | 'finalAmplification'
+  /** 5.0: how much faster this character gains Finality Energy that is not "fixed". 1 = +100%. */
+  | 'finalityEnergyRate'
+  /** 5.0 (Trailblazer (Finality) E6): hits on the HOLDER have X more CRIT DMG ("CRIT DMG received increases by 100%"). */
+  | 'critDmgTaken'
+  /**
+   * 5.0 ("recoverable Max Toughness is reduced by 50%"): changes the Toughness an ENEMY gets back when it recovers from Weakness Break, as a part of the
+   * Max Toughness it entered with. Several add up. Damage formulas keep using the full Max Toughness (lee 2026-12-25).
+   */
+  | 'recoveredToughness';
 
 /** Flat stats a unit starts with before any % bonuses (Lv80 for characters). */
 export interface BaseStats {
@@ -161,7 +183,16 @@ export type DamageTag =
   | 'memosprite'
   | 'technique'
   /** Elation DMG (4.0): its own formula, see DamageRequest.punchline. Not affected by DMG Boost or Weaken. */
-  | 'elation';
+  | 'elation'
+  /**
+   * Contra-Time DMG (5.0, the Path of Finality): a normal hit with two more zones, `contraTimeBase` and `contraTimeBoost`. It keeps its other tags
+   * ('basic', 'ult', ...). Contra-Break DMG is Contra-Time DMG too, so it carries both tags.
+   */
+  | 'contraTime'
+  /** Contra-Break DMG (5.0): its own formula, see DamageRequest.contraBase. Always together with 'break' and 'contraTime'. */
+  | 'contraBreak'
+  /** The hits of a Joint Follow-Up ATK, next to their other tags (5.0). Only the one of Firefly • Afterflare has it so far, because a light cone asks for it. */
+  | 'jointFollowUp';
 
 /** Optional condition limiting when a modifier counts, e.g. "Follow-up CRIT DMG +36%". */
 export interface HitFilter {
@@ -271,7 +302,10 @@ export interface UnitState {
   /** Custom ult resources like Feixiao's Flying Aureus. Keyed by CharacterKit.ultResource.key. */
   resources: Record<string, number>;
   toughness: number;
+  /** The Max Toughness the unit entered with. Break formulas use it, whatever the bar below is. */
   maxToughness: number;
+  /** Enemies only (5.0): the size of the Toughness bar in use, when it recovered a smaller one than `maxToughness` (stat `recoveredToughness`). */
+  toughnessBar?: number;
   broken: boolean;
   /**
    * Weaknesses right now. Kits may add to it (Silver Wolf's Weakness implant, 1.1); use the helpers
@@ -291,6 +325,8 @@ export interface UnitState {
    * while the enemy is Weakness Broken. Set it with BattleApi.setExtraToughness. See ExtraToughness.
    */
   extraToughness?: ExtraToughness;
+  /** Enemies only (5.0): the bar that fills up while the enemy is Weakness Broken. Set it with BattleApi.setContraToughness. See ContraToughness. */
+  contraToughness?: ContraToughness;
 
   buffs: BuffInstance[];
   /** Scratch space for kit scripts (counters, once-per-turn flags). Engine never reads it. */
@@ -316,6 +352,26 @@ export interface ExtraToughness {
   max: number;
   /** The unit that applied it (Fugue). */
   sourceId: string;
+}
+
+/**
+ * Contra-Toughness (5.0, Firefly • Afterflare): "When an enemy target is Weakness Broken, Contra-Toughness increases based on the Toughness Reduction
+ * received. When Contra-Toughness increases to the current Max Toughness, Contra-Break is triggered, and this unit takes Contra-Break DMG dealt by the
+ * Finality Leader based on their Max Toughness." The engine:
+ *  - fills it with every Toughness Reduction the Broken enemy takes, but not with the hit that Breaks it. "The current Max Toughness" is the bar in use
+ *    (UnitState.toughnessBar), the DMG uses the full Max Toughness (lee 2026-12-25);
+ *  - when it is full, deals the Leader's Contra-Break DMG and fires `contraBreak`. No delay, no Break debuff, no `weaknessBreak` (lee 2026-12-25). The bar
+ *    starts again at 0 and one of its `stacks` is used up;
+ *  - empties it when the enemy recovers.
+ */
+export interface ContraToughness {
+  /** Triggers left. Infinity = "infinite stacks". */
+  stacks: number;
+  amount: number;
+  /** The unit that applied it. */
+  sourceId: string;
+  /** "Increases the multiplier of this Contra-Break DMG by X%" (Firefly • Afterflare E1): 0.5 = 150%. */
+  multiplierBonus?: number;
 }
 
 // ───────────────────────────── Buffs / debuffs ─────────────────────────────
@@ -470,9 +526,9 @@ export interface DamageRequest {
   dotId?: string;
   /**
    * The "X% of the original DMG" bucket of this hit (2.1): "the DMG dealt increases to 160% of the original DMG"
-   * (Acheron's The Abyss). It multiplies on top of every other zone instead of adding to DMG Boost. lee 2026-12-22:
-   * the bonuses of this bucket ADD UP (1 + sum), with the attacker's `finalDmgBoost` stat too, so a `beforeHit`
-   * handler adds its part: `req.finalMultiplier = (req.finalMultiplier ?? 1) + 0.6`. Not used for fixed / True DMG.
+   * (Acheron's The Abyss). It multiplies on top of every other zone instead of adding to DMG Boost. lee 2026-12-25:
+   * every source MULTIPLIES, the attacker's `finalDmgBoost` stat too, so a `beforeHit` handler multiplies its part in:
+   * `req.finalMultiplier = (req.finalMultiplier ?? 1) * 1.6`. Not used for fixed / True DMG.
    */
   finalMultiplier?: number;
   /**
@@ -506,6 +562,12 @@ export interface DamageRequest {
    * are this unit's. Everything else (Punchline, merrymake, DEF ignore, the credit in the results) stays the source's.
    */
   statsFrom?: UnitState;
+  /**
+   * For hits tagged 'contraBreak' (5.0): what the DMG grows with. 'toughness' (default): an ability's "X% Contra-Break DMG", by the hit's own Toughness
+   * Reduction, so `toughness` must be set. 'maxToughness': Break DMG that was upgraded to Contra-Break DMG (the engine sets it, see
+   * BREAK_UPGRADE_FLAG). Kits use `dealContraBreak` (src/kits/finality.ts), which fills everything in.
+   */
+  contraBase?: 'toughness' | 'maxToughness';
   /** The damage is not part of an attack although it comes with one (4.0, Great Boon): it adds no Entanglement stack. */
   notAnAttack?: boolean;
 }
@@ -525,6 +587,12 @@ export interface DamageBreakdown {
   elationMult?: number;
   punchlineMult?: number;
   merrymakeMult?: number;
+  /** Contra-Time and Contra-Break DMG only (5.0): 1 + base bonus and 1 + boost. Contra-Break DMG also has the Break Effect zone. */
+  contraBaseMult?: number;
+  contraBoostMult?: number;
+  breakEffectMult?: number;
+  /** 1 + Final Amplification (5.0), when there is any. */
+  finalAmpMult?: number;
 }
 
 export interface DamageResult {
@@ -533,6 +601,11 @@ export interface DamageResult {
   damage: number;
   isCrit: boolean | 'expected';
   toughnessDealt: number;
+  /**
+   * 5.0 ("based on the attack's Toughness Reduction"): the Toughness Reduction the hit itself has, after Weakness Break Efficiency. The enemy's Weaknesses and
+   * what was left of its bar do not matter, `toughnessDealt` has the part that really counted. Only set when there is any.
+   */
+  toughnessReduction?: number;
   causedBreak: boolean;
   killed: boolean;
   /**
@@ -547,9 +620,10 @@ export interface DamageResult {
 
 /**
  * 'ahaInstant' (4.0): an Elation Skill, used because Aha took action, or by itself (4.2, BattleApi.queueElationSkill).
+ * 'finality' (5.0): the Leader's Finality Skill, outside every turn like an Ultimate.
  * 'linked' (4.8): an ability another effect made the unit use outside its turn (BattleApi.queueAbilities). Gives Energy, moves no Skill Points.
  */
-export type ActionKind = 'turn' | 'extraTurn' | 'followUp' | 'ult' | 'counter' | 'technique' | 'ahaInstant' | 'linked';
+export type ActionKind = 'turn' | 'extraTurn' | 'followUp' | 'ult' | 'counter' | 'technique' | 'ahaInstant' | 'linked' | 'finality';
 
 export interface ActionInfo {
   unit: UnitState;
@@ -569,6 +643,11 @@ export interface ActionInfo {
   spentSpBefore?: boolean;
   /** 4.4: this is an Assist Skill. `slot` says what it counts as ('skill'), `unit` is its owner, whoever pressed it. */
   assist?: AssistUse;
+  /**
+   * 5.0: the Finality Skill. It starts Finality Chorus for the whole team and is no action of the character (lee 2026-12-25), so effects for
+   * "takes action" / "after each action" leave it out. beforeAction / afterAction still fire for it: kits reset their own bookkeeping there.
+   */
+  notAnAction?: boolean;
 }
 
 /**
@@ -695,6 +774,14 @@ export interface BattleEvents {
    * reset. For "when Aha Instant ends" effects.
    */
   ahaInstantEnd: AhaInstant;
+  /** 5.0: the team's Finality Energy went up or down. `energy` is the new amount. */
+  finalityEnergyChanged: { delta: number; energy: number; by?: UnitState };
+  /** 5.0: Finality Chorus begins ("Contra-Time Overture"), right before what the Leader's Finality Skill does by itself. */
+  finalityChorusStart: { leader: UnitState };
+  /** 5.0: the Finality Countdown took action, Finality Chorus is over. */
+  finalityChorusEnd: { leader: UnitState };
+  /** 5.0: a full Contra-Toughness bar triggered Contra-Break (see ContraToughness). `by` landed the hit, `leader` dealt `result`. */
+  contraBreak: { target: UnitState; by: UnitState; leader: UnitState; result: DamageResult };
   ultUsed: { unit: UnitState };
   /**
    * `unit` paid HP as a cost (BattleApi.consumeHp), caused by `by` (itself, or an ally).
@@ -797,6 +884,22 @@ export interface AhaInstant {
  * up and each one counts down on its own. Read it with `certifiedBanger(unit)` (src/kits/elation.ts).
  */
 export const CERTIFIED_BANGER_FLAG = 'certifiedBanger';
+
+/**
+ * Finality states (5.0): a character is in one of them during Finality Chorus, when its Innate Trace says so. Each is a buff with one of these flags. "Any
+ * Finality state" = any of them. Read them with `finalityState(unit)`, enter them with `setFinalityState` (src/kits/finality.ts).
+ */
+export const CONTRA_BREAK_STATE_FLAG = 'finality.contraBreak';
+export const CONTRA_TIME_STATE_FLAG = 'finality.contraTime';
+/**
+ * "Break DMG dealt is upgraded to Contra-Break DMG" (5.0): while a unit has a buff with this flag, its Weakness Breaks and its hits tagged 'break' use the Max
+ * Toughness formula of Contra-Break DMG instead: no Type multiplier, but they can CRIT. Super Break DMG stays as it is (lee 2026-12-25).
+ */
+export const BREAK_UPGRADE_FLAG = 'finality.breakUpgrade';
+/** "Direct DMG dealt is upgraded to Contra-Time DMG" (5.0): Basic ATK, Skill, Ultimate, Follow-Up ATK and Assist Skill DMG also get the tag 'contraTime'. */
+export const DIRECT_UPGRADE_FLAG = 'finality.directUpgrade';
+/** "Weakness Protected" (5.0): while an enemy has a buff with this flag its Toughness is locked, nothing reduces it (lee 2026-12-25). No enemy in the sim uses it yet. */
+export const WEAKNESS_PROTECTED_FLAG = 'weaknessProtected';
 
 export type BattleEventName = keyof BattleEvents;
 export type EventHandler<E extends BattleEventName> = (ev: BattleEvents[E]) => void;
@@ -986,6 +1089,12 @@ export const ULT_AS_FOLLOW_UP_FLAG = 'ultAsFollowUp';
  */
 export const NO_ALLY_ADVANCE_FLAG = 'noAllyAdvance';
 
+/**
+ * Buff flag (5.0, Hearthlorn's Voyage): while a unit has a buff with it, `advanceAction` does nothing for it, whoever the `source` is, itself included
+ * (lee 2026-12-25). Delays still work.
+ */
+export const CANNOT_BE_ADVANCED_FLAG = 'cannotBeAdvanced';
+
 /** Buff flag (3.1, Mydei's Vendetta "DEF remains at 0"): the holder's DEF is 0 while it has the buff. */
 export const ZERO_DEF_FLAG = 'zeroDef';
 
@@ -1112,7 +1221,7 @@ export interface BattleApi {
   startsFight(unit: UnitState): boolean;
   /**
    * Reduce Toughness without dealing damage (the opening hit of an attack Technique). Follows Weakness Types,
-   * Weakness Break Efficiency and can Break the enemy. Does nothing to an enemy that is already Broken.
+   * Weakness Break Efficiency and can Break the enemy. An enemy that is already Broken only takes it into its Contra-Toughness (5.0).
    * `fixed` (3.8, The Dahlia: "a fixed amount of Toughness Reduction"): neither Break Efficiency nor the enemy's Weaknesses matter
    * (lee 2026-12-23). `element`: its Type when that is not the source's own.
    */
@@ -1359,6 +1468,20 @@ export interface BattleApi {
    */
   setExtraToughness(target: UnitState, layer: ExtraToughness | undefined): void;
 
+  /** 5.0, the Path of Finality: the Finality Leader, the first Finality character in the lineup. Undefined without one. */
+  readonly finalityLeader: UnitState | undefined;
+  /** 5.0: the team's Finality Energy (0 to 1000), shared by everyone. */
+  readonly finalityEnergy: number;
+  /** 5.0: is Finality Chorus going on? */
+  readonly finalityChorus: boolean;
+  /**
+   * 5.0: `by` gives the team Finality Energy. "A fixed X" = `fixed: true`, anything else x (1 + `finalityEnergyRate` of `by`). Does nothing without a Leader.
+   * The Leader's Finality Skill goes off by itself once the bar is full (RotationPolicy.wantsFinalitySkill), never during Finality Chorus.
+   */
+  gainFinalityEnergy(by: UnitState, amount: number, opts?: { fixed?: boolean }): void;
+  /** 5.0: give an enemy Contra-Toughness, or take it away with `undefined` (see ContraToughness). What is in the bar stays when it is set again. */
+  setContraToughness(target: UnitState, layer: Omit<ContraToughness, 'amount'> | undefined): void;
+
   /**
    * Summon a memosprite (3.0, see MemospriteDef) on the right of `owner` with a full Action Gauge. If the
    * owner's memosprite with this id is already on the field it is returned unchanged (the kit heals it or
@@ -1414,6 +1537,8 @@ export type AbilitySlot =
   | 'elationSkill'
   /** Assist Skill (4.4): an extra ability its owner lends to teammates, see AssistOffer. Its level is the Talent's. */
   | 'assistSkill'
+  /** Finality Skill (5.0): only the Finality Leader uses it, for the team's Finality Energy. The kit also needs `finality`. */
+  | 'finalitySkill'
   /** 4.8: a Basic ATK that only another effect uses (BattleApi.queueAbilities), never the unit on its own turn. Its level is the Basic ATK's. */
   | 'linkBasic'
   | 'eidolon';
@@ -1578,6 +1703,8 @@ export interface RotationPolicy {
   chooseAction(ctx: KitContext): { slot: AbilitySlot; target?: UnitState };
   /** Called after every action when the ult is ready. Return a target (or true) to cast. */
   wantsUlt?(ctx: KitContext): boolean | UnitState;
+  /** 5.0: asked while the team's Finality Energy is full and this character is the Leader. false = wait. Default: use it at once. */
+  wantsFinalitySkill?(ctx: KitContext): boolean;
 }
 
 export interface CharacterKit {
@@ -1630,6 +1757,8 @@ export interface CharacterKit {
   elationSkillLast?: boolean;
   /** 4.7 (Aeon ★ Aha): with this character in the team, Aha's base SPD is this character's base SPD (its light cone's "base SPD +X" included). */
   setsAhaBaseSpd?: boolean;
+  /** 5.0, Finality characters: base SPD of the Finality Countdown while this character is the Leader. It takes action once, which ends Finality Chorus. */
+  finality?: { countdownSpd: number };
   /**
    * 4.6 (Pearl: "Pearl's Certified Banger lasts indefinitely and has a max limit of 50"): this character's Certified Banger has no duration, and
    * what would go over `max` is never gained.

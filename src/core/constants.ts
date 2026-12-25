@@ -130,6 +130,19 @@ export const PUNCHLINE_HALF = 240;
 export const AHA_BASE_SPD = 80;
 export const AHA_SPD_SHARES = [1 / 5, 1 / 10, 1 / 20, 1 / 40] as const;
 
+// ---------------------------------------------------------------------------
+// The Path of Finality (5.0 beta): Contra-Break DMG and Finality Energy
+// ---------------------------------------------------------------------------
+
+/**
+ * Contra-Break DMG level multiplier by attacker level. Level 80 from the 4.8.51 beta formulas lee found (SeeleLeaks, 2026-12-25). No other level
+ * is known.
+ */
+export const CONTRA_BREAK_LEVEL_MULTIPLIER: Record<number, number> = { 80: 1600 };
+
+/** Finality Energy the team can hold. A full bar pays for one Finality Skill. */
+export const FINALITY_ENERGY_MAX = 1000;
+
 /** Certified Banger every Elation character has when the battle starts, and how long each instance lasts. */
 export const CERTIFIED_BANGER_START = 20;
 export const CERTIFIED_BANGER_TURNS = 2;

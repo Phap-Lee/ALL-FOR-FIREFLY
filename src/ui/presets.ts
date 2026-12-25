@@ -2,7 +2,7 @@
  * presets.ts — saved character builds ("presets").
  *
  * A preset is everything in a team slot except the character itself: Eidolon,
- * Technique and EX Eidolon toggles, light cone + Superimposition, the 4-piece
+ * Technique, EX Eidolon and Beta changes toggles, light cone + Superimposition, the 4-piece
  * relic set, the planar set, the four main stats and the substat totals.
  *
  * Each character can have any number of presets. One of them is the character's
@@ -53,6 +53,7 @@ export function buildFromSlot(slot: PresetBuild): PresetBuild {
     eidolon: slot.eidolon,
     technique: slot.technique ?? true,
     exEidolon: slot.exEidolon ?? false,
+    beta: slot.beta ?? false,
     lightConeId: slot.lightConeId,
     superimposition: slot.superimposition,
     relicSet: slot.relicSet,
@@ -105,7 +106,8 @@ export interface PickedCharacter {
  *   - a character in DEFAULT_SPHERE (rarityDefaults.ts) gets that Planar Sphere.
  */
 export function switchCharacter(slot: SlotConfig, characterId: string | null, store: PresetStore, picked?: PickedCharacter): SlotConfig {
-  const base: SlotConfig = { ...slot, characterId, presetId: undefined };
+  // Another character starts with its live kit.
+  const base: SlotConfig = { ...slot, characterId, presetId: undefined, beta: false };
   if (!characterId) return base;
   const preset = defaultPresetFor(store, characterId);
   if (preset) return applyPreset(base, preset);
@@ -136,7 +138,7 @@ export function slotMatchesPreset(slot: SlotConfig, preset: BuildPreset): boolea
 }
 
 function sameBuild(a: PresetBuild, b: PresetBuild): boolean {
-  const scalar: (keyof PresetBuild)[] = ["eidolon", "technique", "exEidolon", "lightConeId", "superimposition", "relicSet", "planarSet"];
+  const scalar: (keyof PresetBuild)[] = ["eidolon", "technique", "exEidolon", "beta", "lightConeId", "superimposition", "relicSet", "planarSet"];
   if (scalar.some((k) => a[k] !== b[k])) return false;
   const mains = Object.keys({ ...a.mainStats, ...b.mainStats }) as MainSlot[];
   if (mains.some((k) => a.mainStats[k] !== b.mainStats[k])) return false;

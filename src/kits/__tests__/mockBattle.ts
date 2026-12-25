@@ -261,6 +261,12 @@ export class MockBattle implements BattleApi {
   reduceToughness(source: UnitState, target: UnitState, amount: number) { this.calls.push({ fn: 'reduceToughness', args: [source.id, target.id, amount] }); }
   rng() { return this.rngValue; }
   setExtraToughness(target: UnitState, layer: UnitState['extraToughness']) { this.calls.push({ fn: 'setExtraToughness', args: [target, layer] }); if (layer) target.extraToughness = { ...layer }; else delete target.extraToughness; }
+  /** 5.0, the Path of Finality: only what kit scripts read. */
+  finalityLeader: UnitState | undefined = undefined;
+  finalityEnergy = 0;
+  finalityChorus = false;
+  gainFinalityEnergy(by: UnitState, n: number, opts?: { fixed?: boolean }) { this.finalityEnergy += n; this.calls.push({ fn: 'gainFinalityEnergy', args: [by, n, opts] }); }
+  setContraToughness(target: UnitState, layer: Omit<NonNullable<UnitState['contraToughness']>, 'amount'> | undefined) { if (layer) target.contraToughness = { ...layer, amount: 0 }; else delete target.contraToughness; }
   summonMemosprite(owner: UnitState, def: MemospriteDef): UnitState {
     const old = this.memospriteOf(owner);
     if (old) return old;

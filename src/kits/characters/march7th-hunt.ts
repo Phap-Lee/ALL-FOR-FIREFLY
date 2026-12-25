@@ -6,7 +6,7 @@
  * Shows:
  *  - A designated ally (Shifu, a buff on that ally) whose Path changes what March's Basic ATK hits do:
  *    Erudition / Destruction / Hunt / Remembrance / Elation -> Additional DMG of the Shifu's element;
- *    Harmony / Nihility / Preservation / Abundance -> double Toughness reduction on that hit.
+ *    Harmony / Nihility / Preservation / Abundance / Finality (5.0) -> double Toughness reduction on that hit.
  *  - A Charge counter fed by the Shifu's attacks and Ultimates. Reaching 7 makes March act right away
  *    (100% Action Advance) with an Enhanced Basic ATK and a DMG bonus.
  *  - A multi-hit attack with a "fixed chance of one more hit" chain (rolled with the battle's RNG).
@@ -204,7 +204,7 @@ export const march7thHunt: CharacterKit = {
       text:
         'Makes one ally (not March 7th) her "Shifu" and increases their SPD by 10%. Only the latest target is the Shifu. Her Basic ATK and every hit of her Enhanced Basic ATK then also: ' +
         "with an Erudition / Destruction / Hunt / Remembrance / Elation Shifu, deal Additional DMG of the Shifu's element equal to 20% of March 7th's ATK; " +
-        'with a Harmony / Nihility / Preservation / Abundance Shifu, reduce 100% more Toughness. Cannot be used with 7+ Charge.',
+        'with a Harmony / Nihility / Preservation / Abundance / Finality Shifu, reduce 100% more Toughness. Cannot be used with 7+ Charge.',
       tags: [],
       target: 'singleAlly',
       // "Designates one ally (except this unit)": never on herself.

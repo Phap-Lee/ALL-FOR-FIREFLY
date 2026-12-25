@@ -110,6 +110,21 @@ export function didCrit(api: BattleApi, r: DamageResult): boolean {
 }
 
 /**
+ * For "when the attack is over": returns a function that runs `fn` once the action going on right now is over (after its afterAttack and afterAction),
+ * whoever's action it is. With no action going on, e.g. DoT DMG at a turn start, it runs at once.
+ */
+export function whenActionEnds(ctx: KitContext): (fn: () => void) => void {
+  const open: (() => void)[][] = []; // one list for each action, the last one is the innermost
+  ctx.on('beforeAction', () => { open.push([]); });
+  ctx.on('afterAction', () => { for (const fn of open.pop() ?? []) fn(); });
+  return (fn) => {
+    const waiting = open[open.length - 1];
+    if (waiting) waiting.push(fn);
+    else fn();
+  };
+}
+
+/**
  * A buff that is on only while the wearer performs certain abilities ("When the wearer uses
  * their Skill, ATK +24% for this attack"). Added at beforeAction, removed at afterAction, so
  * ATK, Effect Hit Rate or Outgoing Healing read during that action include it.
@@ -169,7 +184,23 @@ export function tallyAttacks(ctx: KitContext, settle: (tally: AttackTally) => vo
 }
 
 /** Damage that is no hit of an attack, even when it lands in the middle of one. */
-const NO_HIT: readonly DamageTag[] = ['dot', 'additional', 'break', 'superBreak', 'trueDmg', 'technique'];
+const NO_HIT: readonly DamageTag[] = ['dot', 'additional', 'superBreak', 'trueDmg'];
+
+/**
+ * Break DMG that is no hit of its own: a Weakness Break, or a Talent's "X% of Break DMG". An ability that deals Contra-Break DMG (5.0) also has the tag 'break',
+ * but it hits like any other ability, so it does not count here.
+ */
+export function isBareBreakDmg(req: Pick<DamageRequest, 'tags' | 'contraBase'>): boolean {
+  return req.tags.includes('break') && !(req.tags.includes('contraBreak') && req.contraBase !== 'maxToughness');
+}
+
+/**
+ * Is this damage a hit of an attack, and not something that comes with it (DoTs, Break, Super Break, Additional and True DMG)? Technique DMG passes: check
+ * its tag when it must not.
+ */
+export function isAttackDamage(req: Pick<DamageRequest, 'tags' | 'contraBase'>): boolean {
+  return !isBareBreakDmg(req) && !req.tags.some((t) => NO_HIT.includes(t));
+}
 
 /**
  * "When an ally target attacks" (4.8): `fn` runs once for every attack of the team, before its first hit, so what it gives already counts for that
@@ -193,7 +224,7 @@ export function onTeamAttack(ctx: KitContext, fn: (info: ActionInfo) => void): v
     const now = open[open.length - 1];
     // `targetType` is only set for abilities, and those that attack fire beforeAttack.
     if (!now || now.info.targetType || req.source.side !== self.side || req.target.side === self.side) return;
-    if (req.notAnAttack || req.tags.some((t) => NO_HIT.includes(t)) || started.has(req.source.id) || now.seen.has(req.source.id)) return;
+    if (req.notAnAttack || req.tags.includes('technique') || !isAttackDamage(req) || started.has(req.source.id) || now.seen.has(req.source.id)) return;
     report({ ...now.info, unit: req.source });
   });
   ctx.on('afterAttack', (info) => {

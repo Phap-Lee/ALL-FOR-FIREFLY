@@ -9,7 +9,7 @@
  *   4. dealDamage: one hit, including Toughness, Weakness Break and kills
  *   5. triggerBreak / enemy turn start: Break effects (Bleed, Burn, Freeze, ...)
  *
- * A new interpretation that still needs checking gets a GUESS comment (none are open now).
+ * A new interpretation that still needs checking gets a GUESS comment. None are open now.
  */
 
 import {
@@ -29,6 +29,7 @@ import {
   ENERGY_ULT,
   ENTANGLEMENT_DELAY,
   ENTANGLEMENT_MAX_STACKS,
+  FINALITY_ENERGY_MAX,
   FREEZE_THAW_ADVANCE,
   IMPRISONMENT_DELAY,
   IMPRISONMENT_SPD_DOWN,
@@ -43,6 +44,7 @@ import {
   breakDamage,
   breakDotDamage,
   computeHit,
+  contraBreakDamage,
   elationDamage,
   superBreakDamage,
   weakenMultiplier,
@@ -67,6 +69,8 @@ import type {
   BuffInstance,
   CharacterBuild,
   CharacterKit,
+  ContraToughness,
+  DamageBreakdown,
   DamageRequest,
   DamageResult,
   DamageTag,
@@ -95,7 +99,8 @@ import type {
   AssistOffer,
   AssistUse,
 } from '../core/types';
-import { CANNOT_ACT_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, isDeparted, NO_ALLY_ADVANCE_FLAG, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, ZERO_DEF_FLAG } from '../core/types';
+import { BREAK_UPGRADE_FLAG, CANNOT_ACT_FLAG, CANNOT_BE_ADVANCED_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, DIRECT_UPGRADE_FLAG, isDeparted, NO_ALLY_ADVANCE_FLAG, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, WEAKNESS_PROTECTED_FLAG, ZERO_DEF_FLAG } from '../core/types';
+import { isAttackDamage } from '../kits/helpers';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
 import type { HpEvent, SimAction, SimEvent, TurnMark } from './sim-types';
@@ -229,8 +234,10 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/** Damage that is not a hit of an attack (it does not stack Entanglement). */
-const NOT_AN_ATTACK_HIT: ReadonlySet<DamageTag> = new Set<DamageTag>(['dot', 'break', 'superBreak', 'additional', 'trueDmg']);
+/** "Direct DMG" (5.0 glossary): Basic ATK, Skill, Ultimate, Follow-Up ATK and Assist Skill DMG (an Assist Skill is tagged 'skill'). */
+const DIRECT_DMG: readonly DamageTag[] = ['basic', 'skill', 'ult', 'followUp', 'counter'];
+/** Damage with a formula of its own, or no part of an ability's own DMG: never Direct DMG. */
+const NOT_DIRECT_DMG: readonly DamageTag[] = ['dot', 'break', 'superBreak', 'additional', 'trueDmg', 'elation'];
 
 const BREAK_BUFF = {
   physical: 'break.bleed',
@@ -241,6 +248,8 @@ const BREAK_BUFF = {
   quantum: 'break.entanglement',
   imaginary: 'break.imprisonment',
 } as const satisfies Record<Element, string>;
+
+const hasFlag = (u: UnitState, flag: string): boolean => u.buffs.some((b) => b.def.flags?.includes(flag));
 
 /** The buff BattleApi.departTeammates puts on every teammate (3.4). */
 const OFF_FIELD_BUFF = 'engine.departedByTeammate';
@@ -264,6 +273,8 @@ type QueuedEntry =
   | { type: 'elationSkill'; unit: UnitState; fixedPunchline?: number | (() => number); before?: () => void; after?: () => void }
   /** An Assist Skill (4.4). `unit` = its owner. `first` = it plays before every other entry, wherever it stands. */
   | { type: 'assist'; unit: UnitState; use: AssistUse; first?: boolean }
+  /** The Finality Skill (5.0). `unit` = the Leader. */
+  | { type: 'finality'; unit: UnitState }
   /** One step of queueAbilities (4.8). */
   | { type: 'ability'; unit: UnitState; step: QueuedAbility };
 
@@ -315,6 +326,9 @@ export class Battle implements BattleApi {
   private soloPunchline: number | undefined;
   /** Numbers the Certified Banger buffs, so each one keeps its own duration. */
   private bangers = 0;
+  /** 5.0, the Path of Finality: the team's Finality Energy, and the Finality Chorus going on (its countdown stands on the timeline). */
+  private _finalityEnergy = 0;
+  private chorus: { leader: UnitState; countdown: UnitState } | undefined;
   private readonly random: () => number;
   private readonly critMode: CritMode;
   private readonly maxAv: number;
@@ -633,6 +647,8 @@ export class Battle implements BattleApi {
         if (next.unit.alive) next.before?.();
         this.playElationSkill(next.unit, typeof next.fixedPunchline === 'function' ? next.fixedPunchline() : next.fixedPunchline);
         if (next.unit.alive) next.after?.();
+      } else if (next.type === 'finality') {
+        this.useFinalitySkill(next.unit);
       } else if (next.type === 'assist') {
         this.playAssistSkill(next.unit, next.use);
       } else if (next.type === 'ability') {
@@ -686,6 +702,10 @@ export class Battle implements BattleApi {
     if (unit === this.aha) {
       this.timeline.resetGauge(unit.id);
       this.playAhaInstant({});
+      return;
+    }
+    if (unit === this.chorus?.countdown) {
+      this.endChorus();
       return;
     }
     if (unit.kind === 'summon') {
@@ -978,7 +998,7 @@ export class Battle implements BattleApi {
     // displayName (3.1): one slot that plays two abilities (Mydei's Kingslayer / Godslayer) names the one used.
     const shownName = ability.displayName?.(m.ctx!) ?? ability.name;
     const copy = this.isCopy(unit);
-    const info: ActionInfo = { unit, kind, ...((typeof ability.notCounted === 'function' ? ability.notCounted(m.ctx!) : ability.notCounted) ? {} : { slot: ability.countsAs ?? slot }), ...(slot === 'assistSkill' && this._assistSkill ? { assist: this._assistSkill } : {}), label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}${cause ? ` (${cause})` : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}), ...(ability.spentSpBefore?.(m.ctx!) ? { spentSpBefore: true } : {}) };
+    const info: ActionInfo = { unit, kind, ...((typeof ability.notCounted === 'function' ? ability.notCounted(m.ctx!) : ability.notCounted) ? {} : { slot: ability.countsAs ?? slot }), ...(slot === 'assistSkill' && this._assistSkill ? { assist: this._assistSkill } : {}), label: `${kit.name} ${shownName}${copy ? ' (Coup de Main)' : ''}${cause ? ` (${cause})` : ''}`, targets, targetType: ability.target, ...(copy ? { copy } : {}), ...(ability.spentSpBefore?.(m.ctx!) ? { spentSpBefore: true } : {}), ...(slot === 'finalitySkill' ? { notAnAction: true } : {}) };
 
     const prev = this.current;
     this.current = this.newRecord(unit, this.simActionFor(slot, kind), info.label, targets, kit, slot, target, {
@@ -1001,6 +1021,7 @@ export class Battle implements BattleApi {
       this.emit('beforeAttack', info);
     }
 
+    if (slot === 'finalitySkill') this.beginChorus(unit);
     const actx = createAbilityContext(m.ctx!, kit, slot, target);
     if (ability.run) ability.run(actx);
     else this.defaultAbility(actx, ability, slot, targets);
@@ -1169,6 +1190,9 @@ export class Battle implements BattleApi {
         !this.actionQueue.some((x) => x.type === 'ult' && x.unit === u) &&
         this.wantsUlt(u) !== false,
     );
+    // 5.0: the Finality Skill goes in front of Ultimates that filled up at the same moment, so they are used during Finality Chorus.
+    const leader = this.finalityLeader;
+    if (leader && this.finalityIsWanted(leader) && !this.actionQueue.some((x) => x.type === 'finality')) this.actionQueue.push({ type: 'finality', unit: leader });
     for (const unit of joining) this.actionQueue.push({ type: 'ult', unit });
     if (!this.ultOrder) this.holdEnergyUlts();
     else if (joining.length > 0) this.sortUltsByOrder(this.ultOrder, joining);
@@ -1288,7 +1312,10 @@ export class Battle implements BattleApi {
         rebloomed = !skip;
       } else {
         unit.broken = false;
-        unit.toughness = unit.maxToughness;
+        // 5.0: "recoverable Max Toughness is reduced by X%" (Firefly • Afterflare). The bar keeps this size until the next recovery.
+        unit.toughnessBar = unit.maxToughness * Math.max(0, 1 + this.getStat(unit, 'recoveredToughness'));
+        unit.toughness = unit.toughnessBar;
+        if (unit.contraToughness) unit.contraToughness.amount = 0;
         // 2.7 (Fugue's Cloudflame Luster). The second Toughness bar comes back full with the Toughness (confirmed by lee 2026-12-20).
         if (unit.extraToughness) unit.extraToughness.amount = unit.extraToughness.max;
         this.note(unit, 'Recovered from Weakness Break');
@@ -1815,6 +1842,7 @@ export class Battle implements BattleApi {
     if (this.current.event.action === 'ult' && req.tags.includes('ult') && !req.tags.includes('followUp') && this.creditOf(source).buffs.some((b) => b.def.flags?.includes(ULT_AS_FOLLOW_UP_FLAG))) {
       req.tags = [...req.tags, 'followUp'];
     }
+    this.upgradeToContra(req);
     if (!isTrue) this.emit('beforeHit', { req });
     const prevReq = this.currentRequest;
     this.currentRequest = req;
@@ -1824,9 +1852,15 @@ export class Battle implements BattleApi {
     // "Not affected by other buffs": drop the attacker's side, keep the target's.
     if (req.noAttackerBuffs) Object.assign(zones, { defIgnore: 0, resPen: 0 });
     const be = this.getStat(source, 'breakEffect', hit);
+    const toughness = req.toughness ?? 0;
+    const breakEfficiency = Math.min(1 + this.getStat(source, 'breakEfficiency', hit), BREAK_EFFICIENCY_MULT_CAP);
 
     if (req.fixedDamage !== undefined) {
       result.damage = req.fixedDamage;
+    } else if (req.tags.includes('contraBreak')) {
+      // 5.0. An ability deals it in full whatever the enemy is weak to, Broken or not (lee 2026-12-25).
+      const maxToughness = Math.min(target.maxToughness, req.maxToughnessCap ?? Infinity);
+      Object.assign(result, this.contraBreak(req, hit, zones, req.contraBase === 'maxToughness' ? { maxToughness } : { toughnessReduced: toughness * breakEfficiency }));
     } else if (req.tags.includes('superBreak')) {
       // multiplier = the Super Break multiplier; toughness = the Toughness the triggering hit carried.
       result.damage =
@@ -1860,7 +1894,7 @@ export class Battle implements BattleApi {
         ...zones,
         multiplier: req.multiplier,
         critRate,
-        critDmg: this.getStat(stats, 'critDmg', hit),
+        critDmg: this.getStat(stats, 'critDmg', hit) + this.getStat(target, 'critDmgTaken', hit),
         critMode,
         elation: this.getStat(req.elationFrom ?? stats, 'elation', hit),
         punchline: req.punchline ?? 0,
@@ -1887,7 +1921,7 @@ export class Battle implements BattleApi {
       const isDot = req.tags.includes('dot');
       // Fixed CRIT Rate / CRIT DMG (Robin's Concerto, 2.2) replace the attacker's own.
       const critRate = req.fixedCrit ? req.fixedCrit.rate : this.getStat(source, 'critRate', hit);
-      const critDmg = req.fixedCrit ? req.fixedCrit.dmg : this.getStat(source, 'critDmg', hit);
+      const critDmg = req.fixedCrit ? req.fixedCrit.dmg : this.getStat(source, 'critDmg', hit) + this.getStat(target, 'critDmgTaken', hit);
       let critMode: CritMode = this.critMode;
       if (isDot || req.noAttackerBuffs) critMode = 'noCrit';
       else if (critMode === 'crit') critMode = this.random() < critRate ? 'crit' : 'noCrit';
@@ -1906,7 +1940,10 @@ export class Battle implements BattleApi {
       // The "X% of the original DMG" bucket (Acheron's The Abyss 2.1, Anaxa E6 3.2): multiplies on top of every
       // zone; its bonuses add up (lee 2026-12-22).
       const finalMult = this.finalDmgFactor(source, hit, req);
-      result.damage = h.damage * finalMult;
+      // Contra-Time DMG (5.0): two more zones on a normal hit, and Final Amplification.
+      const contra = req.tags.includes('contraTime') ? { contraBaseMult: 1 + this.getStat(source, 'contraTimeBase', hit), contraBoostMult: 1 + this.getStat(source, 'contraTimeBoost', hit) } : undefined;
+      const finalAmp = 1 + this.getStat(source, 'finalAmplification', hit);
+      result.damage = h.damage * finalMult * finalAmp * (contra ? contra.contraBaseMult * contra.contraBoostMult : 1);
       result.isCrit = isDot || req.noAttackerBuffs ? false : critMode === 'expected' ? 'expected' : critMode === 'crit';
       result.breakdown = {
         base: h.zones.base,
@@ -1917,13 +1954,14 @@ export class Battle implements BattleApi {
         vulnMult: h.zones.vulnerability,
         dmgReductionMult: h.zones.mitigation,
         brokenMult: h.zones.broken,
+        ...contra,
+        ...(finalAmp !== 1 ? { finalAmpMult: finalAmp } : {}),
         ...(finalMult !== 1 ? { finalMult } : {}),
       };
     }
 
     // Toughness. Only hits of an element the enemy is weak to (or "ignores Weakness") reduce it.
     // Toughness comes only from the request: AbilityDef.toughness is display data (kits pass it per hit).
-    const toughness = req.toughness ?? 0;
     // Break DMG with reduceToughness (2.6, Rappa's Talent / Technique) reduces Toughness like a normal hit.
     const isBreakDamage = !req.reduceToughness && req.tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak');
     // 2.7 (Fugue's Foxian Prayer): an attacker with weaknessIgnoreToughness also reduces Toughness of
@@ -1936,9 +1974,10 @@ export class Battle implements BattleApi {
     const weak = !!req.ignoreWeakness || !!layer || target.weaknesses.includes(req.element);
     const offWeakness = weak || isBreakDamage || toughness <= 0 ? 0 : Math.min(1, this.getStat(source, 'weaknessIgnoreToughness', hit));
     let layerDepleted: ExtraToughness | undefined;
-    if (!isBreakDamage && toughness > 0 && target.side === 'enemy' && (weak || offWeakness > 0)) {
-      const eff = Math.min(1 + this.getStat(source, 'breakEfficiency', hit), BREAK_EFFICIENCY_MULT_CAP);
-      const amount = toughness * eff * (weak ? 1 : offWeakness);
+    let contraFull = false;
+    if (!isBreakDamage && toughness > 0) result.toughnessReduction = toughness * breakEfficiency;
+    if (!isBreakDamage && toughness > 0 && target.side === 'enemy' && (weak || offWeakness > 0) && !hasFlag(target, WEAKNESS_PROTECTED_FLAG)) {
+      const amount = toughness * breakEfficiency * (weak ? 1 : offWeakness);
       if (!target.broken) {
         result.toughnessDealt = Math.min(amount, target.toughness);
         target.toughness = Math.max(0, target.toughness - amount);
@@ -1955,6 +1994,7 @@ export class Battle implements BattleApi {
             layerDepleted = layer;
           }
         }
+        contraFull = this.fillContraToughness(target, amount);
       }
     }
 
@@ -1983,7 +2023,93 @@ export class Battle implements BattleApi {
     this.emit('damageDealt', { result });
     if (result.causedBreak) this.triggerBreak(source, target, req.element);
     if (layerDepleted) this.triggerBreak(source, target, req.element, layerDepleted);
+    if (contraFull) this.triggerContraBreak(source, target);
     return result;
+  }
+
+  // =====================================================================
+  // Contra-Break DMG and Contra-Toughness (5.0, the Path of Finality)
+  // =====================================================================
+
+  /** The Finality states: Break DMG "upgraded to Contra-Break DMG", Direct DMG "upgraded to Contra-Time DMG". New arrays: kits share theirs. */
+  private upgradeToContra(req: DamageRequest): void {
+    if (req.tags.includes('contraTime')) return;
+    if (req.tags.includes('break')) {
+      if (!this.upgradesBreak(req.source)) return;
+      req.tags = [...req.tags, 'contraTime', 'contraBreak'];
+      req.contraBase = 'maxToughness';
+    } else if (hasFlag(req.source, DIRECT_UPGRADE_FLAG) && req.tags.some((t) => DIRECT_DMG.includes(t)) && !req.tags.some((t) => NOT_DIRECT_DMG.includes(t))) {
+      req.tags = [...req.tags, 'contraTime'];
+    }
+  }
+
+  private upgradesBreak(u: UnitState): boolean {
+    return hasFlag(u, BREAK_UPGRADE_FLAG);
+  }
+
+  /** The DMG of one Contra-Break hit: the parts of a DamageResult that dealDamage and triggerBreak need. */
+  private contraBreak(req: DamageRequest, hit: HitInfo, zones: DefenderZones, per: { toughnessReduced: number } | { maxToughness: number }): { damage: number; isCrit: boolean | 'expected'; breakdown: DamageBreakdown } {
+    const { source, target } = req;
+    const critRate = this.getStat(source, 'critRate', hit);
+    const critMode: CritMode = this.critMode === 'crit' ? (this.random() < critRate ? 'crit' : 'noCrit') : this.critMode;
+    const c = contraBreakDamage({
+      ...zones,
+      multiplier: req.multiplier,
+      per,
+      breakEffect: this.getStat(source, 'breakEffect', hit),
+      breakDmgBonus: this.getStat(source, 'breakDmgBoost', hit),
+      critRate,
+      critDmg: this.getStat(source, 'critDmg', hit) + this.getStat(target, 'critDmgTaken', hit),
+      critMode,
+      baseBonus: this.getStat(source, 'contraTimeBase', hit) + this.getStat(source, 'contraBreakBase', hit),
+      boost: this.getStat(source, 'contraTimeBoost', hit) + this.getStat(source, 'contraBreakBoost', hit),
+      finalAmp: this.getStat(source, 'finalAmplification', hit),
+    });
+    const finalMult = this.finalDmgFactor(source, hit, req);
+    return {
+      damage: c.damage * finalMult,
+      isCrit: critMode === 'expected' ? 'expected' : critMode === 'crit',
+      breakdown: {
+        base: c.zones.base,
+        dmgBoostMult: 1,
+        critMult: c.zones.crit,
+        defMult: c.zones.def,
+        resMult: c.zones.res,
+        vulnMult: c.zones.vulnerability,
+        dmgReductionMult: c.zones.mitigation,
+        brokenMult: c.zones.broken,
+        breakEffectMult: c.zones.breakEffect,
+        contraBaseMult: c.zones.contraBase,
+        contraBoostMult: c.zones.contraBoost,
+        ...(c.zones.finalAmp !== 1 ? { finalAmpMult: c.zones.finalAmp } : {}),
+        ...(finalMult !== 1 ? { finalMult } : {}),
+      },
+    };
+  }
+
+  setContraToughness(target: UnitState, layer: Omit<ContraToughness, 'amount'> | undefined): void {
+    if (target.side !== 'enemy') return;
+    if (layer) target.contraToughness = { ...layer, amount: target.contraToughness?.amount ?? 0 };
+    else delete target.contraToughness;
+  }
+
+  /** Toughness Reduction a Broken enemy took goes into its Contra-Toughness. True = the bar is full now; it starts again at 0, what was too much is lost. */
+  private fillContraToughness(target: UnitState, amount: number): boolean {
+    const bar = target.contraToughness;
+    if (!bar || bar.stacks <= 0) return false;
+    bar.amount += amount;
+    if (bar.amount + 1e-9 < (target.toughnessBar ?? target.maxToughness)) return false;
+    bar.amount = 0;
+    bar.stacks -= 1;
+    return true;
+  }
+
+  /** A full Contra-Toughness bar: Contra-Break DMG of the Finality Leader, logged as its own event. No delay and no Break debuff (lee 2026-12-25). */
+  private triggerContraBreak(by: UnitState, target: UnitState): void {
+    const leader = this.finalityLeader;
+    if (!leader || !target.alive || !target.contraToughness) return;
+    const result = this.breakInstance(leader, target, leader.element!, 'Contra-Break', { multiplier: 1 + (target.contraToughness.multiplierBonus ?? 0), contra: true });
+    this.emit('contraBreak', { target, by, leader, result });
   }
 
   private applyDamage(source: UnitState, target: UnitState, amount: number, tags: DamageTag[], slot?: AbilitySlot): void {
@@ -2018,30 +2144,13 @@ export class Battle implements BattleApi {
   private triggerBreak(breaker: UnitState, target: UnitState, element: Element, layer?: ExtraToughness): void {
     target.broken = true;
     target.toughness = 0;
-    const hit: HitInfo = { attacker: breaker, target, tags: ['break'], element };
-    const be = this.getStat(breaker, 'breakEffect', hit);
+    const be = this.getStat(breaker, 'breakEffect', { attacker: breaker, target, tags: ['break'], element });
 
     // 1) Break DMG, logged as its own event. The hit that emptied the Toughness may also have killed the enemy: it
     //    is still a full Weakness Break, and its Break DMG counts as overkill (lee 2026-12-22). The unit object stays
     //    readable after unitDefeated, so "on Weakness Break" effects still see its rank, Toughness and buffs.
-    const wasAlive = target.alive;
-    const prev = this.current;
     const name = `${element.charAt(0).toUpperCase()}${element.slice(1)} Weakness Break${layer ? ` (${layer.name})` : ''}`;
-    this.current = this.newRecord(breaker, 'break', name, [target], undefined, undefined, undefined);
-    const dmg = breakDamage({
-      ...this.defenderZones(breaker, target, element, hit),
-      element,
-      breakEffect: be,
-      maxToughness: target.maxToughness,
-      breakDmgBonus: this.getStat(breaker, 'breakDmgBoost', hit),
-    }) * this.finalDmgFactor(breaker, hit);
-    const hpLost = wasAlive ? Math.min(target.hp, dmg) : 0;
-    if (wasAlive) this.applyDamage(breaker, target, dmg, ['break']);
-    this.recordHit({ request: { source: breaker, target, label: 'Break', tags: ['break'], element, scaling: 'atk', multiplier: 0 }, damage: dmg, isCrit: false, toughnessDealt: 0, causedBreak: true, killed: wasAlive && !target.alive, hpLost });
-    this.current.event.brokeIds = [target.id];
-    this.emit('damageDealt', { result: this.current.hits[this.current.hits.length - 1]! });
-    this.finishRecord();
-    this.current = prev;
+    this.breakInstance(breaker, target, element, name, { causedBreak: true, contra: this.upgradesBreak(breaker) });
 
     this.emit('weaknessBreak', { target, breaker });
     if (layer) this.emit('extraToughnessDepleted', { target, breaker, layer });
@@ -2065,6 +2174,41 @@ export class Battle implements BattleApi {
       (1 - this.getStat(target, 'debuffRes'));
     if (chance < 1 && this.random() >= chance) return;
     this.applyBreakDebuff(breaker, target, element);
+  }
+
+  /**
+   * One instance of Break DMG that comes from a Toughness bar, not from an ability, in its own event. `contra`: it is Contra-Break DMG (a full Contra-Toughness
+   * bar, or a Weakness Break "upgraded to Contra-Break DMG").
+   */
+  private breakInstance(source: UnitState, target: UnitState, element: Element, name: string, opts: { causedBreak?: boolean; contra?: boolean; multiplier?: number }): DamageResult {
+    const wasAlive = target.alive;
+    const prev = this.current;
+    this.current = this.newRecord(source, 'break', name, [target], undefined, undefined, undefined);
+    const tags: DamageTag[] = opts.contra ? ['break', 'contraTime', 'contraBreak'] : ['break'];
+    const hit: HitInfo = { attacker: source, target, tags, element };
+    const zones = this.defenderZones(source, target, element, hit);
+    const request: DamageRequest = { source, target, label: opts.contra ? 'Contra-Break' : 'Break', tags, element, scaling: 'atk', multiplier: opts.contra ? (opts.multiplier ?? 1) : 0 };
+    const { damage, ...detail } = opts.contra
+      ? this.contraBreak({ ...request, contraBase: 'maxToughness' }, hit, zones, { maxToughness: target.maxToughness })
+      : {
+          damage: breakDamage({
+            ...zones,
+            element,
+            breakEffect: this.getStat(source, 'breakEffect', hit),
+            maxToughness: target.maxToughness,
+            breakDmgBonus: this.getStat(source, 'breakDmgBoost', hit),
+          }) * this.finalDmgFactor(source, hit),
+          isCrit: false as const,
+        };
+    const hpLost = wasAlive ? Math.min(target.hp, damage) : 0;
+    if (wasAlive) this.applyDamage(source, target, damage, tags);
+    const result: DamageResult = { request, damage, ...detail, toughnessDealt: 0, causedBreak: !!opts.causedBreak, killed: wasAlive && !target.alive, hpLost };
+    this.recordHit(result);
+    if (opts.causedBreak) this.current.event.brokeIds = [target.id];
+    this.emit('damageDealt', { result });
+    this.finishRecord();
+    this.current = prev;
+    return result;
   }
 
   setExtraToughness(target: UnitState, layer: ExtraToughness | undefined): void {
@@ -2152,7 +2296,7 @@ export class Battle implements BattleApi {
    * the same attack do. Only hits of attacks count, not DoTs, Break / Super Break, Additional or True DMG.
    */
   private bumpEntanglement(req: DamageRequest): void {
-    if (req.source.side === req.target.side || req.notAnAttack || req.tags.some((t) => NOT_AN_ATTACK_HIT.has(t))) return;
+    if (req.source.side === req.target.side || req.notAnAttack || !isAttackDamage(req)) return;
     const b = req.target.buffs.find((x) => x.def.id === BREAK_BUFF.quantum);
     if (b) b.stacks = Math.min(ENTANGLEMENT_MAX_STACKS, b.stacks + 1);
   }
@@ -2271,6 +2415,7 @@ export class Battle implements BattleApi {
         this.timeline.setSpeed(u.id, this.ahaSpd());
         continue;
       }
+      if (u === this.chorus?.countdown) continue; // its SPD never changes
       const summon = this.internal.get(u.id)?.summon?.def;
       if (summon?.liveSpd) {
         this.timeline.setSpeed(u.id, summon.liveSpd());
@@ -2297,7 +2442,7 @@ export class Battle implements BattleApi {
 
   advanceAction(unit: UnitState, pct: number, source?: UnitState): void {
     const id = this.gaugeOf(unit);
-    if (!id || (source && this.mayNotAdvance(source, unit))) return;
+    if (!id || unit.buffs.some((b) => b.def.flags?.includes(CANNOT_BE_ADVANCED_FLAG)) || (source && this.mayNotAdvance(source, unit))) return;
     this.timeline.advance(id, pct);
     this.emit('actionAdvanced', { unit, pct, source });
   }
@@ -2496,7 +2641,7 @@ export class Battle implements BattleApi {
     if (distance === undefined || !u.alive || this.timeline.has(u.id)) return;
     const m = this.meta(u);
     const def = m.summon?.def;
-    const speed = u === this.aha ? this.ahaSpd() : def?.liveSpd ? def.liveSpd() : def?.fixedSpd ? def.spd : this.total(u, 'spd');
+    const speed = u === this.aha ? this.ahaSpd() :  def?.liveSpd ? def.liveSpd() : def?.fixedSpd ? def.spd : this.total(u, 'spd');
     this.timeline.add(u.id, speed, m.slot + (u.kind === 'character' ? 0 : 0.5), distance);
   }
 
@@ -2517,6 +2662,8 @@ export class Battle implements BattleApi {
       this.markTurn('end');
     }
     for (const u of team) {
+      // The Finality Countdown (5.0) goes on, so Finality Chorus can end meanwhile (lee 2026-12-25, "for now").
+      if (u === this.chorus?.countdown) continue;
       this.freezeGauge(u);
       if (u.kind === 'summon') continue;
       this.addBuff(u, { id: OFF_FIELD_BUFF, name: `Departed (${by.name})`, kind: 'neutral', dispellable: false, flags: [DEPARTED_FLAG, CANNOT_ACT_FLAG] }, { source: by, field: true });
@@ -2551,10 +2698,14 @@ export class Battle implements BattleApi {
 
   reduceToughness(source: UnitState, target: UnitState, amount: number, opts: { fixed?: boolean; element?: Element } = {}): void {
     const element = opts.element ?? source.element;
-    if (!target.alive || target.side === source.side || target.broken || !element || amount <= 0) return;
+    if (!target.alive || target.side === source.side || !element || amount <= 0 || hasFlag(target, WEAKNESS_PROTECTED_FLAG)) return;
     const hit: HitInfo = { attacker: source, target, tags: ['technique'], element };
     const rate = opts.fixed || target.weaknesses.includes(element) ? 1 : Math.min(1, this.getStat(source, 'weaknessIgnoreToughness', hit));
     const eff = opts.fixed ? 1 : Math.min(1 + this.getStat(source, 'breakEfficiency', hit), BREAK_EFFICIENCY_MULT_CAP);
+    if (target.broken) {
+      if (this.fillContraToughness(target, amount * eff * rate)) this.triggerContraBreak(source, target);
+      return;
+    }
     target.toughness = Math.max(0, target.toughness - amount * eff * rate);
     if (target.toughness <= 1e-9) this.triggerBreak(source, target, element);
   }
@@ -2756,6 +2907,78 @@ export class Battle implements BattleApi {
     this.note(this.aha, `Aha Instant ends (${taken} Punchline taken into account${fixed === undefined ? '' : ', fixed'})`);
     this.emit('ahaInstantEnd', instant);
     this.addTurnMark('ahaInstant', 'end', this.aha);
+  }
+
+  // =====================================================================
+  // Finality Energy and Finality Chorus (5.0 beta, the Path of Finality)
+  // =====================================================================
+
+  /** BattleApi.finalityLeader. The Finality character in slot 1, without one there the first in the lineup (lee 2026-12-25). */
+  get finalityLeader(): UnitState | undefined {
+    return this.units.find((u) => u.alive && u.side === 'ally' && u.kind === 'character' && this.meta(u).kit?.finality);
+  }
+
+  get finalityEnergy(): number {
+    return this._finalityEnergy;
+  }
+
+  get finalityChorus(): boolean {
+    return !!this.chorus;
+  }
+
+  gainFinalityEnergy(by: UnitState, amount: number, opts?: { fixed?: boolean }): void {
+    if (!this.finalityLeader) return;
+    this.setFinalityEnergy(this._finalityEnergy + (opts?.fixed ? amount : amount * (1 + this.getStat(by, 'finalityEnergyRate'))), by);
+  }
+
+  private setFinalityEnergy(value: number, by: UnitState): void {
+    const before = this._finalityEnergy;
+    this._finalityEnergy = Math.min(FINALITY_ENERGY_MAX, Math.max(0, value));
+    const delta = this._finalityEnergy - before;
+    if (delta !== 0) this.emit('finalityEnergyChanged', { delta, energy: this._finalityEnergy, by });
+  }
+
+  /** Would the Leader use the Finality Skill right now? Never while Finality Chorus is going on: a full bar waits for its end (lee 2026-12-25). */
+  private finalityIsWanted(leader: UnitState): boolean {
+    const m = this.meta(leader);
+    if (this.chorus || cannotAct(leader) || !m.kit?.abilities.finalitySkill || this._finalityEnergy + 1e-9 < FINALITY_ENERGY_MAX) return false;
+    return m.policy?.wantsFinalitySkill?.(m.ctx!) ?? true;
+  }
+
+  /** The Finality Skill is used like an Ultimate: outside every turn, for the whole bar (lee 2026-12-25). */
+  private useFinalitySkill(leader: UnitState): void {
+    if (leader !== this.finalityLeader || !this.finalityIsWanted(leader)) return;
+    this.setFinalityEnergy(0, leader);
+    this.performAbility(leader, 'finalitySkill', undefined, 'finality');
+  }
+
+  /** Finality Chorus: the Finality Countdown joins the Action Order with a full gauge and the Leader's base SPD for it, which nothing changes. */
+  private beginChorus(leader: UnitState): void {
+    const spd = this.meta(leader).kit!.finality!.countdownSpd;
+    const countdown: UnitState = {
+      id: this.uniqueId('finalityCountdown'), defId: 'finalityCountdown', name: 'Finality Countdown', side: 'ally', kind: 'summon', countdown: true, level: 80,
+      hp: 1, energy: 0, resources: {}, toughness: 0, maxToughness: 0, broken: false, weaknesses: [], alive: true, buffs: [], data: {},
+    };
+    this.internal.set(countdown.id, { slot: 51, level: 80, base: { hp: 1, atk: 0, def: 0, spd }, modifiers: [], taunt: 0, freshBuffs: new Set() });
+    this.units.push(countdown);
+    // Slot 51: on an exact tie the allies (and Aha, 50) still act during Finality Chorus, the enemies no more.
+    this.timeline.add(countdown.id, spd, 51);
+    this.chorus = { leader, countdown };
+    this.addTurnMark('chorus', 'start', countdown, leader);
+    this.emit('finalityChorusStart', { leader });
+    this.refreshSpeeds();
+  }
+
+  /** The Finality Countdown takes action: Finality Chorus is over. */
+  private endChorus(): void {
+    if (!this.chorus) return;
+    const { leader, countdown } = this.chorus;
+    this.chorus = undefined;
+    countdown.alive = false;
+    this.timeline.remove(countdown.id);
+    this.emit('finalityChorusEnd', { leader });
+    this.refreshSpeeds();
+    this.addTurnMark('chorus', 'end', countdown, leader);
   }
 
   // =====================================================================
@@ -2972,10 +3195,10 @@ export class Battle implements BattleApi {
    * DMG (they skip the formula) or "not affected by other buffs" hits.
    */
   private finalDmgFactor(source: UnitState, hit: HitInfo, req?: DamageRequest): number {
-    // One additive bucket (lee 2026-12-22): 1 + every "X% of the original DMG" bonus, the request's and the stat's.
-    const own = (req?.finalMultiplier ?? 1) - 1;
-    if (req?.noAttackerBuffs) return 1 + own;
-    return 1 + own + this.getStat(source, 'finalDmgBoost', hit);
+    // Every "X% of the original DMG" multiplies, the request's and the stat's (lee 2026-12-25, was one additive bucket before).
+    const own = req?.finalMultiplier ?? 1;
+    if (req?.noAttackerBuffs) return own;
+    return own * (1 + this.getStat(source, 'finalDmgBoost', hit));
   }
 
   /** A memosprite whose HP can reach 0 (MemospriteDef.diesAtZeroHp, 3.2). */

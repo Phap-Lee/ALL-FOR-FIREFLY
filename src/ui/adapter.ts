@@ -9,10 +9,10 @@
  * The components and charts never import the engine directly.
  */
 import { simulate, type EnemyInput, type TeamMemberInput } from "../engine";
-import { CHARACTERS, ENEMIES, LIGHT_CONES, PLANAR_SETS, RELIC_SETS } from "../kits";
+import { ENEMIES, LIGHT_CONES, PLANAR_SETS, RELIC_SETS } from "../kits";
 import type { Catalog, SimResult } from "./contract";
 import type { FinalStats, SlotConfig } from "./gear";
-import { realCatalog, realStats, toBuild } from "./realData";
+import { kitOf, realCatalog, realStats, toBuild } from "./realData";
 import type { TargetPriority } from "../core/types";
 import { activeUltOrder, cleanUltOrder } from "./teamPlan";
 import { cleanOverrides, slotRes, slotWeaknesses, type EnemyElementOverrides } from "./enemyRes";
@@ -120,7 +120,7 @@ export function runFight(slots: SlotConfig[], settings: FightSettings): FightRun
   const team: TeamMemberInput[] = [];
   const slotIndices: number[] = [];
   slots.forEach((slot, i) => {
-    const kit = slot.characterId ? CHARACTERS[slot.characterId] : undefined;
+    const kit = kitOf(slot);
     if (!kit) return;
     const build = toBuild(slot, kit);
     team.push({

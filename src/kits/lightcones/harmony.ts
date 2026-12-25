@@ -1,6 +1,7 @@
 /** Harmony light cones. Layout explained at the top of hunt.ts. */
 import type { BattleApi, DamageTag, LightConeContext, LightConeDef, StatKey, StatModifier, UnitState } from '../../core/types';
-import { isTeamUnit } from '../helpers';
+import { hasFinalityCharacter } from '../finality';
+import { isTeamUnit, onTeamAttack } from '../helpers';
 import { SKILL_SLOTS, buffSelf, lcMeta, onAttacked } from './common';
 import { oncePerTurn } from '../runtime';
 
@@ -780,6 +781,49 @@ export const shineBrightLikeHer: LightConeDef = {
   },
 };
 
+// ───────────── Version 5.0 (beta) ─────────────
+
+export const VORTEX = 'lc.intoTheNextStorm.vortex';
+
+export const intoTheNextStorm: LightConeDef = {
+  id: 'into-the-next-storm',
+  name: 'Into the Next Storm',
+  rarity: 5,
+  path: 'harmony',
+  meta: {
+    ...lcMeta(23069, '5.0', [], [
+      'Confirmed by lee 2026-12-25: Vortex comes before the first hit of the Skill, so that Skill already deals 20% more. Every Skill that attacks counts, also one that counts as a Follow-Up ATK.',
+      'Confirmed by lee 2026-12-25: "All allies" includes memosprites. With several wearers the Skill DMG and the Acquisition Rate add up, Vortex does not.',
+      'Confirmed by lee 2026-12-25: The Finality Energy Acquisition Rate does not raise fixed amounts, like every other bonus to it.',
+      '"Finality characters" = characters on the Path of Finality.',
+    ], '4.8.51'),
+    gameVersion: '5.0 beta (4.8.51)',
+    status: 'beta',
+  },
+  baseStats: { hp: 952.56, atk: 635.04, def: 463.05 },
+  passive: {
+    name: 'Hoist the Sails',
+    text:
+      "The wearer's CRIT DMG +30%. When the wearer attacks with their Skill, all enemies get \"Vortex\": they take 20% more DMG for 2 turn(s), cannot stack. " +
+      "Without a Finality character in the team, all allies' Skill DMG +30%. With one, all allies' Finality Energy Acquisition Rate +20%.",
+    params: { cd: [0.3, 0.35, 0.4, 0.45, 0.5], vuln: [0.2, 0.23, 0.26, 0.29, 0.32], turns: [2, 2, 2, 2, 2], skill: [0.3, 0.35, 0.4, 0.45, 0.5], rate: [0.2, 0.23, 0.26, 0.29, 0.32] },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      onTeamAttack(ctx, ({ unit, slot }) => {
+        if (unit.id !== self.id || !slot || !SKILL_SLOTS.includes(slot)) return;
+        for (const t of api.enemies(self)) {
+          api.addBuff(t, { id: VORTEX, name: 'Vortex', kind: 'debuff', duration: ctx.lc('turns'), modifiers: [{ stat: 'vulnerability', value: ctx.lc('vuln') }] }, { source: self });
+        }
+      });
+      api.addAura(self, `lc.intoTheNextStorm.${self.id}`, (u) => u.side === self.side && isTeamUnit(u), [
+        { stat: 'dmgBoost', value: () => (hasFinalityCharacter(api, self) ? 0 : ctx.lc('skill')), when: { tags: ['skill'] } },
+        { stat: 'finalityEnergyRate', value: () => (hasFinalityCharacter(api, self) ? ctx.lc('rate') : 0) },
+      ]);
+    },
+  },
+};
+
 export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   chorus,
   meshingCogs,
@@ -802,4 +846,5 @@ export const HARMONY_LIGHT_CONES: LightConeDef[] = [
   epochEtchedInGoldenBlood,
   theForeverVictual,
   shineBrightLikeHer,
+  intoTheNextStorm,
 ];

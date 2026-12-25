@@ -1,6 +1,6 @@
 /** Nihility light cones. Layout explained at the top of hunt.ts. */
 import type { BuffDef, LightConeDef, StatQuery, UnitState } from '../../core/types';
-import { attackedEnemies, attackerOf, combatStarter, countDebuffs, duringOwnAction, hasDebuff, hasDotFrom, hasStatus, isDefReduced, onDebuffInflicted, pickRandom, tryDebuff } from '../helpers';
+import { attackedEnemies, attackerOf, combatStarter, countDebuffs, duringOwnAction, hasDebuff, hasDotFrom, hasStatus, isBareBreakDmg, isDefReduced, onDebuffInflicted, pickRandom, tryDebuff } from '../helpers';
 import { applyDebuff } from '../runtime';
 import { onWeaknessAdded } from '../weakness';
 import { BASIC_SLOTS, SKILL_SLOTS, buffSelf, lcMeta } from './common';
@@ -318,7 +318,7 @@ export const patienceIsAllYouNeed: LightConeDef = {
       ctx.on('afterHit', ({ result }) => {
         const { request: req } = result;
         if (req.source.id !== self.id || req.target.side === self.side || !req.target.alive) return;
-        if (req.tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak')) return;
+        if (isBareBreakDmg(req) || req.tags.some((t) => t === 'dot' || t === 'superBreak')) return;
         if (req.target.buffs.some((b) => b.def.id === ERODE)) return;
         tryDebuff(ctx, req.target, {
           id: ERODE, name: 'Erode', kind: 'debuff', duration: ctx.lc('turns'), flags: ['dot', 'shock'],

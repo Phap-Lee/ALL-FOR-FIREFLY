@@ -248,6 +248,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .el-name { color: var(--el-text); font-weight: 500; }
 @media (prefers-color-scheme: dark) { .el-name { color: var(--el-main); } }
 .path-tag { display: inline-flex; align-items: center; gap: 3px; }
+.leader-tag { padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; color: var(--text-secondary); font-size: 12px; }
 .path-icon { width: 16px; height: 16px; filter: var(--path-icon-filter); }
 .slot-hero { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
 .slot-hero-info { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }

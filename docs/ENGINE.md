@@ -513,10 +513,10 @@ Castorice (3.2), her memosprite Netherwing, and Anaxa needed these additions (wi
   `afterAction` it covers "after any unit takes action" (Contained Dark Tide's reset, one HP-loss event per action).
 - `DamageRequest.scalingFrom`: read the scaling stat from another unit. Netherwing's hits keep Netherwing as the
   attacker (its own buffs, DMG Boost, CRIT, RES PEN) but deal "X% of Castorice's Max HP".
-- The "X% of the original DMG" bucket (lee 2026-12-22): ONE additive multiplier per hit, 1 + the sum of every
-  bonus, so Castorice E1 +40% with another +50% is x1.9 (not x2.1). Two ways in: `DamageRequest.finalMultiplier`
-  (per hit; kits ADD to it: `(req.finalMultiplier ?? 1) + 0.4`; Acheron, Feixiao E1, Tribbie E2, Castorice E1) and
-  the stat `finalDmgBoost` (everything the holder deals, Anaxa E6). It applies to normal hits, Break DMG, Super
+- "Deals X% of the original DMG" multiplies per source (lee 2026-12-25, until then it was one additive bucket): Castorice E1 140% with
+  Evernight E1 150% is x2.1. Stacks of one effect still add up (Feixiao E1). Two ways in: `DamageRequest.finalMultiplier`
+  (per hit; kits MULTIPLY it: `(req.finalMultiplier ?? 1) * 1.4`; Acheron, Feixiao E1, Tribbie E2, Castorice E1) and
+  the stat `finalDmgBoost` (everything the holder deals, Anaxa E6; `sumStat` multiplies it). It applies to normal hits, Break DMG, Super
   Break, the Weakness Break hit and Break DoT / Freeze / Entanglement ticks; not to fixed / True DMG.
 - HP-loss packets (lee 2026-12-22): `hpReduced.packet` numbers what is lost at the same moment. Each HP cost
   (`consumeHp`) is one packet, each enemy attack is one packet (all its targets, distributed damage), and
@@ -795,7 +795,66 @@ Built for Ellen and Astra Yao (`ellen.ts`, `astrayao.ts`, their joint effect in 
   for every attack of the team, before its first hit; a queued follow-up fires no `beforeAttack`, so there the first hit is the sign), `notCountingItself`
   (a buff made from its giver's own live stat) and `dispelCrowdControl`.
 
+## 5zh. The Path of Finality: Finality Chorus, Contra-Time and Contra-Break DMG (5.0 beta)
+
+Everything here comes from the beta (nanoka build 4.8.51) and can change until release. Built for Trailblazer (Finality), Firefly • Afterflare, Hearthlorn and the reworks of Luocha, Lingsha, Boothill and Rappa.
+
+**The team's bar and Finality Chorus** (`battle.ts`, section "Finality Energy and Finality Chorus")
+
+- **The Leader** (`finalityLeader`) is the first Finality character in the lineup, so the one in slot 1. A Finality character has `CharacterKit.finality:
+  { countdownSpd }`. Only the Leader's own rule fills the bar, only the Leader has the countdown and the Finality Skill: a kit asks
+  `api.finalityLeader === self`.
+- **Finality Energy** (0 to `FINALITY_ENERGY_MAX` = 1000) belongs to the team. `gainFinalityEnergy(by, amount, { fixed })` multiplies by 1 + the stat
+  `finalityEnergyRate` of `by`, unless the text says "a fixed X".
+- **The Finality Skill** (slot `finalitySkill`) is used like an Ultimate: no turn, for the whole bar. `queueReadyUlts` puts it in front of Ultimates that are ready at
+  the same moment. `RotationPolicy.wantsFinalitySkill` can hold it back.
+- The Finality Skill is no action of the character (lee 2026-12-25): its `ActionInfo` has `notAnAction`. An effect for "takes action" or "after each action" asks
+  for that one flag (Trailblazer's Charge, Firefly • Afterflare's E1, Bronya's E2).
+- **Finality Chorus** starts right before the Finality Skill runs (`finalityChorusStart`, "Contra-Time Overture") and ends when the Finality Countdown takes action
+  (`finalityChorusEnd`). It lasts 10000 / SPD: 143 AV at SPD 70, 125 AV at SPD 80. The timeline shows both moments (`TurnMark` kind `chorus`).
+  Nothing changes the countdown's SPD or place. It also goes on during Phainon's Territory (lee 2026-12-25, for now), and at exactly the same AV allies act before it, enemies after.
+
+**Damage** (`contraBreakDamage` in `core/damage.ts`, the numbers are for Lv80)
+
+- **Contra-Time DMG** = a normal hit with the tag `contraTime` next to its own tags. It has two more zones: 1 + `contraTimeBase`, and 1 + `contraTimeBoost`.
+- **Contra-Break DMG** = 1600 x multiplier x Toughness part x (1 + Break Effect) x (1 + Break DMG increase) x (1 + `contraTimeBase` + `contraBreakBase`) x
+  (1 + `contraTimeBoost` + `contraBreakBoost`) x CRIT x DEF x RES x vulnerability x mitigation x Broken (0.9 or 1). It can CRIT, and has no Type multiplier and no DMG
+  Boost. The Toughness part:
+  - of an ability ("X% Contra-Break DMG"): Toughness Reduction / 10, with Weakness Break Efficiency. In full also against enemies that are not weak or not Broken;
+  - of a full Contra-Toughness bar and of "upgraded" Break DMG: 0.5 + Max Toughness / 40.
+- **Final Amplification** (stat `finalAmplification`) is one more multiplier, 1 + the sum of all of it, for both kinds. It is no DMG Boost and no "X% of the original DMG"
+  (lee 2026-12-25), so both of those multiply with it.
+- "Takes X% more Contra-Time DMG" is `vulnerability` with `when: { tags: ['contraTime'] }`. Contra-Break DMG has that tag too.
+- **"Upgraded"**: a buff with `BREAK_UPGRADE_FLAG` turns the holder's Break DMG (Weakness Breaks, and Talents like Boothill's) into Contra-Break DMG. Super Break DMG stays
+  as it is. `DIRECT_UPGRADE_FLAG` gives Basic ATK, Skill, Ultimate and Follow-Up ATK DMG the tag `contraTime`.
+- An ability's Contra-Break DMG has the tag `break`, but it is a hit of an attack. Effects that look for hits ask `isAttackDamage(req)` or
+  `isBareBreakDmg(req)` (`src/kits/helpers.ts`) instead of the tag.
+
+**Contra-Toughness** (`setContraToughness(enemy, { stacks, sourceId, multiplierBonus })`)
+
+- It fills only while the enemy is Broken, with the Toughness Reduction it takes, but not with the hit that Breaks it. At the size of the current bar the Leader deals
+  Contra-Break DMG (its own event, `contraBreak`) and the bar starts again at 0. No delay, no Break debuff, no `weaknessBreak`.
+- What is more than a full bar is lost, one hit triggers Contra-Break at most once. Only Toughness Reduction that would count on a normal bar fills it: a Type the enemy is
+  weak to, or an attack that ignores Weakness Types (lee 2026-12-25).
+- **`recoveredToughness`** (a stat of the enemy, -0.5 = "recoverable Max Toughness -50%") makes the bar smaller that the enemy gets back when it recovers
+  (`UnitState.toughnessBar`). `maxToughness` never changes, and damage formulas use that one.
+  The first time an enemy is Broken, Contra-Toughness still fills up to the full Max Toughness, the smaller bar counts from the first recovery on (lee 2026-12-25).
+- `reduceToughness` (Toughness without DMG) fills the bar of a Broken enemy too.
+
+**Toughness Reduction as a number** (Firefly • Afterflare): `DamageResult.toughnessReduction` is what the hit itself has, after Weakness Break Efficiency, whatever the enemy's
+Weaknesses and what was left of its bar. `toughnessDealt` stays the part that really counted.
+
+**Joint Follow-Up ATK**: its hits have the tag `jointFollowUp`, so a light cone can boost only them (`when: { tags: ['jointFollowUp'] }`, see `lightcones/finality.ts`).
+
+**Cannot be advanced** (Hearthlorn's Voyage): while a unit has a buff with `CANNOT_BE_ADVANCED_FLAG`, `advanceAction` does nothing for it, its own effects included (lee
+2026-12-25: not even Eagle of Twilight Line or Dance! Dance! Dance!). Delays still work.
+
+**Weakness Protected**: a buff with `WEAKNESS_PROTECTED_FLAG` locks an enemy's Toughness. No enemy has one yet.
+
 ## 6. Things to verify (search the code for `GUESS`)
+
+Open, the 5.0 beta: the guesses in `meta.guesses` of `trailblazer-finality.ts` and `firefly-afterflare.ts`. lee's answers so far (2026-12-25) are
+built in already and listed in their `meta.notes`. Tests are in `src/kits/__tests__/v5-0.test.ts`, `v5-0-firefly.test.ts` and `src/core/damage.test.ts`.
 
 Confirmed by lee on 2026-12-23 (the 4.8 batch): all 48 guesses of Ellen, Astra Yao, Zoned In on Zero and the two light cones, now in their `meta.notes`. Tests
 are in `src/kits/__tests__/v4-8.test.ts`. Changed in the review: Ellen's Technique does nothing when a teammate starts the fight, Astra Yao's Skill and A2

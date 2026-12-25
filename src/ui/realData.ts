@@ -6,7 +6,7 @@
  *     and the engine always agree on how stats are added up),
  *   - the data notes (live/beta/leak status and guesses) shown under the results.
  */
-import { CHARACTERS, ENEMIES, LIGHT_CONES, PLANAR_SETS, RELIC_SETS } from "../kits";
+import { BETA_KITS, CHARACTERS, ENEMIES, LIGHT_CONES, PLANAR_SETS, RELIC_SETS } from "../kits";
 import { buildStaticSheet, finalPrimary } from "../core/stats";
 import type { CharacterBuild, CharacterKit, KitMeta, StatBlock, StatKey as CoreStatKey } from "../core/types";
 import type { Catalog } from "./contract";
@@ -23,8 +23,15 @@ const PATH_LABEL: Record<string, string> = {
   abundance: "Abundance",
   remembrance: "Remembrance",
   elation: "Elation",
+  finality: "Finality",
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The kit a slot plays: the character's live kit, or its beta rework while "Beta changes" is on. */
+export function kitOf(slot: SlotConfig): CharacterKit | undefined {
+  if (!slot.characterId) return undefined;
+  return (slot.beta ? BETA_KITS[slot.characterId] : undefined) ?? CHARACTERS[slot.characterId];
+}
 
 export function realCatalog(): Catalog {
   return {
@@ -41,6 +48,7 @@ export function realCatalog(): Catalog {
       unreleased: k.meta.status === "beta" || k.meta.status === "leak",
       image: characterImage(k.meta.sources),
       exEidolon: k.exEidolon ? { name: k.exEidolon.name, text: k.exEidolon.text } : undefined,
+      betaVersion: BETA_KITS[k.id]?.meta.gameVersion,
       buffTarget: k.buffTarget,
       ultGivesEnergy: !k.abilities.ult.givesTeamEnergy ? undefined : k.abilities.ult.target === "singleAlly" ? "one" : "team",
     })),
@@ -114,7 +122,7 @@ export function toBuild(slot: SlotConfig, kit: CharacterKit): CharacterBuild {
  * counting only always-on, unconditional modifiers (like the in-game character screen).
  */
 export function realStats(slot: SlotConfig): FinalStats | null {
-  const kit = slot.characterId ? CHARACTERS[slot.characterId] : undefined;
+  const kit = kitOf(slot);
   if (!kit) return null;
   const build = toBuild(slot, kit);
   const cone = build.lightCone ? LIGHT_CONES[build.lightCone.id] : undefined;
@@ -152,11 +160,11 @@ export interface DataNote {
 
 /** Status and guesses for everything in the current fight, for the "Data notes" panel. */
 export function dataNotes(slots: SlotConfig[], enemyIds: string[]): DataNote[] {
-  const seen = new Set<string>();
+  const seen = new Set<unknown>();
   const out: DataNote[] = [];
   const add = (def: { id: string; name: string; meta: KitMeta } | undefined) => {
-    if (!def || seen.has(def.id)) return;
-    seen.add(def.id);
+    if (!def || seen.has(def)) return;
+    seen.add(def);
     out.push({
       name: def.name,
       status: def.meta.status,
@@ -166,7 +174,7 @@ export function dataNotes(slots: SlotConfig[], enemyIds: string[]): DataNote[] {
     });
   };
   for (const s of slots) {
-    add(s.characterId ? CHARACTERS[s.characterId] : undefined);
+    add(kitOf(s));
     add(s.lightConeId ? LIGHT_CONES[s.lightConeId] : undefined);
     add(s.relicSet ? RELIC_SETS[s.relicSet] : undefined);
     add(s.planarSet ? PLANAR_SETS[s.planarSet] : undefined);

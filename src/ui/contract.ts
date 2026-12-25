@@ -95,7 +95,7 @@ export interface HpEvent {
  */
 export interface TurnMark {
   av: number;
-  kind: "turn" | "extraTurn" | "ahaInstant" | "summon" | "countdown" | "soloElation";
+  kind: "turn" | "extraTurn" | "ahaInstant" | "summon" | "countdown" | "chorus" | "soloElation";
   phase: "start" | "end" | "once";
   /** The unit, the memomaster of a memosprite, who a summon acts for, or Aha (not one of the units). */
   actorId: string;
@@ -148,6 +148,8 @@ export interface CatalogCharacter {
   image?: string;
   /** The character's EX Eidolon (Affinitive Eidolon), if it has one. The slot shows a toggle for it. */
   exEidolon?: { name: string; text: string };
+  /** The beta version its rework comes from ("5.0 beta (4.8.51)"), if it has one. The slot shows a toggle for it. */
+  betaVersion?: string;
   /** This support buffs one teammate you can pick: `uses` = with what ("Skill"), `auto` = who it picks on its own ("highest ATK"). */
   buffTarget?: { uses: string; auto: string };
   /** The Ultimate gives Energy to one teammate or to the whole team, so it waits for them in the automatic Ultimate order. */

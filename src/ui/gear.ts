@@ -187,6 +187,8 @@ export interface SlotConfig {
   technique?: boolean;
   /** EX Eidolon (Affinitive Eidolon) switched on. Works at any Eidolon level. Missing = off. */
   exEidolon?: boolean;
+  /** Use the character's beta rework (BETA_KITS in src/kits) instead of the live kit. Missing = off. */
+  beta?: boolean;
   lightConeId: string | null;
   superimposition: number; // 1–5
   relicSet: string | null; // 4-piece set

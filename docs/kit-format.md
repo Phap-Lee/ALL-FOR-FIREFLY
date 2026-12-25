@@ -55,6 +55,7 @@ healed; the amount already includes Outgoing Healing and overheal), `hpConsumed`
 as a cost; `by` is who made it pay, `amount` can be 0 at 1 HP), `hpReduced` (an ally's HP went down:
 hit, distributed DMG or cost), `dotDamage` (a DoT dealt damage, Break DoTs and detonations included),
 `punchlineChanged`, `ahaInstantStart` and `ahaInstantEnd` (the Path of Elation, 3y).
+`finalityEnergyChanged`, `finalityChorusStart`, `finalityChorusEnd` and `contraBreak` (the Path of Finality, 3zh).
 
 Most kits only need four: `battleStart` (opening buffs), `afterAttack`
 ("after an ally attacks..."), `unitDefeated` ("after defeating an enemy...")
@@ -349,7 +350,8 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
 - **A duel** (Boothill's Standoff): a debuff on the enemy (flag `'taunt'`, `dispellable: false`) and a
   buff on Boothill (`tick: 'holderTurnStart'` for "decreases at the start of his turn"). "Takes X% more
   DMG from Boothill" is `vulnerability` with `when: { custom: (q) => q.hit?.attacker.id === self.id }`.
-  End both together from `buffRemoved`, `weaknessBreak` and `unitDefeated`.
+  End both together: from `buffRemoved`, and with `whenActionEnds` (helpers.ts) from `weaknessBreak` and `unitDefeated`, because the Standoff
+  stays until the attack that Broke or defeated the enemy is over (lee 2026-12-25).
 - **"After using this Skill, the current turn does not end"** (Boothill): the wiki counts the next action
   as an extra turn, and an Ultimate can cut in before it (lee 2026-12-18), so the Skill calls
   `api.queueExtraTurn(self)`. In that extra turn the policy picks the Enhanced Basic ATK
@@ -666,10 +668,10 @@ Engine side: ENGINE.md 5t. Kit side, with Castorice (`castorice.ts`) and Anaxa (
   `queueExtraTurn(self, { front: true })` from `afterAttack` (front = ahead of any Ultimate). Remember the target in
   `self.data` and let the policy pick the Skill (with `sp: 0` and the Skill Point paid in `run` unless it is the
   free one).
-- **"Deals X% of the original DMG"**: one additive bucket per hit (lee 2026-12-22: 1 + the sum of the bonuses).
+- **"Deals X% of the original DMG"**: every source multiplies (lee 2026-12-25).
   On everything the unit deals (Anaxa E6, Break DMG included): a `finalDmgBoost` aura (+0.3 = x1.3). On some hits
-  only (Acheron's The Abyss, Feixiao E1, Tribbie E2, Castorice E1): ADD to the request in `beforeHit`,
-  `req.finalMultiplier = (req.finalMultiplier ?? 1) + 0.4`, or pass `finalMultiplier` on the hit.
+  only (Acheron's The Abyss, Feixiao E1, Tribbie E2, Castorice E1): MULTIPLY the request in `beforeHit`,
+  `req.finalMultiplier = (req.finalMultiplier ?? 1) * 1.4`, or pass `finalMultiplier` on the hit.
 - **"After summoning, advance the owner 100%" and the owner acts first** (Castorice E2): `api.advanceAction(self, 1,
   self)` in `memospriteSummoned`. On an exact tie the lineup order wins, and a memosprite sits right after its owner.
 
@@ -996,6 +998,53 @@ Things to play with: `ahaPolicy` (when to use the Skill), `emanatorPick` (who be
 
 Things to play with: `ellenPolicy` (from how many points she dives), `astraPolicy`, the lists in `zonedInOnZero.ts`, and `markedTarget` (who the chain aims at).
 
+## 3zh. The Path of Finality (added with the 5.0 beta)
+
+`trailblazer-finality.ts`, `firefly-afterflare.ts` and the helpers in `src/kits/finality.ts`:
+
+- **A Finality character** has `path: 'finality'`, `finality: { countdownSpd: 80 }` and an ability in the slot `finalitySkill`. Its level comes from `DEFAULT_LEVELS`.
+- **The Leader's rule for Finality Energy** is a normal listener that first asks `api.finalityLeader === self`. "A fixed 100" = `{ fixed: true }`.
+- **"During Finality Chorus"**: an aura whose value asks `api.finalityChorus`. So it needs no cleaning up, and enemies that arrive later have it too.
+- **States**: `setFinalityState(ctx, 'contraBreak' | 'contraTime' | undefined)` in `finalityChorusStart` / `finalityChorusEnd`, `finalityState(unit)` to read one.
+  "While in any Finality state" = it is not undefined.
+- **"Deals 200% Contra-Break DMG instead"**: ask the state in one function for all attacks (`strike`), then `dealContraBreak(ctx, target, 2, { label, slot,
+  toughness })`. The DMG grows with `toughness`, so a hit without it deals 0.
+- **"Deals Contra-Time DMG"**: the tag `contraTime` next to `basic`, `ult` or `followUp`.
+- **"Applies Contra-Toughness"**: `api.setContraToughness(enemy, { stacks: Infinity, sourceId: self.id })`, also in `unitSpawned` for enemies that arrive later.
+- **A counter that is paid from any side** (Charge): one function `useCharge` that is called after every gain and when a state begins.
+
+- **What works for every Leader and what only for the kit's own lead** (Firefly • Afterflare): her Innate Trace listens to `finalityChorusStart` and never asks who leads,
+  her Finality Skill always asks `api.finalityLeader === self`.
+- **A resource from Toughness Reduction**: add up `toughnessReduction` of the attack's hits in `afterAttack` (`reductions`).
+- **An Ultimate with its own resource that only a state unlocks**: `ultResource: { key: 'emberglow', ... }` and `canUse` on the Ultimate.
+- **A smaller Toughness bar**: a debuff with `{ stat: 'recoveredToughness', value: -0.5 }` (`DREAMWARD`).
+
+Things to play with in `firefly-afterflare.ts`: `fireflyPolicy`, `highestHpEnemy` (who the single hits aim at), and `emberglow` in the Talent's `params` (0.08 = 8%).
+
+- **A supporter that is not on the Path of Finality** (Hearthlorn): `hasFinalityCharacter(api, self)` chooses the Filmset, `setFinalityState` works for every Path, and
+  "Contra-Time Overture" is a listener on `finalityChorusStart`. A kit with a Finality-type Innate Trace sets `self.data[FINALITY_TRACE] = true` in setup.
+- **One ability that is also a Follow-Up ATK**: one function with the hits (`joinMyVoyage`), called by the ability with the tags `['skill']` and by `queueFollowUp` with
+  `['skill', 'followUp']` and `uses: 'enhancedSkill'`.
+
+- **The 5.0 reworks** (`luocha-rework.ts`, `lingsha-rework.ts`, `boothill-rework.ts`, `rappa-rework.ts`) are full kits with the id and name of the live kit. They are not in
+  `CHARACTERS` but in `BETA_KITS` (`src/kits/index.ts`), so the picker shows the character once and the team slot gets a "Beta changes" checkbox (`SlotConfig.beta`,
+  `kitOf` in `src/ui/realData.ts`). Another rework needs only its kit and its place in `V5_0_REWORKS`. When the version is live, the rework becomes the live kit.
+- **An ability that changes its DMG with the state** (Lingsha): one function (`strike`) with both multipliers that asks the state for every hit.
+- **"X% of Break DMG" that is upgraded** (the Talents of Boothill and Rappa): nothing to do. The kit deals its hit with the tag `break`, the state's
+  `BREAK_UPGRADE_FLAG` does the rest, `maxToughnessCap` counts as well.
+- **A Contra-Break attack with several hits** (Boothill): every hit has the full multiplier and only its part of the Toughness. Splitting both would lose DMG.
+- **50% Toughness without the right Weakness** (Rappa): the hit has the full `toughness` and `{ stat: 'weaknessIgnoreToughness', value: 0.5 }` in `extraModifiers`.
+  So the DMG counts all of it and the enemy's bar half.
+
+Things to play with in `hearthlorn.ts`: `hearthlornPolicy`, `firstMateTarget` (who becomes the First Mate without a pick in the team planner), and his protocol for
+Himeko • Nova in `companions.ts`.
+
+Things to play with in the reworks: `OFF_WEAKNESS_CONTRA_BREAK` in `rappa-rework.ts` (to check in the game), `BREAK_EFFECT_ENDS_WITH_CHORUS` in `lingsha-rework.ts`, `SPARE_SP` in `luocha-rework.ts` (how many Skill Points are enough to keep his Zone up all the time), `boothillPolicy`, `rappaPolicy` (`wantsUlt`:
+whether she waits for Finality Chorus), `chooseAction` in `lingsha-rework.ts`.
+
+Things to play with in `trailblazer-finality.ts`: `trailblazerPolicy` (when to use the Skill and the Finality Skill), `harbingerTarget` (who becomes the Harbinger without a
+pick in the team planner), the numbers in `params`. The Lv80 base of Contra-Break DMG is `CONTRA_BREAK_LEVEL_MULTIPLIER` in `src/core/constants.ts`.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -1087,6 +1136,7 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    From the 4.3 batch: `mortenaxblade.ts` (a Zone on a countdown, two Ultimates on one bar, an extra Skill paid with Charge).
    From the 4.7 batch: `aeonaha.ts` (a state that switches on Traces in other kits, True DMG from a team total).
    From the 4.8 batch: `ellen.ts` and `astrayao.ts` (two characters with one joint effect, see 3zg).
+   From the 5.0 beta: `trailblazer-finality.ts`, `firefly-afterflare.ts` and `hearthlorn.ts` (the Path of Finality, see 3zh).
    From the 4.4 batch: `himekonova.ts` (Assist Skill), `rintohsaka.ts` (a resource that switches the Skill), `gilgamesh.ts` (SPD per ally action).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.

@@ -45,6 +45,7 @@ export const DEFAULT_SPHERE: Readonly<Record<string, StatKey>> = {
   "robinsummeretto": "hp_pct",
   pearl: "def_pct",
   aeonaha: "hp_pct",
+  "firefly-afterflare": "hp_pct", // all her DMG is Contra-Break DMG: neither ATK nor DMG Boost counts
 };
 
 /** Eidolon a character starts at when picked (0–6). */

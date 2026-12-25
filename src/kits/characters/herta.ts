@@ -6,6 +6,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext } from '../../core/types';
+import { isBareBreakDmg } from '../helpers';
 import { additionalDamage, hpPct, isFrozen, splitHits } from '../runtime';
 
 /** Talent follow-up: 40% ATK Ice to all enemies, 5 Toughness each, +5 Energy. */
@@ -153,7 +154,7 @@ export const herta: CharacterKit = {
     ctx.on('afterHit', ({ result }) => {
       const { source, target, tags } = result.request;
       if (source.side !== self.side || target.side === self.side || !self.alive) return;
-      if (tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak')) return;
+      if (isBareBreakDmg(result.request) || tags.some((t) => t === 'dot' || t === 'superBreak')) return;
       const max = api.maxHp(target);
       const before = (target.hp + result.damage) / max;
       const after = target.hp / max;

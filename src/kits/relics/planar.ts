@@ -5,8 +5,8 @@
  */
 import type { RelicSetDef, StatQuery } from '../../core/types';
 import { isCompanion } from '../companions';
-import { isMemospriteOf, isTeamUnit } from '../helpers';
-import { relicMeta } from './common';
+import { isBareBreakDmg, isMemospriteOf, isTeamUnit } from '../helpers';
+import { betaRelicMeta, relicMeta } from './common';
 
 const spdAtLeast = (q: StatQuery, n: number) => q.api.total(q.holder, 'spd') >= n - 1e-9;
 
@@ -338,7 +338,7 @@ export const forgeOfTheKalpagniLantern: RelicSetDef = {
         ctx.on('afterHit', ({ result }) => {
           const { source, target, tags } = result.request;
           if (source.id !== self.id || target.side === self.side || !target.weaknesses.includes('fire')) return;
-          if (tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak')) return;
+          if (isBareBreakDmg(result.request) || tags.some((t) => t === 'dot' || t === 'superBreak')) return;
           api.addBuff(self, { id: 'planar.kalpagni', name: 'Forge of the Kalpagni Lantern', kind: 'buff', duration: 1, modifiers: [{ stat: 'breakEffect', value: 0.4 }] }, { source: self });
         });
       },
@@ -728,6 +728,62 @@ export const subspaceAscCenter: RelicSetDef = {
   },
 };
 
+// ───────────── Version 5.0 (beta) ─────────────
+
+const NO_NAME = 'nanoka has no real name and picture for it yet: "Test Planar Ornament" and the picture are placeholders of the beta.';
+
+export const testPlanarOrnament1: RelicSetDef = {
+  id: 'test-planar-ornament-1',
+  name: 'Test Planar Ornament 1',
+  kind: 'planar',
+  meta: betaRelicMeta(331, '5.0', '4.8.51', [], [
+    'Confirmed by lee 2026-12-25: The 12% replace the 8%, they do not add up to 20%. Checked live: the CRIT Rate comes and goes with the wearer\'s Break Effect, buffs of the fight included.',
+    NO_NAME,
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's Break Effect by 40%. While the wearer's Break Effect is at least 100% / 160%, their CRIT Rate +8% / 12%.",
+      modifiers: [
+        { stat: 'breakEffect', value: 0.4 },
+        {
+          stat: 'critRate',
+          value: (q) => {
+            const be = q.api.getStat(q.holder, 'breakEffect') + 1e-9;
+            return be >= 1.6 ? 0.12 : be >= 1 ? 0.08 : 0;
+          },
+        },
+      ],
+    },
+  },
+};
+
+export const testPlanarOrnament2: RelicSetDef = {
+  id: 'test-planar-ornament-2',
+  name: 'Test Planar Ornament 2',
+  kind: 'planar',
+  meta: betaRelicMeta(332, '5.0', '4.8.51', [], [
+    'Confirmed by lee 2026-12-25: The 40% replace the 24%, they do not add up to 64%. Checked live with the whole ATK of the wearer, buffs and converted ATK included.',
+    'Confirmed by lee 2026-12-25: Contra-Break DMG counts as Contra-Time DMG here too, so it also gets the CRIT DMG.',
+    NO_NAME,
+  ]),
+  bonuses: {
+    2: {
+      text: "Increases the wearer's ATK by 12%. While the wearer's ATK is at least 2000 / 3000, the CRIT DMG of their Contra-Time DMG +24% / 40%.",
+      modifiers: [
+        { stat: 'atkPct', value: 0.12 },
+        {
+          stat: 'critDmg',
+          when: { tags: ['contraTime'] },
+          value: (q) => {
+            const atk = q.api.total(q.holder, 'atk') + 1e-9;
+            return atk >= 3000 ? 0.4 : atk >= 2000 ? 0.24 : 0;
+          },
+        },
+      ],
+    },
+  },
+};
+
 export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   spaceSealingStation,
   fleetOfTheAgeless,
@@ -759,4 +815,6 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   cosmicLifeSciencesInstitute,
   godsMomentOfJoy,
   subspaceAscCenter,
+  testPlanarOrnament1,
+  testPlanarOrnament2,
 ];

@@ -1,17 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, normalizeSettings, runFight, type FightSettings } from "../adapter";
+import { timelineLabel, turnLabel } from "../actionType";
 import { emptySlot, type SlotConfig } from "../gear";
 import { addPreset, applyPreset, emptyStore, slotMatchesPreset, switchCharacter } from "../presets";
 import { realCatalog, toBuild } from "../realData";
 import { Battle } from "../../engine";
 import { CHARACTERS, ENEMIES } from "../../kits";
-import { activeBuffTarget, activeUltOrder, automaticUltOrder, buffTargetSlots, cleanUltOrder, moveUlt, ultOrderFor, type Lineup } from "../teamPlan";
+import { activeBuffTarget, activeUltOrder, automaticUltOrder, buffTargetSlots, cleanUltOrder, finalityLeaderSlot, moveUlt, ultOrderFor, type Lineup } from "../teamPlan";
 
 const catalog = realCatalog();
 const lineup = (...ids: (string | null)[]): Lineup => ids.map((id) => catalog.characters.find((c) => c.id === id));
 const slot = (characterId: string | null, more: Partial<SlotConfig> = {}): SlotConfig => ({ ...emptySlot(), characterId, ...more });
 const HUGE = [{ enemyId: "training-dummy", respawn: false, hp: 1e12 }];
 const settings = (more: Partial<FightSettings> = {}): FightSettings => ({ ...DEFAULT_SETTINGS, enemies: HUGE, ...more });
+
+describe("Finality Leader", () => {
+  it("is the first Finality character in the lineup, wherever it stands", () => {
+    expect(finalityLeaderSlot(lineup("trailblazer-finality", "seele"))).toBe(0);
+    expect(finalityLeaderSlot(lineup("seele", null, "trailblazer-finality"))).toBe(2);
+    expect(finalityLeaderSlot(lineup("seele", null))).toBeUndefined();
+  });
+
+  it("the timeline shows the Finality Skill and where Finality Chorus starts and ends", () => {
+    const { result } = runFight([slot("trailblazer-finality"), slot("seele")], settings());
+    const skill = result.events.find((e) => e.slot === "finalitySkill")!;
+    expect(timelineLabel(skill)).toBe("Trailblazer (Finality) Contratemporal Traversal (Finality Skill)");
+    expect(new Set((result.turnMarks ?? []).filter((m) => m.kind === "chorus").map(turnLabel))).toEqual(new Set(["Finality Chorus starts", "Finality Chorus ends"]));
+  });
+});
 
 describe("buff target", () => {
   const team = lineup("bronya", null, "blade", "luocha");
