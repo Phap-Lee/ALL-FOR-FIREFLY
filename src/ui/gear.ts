@@ -200,6 +200,8 @@ export interface SlotConfig {
   presetId?: string;
   /** Slot number (0 to 3) of the teammate this support buffs (see teamPlan.ts). Missing = automatic. Not part of presets. */
   buffTarget?: number;
+  /** A second teammate, for supports that allow two (Himeko • Nova from E2 on). Stored and handled like buffTarget. */
+  secondTarget?: number;
 }
 
 export function emptySlot(): SlotConfig {

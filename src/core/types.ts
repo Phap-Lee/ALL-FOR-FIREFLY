@@ -1707,6 +1707,20 @@ export interface RotationPolicy {
   wantsFinalitySkill?(ctx: KitContext): boolean;
 }
 
+/** CharacterKit.buffTarget: the dropdown in the team planner. The catalog of the UI passes it on as it is. */
+export interface BuffTargetDef {
+  /** What the pick is for, shown in brackets: "Skill". */
+  uses: string;
+  /** Who the kit picks on its own, shown behind "Automatic": "highest ATK". */
+  auto: string;
+  /** The name of the dropdown when "Buff target" does not fit (Himeko • Nova: "Assist Skill user"). */
+  label?: string;
+  /** From this Eidolon on the player may pick a second teammate, who arrives in `self.data.secondTargetId`. Left out = only one pick. */
+  secondFrom?: number;
+  /** The teammate spends a turn on it, so characters who always act by themselves (`actsAutomatically: true`) cannot be picked. */
+  spendsTurn?: boolean;
+}
+
 export interface CharacterKit {
   id: string;
   name: string;
@@ -1728,9 +1742,12 @@ export interface CharacterKit {
    * falls back to its own pick. The team planner then shows a "Buff target" dropdown. `uses` = what goes to that ally,
    * `auto` = how the kit picks when nothing is chosen (both are shown in the UI).
    */
-  buffTarget?: { uses: string; auto: string };
-  /** 4.4: true while the player cannot choose this character's action (Gilgamesh, Mydei in Vendetta), so it cannot use an Assist Skill. */
-  actsAutomatically?: (ctx: KitContext) => boolean;
+  buffTarget?: BuffTargetDef;
+  /**
+   * 4.4: while the player cannot choose this character's action, it cannot use an Assist Skill. `true` = never in the whole battle
+   * (Gilgamesh), a function = only at times (Mydei in Vendetta).
+   */
+  actsAutomatically?: true | ((ctx: KitContext) => boolean);
   path: Path;
   element: Element;
   meta: KitMeta;

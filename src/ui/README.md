@@ -174,6 +174,10 @@ tested in `__tests__/teamPlan.test.ts`).
 Sparkle, Hanya, Jade, March 7th (The Hunt), Fugue, Trailblazer (Remembrance) and Trailblazer (Elation). "Automatic" is
 the kit's own pick (highest ATK for most).
 
+**Himeko • Nova** has the same dropdown under the name "Assist Skill user": only the teammate you pick uses her Assist Skill. From E2 on a
+second dropdown appears, so two teammates can share it (`SlotConfig.secondTarget`, `allowsSecondTarget()` and `activeTargets()` in
+`teamPlan.ts`). "Automatic" in the first one clears both. At E0 and E1 the second pick is ignored, but kept for when you go back to E2.
+
 1. The dropdown saves a **slot number** in `SlotConfig.buffTarget`. So you can swap the damage dealer in slot 2 to
    compare two of them and Bronya keeps buffing slot 2. An empty slot means automatic. Presets do not store it.
 2. `runFight()` in `adapter.ts` turns the slot number into a position in the engine's team (`TeamMemberInput.buffTarget`).

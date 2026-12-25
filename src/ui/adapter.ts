@@ -138,8 +138,9 @@ export function runFight(slots: SlotConfig[], settings: FightSettings): FightRun
     return at >= 0 ? [at] : [];
   };
   team.forEach((member, i) => {
-    const picked = slots[slotIndices[i]!]!.buffTarget;
-    if (picked !== undefined) member.buffTarget = teamPosition(picked)[0];
+    const { buffTarget, secondTarget } = slots[slotIndices[i]!]!;
+    if (buffTarget !== undefined) member.buffTarget = teamPosition(buffTarget)[0];
+    if (secondTarget !== undefined) member.secondTarget = teamPosition(secondTarget)[0];
   });
   const ultOrder = activeUltOrder(slotIndices, settings.ultOrder)?.flatMap(teamPosition);
 

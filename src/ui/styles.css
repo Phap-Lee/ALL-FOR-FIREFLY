@@ -279,7 +279,8 @@ button.small { padding: 3px 9px; font-size: 12px; }
 .note-inline { color: var(--text-secondary); font-size: 12px; }
 
 /* ---- team plan: buff target (TeamSlot.tsx) and Ultimate order (UltOrderPanel.tsx) ---- */
-.buff-target { margin: 6px 0 8px; }
+.buff-target { margin: 6px 0 8px; display: flex; flex-direction: column; gap: 6px; }
+.buff-target select { width: 100%; min-width: 0; }
 .ult-order ol { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .ult-order li { display: flex; align-items: center; gap: 8px; }
 .ult-place { width: 1ch; color: var(--text-secondary); font-variant-numeric: tabular-nums; }

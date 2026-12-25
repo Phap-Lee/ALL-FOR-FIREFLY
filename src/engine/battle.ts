@@ -146,6 +146,8 @@ export interface TeamMemberInput {
    * `self.data.skillTargetId`. Left out = the kit's automatic pick.
    */
   buffTarget?: number;
+  /** A second pick, `self.data.secondTargetId`, for kits with `buffTarget.secondFrom` (Himeko • Nova from E2 on). Ignored below that Eidolon. */
+  secondTarget?: number;
 }
 
 export interface EnemyInput {
@@ -183,6 +185,8 @@ interface Internal {
   build?: CharacterBuild;
   /** Team position of the ally picked as buff target (TeamMemberInput.buffTarget). */
   buffTarget?: number;
+  /** The same for TeamMemberInput.secondTarget. */
+  secondTarget?: number;
   ctx?: KitContext;
   policy?: RotationPolicy;
   enemy?: EnemyDef;
@@ -388,6 +392,7 @@ export class Battle implements BattleApi {
       kit: m.kit,
       build: m.build,
       buffTarget: m.buffTarget,
+      secondTarget: m.secondTarget,
       sheet: sources,
       freshBuffs: new Set(),
     });
@@ -568,13 +573,24 @@ export class Battle implements BattleApi {
     this.resolveQueue();
   }
 
-  /** Hand every kit the teammate picked as its buff target. A position with nobody (else) on it means the automatic pick. */
+  /**
+   * Hand every kit the teammate(s) picked as its buff target. A position with nobody (else) on it, or with somebody who can never do it
+   * (BuffTargetDef.spendsTurn), counts as not picked. No pick left = the automatic pick.
+   */
   private assignBuffTargets(): void {
     const team = this.units.filter((u) => u.side === 'ally' && u.kind === 'character');
     for (const u of team) {
-      const at = this.meta(u).buffTarget;
-      const target = at === undefined ? undefined : team[at];
-      if (target && target !== u) u.data.skillTargetId = target.id;
+      const { buffTarget, secondTarget, kit, build } = this.meta(u);
+      const rules = kit!.buffTarget;
+      const pick = (at: number | undefined): string | undefined => {
+        const target = at === undefined ? undefined : team[at];
+        const cannot = rules?.spendsTurn && target && this.meta(target).kit!.actsAutomatically === true;
+        return target && target !== u && !cannot ? target.id : undefined;
+      };
+      const first = pick(buffTarget);
+      if (first) u.data.skillTargetId = first;
+      const second = rules?.secondFrom !== undefined && build!.eidolon >= rules.secondFrom ? pick(secondTarget) : undefined;
+      if (second) u.data.secondTargetId = second;
     }
   }
 
@@ -757,7 +773,8 @@ export class Battle implements BattleApi {
     const m = this.meta(unit);
     const ctx = m.ctx!;
     // 4.4: an Assist Skill takes the place of the turn's action. The attack itself waits in the queue until the turn is over.
-    const assist = m.kit!.actsAutomatically?.(ctx) ? undefined : this.assistOffers.find((x) => x.owner.alive && !cannotAct(x.owner) && x.offer.wants(unit, extra));
+    const auto = m.kit!.actsAutomatically;
+    const assist = auto === true || auto?.(ctx) ? undefined : this.assistOffers.find((x) => x.owner.alive && !cannotAct(x.owner) && x.offer.wants(unit, extra));
     if (assist) {
       assist.offer.use(unit, extra);
       return;

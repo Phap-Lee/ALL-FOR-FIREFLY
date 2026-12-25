@@ -228,10 +228,38 @@ describe('Himeko • Nova: the Assist Skill', () => {
     expect(who([nova(2), ally('danheng'), ally('x')], 2)).toEqual(['danheng', 'x']);
   });
 
+  it('two picks (lee 2026-12-25): from E2 on both use it and nobody else does; below E2 only the first one counts', () => {
+    const users = (eidolon: 0 | 1 | 2 | 6, buffTarget?: number, secondTarget?: number) => {
+      const { b, self, units } = setup([
+        { ...member(himekoNova, { eidolon, traces: only('a4') }), buffTarget, secondTarget }, ally('danheng'), ally('x'), ally('y'),
+      ]);
+      return units.slice(1).filter((u) => {
+        self.resources[ASSIST_USES] = 1;
+        turn(b, u);
+        return assistUses(self) < 1;
+      }).map((u) => u.id);
+    };
+    for (const e of [2, 6] as const) expect(users(e, 2, 3)).toEqual(['x', 'y']);
+    for (const e of [0, 1] as const) expect(users(e, 2, 3)).toEqual(['x']);
+    expect(users(2, 2)).toEqual(['x']);
+    expect(users(2, undefined, 3)).toEqual(['y']);
+    expect(users(0, undefined, 3)).toEqual(['danheng']);
+  });
+
+  it('two picks: whoever has a turn first takes a use, so the faster one may take both', () => {
+    const { b, self, units, actions } = setup([{ ...member(himekoNova, { eidolon: 2 }), buffTarget: 1, secondTarget: 2 }, ally('x'), ally('y')]);
+    self.resources[ASSIST_USES] = 2;
+    for (const u of [units[1]!, units[1]!, units[2]!]) turn(b, u);
+    expect(assists(actions)).toEqual([`${ASSIST} (used by x)`, `${ASSIST} (used by x)`]);
+  });
+
   it('characters who act by themselves never use it: Gilgamesh, Mydei in Vendetta', () => {
-    const gil = setup([{ ...member(himekoNova), buffTarget: 1 }, member(gilgamesh)]);
+    const gil = setup([{ ...member(himekoNova), buffTarget: 1 }, member(gilgamesh), ally('danheng')]);
     turn(gil.b, gil.mate);
     expect(assists(gil.actions)).toHaveLength(0);
+    // Picking him counts as no pick: the automatic rule plays.
+    turn(gil.b, gil.units[2]!);
+    expect(assists(gil.actions)).toHaveLength(1);
     const my = setup([{ ...member(himekoNova), buffTarget: 1 }, member(mydei)]);
     my.b.addBuff(my.mate, { id: VENDETTA, name: 'Vendetta', kind: 'buff' }, { source: my.mate });
     turn(my.b, my.mate);

@@ -66,7 +66,8 @@ const sourceCap = (ctx: KitContext): number => (ctx.eidolon >= 6 ? E6.cap : ctx.
 
 /**
  * Auto-play. She: Skill first, and the Assist Skill in every turn while Navigator's Semaphore is up (or without a Skill Point).
- * Teammates: only the one picked in the team planner, else every Trailblaze Companion (A4 gives their turn back). Without another Companion
+ * Teammates: only the one picked in the team planner (from E2 on up to two; whoever has a turn first takes a use), else every Trailblaze
+ * Companion (A4 gives their turn back). Without another Companion
  * in the team everybody uses it, except who needs their own turns (OWN_TURN_FIRST, Robin • Summeretto). From E2 on everybody gets the turn
  * back, so the others help too, but leave the last use to a Companion.
  */
@@ -76,8 +77,8 @@ function wantsAssist(ctx: KitContext, user: UnitState, extraTurn: boolean): bool
   if (user.id === self.id) return (hasBuff(self, SEMAPHORE) || api.sp < 1) && (ctx.traces.a2 || uses > 0);
   // The extra turn A4 gives is for an ability of their own.
   if (extraTurn || uses < 1) return false;
-  const picked = self.data.skillTargetId as string | undefined;
-  if (picked) return user.id === picked;
+  const picks = [self.data.skillTargetId as string | undefined, self.data.secondTargetId as string | undefined].filter(Boolean);
+  if (picks.length > 0) return picks.includes(user.id);
   if (isCompanion(user)) return true;
   const others = api.allies(self).filter((u) => u.id !== self.id && isCompanion(u));
   const turnBack = ctx.eidolon >= 2 && ctx.traces.a4;
@@ -275,6 +276,7 @@ export const himekoNova: CharacterKit = {
       "Confirmed by lee 2026-12-23: Characters who act by themselves cannot use the Assist Skill: Gilgamesh always, Mydei in Vendetta. Memosprites cannot use it either.",
       "Confirmed by lee 2026-12-23: Auto-play, Himeko: Skill when Navigator's Semaphore is not up (and there is a Skill Point), else the Assist Skill in every turn. She never uses her Basic ATK as long as A2 is on. Ultimate as soon as it is ready.",
       "Confirmed by lee 2026-12-23: Auto-play, teammates: the one picked as \"Buff target\" uses every use. Without a pick, every Trailblaze Companion whose turn comes while a use is left. With no other Companion in the team, every teammate does. At E2 the others help too, but leave the last use to a Companion. Only in real turns, never in an extra turn.",
+      'GUESS: Two picks (asked for by lee 2026-12-25, from E2 on): both use it in every turn that comes while a use is left, first come, first served. The faster one may take both uses. Nobody else uses it, except Himeko • Nova herself. Below E2 only the first pick counts. Gilgamesh cannot be picked.',
       "Confirmed by lee 2026-12-23: Auto-play, Ultimate: a Pulse as soon as Source Energy is full (3, E6: 6), else a beam: Pulse, 3 beams, Pulse, 3 beams, Pulse, Final Hit. Source Energy left over stays for the next Ultimate.",
       "Confirmed by lee 2026-12-23: If a beam or Pulse defeats everyone, no Final Hit is spent on the empty field. The beams that are left are fired at the next enemies as soon as they arrive, before anything else, with a Pulse and the one Final Hit of this Ultimate. With no beam left the Final Hit is lost.",
       "Confirmed by lee 2026-12-23: A2's 5 Energy are checked after Semaphore gave its use back, so she gets them in nearly every turn with Semaphore. Energy Regeneration Rate raises them.",
@@ -379,7 +381,8 @@ export const himekoNova: CharacterKit = {
     },
   },
 
-  buffTarget: { uses: 'only this teammate uses the Assist Skill', auto: 'every Trailblaze Companion whose turn comes while a use is left; without one, every teammate' },
+  // From E2 on there are 2 uses and everybody gets the turn back, so two teammates can share them (lee 2026-12-25).
+  buffTarget: { label: 'Assist Skill user', uses: 'only teammates you pick', auto: 'Trailblaze Companions first, else everyone', secondFrom: 2, spendsTurn: true },
 
   traces: {
     minor: { atkPct: 0.28, critRate: 0.12, fireDmgBoost: 0.08 },

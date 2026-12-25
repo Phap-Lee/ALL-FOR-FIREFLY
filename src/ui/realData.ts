@@ -50,6 +50,7 @@ export function realCatalog(): Catalog {
       exEidolon: k.exEidolon ? { name: k.exEidolon.name, text: k.exEidolon.text } : undefined,
       betaVersion: BETA_KITS[k.id]?.meta.gameVersion,
       buffTarget: k.buffTarget,
+      actsAutomatically: k.actsAutomatically === true,
       ultGivesEnergy: !k.abilities.ult.givesTeamEnergy ? undefined : k.abilities.ult.target === "singleAlly" ? "one" : "team",
     })),
     lightCones: Object.values(LIGHT_CONES).map((l) => ({
