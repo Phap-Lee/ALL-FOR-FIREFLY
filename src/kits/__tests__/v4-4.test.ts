@@ -9,15 +9,19 @@ import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { timelineLabel } from '../../ui/actionType';
 import { archer } from '../characters/archer';
 import { argenti } from '../characters/argenti';
+import { arlan } from '../characters/arlan';
 import { bronya } from '../characters/bronya';
 import { castorice } from '../characters/castorice';
+import { firefly } from '../characters/firefly';
 import { ACKNOWLEDGEMENT, BURDEN, gilgamesh, GOLDEN_RULE, HAUTEUR, interestOf, isPiqued, SABER_ULT, TALLY } from '../characters/gilgamesh';
 import { ASSIST_USES, assistUses, DECIMATION_CHARGE, FREE_USED, himekoNova, protocolNow, SEMAPHORE, SOURCE, sourceEnergy, VERDICT_ULTS, VISIOSCAPE } from '../characters/himekonova';
+import { hearthlorn } from '../characters/hearthlorn';
 import { mydei, VENDETTA } from '../characters/mydei';
 import { phainon } from '../characters/phainon';
 import { GEM_CRIT, GEMS, gemsOf, rinTohsaka, SHADOW, shadowOf, ULT_VULN } from '../characters/rintohsaka';
 import { saber } from '../characters/saber';
 import { sparkle } from '../characters/sparkle';
+import { sparxie } from '../characters/sparxie';
 import { sunday } from '../characters/sunday';
 import { V4_4_CHARACTERS } from '../characters/v4-4';
 import { COMPANION_IDS } from '../companions';
@@ -541,7 +545,7 @@ describe('Himeko • Nova: the Ultimate', () => {
     self.energy = 0;
     const [sp, energy] = [b.sp, self.energy];
     // The sim has no second wave yet, so the event is sent by hand.
-    (b as unknown as { emit(e: string, p: unknown): void }).emit('waveStart', { wave: 2 });
+    (b as unknown as { emit(e: string, p: unknown): void }).emit('waveOpening', { wave: 2 });
     expect(b.getBuff(self, SEMAPHORE)?.remaining).toBe(3);
     expect([assistUses(self), b.sp - sp, self.energy - energy]).toEqual([2, 0, 30]);
   });
@@ -550,6 +554,38 @@ describe('Himeko • Nova: the Ultimate', () => {
     const { b, self } = setup([member(himekoNova, { technique: true })]);
     expect(b.getBuff(self, SEMAPHORE)?.remaining).toBe(3);
     expect([b.sp, self.energy]).toEqual([3, 105]);
+  });
+
+  it('Technique: her Skill is the very first thing of the battle, also from the last place in the team', () => {
+    // Arlan attacks at battleStart, Firefly at waveStart, and Sparxie brings Aha.
+    const opening = (technique: boolean) => {
+      const mates = [arlan, firefly, sparxie].map((k) => member(k, { technique: true }));
+      return setup([...mates, member(himekoNova, { technique })]).b;
+    };
+    const [b, without] = [opening(true), opening(false)];
+    expect(b.log[0]).toMatchObject({ type: 'action', unitId: 'himekonova', slot: 'skill', kind: 'technique' });
+    expect(b.events[0]).toMatchObject({ actorId: 'himekonova', action: 'skill' });
+    for (const id of ['arlan', 'firefly', 'sparxie']) {
+      const dmg = (x: Battle) => sum(x.log.flatMap((l) => (l.type === 'damage' && l.sourceUnitId === id ? [l.damage] : [])));
+      expect(dmg(without), id).toBeGreaterThan(0);
+      expect(dmg(b) / dmg(without), id).toBeCloseTo(1.2);
+    }
+  });
+
+  it('Technique: before Hearthlorn picks his First Mate, so it does not use up The Course Through Fog', () => {
+    const { b } = setup([member(himekoNova, { technique: true }), member(hearthlorn, { technique: true, traces: only('a2') })]);
+    expect(b.log.filter((l) => l.type === 'action').map((l) => l.unitId)).toEqual(['himekonova', 'hearthlorn']);
+  });
+
+  it("Her Assist Skill counts as a Skill: whoever uses it, it triggers Hearthlorn's The Course Through Fog", () => {
+    for (const own of [true, false]) {
+      const { b, self, mate } = setup([member(himekoNova, { technique: true, traces: only('a2') }), member(hearthlorn, { technique: true, traces: only('a2') })]);
+      const n = b.log.length;
+      b.queueAssistSkill(self, { user: own ? self : mate });
+      internals(b).resolveQueue();
+      const played = b.log.slice(n).filter((l) => l.type === 'action');
+      expect(played.map((l) => [l.unitId, l.label.includes('The Course Through Fog')]), String(own)).toEqual([['himekonova', false], ['hearthlorn', true]]);
+    }
   });
 });
 
