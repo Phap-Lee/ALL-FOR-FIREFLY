@@ -9,7 +9,7 @@
  *   4. dealDamage: one hit, including Toughness, Weakness Break and kills
  *   5. triggerBreak / enemy turn start: Break effects (Bleed, Burn, Freeze, ...)
  *
- * A new interpretation that still needs checking gets a GUESS comment. Open now: two about the Finality Skill (5.0 beta).
+ * A new interpretation that still needs checking gets a GUESS comment. None are open now.
  */
 
 import {
@@ -1940,9 +1940,10 @@ export class Battle implements BattleApi {
       // The "X% of the original DMG" bucket (Acheron's The Abyss 2.1, Anaxa E6 3.2): multiplies on top of every
       // zone; its bonuses add up (lee 2026-12-22).
       const finalMult = this.finalDmgFactor(source, hit, req);
-      // Contra-Time DMG (5.0): two more zones on a normal hit.
+      // Contra-Time DMG (5.0): two more zones on a normal hit, and Final Amplification.
       const contra = req.tags.includes('contraTime') ? { contraBaseMult: 1 + this.getStat(source, 'contraTimeBase', hit), contraBoostMult: 1 + this.getStat(source, 'contraTimeBoost', hit) } : undefined;
-      result.damage = h.damage * finalMult * (contra ? contra.contraBaseMult * contra.contraBoostMult : 1);
+      const finalAmp = 1 + this.getStat(source, 'finalAmplification', hit);
+      result.damage = h.damage * finalMult * finalAmp * (contra ? contra.contraBaseMult * contra.contraBoostMult : 1);
       result.isCrit = isDot || req.noAttackerBuffs ? false : critMode === 'expected' ? 'expected' : critMode === 'crit';
       result.breakdown = {
         base: h.zones.base,
@@ -1954,6 +1955,7 @@ export class Battle implements BattleApi {
         dmgReductionMult: h.zones.mitigation,
         brokenMult: h.zones.broken,
         ...contra,
+        ...(finalAmp !== 1 ? { finalAmpMult: finalAmp } : {}),
         ...(finalMult !== 1 ? { finalMult } : {}),
       };
     }
@@ -2061,6 +2063,7 @@ export class Battle implements BattleApi {
       critMode,
       baseBonus: this.getStat(source, 'contraTimeBase', hit) + this.getStat(source, 'contraBreakBase', hit),
       boost: this.getStat(source, 'contraTimeBoost', hit) + this.getStat(source, 'contraBreakBoost', hit),
+      finalAmp: this.getStat(source, 'finalAmplification', hit),
     });
     const finalMult = this.finalDmgFactor(source, hit, req);
     return {
@@ -2078,6 +2081,7 @@ export class Battle implements BattleApi {
         breakEffectMult: c.zones.breakEffect,
         contraBaseMult: c.zones.contraBase,
         contraBoostMult: c.zones.contraBoost,
+        ...(c.zones.finalAmp !== 1 ? { finalAmpMult: c.zones.finalAmp } : {}),
         ...(finalMult !== 1 ? { finalMult } : {}),
       },
     };
@@ -2637,7 +2641,7 @@ export class Battle implements BattleApi {
     if (distance === undefined || !u.alive || this.timeline.has(u.id)) return;
     const m = this.meta(u);
     const def = m.summon?.def;
-    const speed = u === this.aha ? this.ahaSpd() : u === this.chorus?.countdown ? m.base.spd : def?.liveSpd ? def.liveSpd() : def?.fixedSpd ? def.spd : this.total(u, 'spd');
+    const speed = u === this.aha ? this.ahaSpd() :  def?.liveSpd ? def.liveSpd() : def?.fixedSpd ? def.spd : this.total(u, 'spd');
     this.timeline.add(u.id, speed, m.slot + (u.kind === 'character' ? 0 : 0.5), distance);
   }
 
@@ -2658,6 +2662,8 @@ export class Battle implements BattleApi {
       this.markTurn('end');
     }
     for (const u of team) {
+      // The Finality Countdown (5.0) goes on, so Finality Chorus can end meanwhile (lee 2026-12-25, "for now").
+      if (u === this.chorus?.countdown) continue;
       this.freezeGauge(u);
       if (u.kind === 'summon') continue;
       this.addBuff(u, { id: OFF_FIELD_BUFF, name: `Departed (${by.name})`, kind: 'neutral', dispellable: false, flags: [DEPARTED_FLAG, CANNOT_ACT_FLAG] }, { source: by, field: true });
@@ -2907,7 +2913,7 @@ export class Battle implements BattleApi {
   // Finality Energy and Finality Chorus (5.0 beta, the Path of Finality)
   // =====================================================================
 
-  /** BattleApi.finalityLeader. Only "the Finality character in slot 1" is settled (lee 2026-12-25). GUESS: without one there, the first in the lineup leads. */
+  /** BattleApi.finalityLeader. The Finality character in slot 1, without one there the first in the lineup (lee 2026-12-25). */
   get finalityLeader(): UnitState | undefined {
     return this.units.find((u) => u.alive && u.side === 'ally' && u.kind === 'character' && this.meta(u).kit?.finality);
   }
@@ -2932,7 +2938,7 @@ export class Battle implements BattleApi {
     if (delta !== 0) this.emit('finalityEnergyChanged', { delta, energy: this._finalityEnergy, by });
   }
 
-  /** Would the Leader use the Finality Skill right now? GUESS: not again while Finality Chorus is going on, a full bar waits for its end. */
+  /** Would the Leader use the Finality Skill right now? Never while Finality Chorus is going on: a full bar waits for its end (lee 2026-12-25). */
   private finalityIsWanted(leader: UnitState): boolean {
     const m = this.meta(leader);
     if (this.chorus || cannotAct(leader) || !m.kit?.abilities.finalitySkill || this._finalityEnergy + 1e-9 < FINALITY_ENERGY_MAX) return false;

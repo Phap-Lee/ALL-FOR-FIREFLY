@@ -146,6 +146,19 @@ describe('Finality Energy, Leader and Finality Chorus', () => {
     expect(b.allies(self)).not.toContain(countdown);
   });
 
+  it('the countdown goes on while a Territory sends the team away (Phainon)', () => {
+    const { b, self, mate, foe } = setup([tb({}, eager), ally('a')]);
+    startChorus(b, self);
+    b.departTeammates(mate);
+    const countdown = b.units.find((u) => u.defId === 'finalityCountdown')!;
+    expect([b.timeline.has(countdown.id), b.timeline.has(self.id)]).toEqual([true, false]);
+    internals(b).takeTurn(countdown, false);
+    expect([b.finalityChorus, finalityState(self)]).toEqual([false, undefined]);
+    b.returnTeammates(mate);
+    expect([b.timeline.has(countdown.id), b.timeline.has(self.id)]).toEqual([false, true]);
+    expect(foe.alive).toBe(true);
+  });
+
   it('SPD buffs for the whole team do not touch the countdown', () => {
     const { b, self } = setup([tb({}, eager)]);
     b.addAura(self, 'fast', (u) => u.side === 'ally', [{ stat: 'spdPct', value: 1 }]);

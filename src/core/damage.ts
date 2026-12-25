@@ -324,16 +324,18 @@ export interface ContraBreakInput extends DefenderZones {
   baseBonus?: number;
   /** Contra-Time DMG Boost + Contra-Break DMG Boost. */
   boost?: number;
+  /** Final Amplification. */
+  finalAmp?: number;
 }
 
 export interface ContraBreakResult {
   damage: number;
-  zones: { base: number; crit: number; breakEffect: number; contraBase: number; contraBoost: number } & DefenderBreakdown;
+  zones: { base: number; crit: number; breakEffect: number; contraBase: number; contraBoost: number; finalAmp: number } & DefenderBreakdown;
 }
 
 /**
  * Contra-Break DMG = level multiplier x ability multiplier x (Toughness Reduction / 10, or 0.5 + Max Toughness / 40) x (1 + Break Effect) x
- * (1 + Break DMG increase) x (1 + base bonus) x (1 + boost) x CRIT x the enemy-side zones. No Type multiplier, no DMG Boost, no Weaken. The Broken
+ * (1 + Break DMG increase) x (1 + base bonus) x (1 + boost) x (1 + Final Amplification) x CRIT x the enemy-side zones. No Type multiplier, no DMG Boost, no Weaken. The Broken
  * zone is the enemy's real one.
  */
 export function contraBreakDamage(c: ContraBreakInput): ContraBreakResult {
@@ -345,8 +347,9 @@ export function contraBreakDamage(c: ContraBreakInput): ContraBreakResult {
   const breakEffect = (1 + c.breakEffect) * (1 + (c.breakDmgBonus ?? 0));
   const contraBase = 1 + (c.baseBonus ?? 0);
   const contraBoost = 1 + (c.boost ?? 0);
+  const finalAmp = 1 + (c.finalAmp ?? 0);
   const d = defenderMultipliers(c);
-  return { damage: base * crit * breakEffect * contraBase * contraBoost * d.total, zones: { base, crit, breakEffect, contraBase, contraBoost, ...d } };
+  return { damage: base * crit * breakEffect * contraBase * contraBoost * finalAmp * d.total, zones: { base, crit, breakEffect, contraBase, contraBoost, finalAmp, ...d } };
 }
 
 export type EnemyRank = 'normal' | 'elite' | 'boss';

@@ -145,6 +145,8 @@ export const fireflyAfterflare: CharacterKit = {
       'E4: Crowd Control immunity does nothing here, enemies use no Crowd Control.',
       'Dreamward is also removed when the enemy changes phases. Enemies here have one phase.',
       'Confirmed by lee 2026-12-25: +100% Finality Energy rate doubles the 20 per 10 Toughness Reduction. At SPD 70 Finality Chorus lasts 143 AV.',
+      'Confirmed by lee 2026-12-25: only the Leader\'s own Finality Energy rule works. With the Trailblazer in the lead, Toughness Reduction gives none and her +100% rate is off.',
+      'Confirmed by lee 2026-12-25: Final Amplification (E6) is a multiplier of its own.',
       'Confirmed by lee 2026-12-25: Dreamward makes the bar that the enemy recovers 50% smaller, 70% with E6. Damage formulas keep the full Max Toughness.',
       'Confirmed by lee 2026-12-25: "Weakness Protected" = the Toughness is locked. A4 multiplies the ability multiplier of all allies by 2.5.',
       'Confirmed by lee 2026-12-25: E1\'s +50% is only for the Contra-Break that a full Contra-Toughness bar triggers.',
@@ -314,7 +316,7 @@ export const fireflyAfterflare: CharacterKit = {
     // Finality Skill: what lasts for the whole Finality Chorus, and the Leader's Finality Energy rule.
     const chorus = () => api.finalityChorus && leads();
     api.addAura(self, 'firefly-afterflare.chorus', ally, [{ stat: 'breakEffect', value: () => (chorus() ? ctx.param('finalitySkill', 'breakEffect') : 0) }]);
-    api.addAura(self, 'firefly-afterflare.rate', me, [{ stat: 'finalityEnergyRate', value: () => (api.finalityChorus ? 0 : ctx.param('finalitySkill', 'rate')) }]);
+    api.addAura(self, 'firefly-afterflare.rate', me, [{ stat: 'finalityEnergyRate', value: () => (leads() && !api.finalityChorus ? ctx.param('finalitySkill', 'rate') : 0) }]);
     const dreamward = (enemy: UnitState) => {
       if (!chorus() || !foe(enemy) || !enemy.alive) return;
       api.addBuff(enemy, {
@@ -381,7 +383,7 @@ export const fireflyAfterflare: CharacterKit = {
     }
     if (ctx.eidolon >= 6) {
       api.addAura(self, 'firefly-afterflare.e6', foe, [{ stat: 'recoveredToughness', value: () => (onField() ? -0.2 : 0) }]);
-      api.addAura(self, 'firefly-afterflare.e6amp', me, [{ stat: 'finalDmgBoost', value: whileIn(0.25), when: { tags: ['contraTime'] } }]);
+      api.addAura(self, 'firefly-afterflare.e6amp', me, [{ stat: 'finalAmplification', value: whileIn(0.25), when: { tags: ['contraTime'] } }]);
       const dealt = new Map<UnitState, number>();
       ctx.on('beforeAction', () => dealt.clear());
       ctx.on('damageDealt', ({ result: { request: r, damage } }) => {

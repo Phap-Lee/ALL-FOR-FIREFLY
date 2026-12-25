@@ -810,6 +810,7 @@ Everything here comes from the beta (nanoka build 4.8.51) and can change until r
   the same moment. `RotationPolicy.wantsFinalitySkill` can hold it back.
 - **Finality Chorus** starts right before the Finality Skill runs (`finalityChorusStart`, "Contra-Time Overture") and ends when the Finality Countdown takes action
   (`finalityChorusEnd`). It lasts 10000 / SPD: 143 AV at SPD 70, 125 AV at SPD 80. The timeline shows both moments (`TurnMark` kind `chorus`).
+  Nothing changes the countdown's SPD or place. It also goes on during Phainon's Territory (lee 2026-12-25, for now), and at exactly the same AV allies act before it, enemies after.
 
 **Damage** (`contraBreakDamage` in `core/damage.ts`, the numbers are for Lv80)
 
@@ -819,6 +820,8 @@ Everything here comes from the beta (nanoka build 4.8.51) and can change until r
   Boost. The Toughness part:
   - of an ability ("X% Contra-Break DMG"): Toughness Reduction / 10, with Weakness Break Efficiency. In full also against enemies that are not weak or not Broken;
   - of a full Contra-Toughness bar and of "upgraded" Break DMG: 0.5 + Max Toughness / 40.
+- **Final Amplification** (stat `finalAmplification`) is one more multiplier, 1 + the sum of all of it, for both kinds. It is no DMG Boost and no "X% of the original DMG"
+  (lee 2026-12-25), so both of those multiply with it.
 - "Takes X% more Contra-Time DMG" is `vulnerability` with `when: { tags: ['contraTime'] }`. Contra-Break DMG has that tag too.
 - **"Upgraded"**: a buff with `BREAK_UPGRADE_FLAG` turns the holder's Break DMG (Weakness Breaks, and Talents like Boothill's) into Contra-Break DMG. Super Break DMG stays
   as it is. `DIRECT_UPGRADE_FLAG` gives Basic ATK, Skill, Ultimate and Follow-Up ATK DMG the tag `contraTime`.
@@ -841,14 +844,11 @@ Weaknesses and what was left of its bar. `toughnessDealt` stays the part that re
 ## 6. Things to verify (search the code for `GUESS`)
 
 Open, the 5.0 beta: the guesses in `meta.guesses` of `trailblazer-finality.ts` and `firefly-afterflare.ts`, and these about the engine. lee's answers to the first 31 questions (2026-12-25) are
-built in already and listed in its `meta.notes`. Tests are in `src/kits/__tests__/v5-0.test.ts`, `v5-0-firefly.test.ts` and `src/core/damage.test.ts`.
+built in already and listed in its `meta.notes`, and so are the ones to the 11 next questions. Tests are in `src/kits/__tests__/v5-0.test.ts`, `v5-0-firefly.test.ts` and `src/core/damage.test.ts`.
 
 - The first time an enemy is Broken, Contra-Toughness fills up to its full Max Toughness. The smaller bar counts from the first recovery on.
 - What is more than a full Contra-Toughness bar is lost, and one hit triggers Contra-Break at most once.
 - Contra-Toughness only takes Toughness Reduction that would count on a normal bar: from a Type the enemy is weak to, or an attack that ignores Weakness Types.
-- "Final Amplification" adds up with other "deals X% of the original DMG" effects.
-- The Finality Countdown stands still while Phainon's Territory is up (`departTeammates`), like every other countdown of the team, so Finality Chorus lasts longer.
-- At exactly the same AV allies still act before the countdown, enemies after it.
 
 Confirmed by lee on 2026-12-23 (the 4.8 batch): all 48 guesses of Ellen, Astra Yao, Zoned In on Zero and the two light cones, now in their `meta.notes`. Tests
 are in `src/kits/__tests__/v4-8.test.ts`. Changed in the review: Ellen's Technique does nothing when a teammate starts the fight, Astra Yao's Skill and A2

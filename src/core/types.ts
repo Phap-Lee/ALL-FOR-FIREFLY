@@ -139,6 +139,11 @@ export type StatKey =
    * works the same way. "Takes X% more Contra-Time DMG" is `vulnerability` with `when: { tags: ['contraTime'] }`; Contra-Break DMG has that tag too.
    */
   | 'contraTimeBase' | 'contraBreakBase' | 'contraTimeBoost' | 'contraBreakBoost'
+  /**
+   * 5.0, "gains X% Final Amplification": a multiplier of its own, (1 + the sum of all Final Amplification), apart from DMG Boost and from "X% of the original DMG"
+   * (lee 2026-12-25). Contra-Break DMG has it too. The texts limit it to Contra-Time DMG: `when: { tags: ['contraTime'] }`.
+   */
+  | 'finalAmplification'
   /** 5.0: how much faster this character gains Finality Energy that is not "fixed". 1 = +100%. */
   | 'finalityEnergyRate'
   /** 5.0 (Trailblazer (Finality) E6): hits on the HOLDER have X more CRIT DMG ("CRIT DMG received increases by 100%"). */
@@ -584,6 +589,8 @@ export interface DamageBreakdown {
   contraBaseMult?: number;
   contraBoostMult?: number;
   breakEffectMult?: number;
+  /** 1 + Final Amplification (5.0), when there is any. */
+  finalAmpMult?: number;
 }
 
 export interface DamageResult {

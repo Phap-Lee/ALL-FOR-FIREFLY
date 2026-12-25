@@ -127,6 +127,16 @@ describe('Firefly • Afterflare: Finality Energy and Emberglow', () => {
     expect(b.finalityEnergy).toBeCloseTo(40, 9);
   });
 
+  it('one attack never fills the bar by two rules: only the Leader\'s own one works', () => {
+    const lead = setup([ff(), tb()]);
+    use(lead.b, lead.self, 'basic', lead.foe);
+    expect(lead.b.finalityEnergy).toBeCloseTo(40, 9);
+    const second = setup([tb(), ff()]);
+    use(second.b, second.mate, 'basic', second.foe);
+    expect(second.b.finalityEnergy).toBe(100);
+    expect(second.b.getStat(second.mate, 'finalityEnergyRate')).toBe(0);
+  });
+
   it('Emberglow: 8% of the Toughness Reduction of ally attacks in her state only, at most 20 per action', () => {
     const { b, self, mate, foe } = setup([ff(), ally('a', 'fire', 100), ally('c', 'fire', 1000)]);
     use(b, mate, 'basic', foe);
@@ -345,7 +355,18 @@ describe('Firefly • Afterflare: Technique, Weakness Protected and Eidolons', (
     use(b, self, 'enhancedSkill', foe);
     expect(triggers).toBeGreaterThan(0);
     expect(real).toBeCloseTo(0.2 * sum, 4);
-    expect(hitsSince(b, n, 'Until I Become Light')[0]!.breakdown!.finalMult).toBeCloseTo(1.25, 9);
+    expect(hitsSince(b, n, 'Until I Become Light')[0]!.breakdown!.finalAmpMult).toBeCloseTo(1.25, 9);
+  });
+
+  it('Final Amplification multiplies with "X% of the original DMG", for Contra-Break and Contra-Time DMG', () => {
+    const { b, self, foe } = setup([ff()]);
+    const hit = (tags: DamageTag[]) => b.dealDamage({ source: self, target: foe, label: 'x', tags, element: 'fire', scaling: 'atk', multiplier: 1, toughness: 10 }).damage;
+    const kinds: DamageTag[][] = [['basic', 'contraTime'], ['break', 'contraTime', 'contraBreak'], ['basic']];
+    const before = kinds.map(hit);
+    const when = { tags: ['contraTime' as const] };
+    b.addBuff(self, { id: 'amp', name: 'amp', kind: 'buff', modifiers: [{ stat: 'finalAmplification', value: 0.25, when }] }, { source: self });
+    b.addBuff(self, { id: 'amp2', name: 'amp2', kind: 'buff', modifiers: [{ stat: 'finalAmplification', value: 0.15, when }, { stat: 'finalDmgBoost', value: 0.5 }] }, { source: self });
+    expect(kinds.map(hit).map((d, i) => d / before[i]!)).toEqual([1.4 * 1.5, 1.4 * 1.5, 1.5].map((x) => expect.closeTo(x, 9)));
   });
 
   it('auto-play: fills the bar, uses the Finality Skill, then Enhanced Skills and Ultimates', () => {
