@@ -51,6 +51,7 @@ describe('Trailblazer catalogue', () => {
       ['trailblazer-harmony', 'harmony', 'imaginary'],
       ['trailblazer-remembrance', 'remembrance', 'ice'],
       ['trailblazer-elation', 'elation', 'lightning'],
+      ['trailblazer-finality', 'finality', 'wind'],
     ]);
     for (const k of TRAILBLAZERS) {
       expect(CHARACTERS[k.id]).toBe(k);

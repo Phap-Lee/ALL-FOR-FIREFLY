@@ -12,6 +12,7 @@ const COMPANIONS: Readonly<Record<string, Protocol | undefined>> = {
   'trailblazer-harmony': 'verdict',
   'trailblazer-remembrance': 'verdict',
   'trailblazer-elation': 'verdict',
+  'trailblazer-finality': 'verdict',
   danheng: 'verdict',
   danhengil: 'verdict',
   permansorterrae: 'verdict',
