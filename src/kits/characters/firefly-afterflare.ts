@@ -13,12 +13,11 @@
 import { basic, flat, skill } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { BREAK_UPGRADE_FLAG, isDeparted, WEAKNESS_PROTECTED_FLAG } from '../../core/types';
-import { dealContraBreak, finalityState, setFinalityState } from '../finality';
+import { dealContraBreak, finalityState, JOINT_CHARGE_FLAG, setFinalityState, TRAILBLAZER_FINALITY } from '../finality';
 import { isAttackDamage } from '../helpers';
 import { autoTargetEnemy, oncePerTurn, openingToughness, randomEnemy } from '../runtime';
 
 const NAME = 'Firefly • Afterflare';
-const TRAILBLAZER = 'trailblazer-finality';
 export const EMBERGLOW = 'emberglow';
 /** Buff ids */
 export const DREAMWARD = 'firefly-afterflare.dreamward';
@@ -62,21 +61,22 @@ function useStarwish(ctx: KitContext): void {
   const { api, self } = ctx;
   const cost = ctx.param('talent', 'starwish');
   while (inState(self) && num(self, STARWISH) >= cost) {
-    const trailblazer = api.allies(self).find((u) => u.defId === TRAILBLAZER);
+    const trailblazer = api.allies(self).find((u) => u.defId === TRAILBLAZER_FINALITY);
     if (!trailblazer) return;
     const part = (unit: UnitState, element: 'fire' | 'wind', key: string) => {
       const label = `${unit.name} A Vow That Never Fades`;
       return {
         unit, label,
         run: () => {
-          for (const t of api.enemies(self)) if (t.alive) dealContraBreak(ctx, t, ctx.param('talent', key), { source: unit, element, label, slot: 'talent', toughness: 20 });
+          for (const t of api.enemies(self)) if (t.alive) dealContraBreak(ctx, t, ctx.param('talent', key), { source: unit, element, label, slot: 'talent', tags: ['jointFollowUp'], toughness: 20 });
         },
       };
     };
     const queued = api.queueFollowUp(self, {
       label: `${NAME} A Vow That Never Fades`, tags: ['followUp'], run: () => {},
       joint: { parts: [part(self, 'fire', 'joint'), part(trailblazer, 'wind', 'jointTrailblazer')] },
-    });
+      // An Ultimate inserted into E2's extra turn: the joint attack comes before her Enhanced Skill (lee 2026-12-25).
+    }, { beforeExtraTurnsOf: self });
     if (!queued) return;
     self.data[STARWISH] = num(self, STARWISH) - cost;
   }
@@ -110,32 +110,8 @@ export const fireflyAfterflare: CharacterKit = {
       'https://static.nanoka.cc/hsr/4.8.51/en/character/1601.json',
     ],
     guesses: [
-      '"The attack\'s Toughness Reduction" (Finality Energy and Emberglow) = the number the Contra-Break formula uses: with Weakness Break Efficiency, for every enemy hit, whatever its Weaknesses and however little Toughness it has left.',
-      'Emberglow counts Toughness in the same units as the kit texts (Basic ATK 10, Skill 20). So the Enhanced Skill on one enemy (45) gives 3.6.',
-      'The maximum of 20 Emberglow per action is only for the 8% rule, not for A2. Every ally action counts for itself, a Follow-Up ATK too.',
-      'Emberglow starts at 0, has a maximum of 100 and stays after Finality Chorus. Energy effects (Energy Regeneration Rate, Tingyun) do not touch it.',
-      'As the Leader she also gains Finality Energy during Finality Chorus, at the normal rate: only the +100% is limited to "outside". Trailblazer (Finality)\'s rule says "outside" for all of it, hers does not.',
-      'The +100% doubles everything from her Finality Energy rule, whoever attacks. Fixed amounts (E1) stay the same.',
-      'When somebody else is the Leader she still enters her state, upgrades the team\'s Break DMG and applies Contra-Toughness. The +30% Break Effect and Dreamward only come from her own Finality Skill.',
-      'Contra-Toughness is gone when Finality Chorus ends, with what was in it. Enemies that arrive later get it too.',
-      'Dreamward: enemies that were Broken before Finality Chorus only enter it when Contra-Break triggers on them. It is a debuff, cannot be resisted, and does not stack.',
-      'The Break of Fugue\'s second Toughness bar counts like any other Break: Contra-Break DMG, Emberglow, Dreamward. While that bar is there, hits fill Contra-Toughness too.',
-      '"Break DMG dealt by all allies" includes memosprites. Break DoTs stay normal DoTs.',
-      'The Enhanced Skill costs no Skill Point and recovers none (nanoka lists neither).',
-      'Hits on "the enemy with the highest current HP" choose again before every hit. If all are the same, the first in line.',
-      'Starwish: also gained outside Finality Chorus and kept without a maximum. With 2 of them at the start of her state the joint attack comes at once.',
-      'The joint attack needs Trailblazer (Finality) in the team and on the field. Without them her own Starwish does nothing.',
-      'Joint attack: Firefly hits first, then the Trailblazer, each with 20 Toughness to all (nanoka lists 20 once). The Trailblazer\'s part is Contra-Break DMG whatever their state is.',
-      'Joint attack: one action of Firefly. The Trailblazer gets no Charge for it, but their part is an attack: it gives a Weakness, and their A4 counts it.',
-      'A6 comes after the SPD bonus of the state. It counts as her own Action Advance.',
-      'Technique: 20% Contra-Break DMG with Toughness 10. When a teammate starts the fight it deals the same DMG but takes no Toughness, like other attack Techniques.',
-      'E1: "after each action" = every action of hers during Finality Chorus: Enhanced Skill, Ultimate, joint attack, and the Finality Skill that starts it. This part does not need her to be the Leader.',
-      'E2: the fixed Toughness Reduction comes right after the Ultimate\'s hit on all enemies and before the single hits. It ignores Weaknesses, and also fills Contra-Toughness.',
-      'E2: the extra turn is only for the Enhanced Skill, also for Contra-Break and Weakness Protected (the Chinese text is clearer). An Ultimate that is ready goes first, then the extra turn. It does not reset the limit of 1 per turn.',
-      'E4: the DMG taken and RES PEN parts only work while she is in her state, for all allies.',
-      'E6: the 25% counts for everything she deals as Contra-Break DMG, also triggered Contra-Breaks when she is the Leader. The True DMG counts those too, if they happen during her attack.',
-      'Hit split: the beta names none for the hits on all enemies, so they are one hit per enemy.',
-      'Auto-play: Skill whenever there is a Skill Point, else Basic ATK. Enhanced Skill in her state. Ultimate and Finality Skill as soon as they are ready.',
+      'Emberglow and Finality Energy count the Toughness Reduction of an attack in full when the enemy has no matching Weakness. For Super Break DMG it would be 0. No test yet (lee 2026-12-25: to be checked).',
+      'E2: the fixed Toughness Reduction comes right after the Ultimate\'s hit on all enemies and before the single hits. It gives no Finality Energy. To be checked with a clip.',
     ],
     notes: [
       'BETA: numbers from nanoka build 4.8.51 (2026-12-25), they can change until release. The damage formulas come from a leak lee found (SeeleLeaks).',
@@ -150,6 +126,32 @@ export const fireflyAfterflare: CharacterKit = {
       'Confirmed by lee 2026-12-25: Dreamward makes the bar that the enemy recovers 50% smaller, 70% with E6. Damage formulas keep the full Max Toughness.',
       'Confirmed by lee 2026-12-25: "Weakness Protected" = the Toughness is locked. A4 multiplies the ability multiplier of all allies by 2.5.',
       'Confirmed by lee 2026-12-25: E1\'s +50% is only for the Contra-Break that a full Contra-Toughness bar triggers.',
+      'Confirmed by lee 2026-12-25: "The attack\'s Toughness Reduction" (Finality Energy and Emberglow) = the number the Contra-Break formula uses: with Weakness Break Efficiency, summed over every enemy and every hit, however little Toughness is left. Also from Broken and Weakness Protected enemies.',
+      'Confirmed by lee 2026-12-25: Emberglow counts Toughness in the same units as the kit texts (Basic ATK 10, Skill 20). So the Enhanced Skill on one enemy (45) gives 3.6.',
+      'Confirmed by lee 2026-12-25: The maximum of 20 Emberglow per action is only for the 8% rule, not for A2. Every ally action counts for itself, a Follow-Up ATK too.',
+      'Confirmed by lee 2026-12-25: Emberglow starts at 0, has a maximum of 100 and stays after Finality Chorus. Energy effects (Energy Regeneration Rate, Tingyun) do not touch it.',
+      'Confirmed by lee 2026-12-25: As the Leader she also gains Finality Energy during Finality Chorus, at the normal rate: only the +100% is limited to "outside". Trailblazer (Finality)\'s rule says "outside" for all of it, hers does not.',
+      'Confirmed by lee 2026-12-25: The +100% doubles everything from her Finality Energy rule, whoever attacks. Fixed amounts (E1) stay the same.',
+      'Confirmed by lee 2026-12-25: When somebody else is the Leader she still enters her state, upgrades the team\'s Break DMG and applies Contra-Toughness. The +30% Break Effect and Dreamward only come from her own Finality Skill.',
+      'Confirmed by lee 2026-12-25: Contra-Toughness is gone when Finality Chorus ends, with what was in it. Enemies that arrive later get it too.',
+      'Confirmed by lee 2026-12-25: Dreamward: enemies that were Broken before Finality Chorus only enter it when Contra-Break triggers on them. It is a debuff, cannot be resisted, and does not stack.',
+      'Confirmed by lee 2026-12-25: The Break of Fugue\'s second Toughness bar counts like any other Break: Contra-Break DMG, Emberglow, Dreamward. While that bar is there, hits fill Contra-Toughness too.',
+      'Confirmed by lee 2026-12-25: "Break DMG dealt by all allies" includes memosprites. Break DoTs stay normal DoTs.',
+      'Confirmed by lee 2026-12-25: The Enhanced Skill costs no Skill Point and recovers none (nanoka lists neither).',
+      'Confirmed by lee 2026-12-25: Hits on "the enemy with the highest current HP" choose again before every hit. If all are the same, the first in line.',
+      'Confirmed by lee 2026-12-25: Starwish: also gained outside Finality Chorus and kept without a maximum. With 2 of them at the start of her state the joint attack comes at once.',
+      'Confirmed by lee 2026-12-25: The joint attack needs Trailblazer (Finality) in the team and on the field. Without them her own Starwish does nothing.',
+      'Confirmed by lee 2026-12-25: Joint attack: Firefly hits first, then the Trailblazer, each with 20 Toughness to all (nanoka lists 20 once). The Trailblazer\'s part is Contra-Break DMG whatever their state is.',
+      'Confirmed by lee 2026-12-25: Joint attack: one action of Firefly. The Trailblazer gets no Charge for it, but their part is an attack: it gives a Weakness, and their A4 counts it.',
+      'Confirmed by lee 2026-12-25: A6 comes after the SPD bonus of the state. It counts as her own Action Advance.',
+      'Confirmed by lee 2026-12-25: Technique: 20% Contra-Break DMG with Toughness 10. When a teammate starts the fight it deals the same DMG but takes no Toughness, like other attack Techniques.',
+      'Confirmed by lee 2026-12-25: E1: 50 after the Enhanced Skill (extra turns too), the Ultimate and the joint attack, not after the Finality Skill itself. This part does not need her to be the Leader. The 800 start again with every Finality Chorus.',
+      'Confirmed by lee 2026-12-25: E2: the fixed Toughness Reduction ignores Weaknesses and Weakness Break Efficiency, is a part of the original Max Toughness, and also fills Contra-Toughness.',
+      'Confirmed by lee 2026-12-25: E2: the extra turn is only for the Enhanced Skill, also for Contra-Break and Weakness Protected. An Ultimate that is ready goes first, then a joint attack it launches, then the extra turn. It does not reset the limit of 1 per turn.',
+      'Confirmed by lee 2026-12-25: E4: the DMG taken and RES PEN parts only work while she is in her state, for all allies.',
+      'Confirmed by lee 2026-12-25: E6: the 25% counts for everything she deals as Contra-Break DMG. Full Contra-Toughness bars belong to the Leader, so they only count (for the 25% and the True DMG) when she is it. Of the joint attack only her half counts.',
+      'Confirmed by lee 2026-12-25: Hit split: the beta names none for the hits on all enemies, so they are one hit per enemy.',
+      'Confirmed by lee 2026-12-25: Auto-play: Skill whenever there is a Skill Point, else Basic ATK. Enhanced Skill in her state. Ultimate and Finality Skill as soon as they are ready.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -367,13 +369,15 @@ export const fireflyAfterflare: CharacterKit = {
       if (me(unit)) {
         enhanced = false;
         self.data['ffaInUlt'] = false;
-        if (ctx.eidolon >= 1 && api.finalityChorus && num(self, E1_GAINED) < 800) {
+        // The Finality Skill starts Finality Chorus, it is no action during it (lee 2026-12-25).
+        if (ctx.eidolon >= 1 && slot !== 'finalitySkill' && api.finalityChorus && num(self, E1_GAINED) < 800) {
           self.data[E1_GAINED] = num(self, E1_GAINED) + 50;
           api.gainFinalityEnergy(self, 50, { fixed: true });
         }
       }
-      if (slot === 'ult' && (me(unit) || (ally(unit) && unit.defId === TRAILBLAZER))) {
-        self.data[STARWISH] = num(self, STARWISH) + 1;
+      if (slot === 'ult' && (me(unit) || (ally(unit) && unit.defId === TRAILBLAZER_FINALITY))) {
+        const doubled = api.allies(self, { includeDeparted: true }).some((u) => u.buffs.some((b) => b.def.flags?.includes(JOINT_CHARGE_FLAG)));
+        self.data[STARWISH] = num(self, STARWISH) + (doubled ? 2 : 1);
         useStarwish(ctx);
       }
     });

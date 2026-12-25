@@ -8,6 +8,7 @@ import { valueAt } from '../../core/scaling';
 import { Battle, type EnemyInput, type TeamMemberInput } from '../../engine/battle';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { boothill } from '../characters/boothill';
+import { fireflyAfterflare } from '../characters/firefly-afterflare';
 import { fugue } from '../characters/fugue';
 import { CHARGE, E1_VULN, E4_BOOST, HARBINGER, harbingerOf, trailblazerFinality } from '../characters/trailblazer-finality';
 import { isCompanion } from '../companions';
@@ -441,7 +442,7 @@ describe('Trailblazer (Finality)', () => {
     expect(b.finalityEnergy).toBe(100);
   });
 
-  it('E2: CRIT Rate +20% and CRIT DMG +50% in a Finality state; E4: 15% Contra-Time DMG Boost after hitting 2 Weaknesses', () => {
+  it('E2: CRIT Rate +20% and CRIT DMG +50% in a Finality state; E4: 15% Contra-Time DMG Boost for hitting 2 Weaknesses', () => {
     const { b, self, foe } = setup([tb({ eidolon: 4 }, eager)]);
     const crit = () => [stat(b, self, 'critRate'), stat(b, self, 'critDmg')];
     const [cr, cd] = crit() as [number, number];
@@ -478,6 +479,21 @@ describe('Trailblazer (Finality)', () => {
     expect(mine.filter((a) => a.slot === 'skill').map((a) => a.targets[0])).toEqual([units[2]]);
     expect(mine.filter((a) => a.slot === 'basic').length).toBeGreaterThan(5);
     expect(mine.filter((a) => a.kind === 'followUp').length).toBeGreaterThan(0);
+  });
+
+  it('auto-play next to Firefly • Afterflare: the Skill whenever there is a Skill Point', () => {
+    const { self, actions, b } = setup([tb({}, { policy: trailblazerFinality.policy }), { kit: fireflyAfterflare, build: build('firefly-afterflare') }]);
+    b.run();
+    const mine = actions.filter((a) => a.unit === self && a.kind === 'turn').map((a) => a.slot);
+    expect(mine.filter((s) => s === 'skill').length).toBeGreaterThan(2);
+  });
+
+  it('E4 already counts for the attack that gives it', () => {
+    const { b, self, foe } = setup([tb({ eidolon: 4 })]);
+    weak(b, foe, 1);
+    const n = b.log.length;
+    use(b, self, 'basic', foe);
+    expect(hitsSince(b, n)[0]!.breakdown!.contraBoostMult).toBeCloseTo(1.15, 9);
   });
 
   const NAME = 'Trailblazer (Finality)';

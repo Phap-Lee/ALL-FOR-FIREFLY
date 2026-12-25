@@ -1,0 +1,98 @@
+/**
+ * Light cones of the Path of Finality (5.0 BETA, nanoka build 4.8.51). Finality Energy, the Leader and the Finality states are explained in docs/ENGINE.md 5zh.
+ */
+import type { KitMeta, LightConeContext, LightConeDef, UnitState } from '../../core/types';
+import { FIREFLY_AFTERFLARE, finalityState, JOINT_CHARGE_FLAG, TRAILBLAZER_FINALITY } from '../finality';
+import { isTeamUnit } from '../helpers';
+import { buffSelf, lcMeta } from './common';
+
+const BETA = '4.8.51';
+const betaMeta = (id: number, guesses: string[], notes: string[]): KitMeta => ({ ...lcMeta(id, '5.0', guesses, notes, BETA), gameVersion: `5.0 beta (${BETA})`, status: 'beta' });
+
+// ───────────── Version 5.0 (beta) ─────────────
+
+export const voyageBeginsWhereRoadsEnd: LightConeDef = {
+  id: 'voyage-begins-where-roads-end',
+  name: 'Voyage Begins Where Roads End',
+  rarity: 5,
+  path: 'finality',
+  meta: betaMeta(23070, [
+    'The wearer and the Leader are often the same character: the Contra-Break DMG Boost then counts once.',
+    'Crosslume needs the Trailblazer\'s own state to be Finality: Contra-Break. Firefly • Afterflare gets it only while the Trailblazer is in it.',
+    'Crosslume is a Break DMG increase, so it also raises Super Break DMG and upgraded Weakness Breaks, like every other Break DMG increase here.',
+    'The extra Crosslume for Joint Follow-Up ATKs is only for the two hits of the joint attack, not for Weakness Breaks or Contra-Breaks they cause.',
+    'Doubled charge: every Ultimate that gives Firefly • Afterflare Starwish gives 2 instead of 1, so each one launches the joint attack. It also works outside Finality Chorus.',
+    'Several of these cones: only the Trailblazer can use the special effects, so they never add up.',
+  ], [
+    'The special effects are only for Trailblazer (Finality). Anyone else gets the Break Effect.',
+    'The 20 Energy is the same at every Superimposition.',
+  ]),
+  baseStats: { hp: 846.72, atk: 635.04, def: 529.2 },
+  passive: {
+    name: 'Diverge',
+    text:
+      "The wearer's Break Effect +40%. On Trailblazer (Finality): the Trailblazer and the Finality Leader have a 15% Contra-Break DMG Boost. The Trailblazer regenerates a fixed 20 Energy when entering combat and when Finality Chorus begins. " +
+      'In Finality: Contra-Break, the Trailblazer and Firefly • Afterflare gain "Crosslume": Break DMG +20%, and 30% more for Joint Follow-Up ATKs. Firefly • Afterflare gains twice as many Starwish.',
+    params: { be: [0.4, 0.5, 0.6, 0.7, 0.8], breakDmg: [0.2, 0.3, 0.4, 0.5, 0.6], energy: [20, 20, 20, 20, 20], joint: [0.3, 0.4, 0.5, 0.6, 0.7], boost: [0.15, 0.225, 0.3, 0.375, 0.45] },
+    stats: (lc) => [{ stat: 'breakEffect', value: lc('be') }],
+    setup(ctx) {
+      const { api, self } = ctx;
+      if (self.defId !== TRAILBLAZER_FINALITY) return;
+      const me = (u: UnitState) => u.id === self.id;
+      const energy = () => api.gainEnergy(self, ctx.lc('energy'), { fixed: true });
+      ctx.on('battleStart', () => {
+        buffSelf(ctx, { id: 'lc.voyage.jointCharge', name: 'Diverge', kind: 'neutral', dispellable: false, flags: [JOINT_CHARGE_FLAG] });
+        energy();
+      });
+      ctx.on('finalityChorusStart', energy);
+      api.addAura(self, `lc.voyage.boost.${self.id}`, (u) => me(u) || u === api.finalityLeader, [{ stat: 'contraBreakBoost', value: ctx.lc('boost') }]);
+      const crosslume = (value: number) => () => (finalityState(self) === 'contraBreak' ? value : 0);
+      api.addAura(self, `lc.voyage.crosslume.${self.id}`, (u) => me(u) || (u.side === self.side && u.defId === FIREFLY_AFTERFLARE), [
+        { stat: 'breakDmgBoost', value: crosslume(ctx.lc('breakDmg')) },
+        { stat: 'breakDmgBoost', value: crosslume(ctx.lc('joint')), when: { tags: ['jointFollowUp'] } },
+      ]);
+    },
+  },
+};
+
+export const DAWNLIGHT = 'lc.thusDoesLifeShine.dawnlight';
+
+export const thusDoesLifeShine: LightConeDef = {
+  id: 'thus-does-life-shine',
+  name: 'Thus Does Life Shine',
+  rarity: 5,
+  path: 'finality',
+  meta: betaMeta(23068, [
+    'Dawnlight: only while the wearer is in Finality: Contra-Break, but the wearer does not have to be the Leader for it.',
+    'Dawnlight comes after the first Contra-Break DMG of any ally, the wearer included, so this first hit itself does not have it. Upgraded Weakness Breaks and full Contra-Toughness bars count.',
+    '"All allies" for the Weakness Break Efficiency = characters and memosprites, with the wearer (once, not twice).',
+    'Several wearers: each one\'s effects count for themselves. Only the Leader\'s cone gives Weakness Break Efficiency.',
+  ], [
+    'The DEF ignore is for all DMG of the wearer. A triggered Contra-Break has it when the wearer is the Leader.',
+  ]),
+  baseStats: { hp: 1164.24, atk: 529.2, def: 463.05 },
+  passive: {
+    name: 'Hatching',
+    text:
+      "The wearer's CRIT DMG +30%. While the wearer is the Finality Leader, their Weakness Break Efficiency +50%. In Finality: Contra-Break this Weakness Break Efficiency goes to all allies, and after an ally deals Contra-Break DMG the wearer gains " +
+      '"Dawnlight" until the state ends: ignores 12% of the target\'s DEF.',
+    params: { cd: [0.3, 0.35, 0.4, 0.45, 0.5], wbe: [0.5, 0.625, 0.75, 0.875, 1], def: [0.12, 0.14, 0.16, 0.18, 0.2] },
+    stats: (lc) => [{ stat: 'critDmg', value: lc('cd') }],
+    setup(ctx: LightConeContext) {
+      const { api, self } = ctx;
+      const inState = () => finalityState(self) === 'contraBreak';
+      api.addAura(self, `lc.thusDoesLifeShine.${self.id}`, (u) => u.id === self.id || (u.side === self.side && isTeamUnit(u) && inState()), [
+        { stat: 'breakEfficiency', value: () => (api.finalityLeader === self ? ctx.lc('wbe') : 0) },
+      ]);
+      ctx.on('damageDealt', ({ result: { request } }) => {
+        if (request.source.side !== self.side || !request.tags.includes('contraBreak') || !inState() || api.getBuff(self, DAWNLIGHT)) return;
+        buffSelf(ctx, { id: DAWNLIGHT, name: 'Dawnlight', kind: 'buff', dispellable: false, modifiers: [{ stat: 'defIgnore', value: ctx.lc('def') }] });
+      });
+      ctx.on('buffRemoved', ({ buff }) => {
+        if (buff.holderId === self.id && !inState()) api.removeBuff(self, DAWNLIGHT);
+      });
+    },
+  },
+};
+
+export const FINALITY_LIGHT_CONES: LightConeDef[] = [voyageBeginsWhereRoadsEnd, thusDoesLifeShine];

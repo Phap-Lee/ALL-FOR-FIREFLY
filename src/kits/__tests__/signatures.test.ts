@@ -6,10 +6,10 @@ import { LIGHT_CONES } from '../lightcones';
 // when you pick a 5★ character that has no saved preset.
 describe('signature light cones', () => {
   const fiveStars = Object.values(CHARACTERS).filter((k) => k.rarity === 5);
-  /** The Trailblazer has no signature light cone in the game. */
-  const NO_SIGNATURE = new Set(['trailblazer-destruction', 'trailblazer-preservation', 'trailblazer-harmony', 'trailblazer-remembrance', 'trailblazer-elation', 'trailblazer-finality']);
+  /** The Trailblazer has no signature light cone in the game, except on the Path of Finality (5.0). */
+  const NO_SIGNATURE = new Set(['trailblazer-destruction', 'trailblazer-preservation', 'trailblazer-harmony', 'trailblazer-remembrance', 'trailblazer-elation']);
 
-  it('every 5★ character names one (it may not be in the sim yet), except the Trailblazer', () => {
+  it('every 5★ character names one (it may not be in the sim yet), except most Trailblazers', () => {
     expect(fiveStars.filter((k) => !k.signatureLightCone && !NO_SIGNATURE.has(k.id)).map((k) => k.id)).toEqual([]);
   });
 

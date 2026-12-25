@@ -13,7 +13,7 @@
 import { basic, flat, skill, ult } from '../../core/scaling';
 import { ELEMENTS } from '../../core/types';
 import type { BuffDef, CharacterKit, Element, KitContext, RotationPolicy, UnitState } from '../../core/types';
-import { dealContraBreak, finalityState, isFinalityStateBuff, setFinalityState } from '../finality';
+import { dealContraBreak, finalityState, FIREFLY_AFTERFLARE, isFinalityStateBuff, setFinalityState } from '../finality';
 import { isAttackDamage } from '../helpers';
 import { pickRandom } from '../runtime';
 import { implantWeakness, trackImplants, weaknessCount } from '../weakness';
@@ -111,9 +111,14 @@ function needsHarbinger(ctx: KitContext): boolean {
   return !now || (now.id !== ctx.self.data.skillTargetId && harbingerTarget(ctx).id === ctx.self.data.skillTargetId);
 }
 
-/** Skill only to name a (new) Harbinger, else Basic ATK for the Charge. Ultimate as soon as it is ready. */
+const withFirefly = ({ api, self }: KitContext): boolean => api.allies(self, { includeDeparted: true }).some((u) => u.defId === FIREFLY_AFTERFLARE);
+
+/**
+ * Next to Firefly • Afterflare the Skill whenever there is a Skill Point (lee 2026-12-25). Else the Skill only to name a (new) Harbinger, and the Basic ATK for the
+ * Charge. Ultimate as soon as it is ready.
+ */
 const trailblazerPolicy: RotationPolicy = {
-  chooseAction: (ctx) => (ctx.api.sp > 0 && needsHarbinger(ctx) ? { slot: 'skill', target: harbingerTarget(ctx) } : { slot: 'basic' }),
+  chooseAction: (ctx) => (ctx.api.sp > 0 && (withFirefly(ctx) || needsHarbinger(ctx)) ? { slot: 'skill', target: harbingerTarget(ctx) } : { slot: 'basic' }),
   wantsUlt: () => true,
   // Finality Chorus without a Harbinger wastes a part of it. With no Skill Point to name one, waiting does not help.
   wantsFinalitySkill: (ctx) => !!harbingerOf(ctx) || ctx.api.sp === 0,
@@ -123,6 +128,7 @@ export const trailblazerFinality: CharacterKit = {
   id: 'trailblazer-finality',
   name: NAME,
   rarity: 5,
+  signatureLightCone: 'voyage-begins-where-roads-end',
   defaultEidolon: 6,
   buffTarget: { uses: 'Skill', auto: 'Finality teammate, else highest ATK' },
   path: 'finality',
@@ -136,16 +142,7 @@ export const trailblazerFinality: CharacterKit = {
       'https://hsr.nanoka.cc/character/8011',
       'https://static.nanoka.cc/hsr/4.8.51/en/character/8011.json',
     ],
-    guesses: [
-      'Finality Energy rule: 100 per attack, also with several enemies or hits. Attacks of memosprites and the Trailblazer count as well, Additional DMG and DoTs do not. Only works while the Trailblazer is the Leader.',
-      'Finality Skill: +10% SPD and the extra Contra-Time DMG taken last exactly as long as Finality Chorus, also for enemies that arrive later and for a new Harbinger. The number of Weaknesses is read at every hit.',
-      'A4: 25 per attack, Basic ATK, Ultimate and Follow-Up ATK alike.',
-      'E1 lands before the DMG of the same Ultimate and always lands. E4 comes after the attack, so it starts with the next one.',
-      'E6: the CRIT DMG only counts for this Follow-Up ATK, also when it triggers a Weakness Break that is upgraded to Contra-Break DMG.',
-      'Hit split: the beta names none, so every attack is one hit per enemy.',
-      'Auto-play: Skill only to name the Harbinger, then Basic ATK every turn (2 Charge and a Skill Point). Ultimate as soon as it is ready. The Finality Skill as soon as the bar is full and there is a Harbinger, before Ultimates that are ready at the same time.',
-      'Auto-play: without a pick in the team planner the Harbinger is a Finality teammate, else the teammate with the highest ATK.',
-    ],
+    guesses: [],
     notes: [
       'BETA: numbers from nanoka build 4.8.51 (2026-12-25), they can change until release. The damage formulas come from a leak lee found (SeeleLeaks).',
       'Male Trailblazer, nanoka id 8011. The female one (8012) has the same kit.',
@@ -174,6 +171,14 @@ export const trailblazerFinality: CharacterKit = {
       'Confirmed by lee 2026-12-25: Talent: Types the enemy does not have go first: team Types, then any other. With all 7 a random one is refreshed. Every Type is a debuff of its own with its own 3 turns, and the enemy\'s RES stays the same.',
       'Confirmed by lee 2026-12-25: Talent: the extra 100% is a second hit with 5 Toughness, after the first hit has landed on every enemy.',
       'Confirmed by lee 2026-12-25: Skill: +20% CRIT Rate.',
+      'Confirmed by lee 2026-12-25: Finality Energy rule: 100 per attack, also with several enemies or hits. Attacks of memosprites and the Trailblazer count as well, Additional DMG and DoTs do not. Only works while the Trailblazer is the Leader.',
+      'Confirmed by lee 2026-12-25: Finality Skill: +10% SPD and the extra Contra-Time DMG taken last exactly as long as Finality Chorus, also for enemies that arrive later and for a new Harbinger. The number of Weaknesses is read at every hit.',
+      'Confirmed by lee 2026-12-25: A4: 25 per attack, Basic ATK, Ultimate and Follow-Up ATK alike.',
+      'Confirmed by lee 2026-12-25: E1 and E4 come before the attack, so both already count for it. E1 always lands. For E4 the Weakness of this attack counts.',
+      'Confirmed by lee 2026-12-25: E6: the CRIT DMG only counts for this Follow-Up ATK, also when it triggers a Weakness Break that is upgraded to Contra-Break DMG.',
+      'Confirmed by lee 2026-12-25: Hit split: the beta names none, so every attack is one hit per enemy.',
+      'Confirmed by lee 2026-12-25: Auto-play: next to Firefly • Afterflare the Skill whenever there is a Skill Point, on the Harbinger. Without her the Skill only names the Harbinger, then Basic ATK every turn. Ultimate as soon as it is ready. The Finality Skill as soon as the bar is full and there is a Harbinger, before Ultimates that are ready at the same time.',
+      'Confirmed by lee 2026-12-25: Auto-play: without a pick in the team planner the Harbinger is a Finality teammate, else the teammate with the highest ATK.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -279,7 +284,7 @@ export const trailblazerFinality: CharacterKit = {
     1: { name: 'Terra Innominata, Falsely Mirrored', text: 'Using the Ultimate makes enemies take 10% more Contra-Time DMG for 3 turns.' },
     2: { name: 'Golden Gaze, Inexorably Tethered', text: 'In any Finality state, CRIT Rate +20% and CRIT DMG +50%.' },
     3: { name: 'To Step in the Same River Twice', text: 'Skill +2, Talent +2, Finality Skill +1.', levelBoosts: { skill: 2, talent: 2, finalitySkill: 1 } },
-    4: { name: 'To "You" Who Treads This Trail', text: 'After an attack that hits an enemy with at least 2 Weaknesses, 15% Contra-Time DMG Boost for 3 turns.' },
+    4: { name: 'To "You" Who Treads This Trail', text: 'Attacking an enemy with at least 2 Weaknesses gives a 15% Contra-Time DMG Boost for 3 turns.' },
     5: { name: 'To "Me" Who Closes This Course', text: 'Ultimate +2, Basic ATK +1, Finality Skill +1.', levelBoosts: { ult: 2, basic: 1, finalitySkill: 1 } },
     6: { name: 'Yes, Time Is What We Are', text: "During the Talent's Follow-Up ATK, enemies with at least 3 Weaknesses receive 100% more CRIT DMG." },
   },
@@ -312,12 +317,19 @@ export const trailblazerFinality: CharacterKit = {
     ctx.on('buffRemoved', onChange);
     api.addAura(self, 'trailblazer-finality.innate', (u) => u.side === self.side, [{ stat: 'contraTimeBase', value: 0.15 }]);
 
-    // Talent: every attack gives a Weakness to whoever it hits, right before its first hit there. So this also covers the Joint Follow-Up ATK with Firefly • Afterflare.
+    // Talent: every attack gives a Weakness to everyone it hits, right before its first hit (only the Basic ATK has a single target). So this also covers the Joint
+    // Follow-Up ATK with Firefly • Afterflare. E4 comes at the same moment, so it already counts for this attack (lee 2026-12-25).
     const given = new Set<UnitState>();
     ctx.on('beforeHit', ({ req }) => {
       if (!me(req.source) || req.target.side === self.side || req.notAnAttack || !isAttackDamage(req) || given.has(req.target)) return;
-      given.add(req.target);
-      implantTeamWeakness(ctx, req.target);
+      const targets = req.slot === 'basic' ? [req.target] : api.enemies(self).filter((t) => !given.has(t));
+      for (const t of targets) {
+        given.add(t);
+        implantTeamWeakness(ctx, t);
+      }
+      if (ctx.eidolon >= 4 && targets.some((t) => weaknessCount(t) >= 2)) {
+        api.addBuff(self, { id: E4_BOOST, name: 'To "You" Who Treads This Trail', kind: 'buff', duration: 3, modifiers: [{ stat: 'contraTimeBoost', value: 0.15 }] }, { source: self });
+      }
     });
     ctx.on('afterAttack', ({ unit }) => { if (me(unit)) given.clear(); });
 
@@ -358,12 +370,6 @@ export const trailblazerFinality: CharacterKit = {
     if (ctx.eidolon >= 2) {
       const inState = (value: number) => () => (finalityState(self) ? value : 0);
       api.addAura(self, 'trailblazer-finality.e2', me, [{ stat: 'critRate', value: inState(0.2) }, { stat: 'critDmg', value: inState(0.5) }]);
-    }
-    if (ctx.eidolon >= 4) {
-      ctx.on('afterAttack', ({ unit, targets }) => {
-        if (!me(unit) || !targets.some((t) => weaknessCount(t) >= 2)) return;
-        api.addBuff(self, { id: E4_BOOST, name: 'To "You" Who Treads This Trail', kind: 'buff', duration: 3, modifiers: [{ stat: 'contraTimeBoost', value: 0.15 }] }, { source: self });
-      });
     }
 
     ctx.on('battleStart', () => {

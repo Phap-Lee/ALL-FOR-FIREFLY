@@ -190,7 +190,9 @@ export type DamageTag =
    */
   | 'contraTime'
   /** Contra-Break DMG (5.0): its own formula, see DamageRequest.contraBase. Always together with 'break' and 'contraTime'. */
-  | 'contraBreak';
+  | 'contraBreak'
+  /** The hits of a Joint Follow-Up ATK, next to their other tags (5.0). Only the one of Firefly • Afterflare has it so far, because a light cone asks for it. */
+  | 'jointFollowUp';
 
 /** Optional condition limiting when a modifier counts, e.g. "Follow-up CRIT DMG +36%". */
 export interface HitFilter {

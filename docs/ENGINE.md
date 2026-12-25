@@ -842,6 +842,8 @@ Everything here comes from the beta (nanoka build 4.8.51) and can change until r
 **Toughness Reduction as a number** (Firefly • Afterflare): `DamageResult.toughnessReduction` is what the hit itself has, after Weakness Break Efficiency, whatever the enemy's
 Weaknesses and what was left of its bar. `toughnessDealt` stays the part that really counted.
 
+**Joint Follow-Up ATK**: its hits have the tag `jointFollowUp`, so a light cone can boost only them (`when: { tags: ['jointFollowUp'] }`, see `lightcones/finality.ts`).
+
 **Weakness Protected**: a buff with `WEAKNESS_PROTECTED_FLAG` locks an enemy's Toughness. No enemy has one yet.
 
 ## 6. Things to verify (search the code for `GUESS`)

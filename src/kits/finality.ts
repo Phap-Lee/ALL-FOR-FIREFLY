@@ -11,6 +11,12 @@
 import type { BuffInstance, DamageRequest, DamageResult, DamageTag, KitContext, UnitState } from '../core/types';
 import { BREAK_UPGRADE_FLAG, CONTRA_BREAK_STATE_FLAG, CONTRA_TIME_STATE_FLAG, DIRECT_UPGRADE_FLAG } from '../core/types';
 
+/** Kit ids that other kits and light cones ask for. */
+export const TRAILBLAZER_FINALITY = 'trailblazer-finality';
+export const FIREFLY_AFTERFLARE = 'firefly-afterflare';
+/** A buff with this flag on an ally doubles the Starwish of Firefly • Afterflare (Trailblazer's light cone). */
+export const JOINT_CHARGE_FLAG = 'finality.jointCharge';
+
 export type FinalityState = 'contraBreak' | 'contraTime';
 
 /** What a state is called, its own flag, and the damage it upgrades. */

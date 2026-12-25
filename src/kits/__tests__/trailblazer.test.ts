@@ -44,7 +44,7 @@ function setup(team: TeamMemberInput[], enemies: { def: EnemyDef; id?: string }[
 const three = (o: Partial<EnemyDef> = {}) => [{ def: bigDummy(o), id: 'l' }, { def: bigDummy(o), id: 'm' }, { def: bigDummy(o), id: 'r' }];
 
 describe('Trailblazer catalogue', () => {
-  it('registers each Path as separate 5★ characters that start at E6 and have no signature light cone', () => {
+  it('registers each Path as separate 5★ characters that start at E6 and have no signature light cone, except for Finality', () => {
     expect(TRAILBLAZERS.map((k) => [k.id, k.path, k.element])).toEqual([
       ['trailblazer-destruction', 'destruction', 'physical'],
       ['trailblazer-preservation', 'preservation', 'fire'],
@@ -57,7 +57,7 @@ describe('Trailblazer catalogue', () => {
       expect(CHARACTERS[k.id]).toBe(k);
       expect(k.rarity).toBe(5);
       expect(k.defaultEidolon).toBe(6);
-      expect(k.signatureLightCone).toBeUndefined();
+      expect(k.signatureLightCone).toBe(k.path === 'finality' ? 'voyage-begins-where-roads-end' : undefined);
     }
   });
 

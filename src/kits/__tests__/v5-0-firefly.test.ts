@@ -6,6 +6,8 @@ import type { AbilitySlot, CharacterBuild, CharacterKit, DamageLogEntry, DamageT
 import { WEAKNESS_PROTECTED_FLAG } from '../../core/types';
 import { valueAt } from '../../core/scaling';
 import { Battle, type EnemyInput, type TeamMemberInput } from '../../engine/battle';
+import { LIGHT_CONES } from '../lightcones';
+import { DAWNLIGHT } from '../lightcones/finality';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { DREAMWARD, EMBERGLOW, fireflyAfterflare, STARWISH } from '../characters/firefly-afterflare';
 import { CHARGE, trailblazerFinality } from '../characters/trailblazer-finality';
@@ -122,6 +124,14 @@ describe('Firefly • Afterflare: Finality Energy and Emberglow', () => {
     expect(b.finalityEnergy).toBeCloseTo(40, 9);
     use(b, mate, 'basic', foe);
     expect(b.finalityEnergy).toBeCloseTo(120, 9);
+    // The same amount from a Broken enemy and from one whose Toughness is locked.
+    foe.broken = true;
+    use(b, mate, 'basic', foe);
+    expect(b.finalityEnergy).toBeCloseTo(200, 9);
+    foe.broken = false;
+    b.addBuff(foe, { id: 'lock', name: 'lock', kind: 'neutral', flags: [WEAKNESS_PROTECTED_FLAG] }, { source: foe });
+    use(b, mate, 'basic', foe);
+    expect(b.finalityEnergy).toBeCloseTo(280, 9);
     startChorus(b);
     use(b, mate, 'basic', foe);
     expect(b.finalityEnergy).toBeCloseTo(40, 9);
@@ -300,10 +310,10 @@ describe('Firefly • Afterflare: Technique, Weakness Protected and Eidolons', (
     const { b, self, foe } = setup([ff({ eidolon: 1 })]);
     expect(b.finalityEnergy).toBe(300);
     startChorus(b);
-    // The Finality Skill itself is an action during Finality Chorus.
-    expect(b.finalityEnergy).toBe(50);
+    // The Finality Skill itself gives none (lee 2026-12-25).
+    expect(b.finalityEnergy).toBe(0);
     expect(foe.contraToughness).toMatchObject({ multiplierBonus: 0.5 });
-    let sum = 50;
+    let sum = 0;
     b.on('finalityEnergyChanged', ({ delta }) => { if (delta === 50) sum += delta; });
     for (let i = 0; i < 20; i++) use(b, self, 'enhancedSkill', foe);
     expect(sum).toBeLessThanOrEqual(800);
@@ -332,6 +342,20 @@ describe('Firefly • Afterflare: Technique, Weakness Protected and Eidolons', (
     expect(extra).toBe(2);
   });
 
+  it('E2: an inserted Ultimate that fills Starwish plays the joint attack before the Enhanced Skill of the extra turn', () => {
+    const { b, self } = setup([ff({ eidolon: 2 }), tb()], line(1, { toughness: 20 }));
+    startChorus(b);
+    self.data[STARWISH] = 1;
+    b.gainResource(self, EMBERGLOW, 100);
+    const order: string[] = [];
+    b.on('beforeAction', ({ unit, slot, kind }) => { if (unit === self) order.push(slot ?? kind); });
+    b.on('extraTurnStart', () => order.push('extra turn'));
+    internals(b).takeTurn(self, false);
+    self.data.wantsUlt = true;
+    internals(b).resolveQueue();
+    expect(order).toEqual(['enhancedSkill', 'ult', 'followUp', 'extra turn', 'enhancedSkill']);
+  });
+
   it('E4: the team takes 10% less DMG and has 10% more RES PEN, only in her state', () => {
     const { b, mate } = setup([ff({ eidolon: 4 }), ally('a')]);
     expect(stat(b, mate, 'resPen')).toBe(0);
@@ -358,6 +382,23 @@ describe('Firefly • Afterflare: Technique, Weakness Protected and Eidolons', (
     expect(hitsSince(b, n, 'Until I Become Light')[0]!.breakdown!.finalAmpMult).toBeCloseTo(1.25, 9);
   });
 
+  it('E6: when the Trailblazer leads, full bars are not hers, and their half of the joint attack never counts', () => {
+    const { b, self, mate, foe } = setup([tb(), ff({ eidolon: 6 })], line(1, { toughness: 40 }));
+    startChorus(b);
+    let hers = 0;
+    let real = 0;
+    const poppers = new Set<UnitState>();
+    b.on('contraBreak', ({ result }) => poppers.add(result.request.source));
+    b.on('damageDealt', ({ result: { request: r, damage } }) => {
+      if (r.tags.includes('trueDmg')) real += damage;
+      else if (r.source === mate) hers += damage;
+    });
+    mate.data[STARWISH] = 1;
+    use(b, mate, 'ult', foe);
+    expect([...poppers]).toEqual([self]);
+    expect(real).toBeCloseTo(0.2 * hers, 4);
+  });
+
   it('Final Amplification multiplies with "X% of the original DMG", for Contra-Break and Contra-Time DMG', () => {
     const { b, self, foe } = setup([ff()]);
     const hit = (tags: DamageTag[]) => b.dealDamage({ source: self, target: foe, label: 'x', tags, element: 'fire', scaling: 'atk', multiplier: 1, toughness: 10 }).damage;
@@ -376,5 +417,55 @@ describe('Firefly • Afterflare: Technique, Weakness Protected and Eidolons', (
     b.on('afterAction', ({ unit, slot, kind }) => { if (unit === self) used[slot ?? kind] = (used[slot ?? kind] ?? 0) + 1; });
     b.run();
     for (const key of ['skill', 'finalitySkill', 'enhancedSkill', 'ult', 'followUp']) expect(used[key], key).toBeGreaterThan(0);
+  });
+});
+
+describe('light cones of the Path of Finality', () => {
+  const cone = (id: string, m: TeamMemberInput, superimposition: 1 | 5 = 1): TeamMemberInput => ({ ...m, lightCone: LIGHT_CONES[id]!, build: { ...m.build, lightCone: { id, superimposition } } });
+  const VOYAGE = 'voyage-begins-where-roads-end';
+  const SHINE = 'thus-does-life-shine';
+
+  it('Voyage: 40% Break Effect for anyone, the rest only on Trailblazer (Finality)', () => {
+    const plain = setup([ff(), ally('a')]);
+    const other = setup([cone(VOYAGE, ff()), ally('a')]);
+    expect(stat(other.b, other.self, 'breakEffect') - stat(plain.b, plain.self, 'breakEffect')).toBeCloseTo(0.4, 9);
+    expect(stat(other.b, other.self, 'contraBreakBoost', 'contraBreak')).toBe(0);
+    const { b, self, mate, units } = setup([ff(), cone(VOYAGE, tb()), ally('a')]);
+    expect(units.map((u) => stat(b, u, 'contraBreakBoost', 'contraBreak'))).toEqual([0.15, 0.15, 0]);
+    expect([self, mate].map((u) => stat(b, u, 'breakDmgBoost', 'break'))).toEqual([0, 0]);
+  });
+
+  it('Voyage: 20 fixed Energy at the start and for Finality Chorus, Crosslume in the Trailblazer\'s Contra-Break state', () => {
+    const plain = setup([ff(), tb()]);
+    const { b, self, mate, foe } = setup([ff(), cone(VOYAGE, tb()), ally('a')]);
+    expect(mate.energy - plain.mate.energy).toBeCloseTo(20, 9);
+    use(b, mate, 'skill', self);
+    mate.energy = 0;
+    startChorus(b);
+    expect(finalityState(mate)).toBe('contraBreak');
+    expect(mate.energy).toBeCloseTo(20, 9);
+    for (const u of [self, mate]) expect([stat(b, u, 'breakDmgBoost', 'break'), stat(b, u, 'breakDmgBoost', 'break', 'jointFollowUp')]).toEqual([0.2, 0.5]);
+    expect(stat(b, b.units[2]!, 'breakDmgBoost', 'break')).toBe(0);
+    const n = b.log.length;
+    use(b, mate, 'ult', foe);
+    expect(hitsSince(b, n, 'A Vow That Never Fades')).toHaveLength(2);
+    expect(self.data[STARWISH]).toBe(0);
+  });
+
+  it('Thus Does Life Shine: Weakness Break Efficiency of the Leader, for the team in the state; Dawnlight after the first Contra-Break DMG', () => {
+    const { b, self, mate, foe } = setup([cone(SHINE, ff()), ally('a')]);
+    const wbe = () => [self, mate].map((u) => stat(b, u, 'breakEfficiency'));
+    expect(wbe()).toEqual([0.5, 0]);
+    startChorus(b);
+    expect(wbe()).toEqual([0.5, 0.5]);
+    expect(b.getBuff(self, DAWNLIGHT)).toBeUndefined();
+    use(b, self, 'enhancedSkill', foe);
+    expect(stat(b, self, 'defIgnore')).toBeCloseTo(0.12, 9);
+    (b as unknown as { endChorus(): void }).endChorus();
+    expect(b.getBuff(self, DAWNLIGHT)).toBeUndefined();
+    expect(wbe()).toEqual([0.5, 0]);
+    const second = setup([tb(), cone(SHINE, ff())]);
+    startChorus(second.b);
+    expect(stat(second.b, second.mate, 'breakEfficiency')).toBe(0);
   });
 });
