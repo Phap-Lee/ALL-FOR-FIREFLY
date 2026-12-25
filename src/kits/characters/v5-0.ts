@@ -7,7 +7,10 @@ import { lingshaRework } from './lingsha-rework';
 import { luochaRework } from './luocha-rework';
 import { rappaRework } from './rappa-rework';
 
-/** The reworked kits stand next to the live ones (luocha.ts, ...). When 5.0 is live, they take the place of the live kits. */
-const V5_0_REWORKS: CharacterKit[] = [luochaRework, lingshaRework, boothillRework, rappaRework];
+/**
+ * Reworks that are not live yet. They have the id and the name of the live kit (luocha.ts, ...) and are no characters of their own: the "Beta changes"
+ * checkbox in the team slot puts them in its place. When 5.0 is live, the rework becomes the live kit and leaves this list.
+ */
+export const V5_0_REWORKS: CharacterKit[] = [luochaRework, lingshaRework, boothillRework, rappaRework];
 
-export const V5_0_CHARACTERS: CharacterKit[] = [fireflyAfterflare, hearthlorn, ...V5_0_REWORKS];
+export const V5_0_CHARACTERS: CharacterKit[] = [fireflyAfterflare, hearthlorn];

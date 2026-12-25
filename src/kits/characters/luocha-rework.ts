@@ -1,5 +1,6 @@
 /**
- * Luocha as reworked in the 5.0 BETA — 5★ Abundance, Imaginary. The live kit is next to it in luocha.ts.
+ * Luocha as reworked in the 5.0 BETA — 5★ Abundance, Imaginary. The live kit is in luocha.ts; the "Beta changes" checkbox in the
+ * team slot switches between them (BETA_KITS in src/kits/index.ts).
  *
  * New: Abyss Flower stacks up to 4 and can be saved while the Zone is up, so the Zone can follow on itself. The Ultimate heals while the Zone is active,
  * enemies in the Zone lose ATK, and during Finality Chorus he is in the state Finality: Contra-Time.
@@ -13,7 +14,7 @@ import { FINALITY_TRACE, setFinalityState } from '../finality';
 import { canBeSelected, attackedEnemies, attackerOf, isTeamUnit, needsHeal } from '../helpers';
 import { autoTargetEnemy, hpPct, multiHit } from '../runtime';
 
-const NAME = 'Luocha (5.0)';
+const NAME = 'Luocha';
 export const FLOWER = 'luocha-rework.abyssFlower';
 export const ZONE = 'luocha-rework.zone';
 const AUTO_CD = 'luocha-rework.autoCooldown';
@@ -93,7 +94,7 @@ function freePrayer(ctx: KitContext, target: UnitState): void {
 }
 
 export const luochaRework: CharacterKit = {
-  id: 'luocha-rework',
+  id: 'luocha',
   name: NAME,
   rarity: 5,
   signatureLightCone: 'echoes-of-the-coffin',
@@ -104,19 +105,18 @@ export const luochaRework: CharacterKit = {
     releasedIn: '1.1',
     status: 'beta',
     sources: ['https://hsr.nanoka.cc/character/1203', 'https://static.nanoka.cc/hsr/4.8.51/en/character/1203.json'],
-    guesses: [
-      'Abyss Flower: opening the Zone uses exactly 2. The Zone that ends opens again in the same moment, and E1, E4 and A4 go on without a gap.',
-      'Ultimate: the order is DMG, Abyss Flower, heal. A Zone that this Abyss Flower opens already counts for the heal. The heal reaches memosprites too.',
-      'Contra-Time Overture: "the first character in the team" = slot 1, whoever that is, also Luocha himself. SPD +20% of base SPD, and "1 turn" ends with the next turn of that character that starts after it.',
-      'Contra-Time Overture: the Skill effect counts as a Skill cast like the automatic one: 30 Energy, 1 Abyss Flower, A2 and E2. It does not touch the cooldown of the automatic one.',
-      'A4: "ATK reduced by 20%" is a part of the Zone and no debuff, so it does not count for effects that count debuffs. E4 Weakened stays a debuff like in the live kit.',
-      'Auto-play: Skill while the Zone is down. While it is up, Skill only with fewer than 2 Abyss Flower and at least 4 Skill Points, or for an ally at 50% HP or lower while the automatic heal is on cooldown. Else Basic ATK.',
-      'Auto-play: Ultimate as soon as it is ready, also while the Zone is up (it heals then), but not with 4 Abyss Flower.',
-      'nanoka lists a number of 10% with his Innate Trace that its text does not use. Nothing is built for it.',
-    ],
+    guesses: [],
     notes: [
       'BETA: the 5.0 rework ("enhanced" kit on nanoka, build 4.8.51 of 2026-12-25). Everything the rework does not change follows the live kit and its confirmed rules.',
+      'nanoka\'s data file has a 10% in the parameters of his Innate Trace (skill 1120330) that its text does not use. Nothing is built for it.',
       'A2 and A6 do nothing here: enemies put no debuffs or Crowd Control on allies.',
+      'Confirmed by lee 2026-12-25: Abyss Flower: opening the Zone uses exactly 2. The Zone that ends opens again in the same moment, and E1, E4 and A4 go on without a gap.',
+      'Confirmed by lee 2026-12-25: Ultimate: DMG, then the Abyss Flower, then the heal. It only heals when the Zone was up before the Ultimate, so not when this Abyss Flower opens it. The heal reaches memosprites too.',
+      'Confirmed by lee 2026-12-25: Contra-Time Overture: "the first character in the team" = slot 1, whoever that is, also Luocha himself. SPD +20% of base SPD, and "1 turn" ends with the next turn of that character that starts after it.',
+      'Confirmed by lee 2026-12-25: Contra-Time Overture: the Skill effect counts as a Skill cast like the automatic one: 30 Energy, 1 Abyss Flower, A2 and E2. It does not touch the cooldown of the automatic one.',
+      'Confirmed by lee 2026-12-25: A4: "ATK reduced by 20%" is a part of the Zone and no debuff, so it does not count for effects that count debuffs. E4 Weakened stays a debuff like in the live kit.',
+      'Confirmed by lee 2026-12-25: Auto-play: Skill while the Zone is down. While it is up, Skill only with fewer than 2 Abyss Flower and at least 4 Skill Points, or for an ally at 50% HP or lower while the automatic heal is on cooldown. Else Basic ATK.',
+      'Confirmed by lee 2026-12-25: Auto-play: Ultimate as soon as it is ready, also while the Zone is up (it heals then), but not with 4 Abyss Flower.',
     ],
   },
   baseStats: { hp: 1280.664, atk: 756.756, def: 363.825, spd: 101 },
@@ -157,7 +157,7 @@ export const luochaRework: CharacterKit = {
       name: 'Death Wish',
       text:
         'Removes 1 buff from every enemy, deals Imaginary DMG equal to 200% of Luocha\'s ATK to all enemies, and gives Luocha 1 Abyss Flower. ' +
-        'If the Zone is active after this attack, heals all allies for 28% of his ATK + 240.',
+        'If the Zone was already active, then heals all allies for 28% of his ATK + 240.',
       tags: ['ult'],
       target: 'allEnemies',
       energy: 5,
@@ -169,6 +169,7 @@ export const luochaRework: CharacterKit = {
         flat: table([120, 135, 150, 165, 180, 192, 204, 216, 228, 240, 252, 264, 276, 288, 300]),
       },
       run(a) {
+        const zoneWasUp = zoneActive(a.self);
         const foes = a.api.enemies(a.self);
         for (const e of foes) a.api.dispel(e, 'buff', a.param('ult', 'dispel'));
         for (const e of foes) if (e.alive) a.hit(e, a.param('ult', 'dmg'), { toughness: 20 });
@@ -179,8 +180,8 @@ export const luochaRework: CharacterKit = {
           }
         }
         gainFlower(a);
-        // The Abyss Flower comes first, so a Zone it opens counts.
-        if (zoneActive(a.self)) {
+        // Only with a Zone that was there before the Ultimate, not with one that this Abyss Flower opens (lee 2026-12-25).
+        if (zoneWasUp) {
           const amount = a.param('ult', 'atk') * a.api.total(a.self, 'atk') + a.param('ult', 'flat');
           for (const u of a.api.allies(a.self)) if (isTeamUnit(u)) a.api.heal(a.self, u, amount, `${NAME} Death Wish`);
         }

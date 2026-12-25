@@ -1025,8 +1025,9 @@ Things to play with in `firefly-afterflare.ts`: `fireflyPolicy`, `highestHpEnemy
 - **One ability that is also a Follow-Up ATK**: one function with the hits (`joinMyVoyage`), called by the ability with the tags `['skill']` and by `queueFollowUp` with
   `['skill', 'followUp']` and `uses: 'enhancedSkill'`.
 
-- **The 5.0 reworks** (`luocha-rework.ts`, `lingsha-rework.ts`, `boothill-rework.ts`, `rappa-rework.ts`) are full kits of their own next to the live ones, with the id
-  `<live id>-rework` and the name "Luocha (5.0)". Their buff ids start with that id too. When 5.0 is live, the rework takes over the id and the file of the live kit.
+- **The 5.0 reworks** (`luocha-rework.ts`, `lingsha-rework.ts`, `boothill-rework.ts`, `rappa-rework.ts`) are full kits with the id and name of the live kit. They are not in
+  `CHARACTERS` but in `BETA_KITS` (`src/kits/index.ts`), so the picker shows the character once and the team slot gets a "Beta changes" checkbox (`SlotConfig.beta`,
+  `kitOf` in `src/ui/realData.ts`). Another rework needs only its kit and its place in `V5_0_REWORKS`. When the version is live, the rework becomes the live kit.
 - **An ability that changes its DMG with the state** (Lingsha): one function (`strike`) with both multipliers that asks the state for every hit.
 - **"X% of Break DMG" that is upgraded** (the Talents of Boothill and Rappa): nothing to do. The kit deals its hit with the tag `break`, the state's
   `BREAK_UPGRADE_FLAG` does the rest, `maxToughnessCap` counts as well.
@@ -1037,7 +1038,7 @@ Things to play with in `firefly-afterflare.ts`: `fireflyPolicy`, `highestHpEnemy
 Things to play with in `hearthlorn.ts`: `hearthlornPolicy`, `firstMateTarget` (who becomes the First Mate without a pick in the team planner), and his protocol for
 Himeko • Nova in `companions.ts`.
 
-Things to play with in the reworks: `SPARE_SP` in `luocha-rework.ts` (how many Skill Points are enough to keep his Zone up all the time), `boothillPolicy`, `rappaPolicy` (`wantsUlt`:
+Things to play with in the reworks: `OFF_WEAKNESS_CONTRA_BREAK` in `rappa-rework.ts` (to check in the game), `BREAK_EFFECT_ENDS_WITH_CHORUS` in `lingsha-rework.ts`, `SPARE_SP` in `luocha-rework.ts` (how many Skill Points are enough to keep his Zone up all the time), `boothillPolicy`, `rappaPolicy` (`wantsUlt`:
 whether she waits for Finality Chorus), `chooseAction` in `lingsha-rework.ts`.
 
 Things to play with in `trailblazer-finality.ts`: `trailblazerPolicy` (when to use the Skill and the Finality Skill), `harbingerTarget` (who becomes the Harbinger without a

@@ -1,5 +1,6 @@
 /**
- * Boothill as reworked in the 5.0 BETA — 5★ The Hunt, Physical. The live kit is next to it in boothill.ts.
+ * Boothill as reworked in the 5.0 BETA — 5★ The Hunt, Physical. The live kit is in boothill.ts; the "Beta changes" checkbox in the
+ * team slot switches between them (BETA_KITS in src/kits/index.ts).
  *
  * New: every enemy that is Broken or defeated gives a Pocket Trickshot, what is too much becomes "Trickshot Nailed" and SPD. The Talent's Break DMG starts at
  * 180%. The Ultimate gives all enemies Physical Weakness and him Break DMG. During Finality Chorus he is in the state Finality: Contra-Break: the
@@ -16,7 +17,7 @@ import { dealContraBreak, finalityState, FINALITY_TRACE, setFinalityState } from
 import { autoTargetEnemy, multiHit, oncePerTurn } from '../runtime';
 import { addFieldWeakness, dropFieldWeakness } from '../weakness';
 
-const NAME = 'Boothill (5.0)';
+const NAME = 'Boothill';
 const STANDOFF = 'boothill-rework.standoff';
 const STANDOFF_FOE = 'boothill-rework.standoffTarget';
 const TRICKSHOT = 'boothill-rework.pocketTrickshot';
@@ -76,7 +77,7 @@ function endStandoff(ctx: KitContext): void {
 }
 
 export const boothillRework: CharacterKit = {
-  id: 'boothill-rework',
+  id: 'boothill',
   name: NAME,
   rarity: 5,
   signatureLightCone: 'sailing-towards-a-second-life',
@@ -88,16 +89,7 @@ export const boothillRework: CharacterKit = {
     status: 'beta',
     sources: ['https://hsr.nanoka.cc/character/1315', 'https://static.nanoka.cc/hsr/4.8.51/en/character/1315.json'],
     guesses: [
-      'The enemy in the Standoff gives 2 Pocket Trickshot when it is Broken or defeated: the Skill gives 1 and the new Talent gives 1. Both texts say so, but the Skill\'s line may just be left over from the live kit.',
-      'Breaking and defeating are two events: an enemy that is Broken and dies later (or from the same hit) gives 1 for each.',
-      'E2 and A6 ("in a Standoff and gaining Pocket Trickshot"): every enemy counts, not only the dueled one, and a Trickshot Nailed counts as one that is over the maximum. A6 gives 10 Energy for each, E2 works once per turn.',
-      'Trickshot Nailed has no maximum. The SPD goes away at the start of his next turn, extra turns do not count. The stacks for the DMG stay until the Talent uses them.',
-      'Trickshot Nailed that he gains from the Talent\'s own DMG (it defeats an enemy) is kept for the next one.',
-      'Fanning the Hammer in Finality: Contra-Break: the 6 hits together deal 220% with all of the Toughness Reduction, so 50 Toughness at 3 Pocket Trickshot. Every hit has a sixth of it. The Ultimate splits its Toughness 20/80 the same way.',
-      'E6 in Finality: Contra-Break: the extra DMG is Contra-Break DMG too, and hits adjacent enemies whether or not they are Broken (as in the live kit).',
-      'Twilight Hunting Grounds: the Physical Weakness is no debuff and does not lower RES. Enemies that arrive later have it too. The 2 turns are his own turns, and the turn he is in does not count.',
-      'Break DMG +20% is the Break DMG increase of the formula. The Ultimate enters the state first, so it already counts for its own Contra-Break DMG.',
-      'Auto-play: like the live kit. Skill on an enemy that is not Broken, Enhanced Basic ATK in the Standoff, Ultimate as soon as it is ready.',
+      'When one hit Breaks and defeats the enemy in the Standoff, both give a Pocket Trickshot, but only the first one gives E2 and A6, because the Standoff ends with it.',
     ],
     notes: [
       'BETA: the 5.0 rework ("enhanced" kit on nanoka, build 4.8.51 of 2026-12-25). Everything the rework does not change follows the live kit and its confirmed rules.',
@@ -106,6 +98,16 @@ export const boothillRework: CharacterKit = {
       'Confirmed by lee 2026-12-25: Break DMG that is upgraded to Contra-Break DMG uses the Max Toughness formula.',
       'The limit of 160 Max Toughness is in the Talent\'s text, so the upgraded Contra-Break DMG has it too.',
       'Pocket Trickshot is kept between battles in the game. Here each fight starts with 0 (E1: 3).',
+      'Confirmed by lee 2026-12-25: The enemy in the Standoff gives 1 Pocket Trickshot when it is Broken and 1 when it is defeated, like every other enemy. The Skill and the Talent do not add up.',
+      'Confirmed by lee 2026-12-25: Breaking and defeating are two events: an enemy that is Broken and dies later (or from the same hit) gives 1 for each.',
+      'Confirmed by lee 2026-12-25: E2 and A6 only work for the enemy in the Standoff. A Pocket Trickshot over the maximum gives them too. A6 gives 10 Energy for each, E2 works once per turn.',
+      'Confirmed by lee 2026-12-25: Trickshot Nailed has no maximum. The SPD goes away at the start of his next turn, extra turns do not count. The stacks for the DMG stay until the Talent uses them.',
+      'Confirmed by lee 2026-12-25: Trickshot Nailed that he gains from the Talent\'s own DMG (it defeats an enemy) is kept for the next one.',
+      'Confirmed by lee 2026-12-25: Fanning the Hammer in Finality: Contra-Break: the 6 hits together deal 220% with all of the Toughness Reduction, so 50 Toughness at 3 Pocket Trickshot. Every hit has a sixth of it. The Ultimate splits its Toughness 20/80 the same way.',
+      'Confirmed by lee 2026-12-25: E6 in Finality: Contra-Break: the extra DMG is Contra-Break DMG too, and hits adjacent enemies whether or not they are Broken (as in the live kit).',
+      'Confirmed by lee 2026-12-25: Twilight Hunting Grounds: the Physical Weakness is no debuff and does not lower RES. Enemies that arrive later have it too. The 2 turns are his own turns, and the turn he is in does not count.',
+      'Confirmed by lee 2026-12-25: Break DMG +20% is the Break DMG increase of the formula. The Ultimate enters the state first, so it already counts for its own Contra-Break DMG.',
+      'Confirmed by lee 2026-12-25: Auto-play: like the live kit. Skill on an enemy that is not Broken, Enhanced Basic ATK in the Standoff, Ultimate as soon as it is ready.',
     ],
   },
   baseStats: { hp: 1203.048, atk: 620.928, def: 436.59, spd: 107 },
@@ -301,16 +303,15 @@ export const boothillRework: CharacterKit = {
       if (buff.def.id === STANDOFF && buff.holderId === self.id && self.data[FOE_ID]) endStandoff(ctx);
     });
 
-    // Talent: any enemy Broken or defeated by anyone gives a Pocket Trickshot. The dueled one gives another (Skill), then the Standoff ends.
+    // Talent: any enemy Broken or defeated by anyone gives a Pocket Trickshot. With the dueled one the Standoff ends (Skill), and only that one
+    // gives E2 and A6 (lee 2026-12-25).
     // Also while he is off the field (Phainon's Territory), confirmed by lee 2026-12-22.
     const e2Once = oncePerTurn(ctx, 'boothillE2');
     const enemyDown = (enemy: UnitState) => {
       if (enemy.side === self.side || !self.alive) return;
-      const dueling = self.buffs.some((b) => b.def.id === STANDOFF);
-      gainTrickshot(ctx, dueling, e2Once);
-      if (!dueling || enemy.id !== self.data[FOE_ID]) return;
-      gainTrickshot(ctx, true, e2Once);
-      endStandoff(ctx);
+      const dueled = enemy.id === self.data[FOE_ID] && self.buffs.some((b) => b.def.id === STANDOFF);
+      gainTrickshot(ctx, dueled, e2Once);
+      if (dueled) endStandoff(ctx);
     };
     ctx.on('weaknessBreak', ({ target }) => enemyDown(target));
     ctx.on('unitDefeated', ({ unit }) => enemyDown(unit));
@@ -325,7 +326,7 @@ function setNailed(ctx: KitContext, n: number): void {
   if (n > 0) api.addBuff(self, { id: NAILED, name: 'Trickshot Nailed', kind: 'neutral', dispellable: false, maxStacks: 999 }, { source: self, stacks: n });
 }
 
-/** +1 Pocket Trickshot, or with 3 of them +1 Trickshot Nailed and SPD. In a Standoff also A6 Energy and E2 (once per turn). */
+/** +1 Pocket Trickshot, or with 3 of them +1 Trickshot Nailed and SPD (two buffs with their own ends). From the dueled enemy also A6 Energy and E2 (once per turn). */
 function gainTrickshot(ctx: KitContext, inStandoff: boolean, e2Once?: () => boolean): void {
   const { api, self } = ctx;
   if (pocketTrickshot(self) < ctx.param('talent', 'stacks')) {

@@ -40,12 +40,15 @@ import { V4_5_CHARACTERS } from './characters/v4-5';
 import { V4_6_CHARACTERS } from './characters/v4-6';
 import { V4_7_CHARACTERS } from './characters/v4-7';
 import { V4_8_CHARACTERS } from './characters/v4-8';
-import { V5_0_CHARACTERS } from './characters/v5-0';
+import { V5_0_CHARACTERS, V5_0_REWORKS } from './characters/v5-0';
 import { TRAILBLAZERS } from './characters/trailblazer';
 
 export const CHARACTERS: Record<string, CharacterKit> = Object.fromEntries(
   [seele, bronya, feixiao, ...V1_0_FOUR_STARS, ...V1_0_FIVE_STARS, ...V1_1_CHARACTERS, ...V1_2_CHARACTERS, ...V1_3_CHARACTERS, ...V1_4_CHARACTERS, ...V1_5_CHARACTERS, ...V1_6_CHARACTERS, ...V2_0_CHARACTERS, ...V2_1_CHARACTERS, ...V2_2_CHARACTERS, ...V2_3_CHARACTERS, ...V2_4_CHARACTERS, ...V2_5_CHARACTERS, ...V2_6_CHARACTERS, ...V2_7_CHARACTERS, ...V3_0_CHARACTERS, ...V3_1_CHARACTERS, ...V3_2_CHARACTERS, ...V3_3_CHARACTERS, ...V3_4_CHARACTERS, ...V3_5_CHARACTERS, ...V3_6_CHARACTERS, ...V3_7_CHARACTERS, ...V3_8_CHARACTERS, ...V4_0_CHARACTERS, ...V4_1_CHARACTERS, ...V4_2_CHARACTERS, ...V4_3_CHARACTERS, ...V4_4_CHARACTERS, ...V4_5_CHARACTERS, ...V4_6_CHARACTERS, ...V4_7_CHARACTERS, ...V4_8_CHARACTERS, ...V5_0_CHARACTERS, ...TRAILBLAZERS].map((k) => [k.id, k]),
 );
+
+/** Beta reworks by the id of the live kit they replace while the slot's "Beta changes" checkbox is on. */
+export const BETA_KITS: Record<string, CharacterKit> = Object.fromEntries(V5_0_REWORKS.map((k) => [k.id, k]));
 
 export { LIGHT_CONES } from './lightcones';
 export { RELIC_SETS, PLANAR_SETS } from './relics';

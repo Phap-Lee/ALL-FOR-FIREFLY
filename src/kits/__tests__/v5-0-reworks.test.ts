@@ -1,4 +1,4 @@
-/** 5.0 beta: the reworked kits of Luocha, Lingsha, Boothill and Rappa, next to the live ones. */
+/** 5.0 beta: the reworked kits of Luocha, Lingsha, Boothill and Rappa, behind the "Beta changes" checkbox. */
 import { describe, expect, it } from 'vitest';
 import type { AbilitySlot, CharacterBuild, CharacterKit, DamageLogEntry, DamageResult, Element, StatKey, UnitState } from '../../core/types';
 import { valueAt } from '../../core/scaling';
@@ -15,7 +15,7 @@ import { GAUGE, inSealform, rappaRework, WITHERED_LEAF } from '../characters/rap
 import { march7thHunt } from '../characters/march7th-hunt';
 import { trailblazerFinality } from '../characters/trailblazer-finality';
 import { FINALITY_TRACE, finalityState } from '../finality';
-import { CHARACTERS } from '../index';
+import { BETA_KITS, CHARACTERS } from '../index';
 
 const NO_TRACES = { a2: false, a4: false, a6: false };
 const only = (...t: ('a2' | 'a4' | 'a6')[]) => ({ ...NO_TRACES, ...Object.fromEntries(t.map((x) => [x, true])) });
@@ -64,13 +64,12 @@ const breakFoe = (b: Battle, by: UnitState, foe: UnitState) => {
   internals(b).triggerBreak(by, foe, 'physical');
 };
 
-describe('5.0 reworks: next to the live kits', () => {
-  it('four beta entries with the base stats, Path and light cone of the live kits', () => {
+describe('5.0 reworks: in place of the live kits', () => {
+  it('no characters of their own: same id, name, base stats, Path and light cone as the live kits', () => {
     for (const [now, old] of [[luochaRework, luocha], [lingshaRework, lingsha], [boothillRework, boothill], [rappaRework, rappa]] as const) {
-      expect(CHARACTERS[now.id]).toBe(now);
+      expect([now.id, now.name]).toEqual([old.id, old.name]);
       expect(CHARACTERS[old.id]).toBe(old);
-      expect(now.id).toBe(`${old.id}-rework`);
-      expect(now.name).toBe(`${old.name} (5.0)`);
+      expect(BETA_KITS[old.id]).toBe(now);
       expect(now.meta.status).toBe('beta');
       expect(now.baseStats).toEqual(old.baseStats);
       expect(now.traces.minor).toEqual(old.traces.minor);
@@ -141,7 +140,7 @@ describe('Luocha (5.0)', () => {
     expect(stat(b, foe, 'weaken')).toBe(0);
   });
 
-  it('the Ultimate heals everyone when the Zone is active after it, also when its own Abyss Flower opened it', () => {
+  it('the Ultimate heals everyone, but only when the Zone was up before it', () => {
     const { b, self, units } = setup([member(luochaRework), ally()]);
     const heals = () => {
       for (const u of units) u.hp = 0.6 * b.maxHp(u);
@@ -150,8 +149,9 @@ describe('Luocha (5.0)', () => {
       return units.map((u, i) => u.hp - before[i]!);
     };
     expect(heals()[1]).toBe(0); // 1 Abyss Flower, no Zone
+    expect([heals()[1], !!b.getBuff(self, ZONE)]).toEqual([0, true]); // the second one opens it, that is too late
     const amount = 0.28 * b.total(self, 'atk') + 240;
-    const [mine, theirs] = heals(); // the second one opens it
+    const [mine, theirs] = heals();
     expect(theirs).toBeCloseTo(amount, 6);
     expect(mine).toBeGreaterThanOrEqual(amount); // and the Zone's own heal for the attacker
   });
@@ -218,6 +218,8 @@ describe('Lingsha (5.0)', () => {
     ]);
     expect(mine[2]!.breakdown!.breakEffectMult! / ((1 + be + 0.432) * 1.2)).toBeCloseTo(1, 9);
     expect(mine.slice(4).every((h) => h.request.bySummon)).toBe(true);
+    internals(b).endChorus();
+    for (const u of units) expect(b.getBuff(u, BREAK_EFFECT)).toBeUndefined();
   });
 
   it('A4 in her state: the attacker and the lowest HP percentage heal, only with Fuyuan', () => {
@@ -266,18 +268,20 @@ describe('Boothill (5.0)', () => {
     expect([pocketTrickshot(self), trickshotNailed(self), nailedSpd(b, self)]).toEqual([3, 2, 30]);
   });
 
-  it('the dueled enemy gives 2 and ends the Standoff; E2 once per turn, A6 for each', () => {
+  it('the dueled enemy gives 1 and ends the Standoff; only that one gives E2 and A6, also over the maximum', () => {
     const { b, self, units, foes } = setup([member(boothillRework, { eidolon: 2, traces: only('a6') }), ally()], 2);
     expect(pocketTrickshot(self)).toBe(3);
     use(b, self, 'skill', foes[0]!);
     const [energy, sp] = [(self.resources.energy ?? self.energy), b.sp];
+    breakFoe(b, units[1]!, foes[1]!); // not the dueled one
+    expect([trickshotNailed(self), (self.resources.energy ?? self.energy) - energy, b.sp - sp]).toEqual([1, 0, 0]);
     breakFoe(b, units[1]!, foes[0]!);
     expect(trickshotNailed(self)).toBe(2);
-    expect((self.resources.energy ?? self.energy) - energy).toBeCloseTo(20, 9);
+    expect((self.resources.energy ?? self.energy) - energy).toBeCloseTo(10, 9);
     expect(b.sp - sp).toBe(1);
     expect(stat(b, self, 'breakEffect')).toBeCloseTo(0.5 + (boothillRework.traces.minor.breakEffect ?? 0), 9);
-    breakFoe(b, units[1]!, foes[1]!);
-    expect([trickshotNailed(self), (self.resources.energy ?? self.energy) - energy]).toEqual([3, 20]); // no Standoff any more
+    internals(b).applyDamage(units[1]!, foes[0]!, 1e13, ['basic']); // defeated later: 1 more, but no Standoff any more
+    expect([trickshotNailed(self), (self.resources.energy ?? self.energy) - energy]).toEqual([3, 10]);
   });
 
   it('the Talent: 180% + 20% per stack, capped at 160 Max Toughness, and uses up the Trickshot Nailed', () => {
@@ -294,6 +298,32 @@ describe('Boothill (5.0)', () => {
     use(b, self, 'enhancedBasic', foes[0]!);
     expect(mults.reduce((x, y) => x + y, 0)).toBeCloseTo(1.8 + 0.2 * 5, 9);
     expect([pocketTrickshot(self), trickshotNailed(self)]).toEqual([3, 0]);
+    // The SPD has its own end: the start of his next turn, whatever the Talent used up.
+    expect(nailedSpd(b, self)).toBe(30);
+    turn(b, self);
+    expect(nailedSpd(b, self)).toBe(0);
+  });
+
+  it('Trickshot Nailed: the SPD ends with his next turn, the stacks wait for the Talent', () => {
+    const { b, self, units, foe } = setup([member({ ...boothillRework, policy: { chooseAction: () => ({ slot: 'basic' }), wantsUlt: () => false } }, { eidolon: 1 }), ally()]);
+    breakFoe(b, units[1]!, foe);
+    expect([trickshotNailed(self), nailedSpd(b, self)]).toEqual([1, 15]);
+    turn(b, self);
+    expect([trickshotNailed(self), nailedSpd(b, self)]).toEqual([1, 0]);
+  });
+
+  it('Weakness Break Efficiency multiplies the whole Toughness: 75 with 3 Pocket Trickshot and +50%', () => {
+    const { b, self, foe, hits } = setup([member(boothillRework, { eidolon: 1, relicStats: { breakEfficiency: 0.5 } }), leader()]);
+    startChorus(b);
+    use(b, self, 'skill', foe);
+    hits.length = 0;
+    use(b, self, 'enhancedBasic', foe);
+    const basic = hits.filter((h) => h.request.slot === 'enhancedBasic');
+    expect(basic.map((h) => +h.toughnessDealt.toFixed(6))).toEqual(Array(6).fill(12.5));
+    expect(basic.reduce((n, h) => n + h.breakdown!.base, 0)).toBeCloseTo(1600 * 2.2 * 7.5, 4);
+    hits.length = 0;
+    use(b, self, 'ult', foe);
+    expect(hits.filter((h) => h.request.slot === 'ult').map((h) => +h.toughnessDealt.toFixed(6))).toEqual([9, 36]);
   });
 
   it('Finality: Contra-Break: 220% with all of the Toughness over 6 hits, and the Talent without a Break', () => {
@@ -396,6 +426,21 @@ describe('Rappa (5.0)', () => {
     expect(wants(b, self)).toBe(false);
     startChorus(b);
     expect(wants(b, self)).toBe(true);
+  });
+
+  it('without Imaginary Weakness: the Talent counts in full, Sea Echo takes half of the 3 hits, Basic ATK and Skill reduce nothing', () => {
+    const { b, self, foe, hits } = setup([member(rappaRework, { traces: only('a4') })], 1, { weaknesses: ['ice'] });
+    use(b, self, 'basic', foe);
+    use(b, self, 'skill', foe);
+    expect(hits.reduce((n, h) => n + h.toughnessDealt, 0)).toBe(0);
+    foe.broken = true;
+    use(b, self, 'ult', self);
+    hits.length = 0;
+    use(b, self, 'enhancedBasic', foe);
+    const echo = hits.filter((h) => h.request.tags.includes('superBreak'));
+    // 10, 10 and 5 at 50%, then 2 + 0 Charge in full, all with +50% Weakness Break Efficiency.
+    expect(echo.map((h) => +h.request.toughness!.toFixed(6))).toEqual([7.5, 7.5, 3.75, 3]);
+    expect(echo.every((h) => !h.request.tags.includes('contraBreak'))).toBe(true);
   });
 
   it('A6: 10% more Break DMG taken after a Weakness Break and after Contra-Break of Contra-Toughness', () => {

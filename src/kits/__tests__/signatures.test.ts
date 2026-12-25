@@ -25,8 +25,8 @@ describe('signature light cones', () => {
     }
   });
 
-  it('no two characters share one (a beta rework is the same character as the live kit)', () => {
-    const ids = fiveStars.filter((k) => k.signatureLightCone && !k.id.endsWith('-rework')).map((k) => k.signatureLightCone);
+  it('no two characters share one', () => {
+    const ids = fiveStars.filter((k) => k.signatureLightCone).map((k) => k.signatureLightCone);
     expect(new Set(ids).size).toBe(ids.length);
   });
 });

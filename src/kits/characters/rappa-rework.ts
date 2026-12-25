@@ -1,5 +1,6 @@
 /**
- * Rappa as reworked in the 5.0 BETA — 5★ Erudition, Imaginary. The live kit is next to it in rappa.ts.
+ * Rappa as reworked in the 5.0 BETA — 5★ Erudition, Imaginary. The live kit is in rappa.ts; the "Beta changes" checkbox in the
+ * team slot switches between them (BETA_KITS in src/kits/index.ts).
  *
  * New: up to 20 Charge, each one worth 100% Break DMG, and every Charge she gains also raises her Break Effect. During Finality Chorus she is in the state
  * Finality: Contra-Break: the Enhanced Basic ATK deals Contra-Break DMG and the Talent's Break DMG becomes Contra-Break DMG.
@@ -15,12 +16,18 @@ import { dealContraBreak, finalityState, FINALITY_TRACE, setFinalityState } from
 import { superBreakToughness } from '../helpers';
 import { autoTargetEnemy } from '../runtime';
 
-const NAME = 'Rappa (5.0)';
+const NAME = 'Rappa';
 const SEALFORM = 'rappa-rework.sealform';
 const INK = 'rappa-rework.chromaInk';
 const CHARGE = 'rappa-rework.charge';
 export const GAUGE = 'rappa-rework.enduranceGauge';
 export const WITHERED_LEAF = 'rappa-rework.witheredLeaf';
+
+/**
+ * To check in the game (lee 2026-12-25): how much of her Enhanced Basic ATK's Contra-Break DMG enemies without Imaginary Weakness take. 1 = all of it,
+ * 0.5 = half, like Super Break DMG. The Talent and the Technique always count in full.
+ */
+const OFF_WEAKNESS_CONTRA_BREAK = 1;
 
 /** Hit splits (wiki): Basic ATK 50% + 50%, Skill 50% + 50% (Toughness split the same way). */
 const SPLIT = [0.5, 0.5];
@@ -109,7 +116,7 @@ const rappaPolicy: RotationPolicy = {
 };
 
 export const rappaRework: CharacterKit = {
-  id: 'rappa-rework',
+  id: 'rappa',
   name: NAME,
   rarity: 5,
   signatureLightCone: 'ninjutsu-inscription-dazzling-evilbreaker',
@@ -120,21 +127,21 @@ export const rappaRework: CharacterKit = {
     releasedIn: '2.6',
     status: 'beta',
     sources: ['https://hsr.nanoka.cc/character/1317', 'https://static.nanoka.cc/hsr/4.8.51/en/character/1317.json'],
-    guesses: [
-      'The Break Effect and Contra-Break DMG Boost of the Talent stay for the whole battle. The 5 Charge of E6 at the start of the battle and those of E2 count for them too.',
-      'The 3 Charge of the first hit come before the hit, so all 3 hits have their Break Effect and the Talent\'s DMG of the same attack uses them.',
-      'Enemies without Imaginary Weakness: the Contra-Break DMG of the Enhanced Basic ATK counts the full Toughness Reduction, only their bar loses 50% of it (also Contra-Toughness).',
-      'E2 (Toughness Reduction +50% on hits 1 and 2) also makes their Contra-Break DMG 50% higher, because it grows with the Toughness Reduction.',
-      'The CRIT DMG +60% of "this ability" is only for the 3 hits of the Enhanced Basic ATK. The Talent\'s DMG has only the 60% of A4.',
-      'A4: the 60% Super Break DMG also comes in Finality: Contra-Break, and stays Super Break DMG (no CRIT).',
-      'A2: a boss or elite enemy gives 3 Charge in total. Contra-Break from a full Contra-Toughness bar gives none.',
-      'A6: the Contra-Break or Weakness Break that sets it off does not have the 10% itself. A new one starts the 2 turns again.',
-      'Auto-play: like the live kit, but with a Finality Leader in the team she only uses her Ultimate during Finality Chorus. Without one, as soon as it is ready.',
-    ],
+    guesses: [],
     notes: [
+      'Without Imaginary Weakness the Talent and the Technique still count in full, for DMG and Toughness. Her normal Basic ATK and Skill reduce no Toughness there.',
       'BETA: the 5.0 rework ("enhanced" kit on nanoka, build 4.8.51 of 2026-12-25). Everything the rework does not change follows the live kit and its confirmed rules.',
       'Confirmed by lee 2026-12-25: with E6 she has up to 25 Charge, and Charge above the maximum still gives the Break Effect.',
       'Confirmed by lee 2026-12-25: Break DMG that is upgraded to Contra-Break DMG uses the Max Toughness formula, Super Break DMG is not upgraded.',
+      'Confirmed by lee 2026-12-25: The Break Effect and Contra-Break DMG Boost of the Talent stay for the whole battle. The 5 Charge of E6 at the start of the battle and those of E2 count for them too.',
+      'Confirmed by lee 2026-12-25: The 3 Charge of the first hit come before the hit, so all 3 hits have their Break Effect and the Talent\'s DMG of the same attack uses them.',
+      'Confirmed by lee 2026-12-25: Enemies without Imaginary Weakness: the Contra-Break DMG of the Enhanced Basic ATK counts the full Toughness Reduction, only their bar loses 50% of it (also Contra-Toughness). To be checked with clips, the switch is OFF_WEAKNESS_CONTRA_BREAK.',
+      'Confirmed by lee 2026-12-25: E2 (Toughness Reduction +50% on hits 1 and 2) also makes their Contra-Break DMG 50% higher, because it grows with the Toughness Reduction.',
+      'Confirmed by lee 2026-12-25: The CRIT DMG +60% of "this ability" is only for the 3 hits of the Enhanced Basic ATK. The Talent\'s DMG has only the 60% of A4.',
+      'Confirmed by lee 2026-12-25: A4: the 60% Super Break DMG also comes in Finality: Contra-Break, and stays Super Break DMG (no CRIT). Without Imaginary Weakness it uses 50% of the Toughness Reduction of the 3 hits, but all of the Talent\'s.',
+      'Confirmed by lee 2026-12-25: A2: a boss or elite enemy gives 3 Charge in total. Contra-Break from a full Contra-Toughness bar gives none.',
+      'Confirmed by lee 2026-12-25: A6: the Contra-Break or Weakness Break that sets it off does not have the 10% itself. A new one starts the 2 turns again.',
+      'Confirmed by lee 2026-12-25: Auto-play: like the live kit, but with a Finality Leader in the team she only uses her Ultimate during Finality Chorus. Without one, as soon as it is ready.',
     ],
   },
   // Lv80 base stats (nanoka: base + add x 79).
@@ -191,7 +198,7 @@ export const rappaRework: CharacterKit = {
         const strike = (t: UnitState, dmg: 'dmg' | 'adj' | 'aoe', contraDmg: 'contraBreak' | 'contraBreakAdj' | 'contraBreakAoe', toughness: number) => {
           if (!t.alive) return;
           if (!contra) a.hit(t, a.param('enhancedBasic', dmg), { toughness, extraModifiers: [offWeakness] });
-          else dealContraBreak(a, t, a.param('enhancedBasic', contraDmg), { label: `${NAME} Ningu: Demonbane Petalblade`, slot: 'enhancedBasic', toughness, extraModifiers: [offWeakness, critDmg] });
+          else dealContraBreak(a, t, a.param('enhancedBasic', contraDmg) * (t.weaknesses.includes('imaginary') ? 1 : OFF_WEAKNESS_CONTRA_BREAK), { label: `${NAME} Ningu: Demonbane Petalblade`, slot: 'enhancedBasic', toughness, extraModifiers: [offWeakness, critDmg] });
         };
         if (contra) addCharge(a, a.param('talent', 'firstHit'));
         // Hits 1 and 2: Blast. E2: +50% Toughness on the main target.

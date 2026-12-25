@@ -120,6 +120,14 @@ export function TeamSlot({ index, color, slot, catalog, team, onChange, presets,
             </label>
           )}
 
+          {/* Only characters with a beta rework (BETA_KITS in src/kits/index.ts). Off = the live kit. */}
+          {char.betaVersion && (
+            <label className="check" title="Plays the reworked kit from the beta instead of the live one. Its numbers can change until release.">
+              <input type="checkbox" checked={slot.beta ?? false} onChange={(e) => set("beta", e.target.checked)} />
+              Beta changes: {char.betaVersion}
+            </label>
+          )}
+
           {/* Only supports whose kit lets you pick (CharacterKit.buffTarget), and only with a teammate to pick. */}
           {char.buffTarget && buffTargetSlots(team, index).length > 0 && (
             <label className="buff-target">
