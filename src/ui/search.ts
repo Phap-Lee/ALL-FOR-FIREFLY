@@ -87,5 +87,6 @@ export const PATH_ORDER = [
   "Abundance",
   "Remembrance",
   "Elation",
+  "Finality",
 ] as const;
 export const ELEMENT_ORDER = ["Physical", "Fire", "Ice", "Lightning", "Wind", "Quantum", "Imaginary"] as const;

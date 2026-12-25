@@ -11,8 +11,8 @@
  *  - A pick between several debuffs that prefers the ones the enemy does not have yet (Talent, Technique, E1).
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
-import type { BuffDef, CharacterKit, DamageTag, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
-import { isTeamUnit } from '../helpers';
+import type { BuffDef, CharacterKit, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
+import { isAttackDamage, isTeamUnit } from '../helpers';
 import { odeScale, onOde } from '../odes';
 import { applyDebuff, autoTargetEnemy, multiHit, pickRandom } from '../runtime';
 
@@ -37,9 +37,6 @@ const STATE_ELEMENTS = { windShear: 'wind', bleed: 'physical', burn: 'fire', sho
 export const stateId = (s: SirenState, extra = false): string => `hysilens.${s}${extra ? '.e1' : ''}`;
 
 export const zoneActive = (ctx: Pick<KitContext, 'api' | 'self'>): boolean => !!ctx.api.getBuff(ctx.self, ZONE);
-
-/** Hits that are not (part of) an attack, so they do not trigger the Talent. */
-const NOT_ATTACK: readonly DamageTag[] = ['dot', 'additional', 'break', 'superBreak', 'trueDmg', 'technique'];
 
 /** One of the Talent's DoTs. Bleed: 20% of the enemy's Max HP, at most the same % of her ATK. Wind Shear stacks to 5. */
 function stateDef(ctx: KitContext, s: SirenState, extra: boolean): BuffDef {
@@ -304,7 +301,7 @@ export const hysilens: CharacterKit = {
     ctx.on('summonTurnStart', newAttack);
     ctx.on('afterHit', ({ result }) => {
       const { source, target, tags } = result.request;
-      if (isFoe(source) || !isFoe(target) || !target.alive || struck.has(target.id) || tags.some((t) => NOT_ATTACK.includes(t))) return;
+      if (isFoe(source) || !isFoe(target) || !target.alive || struck.has(target.id) || tags.includes('technique') || !isAttackDamage(result.request)) return;
       struck.add(target.id);
       if (inflict(ctx, target, ctx.param('talent', 'chance')) && ctx.eidolon >= 1) inflict(ctx, target, 1, true);
     });

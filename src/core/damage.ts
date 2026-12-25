@@ -11,6 +11,9 @@
  * Super Break DMG (per hit that reduces Toughness while the enemy is already Broken):
  *   LevelMult x (ToughnessReduced / 10) x (1 + BreakEffect) x SuperBreakMult x DEF x RES x Vuln x Mitigation x Broken
  *
+ * Contra-Time DMG (5.0, Finality): a normal hit x (1 + base Contra-Time) x (1 + Contra-Time DMG Boost).
+ * Contra-Break DMG (5.0): see contraBreakDamage below.
+ *
  * Sources: Prydwen damage formula guide, KQM SRL damage formula page, HSR fandom wiki
  * Toughness page, community Super Break write-ups. See docs/ENGINE.md for links.
  */
@@ -22,6 +25,7 @@ import {
   BREAK_ELEMENT_MULTIPLIER,
   BROKEN_MULTIPLIER,
   BURN_MULT,
+  CONTRA_BREAK_LEVEL_MULTIPLIER,
   ELATION_LEVEL_MULTIPLIER,
   ENTANGLEMENT_MULT_PER_STACK,
   FREEZE_MULT,
@@ -296,6 +300,53 @@ export function superBreakDamage(s: SuperBreakInput): number {
     (1 + (s.breakDmgBonus ?? 0)) *
     d.total
   );
+}
+
+// ---------------------------------------------------------------------------
+// Contra-Break DMG (5.0, the Path of Finality)
+// ---------------------------------------------------------------------------
+
+export interface ContraBreakInput extends DefenderZones {
+  /** 2 = "200% Contra-Break DMG". */
+  multiplier: number;
+  /**
+   * What the DMG grows with:
+   *  - `toughnessReduced`: abilities, the Toughness Reduction of the hit after Break Efficiency (display units), like Super Break;
+   *  - `maxToughness`: a filled Contra-Toughness bar, and Break DMG that a kit "upgrades to Contra-Break DMG", like a Weakness Break.
+   */
+  per: { toughnessReduced: number } | { maxToughness: number };
+  breakEffect: number;
+  breakDmgBonus?: number;
+  critRate: number;
+  critDmg: number;
+  critMode?: CritMode;
+  /** Base Contra-Time DMG increase + base Contra-Break DMG increase. */
+  baseBonus?: number;
+  /** Contra-Time DMG Boost + Contra-Break DMG Boost. */
+  boost?: number;
+}
+
+export interface ContraBreakResult {
+  damage: number;
+  zones: { base: number; crit: number; breakEffect: number; contraBase: number; contraBoost: number } & DefenderBreakdown;
+}
+
+/**
+ * Contra-Break DMG = level multiplier x ability multiplier x (Toughness Reduction / 10, or 0.5 + Max Toughness / 40) x (1 + Break Effect) x
+ * (1 + Break DMG increase) x (1 + base bonus) x (1 + boost) x CRIT x the enemy-side zones. No Type multiplier, no DMG Boost, no Weaken. The Broken
+ * zone is the enemy's real one.
+ */
+export function contraBreakDamage(c: ContraBreakInput): ContraBreakResult {
+  const level = CONTRA_BREAK_LEVEL_MULTIPLIER[c.attackerLevel];
+  if (level === undefined) throw new Error(`No Contra-Break level multiplier for level ${c.attackerLevel}. Add it to CONTRA_BREAK_LEVEL_MULTIPLIER in src/core/constants.ts.`);
+  const toughness = 'maxToughness' in c.per ? maxToughnessMultiplier(c.per.maxToughness) : c.per.toughnessReduced / TOUGHNESS_UNIT;
+  const base = level * c.multiplier * toughness;
+  const crit = critMultiplier(c.critRate, c.critDmg, c.critMode ?? 'expected');
+  const breakEffect = (1 + c.breakEffect) * (1 + (c.breakDmgBonus ?? 0));
+  const contraBase = 1 + (c.baseBonus ?? 0);
+  const contraBoost = 1 + (c.boost ?? 0);
+  const d = defenderMultipliers(c);
+  return { damage: base * crit * breakEffect * contraBase * contraBoost * d.total, zones: { base, crit, breakEffect, contraBase, contraBoost, ...d } };
 }
 
 export type EnemyRank = 'normal' | 'elite' | 'boss';

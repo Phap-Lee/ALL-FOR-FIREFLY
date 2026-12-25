@@ -41,6 +41,7 @@ const PATH_FILE: Record<string, string> = {
   Abundance: "priest",
   Remembrance: "memory",
   Elation: "elation",
+  // Finality (5.0 beta): nanoka has no icon yet, so the Path shows its name only.
 };
 export const pathIcon = (path: string): string | undefined =>
   PATH_FILE[path] ? `${ASSETS}/pathicon/${PATH_FILE[path]}.webp` : undefined;

@@ -23,6 +23,7 @@ const PATH_LABEL: Record<string, string> = {
   abundance: "Abundance",
   remembrance: "Remembrance",
   elation: "Elation",
+  finality: "Finality",
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 

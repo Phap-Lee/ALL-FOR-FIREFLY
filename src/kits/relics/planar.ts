@@ -5,7 +5,7 @@
  */
 import type { RelicSetDef, StatQuery } from '../../core/types';
 import { isCompanion } from '../companions';
-import { isMemospriteOf, isTeamUnit } from '../helpers';
+import { isBareBreakDmg, isMemospriteOf, isTeamUnit } from '../helpers';
 import { relicMeta } from './common';
 
 const spdAtLeast = (q: StatQuery, n: number) => q.api.total(q.holder, 'spd') >= n - 1e-9;
@@ -338,7 +338,7 @@ export const forgeOfTheKalpagniLantern: RelicSetDef = {
         ctx.on('afterHit', ({ result }) => {
           const { source, target, tags } = result.request;
           if (source.id !== self.id || target.side === self.side || !target.weaknesses.includes('fire')) return;
-          if (tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak')) return;
+          if (isBareBreakDmg(result.request) || tags.some((t) => t === 'dot' || t === 'superBreak')) return;
           api.addBuff(self, { id: 'planar.kalpagni', name: 'Forge of the Kalpagni Lantern', kind: 'buff', duration: 1, modifiers: [{ stat: 'breakEffect', value: 0.4 }] }, { source: self });
         });
       },

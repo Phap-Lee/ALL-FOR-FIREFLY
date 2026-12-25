@@ -4,7 +4,7 @@
  * A 4-piece wearer also has the 2-piece bonus (the engine runs both).
  */
 import type { KitContext, RelicSetDef, UnitState } from '../../core/types';
-import { buffWithMemosprite, countDebuffs, countDots, hasDebuff, hasStatus, hpPct, isDefReduced, isMemospriteOf, isTeamUnit, lowersDef, onDebuffInflicted } from '../helpers';
+import { buffWithMemosprite, countDebuffs, countDots, hasDebuff, hasStatus, hpPct, isBareBreakDmg, isDefReduced, isMemospriteOf, isTeamUnit, lowersDef, onDebuffInflicted } from '../helpers';
 import { oncePerTurn } from '../runtime';
 import { certifiedBanger } from '../elation';
 import { NANOKA_RELICS, relicMeta } from './common';
@@ -562,7 +562,7 @@ export const heroOfTriumphantSong: RelicSetDef = {
         });
         ctx.on('beforeHit', ({ req }) => {
           if (given || !isMemospriteOf(req.source, self) || req.target.side === self.side) return;
-          if (req.tags.some((t) => t === 'dot' || t === 'break' || t === 'superBreak' || t === 'additional')) return;
+          if (isBareBreakDmg(req) || req.tags.some((t) => t === 'dot' || t === 'superBreak' || t === 'additional')) return;
           given = true;
           cd();
         });

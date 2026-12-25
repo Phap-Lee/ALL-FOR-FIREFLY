@@ -3,6 +3,7 @@ import {
   breakDamage,
   breakDotDamage,
   computeHit,
+  contraBreakDamage,
   defMultiplier,
   elationDamage,
   maxToughnessMultiplier,
@@ -136,5 +137,31 @@ describe('Elation DMG (4.0)', () => {
 
   it('says which constant to add for a level without a multiplier', () => {
     expect(() => elationDamage({ attackerLevel: 79, enemyLevel: 80, multiplier: 1, critRate: 0, critDmg: 0, elation: 0, punchline: 0, res: 0, isBroken: false })).toThrow(/ELATION_LEVEL_MULTIPLIER/);
+  });
+});
+
+describe('Contra-Break DMG (5.0 beta)', () => {
+  const flat = { attackerLevel: 80, enemyLevel: 80, res: 0, breakEffect: 0, critRate: 0, critDmg: 0 };
+
+  it('an ability: 1600 x multiplier x Toughness Reduction / 10 x every zone', () => {
+    const dmg = contraBreakDamage({
+      ...flat, multiplier: 2, per: { toughnessReduced: 15 }, breakEffect: 1.5, breakDmgBonus: 0.2, critRate: 0.5, critDmg: 1, baseBonus: 0.3, boost: 0.25, vulnerability: 0.1, isBroken: false,
+    }).damage;
+    expect(dmg).toBeCloseTo(1600 * 2 * 1.5 * 2.5 * 1.2 * 1.5 * 1.3 * 1.25 * 1.1 * 0.5 * 0.9, 6);
+  });
+
+  it("the example from lee's formulas: Firefly • Afterflare's Enhanced Skill on one enemy deals about 46,000", () => {
+    const zones = { ...flat, breakEffect: 2, critRate: 0.7, critDmg: 1.5, baseBonus: 0.3, isBroken: true };
+    const all = contraBreakDamage({ ...zones, multiplier: 1.6, per: { toughnessReduced: 20 } }).damage;
+    const bounce = contraBreakDamage({ ...zones, multiplier: 1.6, per: { toughnessReduced: 5 } }).damage;
+    expect(all + 5 * bounce).toBeCloseTo(11_520 * 3 * 1.3 * 2.05 * 0.5, 6);
+  });
+
+  it('a filled bar: 1600 x (0.5 + Max Toughness / 40), the same for every Type', () => {
+    expect(contraBreakDamage({ ...flat, multiplier: 1, per: { maxToughness: 120 }, isBroken: true }).damage).toBeCloseTo(1600 * 3.5 * 0.5, 6);
+  });
+
+  it('says which constant to add for a level without a multiplier', () => {
+    expect(() => contraBreakDamage({ ...flat, attackerLevel: 79, multiplier: 1, per: { maxToughness: 1 }, isBroken: true })).toThrow(/CONTRA_BREAK_LEVEL_MULTIPLIER/);
   });
 });
