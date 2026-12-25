@@ -80,7 +80,6 @@ function strike(ctx: KitContext, target: UnitState, slot: 'basic' | 'ult' | 'tal
 function followUp(ctx: KitContext): void {
   const { api, self } = ctx;
   const foes = api.enemies(self);
-  for (const t of foes) implantTeamWeakness(ctx, t);
   if (ctx.traces.a2) {
     const stat = finalityState(self) === 'contraBreak' ? 'breakEffect' : 'dmgBoost';
     api.addBuff(self, { id: FUA_BOOST, name: "Unseal Yesterday's Script", kind: 'buff', dispellable: false, modifiers: [{ stat, value: 1 }] }, { source: self });
@@ -190,7 +189,6 @@ export const trailblazerFinality: CharacterKit = {
       toughness: { main: 10 },
       params: { dmg: basic(1), contraBreak: basic(2) },
       run(a) {
-        implantTeamWeakness(a, a.target);
         strike(a, a.target, 'basic', 10, { atk: 'dmg', contraBreak: 'contraBreak' });
       },
     },
@@ -234,7 +232,6 @@ export const trailblazerFinality: CharacterKit = {
         const { api, self } = a;
         const foes = api.enemies(self);
         api.gainFinalityEnergy(self, a.param('ult', 'finalityEnergy'), { fixed: true });
-        for (const t of foes) implantTeamWeakness(a, t);
         if (a.eidolon >= 1) {
           const def: BuffDef = { id: E1_VULN, name: 'Terra Innominata, Falsely Mirrored', kind: 'debuff', duration: 3, modifiers: [{ stat: 'vulnerability', value: 0.1, when: { tags: ['contraTime'] } }] };
           for (const t of foes) api.addBuff(t, def, { source: self });
@@ -313,6 +310,15 @@ export const trailblazerFinality: CharacterKit = {
     ctx.on('buffApplied', onChange);
     ctx.on('buffRemoved', onChange);
     api.addAura(self, 'trailblazer-finality.innate', (u) => u.side === self.side, [{ stat: 'contraTimeBase', value: 0.15 }]);
+
+    // Talent: every attack gives a Weakness to whoever it hits, right before its first hit there. So this also covers the Joint Follow-Up ATK with Firefly • Afterflare.
+    const given = new Set<UnitState>();
+    ctx.on('beforeHit', ({ req }) => {
+      if (!me(req.source) || req.target.side === self.side || req.notAnAttack || !isAttackDamage(req) || given.has(req.target)) return;
+      given.add(req.target);
+      implantTeamWeakness(ctx, req.target);
+    });
+    ctx.on('afterAttack', ({ unit }) => { if (me(unit)) given.clear(); });
 
     // Talent: Charge.
     ctx.on('afterAction', ({ unit, slot }) => {

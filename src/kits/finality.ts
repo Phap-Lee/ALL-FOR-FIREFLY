@@ -42,18 +42,19 @@ const CONTRA_BREAK_TAGS: DamageTag[] = ['break', 'contraTime', 'contraBreak'];
 /**
  * One hit of an ability's Contra-Break DMG: `multiplier` 2 = "200% Contra-Break DMG". The DMG grows with `toughness`, the Toughness Reduction of this very hit,
  * so a hit without any deals nothing. It is no Basic ATK, Skill, Ultimate or Follow-Up ATK DMG, also when one of those abilities deals it (the attack
- * itself still is one). `source` defaults to the kit's own character.
+ * itself still is one). `source` defaults to the kit's own character, `tags` come on top (a Technique's hit). With `reduceToughness: false` the bar stays as it
+ * is and the DMG does not change.
  */
 export function dealContraBreak(
   ctx: Pick<KitContext, 'api' | 'self'>,
   target: UnitState,
   multiplier: number,
-  opts: { label: string; toughness: number } & Partial<Pick<DamageRequest, 'source' | 'slot' | 'element' | 'finalMultiplier' | 'extraModifiers'>>,
+  opts: { label: string; toughness: number } & Partial<Pick<DamageRequest, 'source' | 'slot' | 'element' | 'finalMultiplier' | 'extraModifiers' | 'tags' | 'reduceToughness'>>,
 ): DamageResult {
   const source = opts.source ?? ctx.self;
   return ctx.api.dealDamage({
-    target, multiplier, scaling: 'atk', ...opts, source, tags: [...CONTRA_BREAK_TAGS], element: opts.element ?? source.element ?? 'physical',
+    target, multiplier, scaling: 'atk', ...opts, source, tags: [...CONTRA_BREAK_TAGS, ...(opts.tags ?? [])], element: opts.element ?? source.element ?? 'physical',
     // Break DMG usually takes no Toughness, this one does. Super Break effects look at the same field.
-    reduceToughness: true,
+    reduceToughness: opts.reduceToughness ?? true,
   });
 }

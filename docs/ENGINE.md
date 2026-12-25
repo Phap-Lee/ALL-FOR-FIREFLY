@@ -831,11 +831,17 @@ Everything here comes from the beta (nanoka build 4.8.51) and can change until r
   Contra-Break DMG (its own event, `contraBreak`) and the bar starts again at 0. No delay, no Break debuff, no `weaknessBreak`.
 - **`recoveredToughness`** (a stat of the enemy, -0.5 = "recoverable Max Toughness -50%") makes the bar smaller that the enemy gets back when it recovers
   (`UnitState.toughnessBar`). `maxToughness` never changes, and damage formulas use that one.
+- `reduceToughness` (Toughness without DMG) fills the bar of a Broken enemy too.
+
+**Toughness Reduction as a number** (Firefly • Afterflare): `DamageResult.toughnessReduction` is what the hit itself has, after Weakness Break Efficiency, whatever the enemy's
+Weaknesses and what was left of its bar. `toughnessDealt` stays the part that really counted.
+
+**Weakness Protected**: a buff with `WEAKNESS_PROTECTED_FLAG` locks an enemy's Toughness. No enemy has one yet.
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open, the 5.0 beta: the guesses in `meta.guesses` of `trailblazer-finality.ts`, and these about the engine. lee's answers to the first 31 questions (2026-12-25) are
-built in already and listed in its `meta.notes`. Tests are in `src/kits/__tests__/v5-0.test.ts` and `src/core/damage.test.ts`.
+Open, the 5.0 beta: the guesses in `meta.guesses` of `trailblazer-finality.ts` and `firefly-afterflare.ts`, and these about the engine. lee's answers to the first 31 questions (2026-12-25) are
+built in already and listed in its `meta.notes`. Tests are in `src/kits/__tests__/v5-0.test.ts`, `v5-0-firefly.test.ts` and `src/core/damage.test.ts`.
 
 - The first time an enemy is Broken, Contra-Toughness fills up to its full Max Toughness. The smaller bar counts from the first recovery on.
 - What is more than a full Contra-Toughness bar is lost, and one hit triggers Contra-Break at most once.

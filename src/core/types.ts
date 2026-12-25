@@ -592,6 +592,11 @@ export interface DamageResult {
   damage: number;
   isCrit: boolean | 'expected';
   toughnessDealt: number;
+  /**
+   * 5.0 ("based on the attack's Toughness Reduction"): the Toughness Reduction the hit itself has, after Weakness Break Efficiency. The enemy's Weaknesses and
+   * what was left of its bar do not matter, `toughnessDealt` has the part that really counted. Only set when there is any.
+   */
+  toughnessReduction?: number;
   causedBreak: boolean;
   killed: boolean;
   /**
@@ -879,6 +884,8 @@ export const CONTRA_TIME_STATE_FLAG = 'finality.contraTime';
 export const BREAK_UPGRADE_FLAG = 'finality.breakUpgrade';
 /** "Direct DMG dealt is upgraded to Contra-Time DMG" (5.0): Basic ATK, Skill, Ultimate, Follow-Up ATK and Assist Skill DMG also get the tag 'contraTime'. */
 export const DIRECT_UPGRADE_FLAG = 'finality.directUpgrade';
+/** "Weakness Protected" (5.0): while an enemy has a buff with this flag its Toughness is locked, nothing reduces it (lee 2026-12-25). No enemy in the sim uses it yet. */
+export const WEAKNESS_PROTECTED_FLAG = 'weaknessProtected';
 
 export type BattleEventName = keyof BattleEvents;
 export type EventHandler<E extends BattleEventName> = (ev: BattleEvents[E]) => void;
@@ -1194,7 +1201,7 @@ export interface BattleApi {
   startsFight(unit: UnitState): boolean;
   /**
    * Reduce Toughness without dealing damage (the opening hit of an attack Technique). Follows Weakness Types,
-   * Weakness Break Efficiency and can Break the enemy. Does nothing to an enemy that is already Broken.
+   * Weakness Break Efficiency and can Break the enemy. An enemy that is already Broken only takes it into its Contra-Toughness (5.0).
    * `fixed` (3.8, The Dahlia: "a fixed amount of Toughness Reduction"): neither Break Efficiency nor the enemy's Weaknesses matter
    * (lee 2026-12-23). `element`: its Type when that is not the source's own.
    */

@@ -99,7 +99,7 @@ import type {
   AssistOffer,
   AssistUse,
 } from '../core/types';
-import { BREAK_UPGRADE_FLAG, CANNOT_ACT_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, DIRECT_UPGRADE_FLAG, isDeparted, NO_ALLY_ADVANCE_FLAG, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, ZERO_DEF_FLAG } from '../core/types';
+import { BREAK_UPGRADE_FLAG, CANNOT_ACT_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, DIRECT_UPGRADE_FLAG, isDeparted, NO_ALLY_ADVANCE_FLAG, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, WEAKNESS_PROTECTED_FLAG, ZERO_DEF_FLAG } from '../core/types';
 import { isAttackDamage } from '../kits/helpers';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
@@ -1973,7 +1973,8 @@ export class Battle implements BattleApi {
     const offWeakness = weak || isBreakDamage || toughness <= 0 ? 0 : Math.min(1, this.getStat(source, 'weaknessIgnoreToughness', hit));
     let layerDepleted: ExtraToughness | undefined;
     let contraFull = false;
-    if (!isBreakDamage && toughness > 0 && target.side === 'enemy' && (weak || offWeakness > 0)) {
+    if (!isBreakDamage && toughness > 0) result.toughnessReduction = toughness * breakEfficiency;
+    if (!isBreakDamage && toughness > 0 && target.side === 'enemy' && (weak || offWeakness > 0) && !hasFlag(target, WEAKNESS_PROTECTED_FLAG)) {
       const amount = toughness * breakEfficiency * (weak ? 1 : offWeakness);
       if (!target.broken) {
         result.toughnessDealt = Math.min(amount, target.toughness);
@@ -2691,10 +2692,14 @@ export class Battle implements BattleApi {
 
   reduceToughness(source: UnitState, target: UnitState, amount: number, opts: { fixed?: boolean; element?: Element } = {}): void {
     const element = opts.element ?? source.element;
-    if (!target.alive || target.side === source.side || target.broken || !element || amount <= 0) return;
+    if (!target.alive || target.side === source.side || !element || amount <= 0 || hasFlag(target, WEAKNESS_PROTECTED_FLAG)) return;
     const hit: HitInfo = { attacker: source, target, tags: ['technique'], element };
     const rate = opts.fixed || target.weaknesses.includes(element) ? 1 : Math.min(1, this.getStat(source, 'weaknessIgnoreToughness', hit));
     const eff = opts.fixed ? 1 : Math.min(1 + this.getStat(source, 'breakEfficiency', hit), BREAK_EFFICIENCY_MULT_CAP);
+    if (target.broken) {
+      if (this.fillContraToughness(target, amount * eff * rate)) this.triggerContraBreak(source, target);
+      return;
+    }
     target.toughness = Math.max(0, target.toughness - amount * eff * rate);
     if (target.toughness <= 1e-9) this.triggerBreak(source, target, element);
   }

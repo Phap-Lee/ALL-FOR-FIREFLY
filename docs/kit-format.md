@@ -999,7 +999,7 @@ Things to play with: `ellenPolicy` (from how many points she dives), `astraPolic
 
 ## 3zh. The Path of Finality (added with the 5.0 beta)
 
-`trailblazer-finality.ts` and the helpers in `src/kits/finality.ts`:
+`trailblazer-finality.ts`, `firefly-afterflare.ts` and the helpers in `src/kits/finality.ts`:
 
 - **A Finality character** has `path: 'finality'`, `finality: { countdownSpd: 80 }` and an ability in the slot `finalitySkill`. Its level comes from `DEFAULT_LEVELS`.
 - **The Leader's rule for Finality Energy** is a normal listener that first asks `api.finalityLeader === self`. "A fixed 100" = `{ fixed: true }`.
@@ -1011,6 +1011,14 @@ Things to play with: `ellenPolicy` (from how many points she dives), `astraPolic
 - **"Deals Contra-Time DMG"**: the tag `contraTime` next to `basic`, `ult` or `followUp`.
 - **"Applies Contra-Toughness"**: `api.setContraToughness(enemy, { stacks: Infinity, sourceId: self.id })`, also in `unitSpawned` for enemies that arrive later.
 - **A counter that is paid from any side** (Charge): one function `useCharge` that is called after every gain and when a state begins.
+
+- **What works for every Leader and what only for the kit's own lead** (Firefly • Afterflare): her Innate Trace listens to `finalityChorusStart` and never asks who leads,
+  her Finality Skill always asks `api.finalityLeader === self`.
+- **A resource from Toughness Reduction**: add up `toughnessReduction` of the attack's hits in `afterAttack` (`reductions`).
+- **An Ultimate with its own resource that only a state unlocks**: `ultResource: { key: 'emberglow', ... }` and `canUse` on the Ultimate.
+- **A smaller Toughness bar**: a debuff with `{ stat: 'recoveredToughness', value: -0.5 }` (`DREAMWARD`).
+
+Things to play with in `firefly-afterflare.ts`: `fireflyPolicy`, `highestHpEnemy` (who the single hits aim at), and `emberglow` in the Talent's `params` (0.08 = 8%).
 
 Things to play with in `trailblazer-finality.ts`: `trailblazerPolicy` (when to use the Skill and the Finality Skill), `harbingerTarget` (who becomes the Harbinger without a
 pick in the team planner), the numbers in `params`. The Lv80 base of Contra-Break DMG is `CONTRA_BREAK_LEVEL_MULTIPLIER` in `src/core/constants.ts`.
@@ -1106,7 +1114,7 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    From the 4.3 batch: `mortenaxblade.ts` (a Zone on a countdown, two Ultimates on one bar, an extra Skill paid with Charge).
    From the 4.7 batch: `aeonaha.ts` (a state that switches on Traces in other kits, True DMG from a team total).
    From the 4.8 batch: `ellen.ts` and `astrayao.ts` (two characters with one joint effect, see 3zg).
-   From the 5.0 beta: `trailblazer-finality.ts` (the Path of Finality, see 3zh).
+   From the 5.0 beta: `trailblazer-finality.ts` and `firefly-afterflare.ts` (the Path of Finality, see 3zh).
    From the 4.4 batch: `himekonova.ts` (Assist Skill), `rintohsaka.ts` (a resource that switches the Skill), `gilgamesh.ts` (SPD per ally action).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.
