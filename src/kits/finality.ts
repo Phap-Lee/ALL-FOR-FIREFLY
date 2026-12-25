@@ -62,7 +62,7 @@ export function dealContraBreak(
   ctx: Pick<KitContext, 'api' | 'self'>,
   target: UnitState,
   multiplier: number,
-  opts: { label: string; toughness: number } & Partial<Pick<DamageRequest, 'source' | 'slot' | 'element' | 'finalMultiplier' | 'extraModifiers' | 'tags' | 'reduceToughness'>>,
+  opts: { label: string; toughness: number } & Partial<Pick<DamageRequest, 'source' | 'slot' | 'element' | 'finalMultiplier' | 'extraModifiers' | 'tags' | 'reduceToughness' | 'bySummon'>>,
 ): DamageResult {
   const source = opts.source ?? ctx.self;
   return ctx.api.dealDamage({

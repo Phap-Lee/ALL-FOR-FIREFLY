@@ -797,7 +797,7 @@ Built for Ellen and Astra Yao (`ellen.ts`, `astrayao.ts`, their joint effect in 
 
 ## 5zh. The Path of Finality: Finality Chorus, Contra-Time and Contra-Break DMG (5.0 beta)
 
-Everything here comes from the beta (nanoka build 4.8.51) and can change until release. Built for Trailblazer (Finality), Firefly • Afterflare and Hearthlorn.
+Everything here comes from the beta (nanoka build 4.8.51) and can change until release. Built for Trailblazer (Finality), Firefly • Afterflare, Hearthlorn and the reworks of Luocha, Lingsha, Boothill and Rappa.
 
 **The team's bar and Finality Chorus** (`battle.ts`, section "Finality Energy and Finality Chorus")
 

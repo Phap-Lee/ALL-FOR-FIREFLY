@@ -109,11 +109,7 @@ export const hearthlorn: CharacterKit = {
     releasedIn: '5.0',
     status: 'beta',
     sources: ['https://hsr.nanoka.cc/character/1602', 'https://static.nanoka.cc/hsr/4.8.51/en/character/1602.json'],
-    guesses: [
-      'The CRIT DMG only works while there is a First Mate, for both of them. The First Mate keeps everything after Voyage ends, until the Skill names somebody else.',
-      'A2: the First Mate\'s Skill, Enhanced Skill and Assist Skill all count. The Follow-Up ATK comes after that Skill is over. It is ready from the start of the battle.',
-      'E6: the Overture\'s 15% go to Hearthlorn too. They are a timed buff, so "continuous buff effects" may not mean them (lee 2026-12-25: to be checked).',
-    ],
+    guesses: [],
     notes: [
       'BETA: numbers from nanoka build 4.8.51 (2026-12-25), they can change until release.',
       'Confirmed by lee 2026-12-25: the Skill\'s 350 Finality Energy are fixed and always count, whoever leads.',
@@ -140,6 +136,9 @@ export const hearthlorn: CharacterKit = {
       'Confirmed by lee 2026-12-25: Hit split: the beta names none, so every attack is one hit per enemy.',
       'Confirmed by lee 2026-12-25: Himeko • Nova: he is a Trailblaze Companion and starts Companion Protocol: Decimation.',
       'Confirmed by lee 2026-12-25: Auto-play: Skill whenever Voyage is over and there is a Skill Point, Enhanced Skill during Voyage, Ultimate as soon as it is ready. The First Mate is the ally picked in the team planner, else a Finality teammate other than the Trailblazer, else the Trailblazer (Finality), else the highest ATK.',
+      'Confirmed by lee 2026-12-25: The CRIT DMG only works while there is a First Mate, for both of them. The First Mate keeps everything after Voyage ends, until the Skill names somebody else.',
+      'Confirmed by lee 2026-12-25: A2: the First Mate\'s Skill, Enhanced Skill and Assist Skill all count. The Follow-Up ATK comes after that Skill is over. It is ready from the start of the battle.',
+      'Confirmed by lee 2026-12-25: E6: the Overture\'s 15% go to Hearthlorn too. For HoYoverse "continuous buff effects" may not include a timed buff, so compare it with the next beta version.',
     ],
   },
   baseStats: { hp: 1164.24, atk: 620.928, def: 485.1, spd: 102 },

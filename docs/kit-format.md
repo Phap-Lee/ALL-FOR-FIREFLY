@@ -1025,8 +1025,20 @@ Things to play with in `firefly-afterflare.ts`: `fireflyPolicy`, `highestHpEnemy
 - **One ability that is also a Follow-Up ATK**: one function with the hits (`joinMyVoyage`), called by the ability with the tags `['skill']` and by `queueFollowUp` with
   `['skill', 'followUp']` and `uses: 'enhancedSkill'`.
 
+- **The 5.0 reworks** (`luocha-rework.ts`, `lingsha-rework.ts`, `boothill-rework.ts`, `rappa-rework.ts`) are full kits of their own next to the live ones, with the id
+  `<live id>-rework` and the name "Luocha (5.0)". Their buff ids start with that id too. When 5.0 is live, the rework takes over the id and the file of the live kit.
+- **An ability that changes its DMG with the state** (Lingsha): one function (`strike`) with both multipliers that asks the state for every hit.
+- **"X% of Break DMG" that is upgraded** (the Talents of Boothill and Rappa): nothing to do. The kit deals its hit with the tag `break`, the state's
+  `BREAK_UPGRADE_FLAG` does the rest, `maxToughnessCap` counts as well.
+- **A Contra-Break attack with several hits** (Boothill): every hit has the full multiplier and only its part of the Toughness. Splitting both would lose DMG.
+- **50% Toughness without the right Weakness** (Rappa): the hit has the full `toughness` and `{ stat: 'weaknessIgnoreToughness', value: 0.5 }` in `extraModifiers`.
+  So the DMG counts all of it and the enemy's bar half.
+
 Things to play with in `hearthlorn.ts`: `hearthlornPolicy`, `firstMateTarget` (who becomes the First Mate without a pick in the team planner), and his protocol for
 Himeko • Nova in `companions.ts`.
+
+Things to play with in the reworks: `SPARE_SP` in `luocha-rework.ts` (how many Skill Points are enough to keep his Zone up all the time), `boothillPolicy`, `rappaPolicy` (`wantsUlt`:
+whether she waits for Finality Chorus), `chooseAction` in `lingsha-rework.ts`.
 
 Things to play with in `trailblazer-finality.ts`: `trailblazerPolicy` (when to use the Skill and the Finality Skill), `harbingerTarget` (who becomes the Harbinger without a
 pick in the team planner), the numbers in `params`. The Lv80 base of Contra-Break DMG is `CONTRA_BREAK_LEVEL_MULTIPLIER` in `src/core/constants.ts`.
