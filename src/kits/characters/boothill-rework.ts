@@ -14,6 +14,7 @@
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, RotationPolicy, StatQuery, UnitState } from '../../core/types';
 import { dealContraBreak, finalityState, FINALITY_TRACE, setFinalityState } from '../finality';
+import { whenActionEnds } from '../helpers';
 import { autoTargetEnemy, multiHit, oncePerTurn } from '../runtime';
 import { addFieldWeakness, dropFieldWeakness } from '../weakness';
 
@@ -66,7 +67,7 @@ function enterHuntingGrounds(ctx: KitContext, turns: number): void {
   }, { source: ctx.self });
 }
 
-/** Standoff ends (duration over, target defeated or Broken): both sides lose it. */
+/** Standoff ends (duration over, or the attack that Broke or defeated the target is over): both sides lose it. */
 function endStandoff(ctx: KitContext): void {
   const { api, self } = ctx;
   const id = self.data[FOE_ID] as string | undefined;
@@ -90,7 +91,7 @@ export const boothillRework: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1315', 'https://static.nanoka.cc/hsr/4.8.51/en/character/1315.json'],
     guesses: [],
     notes: [
-      'Confirmed by lee 2026-12-25: When one hit Breaks and defeats the enemy in the Standoff, both Pocket Trickshot give A6. An enemy that is Broken first and defeated later gives A6 only for the Break, because the Standoff ended with it. E2 stays at once per turn.',
+      'Confirmed by lee 2026-12-25: the Standoff ends when the whole attack is over, not at the Break. One attack that Breaks and defeats the enemy gives 2 Pocket Trickshot with A6 for both (3 with Fugue\'s second bar), also when a later hit or the Talent defeats it, and E2 once. The 30% more DMG (E4: 42%) counts for all of its hits and the Talent.',
       'BETA: the 5.0 rework ("enhanced" kit on nanoka, build 4.8.51 of 2026-12-25). Everything the rework does not change follows the live kit and its confirmed rules.',
       'Confirmed by lee 2026-12-25: every enemy that is Broken or defeated, by anyone, gives a Pocket Trickshot.',
       'Confirmed by lee 2026-12-25: the Talent\'s Break DMG is 180% also with 0 stacks.',
@@ -98,7 +99,7 @@ export const boothillRework: CharacterKit = {
       'The limit of 160 Max Toughness is in the Talent\'s text, so the upgraded Contra-Break DMG has it too.',
       'Pocket Trickshot is kept between battles in the game. Here each fight starts with 0 (E1: 3).',
       'Confirmed by lee 2026-12-25: The enemy in the Standoff gives 1 Pocket Trickshot when it is Broken and 1 when it is defeated, like every other enemy. The Skill and the Talent do not add up.',
-      'Confirmed by lee 2026-12-25: Breaking and defeating are two events: an enemy that is Broken and dies later (or from the same hit) gives 1 for each.',
+      'Confirmed by lee 2026-12-25: Breaking and defeating are two events: an enemy that is Broken and dies later (or from the same attack) gives 1 for each.',
       'Confirmed by lee 2026-12-25: E2 and A6 only work for the enemy in the Standoff. A Pocket Trickshot over the maximum gives them too. A6 gives 10 Energy for each, E2 works once per turn.',
       'Confirmed by lee 2026-12-25: Trickshot Nailed has no maximum. The SPD goes away at the start of his next turn, extra turns do not count. The stacks for the DMG stay until the Talent uses them.',
       'Confirmed by lee 2026-12-25: Trickshot Nailed that he gains from the Talent\'s own DMG (it defeats an enemy) is kept for the next one.',
@@ -159,7 +160,7 @@ export const boothillRework: CharacterKit = {
       text:
         'Forces Boothill and one enemy into a Standoff for 2 turns (counts down at the start of his turns): his Basic ATK is Enhanced and he cannot use his Skill. ' +
         'The enemy is Taunted and takes 30% more DMG from Boothill; Boothill takes 15% more DMG from it. When the enemy is defeated or Weakness Broken, ' +
-        'Boothill gains 1 Pocket Trickshot and the Standoff ends. No Energy; grants an extra turn (an Ultimate can go before it).',
+        'Boothill gains 1 Pocket Trickshot and the Standoff ends after the attack. No Energy; grants an extra turn (an Ultimate can go before it).',
       tags: [],
       target: 'singleEnemy',
       energy: 0,
@@ -306,21 +307,19 @@ export const boothillRework: CharacterKit = {
     // gives E2 and A6 (lee 2026-12-25).
     // Also while he is off the field (Phainon's Territory), confirmed by lee 2026-12-22.
     const e2Once = oncePerTurn(ctx, 'boothillE2');
-    const enemyDown = (enemy: UnitState, sameHit = false): boolean => {
-      if (enemy.side === self.side || !self.alive) return false;
-      const dueled = enemy.id === self.data[FOE_ID] && self.buffs.some((b) => b.def.id === STANDOFF);
-      gainTrickshot(ctx, dueled || sameHit, e2Once);
-      if (dueled) endStandoff(ctx);
-      return dueled;
+    const atEnd = whenActionEnds(ctx);
+    const inDuel = (enemy: UnitState) => enemy.id === self.data[FOE_ID] && self.buffs.some((b) => b.def.id === STANDOFF);
+    const enemyDown = (enemy: UnitState, dueled: boolean) => {
+      if (self.alive) gainTrickshot(ctx, dueled, e2Once);
+      if (dueled) atEnd(() => { if (self.data[FOE_ID] === enemy.id) endStandoff(ctx); });
     };
-    // When one hit Breaks and defeats an enemy, `unitDefeated` comes first and `weaknessBreak` follows on the defeated enemy. The defeat has already
-    // ended the Standoff then, but the Break still counts as the dueled enemy's (lee 2026-12-25). A Break first and a defeat later is not the same hit.
-    let fellInStandoff: UnitState | undefined;
+    // The Standoff stays until the whole attack is over, so one attack can Break and defeat the enemy for 2 (3 with Fugue's second bar). A defeat
+    // only counts at the end of the attack, so the Talent does not count its stack yet (lee 2026-12-25).
+    ctx.on('weaknessBreak', ({ target }) => { if (target.side !== self.side) enemyDown(target, inDuel(target)); });
     ctx.on('unitDefeated', ({ unit }) => {
-      if (enemyDown(unit)) fellInStandoff = unit;
-    });
-    ctx.on('weaknessBreak', ({ target }) => {
-      enemyDown(target, !target.alive && target === fellInStandoff);
+      if (unit.side === self.side) return;
+      const dueled = inDuel(unit);
+      atEnd(() => enemyDown(unit, dueled));
     });
   },
 

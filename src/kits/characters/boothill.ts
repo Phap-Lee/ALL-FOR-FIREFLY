@@ -16,6 +16,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, RotationPolicy, StatQuery, UnitState } from '../../core/types';
+import { whenActionEnds } from '../helpers';
 import { autoTargetEnemy, multiHit, oncePerTurn } from '../runtime';
 import { implantWeakness, trackImplants } from '../weakness';
 
@@ -59,7 +60,7 @@ function implantPhysical(ctx: KitContext, target: UnitState, turns: number): voi
   implantWeakness(ctx, target, 'physical', def);
 }
 
-/** Standoff ends (duration over, target defeated or Broken): both sides lose it. */
+/** Standoff ends (duration over, or the attack that Broke or defeated the target is over): both sides lose it. */
 function endStandoff(ctx: KitContext): void {
   const { api, self } = ctx;
   const id = self.data[FOE_ID] as string | undefined;
@@ -87,6 +88,7 @@ export const boothill: CharacterKit = {
       'https://honkai-star-rail.fandom.com/wiki/Five_Peas_in_a_Pod',
     ],
     notes: [
+      'Confirmed by lee 2026-12-25: the Standoff ends when the whole attack is over, not at the Break. One attack that Breaks and defeats the enemy gives 2 Pocket Trickshot with A6 for both (3 with Fugue\'s second bar), also when a later hit or the Talent defeats it, and E2 once. The 30% more DMG (E4: 42%) counts for all of its hits and the Talent.',
       'No rework and no EX Eidolon: 4.7 live and 4.7.55 beta have the same kit.',
       'Wiki hit splits: Enhanced Basic ATK 6 equal hits, Ultimate 20% + 80%, Talent Break DMG 3 instances 20% + 20% + 60%.',
       'Standoff on the enemy is a Taunt and cannot be dispelled. The enemy in it takes 30% more DMG from Boothill (E4: 42%); Boothill takes 15% more DMG from it (E4: 3%).',
@@ -149,7 +151,7 @@ export const boothill: CharacterKit = {
       text:
         'Forces Boothill and one enemy into a Standoff for 2 turns (counts down at the start of his turns): his Basic ATK is Enhanced and he cannot use his Skill. ' +
         'The enemy is Taunted and takes 30% more DMG from Boothill; Boothill takes 15% more DMG from it. When the enemy is defeated or Weakness Broken, ' +
-        'Boothill gains 1 Pocket Trickshot and the Standoff ends. No Energy; grants an extra turn (an Ultimate can go before it).',
+        'Boothill gains 1 Pocket Trickshot and the Standoff ends after the attack. No Energy; grants an extra turn (an Ultimate can go before it).',
       tags: [],
       target: 'singleEnemy',
       energy: 0,
@@ -274,16 +276,18 @@ export const boothill: CharacterKit = {
       if (buff.def.id === STANDOFF && buff.holderId === self.id && self.data[FOE_ID]) endStandoff(ctx);
     });
 
-    // The dueled enemy is Broken or defeated (by anyone): Pocket Trickshot, then the Standoff ends.
+    // The dueled enemy is Broken or defeated (by anyone): Pocket Trickshot. The Standoff stays until the whole attack is over, so one attack can Break
+    // and defeat the enemy for 2 (3 with Fugue's second bar). A defeat only counts at the end of the attack, so the Talent does not count its stack yet
+    // (lee 2026-12-25). Also while he is off the field (Phainon's Territory), confirmed by lee 2026-12-22.
     const e2Once = oncePerTurn(ctx, 'boothillE2');
-    const duelOver = (enemy: UnitState) => {
-      if (enemy.id !== self.data[FOE_ID] || !self.buffs.some((b) => b.def.id === STANDOFF)) return;
-      // Also while he is off the field (Phainon's Territory), confirmed by lee 2026-12-22.
+    const atEnd = whenActionEnds(ctx);
+    const inDuel = (enemy: UnitState) => enemy.id === self.data[FOE_ID] && self.buffs.some((b) => b.def.id === STANDOFF);
+    const foeDown = (enemy: UnitState) => {
       gainTrickshot(ctx, true, e2Once);
-      endStandoff(ctx);
+      atEnd(() => { if (self.data[FOE_ID] === enemy.id) endStandoff(ctx); });
     };
-    ctx.on('weaknessBreak', ({ target }) => duelOver(target));
-    ctx.on('unitDefeated', ({ unit }) => duelOver(unit));
+    ctx.on('weaknessBreak', ({ target }) => { if (inDuel(target)) foeDown(target); });
+    ctx.on('unitDefeated', ({ unit }) => { if (inDuel(unit)) atEnd(() => foeDown(unit)); });
   },
 
   policy: boothillPolicy,

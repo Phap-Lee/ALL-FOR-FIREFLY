@@ -350,7 +350,8 @@ Silver Wolf's Skill gives an enemy an extra Weakness. `src/kits/weakness.ts` doe
 - **A duel** (Boothill's Standoff): a debuff on the enemy (flag `'taunt'`, `dispellable: false`) and a
   buff on Boothill (`tick: 'holderTurnStart'` for "decreases at the start of his turn"). "Takes X% more
   DMG from Boothill" is `vulnerability` with `when: { custom: (q) => q.hit?.attacker.id === self.id }`.
-  End both together from `buffRemoved`, `weaknessBreak` and `unitDefeated`.
+  End both together: from `buffRemoved`, and with `whenActionEnds` (helpers.ts) from `weaknessBreak` and `unitDefeated`, because the Standoff
+  stays until the attack that Broke or defeated the enemy is over (lee 2026-12-25).
 - **"After using this Skill, the current turn does not end"** (Boothill): the wiki counts the next action
   as an extra turn, and an Ultimate can cut in before it (lee 2026-12-18), so the Skill calls
   `api.queueExtraTurn(self)`. In that extra turn the policy picks the Enhanced Basic ATK

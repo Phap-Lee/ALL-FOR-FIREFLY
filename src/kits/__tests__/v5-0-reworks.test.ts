@@ -253,6 +253,60 @@ describe('Lingsha (5.0)', () => {
   });
 });
 
+describe.each([['live', boothill], ['5.0', boothillRework]] as const)('Boothill (%s): the Standoff lasts for the whole attack', (_version, kit) => {
+  /** One Enhanced Basic ATK that Breaks with its first hit. `killAt`: the hit that defeats the enemy (1-6, 7-9 = the Talent), 0 = none does. */
+  const attack = (killAt: number, exo = false) => {
+    const { b, self, foe, hits } = setup([member(kit, { eidolon: 2, traces: only('a6') }), ally()], 1, { toughness: 100 });
+    self.buffs.filter((x) => x.def.name === 'Pocket Trickshot').forEach((x) => b.removeBuff(self, x.def.id));
+    use(b, self, 'skill', foe);
+    foe.toughness = 1;
+    if (exo) b.setExtraToughness(foe, { id: 'exo', name: 'Exo-Toughness', amount: 5, max: 5, sourceId: self.id });
+    self.energy = 0;
+    const sp = b.sp;
+    let n = 0;
+    let standoffDuring = 0;
+    b.on('beforeHit', () => {
+      if (self.buffs.some((x) => x.def.name === 'Standoff')) standoffDuring++;
+      if (++n === killAt) foe.hp = 1;
+    });
+    use(b, self, 'enhancedBasic', foe);
+    expect(foe.alive).toBe(killAt === 0);
+    expect(standoffDuring).toBe(n);
+    expect(self.buffs.some((x) => x.def.name === 'Standoff')).toBe(false);
+    expect(foe.buffs.some((x) => x.def.name === 'Standoff')).toBe(false);
+    return { hits, stacks: self.buffs.find((x) => x.def.name === 'Pocket Trickshot')!.stacks, energy: self.energy, sp: b.sp - sp };
+  };
+
+  it('Break only: 1 Pocket Trickshot, and the 30% more DMG for all 6 hits and the Talent', () => {
+    const r = attack(0);
+    expect([r.stacks, r.energy, r.sp]).toEqual([1, 30 + 10, 1]);
+    expect(r.hits).toHaveLength(9); // attack() checks that the Standoff is there for each of them
+    expect(r.hits.slice(0, 6).map((h) => +h.breakdown!.vulnMult.toFixed(6))).toEqual(Array(6).fill(1.3));
+  });
+
+  it.each([['the hit that Breaks', 1], ['a later hit', 4], ['the Talent', 8]])('Break, then defeated by %s: 2 Pocket Trickshot, A6 twice, E2 once', (_by, killAt) => {
+    const r = attack(killAt);
+    expect([r.stacks, r.energy, r.sp]).toEqual([2, 30 + 10 + 20, 1]); // 10 for the kill
+  });
+
+  it('with a second Toughness bar: 3 from one attack', () => {
+    const r = attack(6, true);
+    expect([r.stacks, r.energy, r.sp]).toEqual([3, 30 + 10 + 30, 1]);
+  });
+
+  it('a teammate\'s attack counts as a whole too, a kill in the next attack does not', () => {
+    const { b, self, units, foe } = setup([member(kit, { traces: only('a6') }), ally()], 1, { toughness: 10 });
+    foe.weaknesses.push(units[1]!.element!);
+    use(b, self, 'skill', foe);
+    self.energy = 0;
+    use(b, units[1]!, 'basic', foe);
+    expect([foe.broken, self.energy]).toEqual([true, 10]);
+    foe.hp = 1;
+    use(b, units[1]!, 'basic', foe);
+    expect([foe.alive, self.energy]).toEqual([false, 10]);
+  });
+});
+
 describe('Boothill (5.0)', () => {
   const nailedSpd = (b: Battle, u: UnitState) => stat(b, u, 'spdFlat');
 
@@ -282,18 +336,6 @@ describe('Boothill (5.0)', () => {
     expect(stat(b, self, 'breakEffect')).toBeCloseTo(0.5 + (boothillRework.traces.minor.breakEffect ?? 0), 9);
     internals(b).applyDamage(units[1]!, foes[0]!, 1e13, ['basic']); // defeated later: 1 more, but no Standoff any more
     expect([trickshotNailed(self), (self.resources.energy ?? self.energy) - energy]).toEqual([3, 10]);
-  });
-
-  it.each([['the hit', 400], ['its Break DMG', 1000]])('the dueled enemy Broken and defeated by one hit (by %s): both Pocket Trickshot give A6, E2 once', (_by, hp) => {
-    const { b, self, foe } = setup([member(boothillRework, { eidolon: 2, traces: only('a6') }), ally()], 1, { toughness: 30, baseStats: { hp, atk: 500, spd: 1 } });
-    use(b, self, 'skill', foe);
-    foe.toughness = 1;
-    const [energy, sp] = [self.energy, b.sp];
-    const hit = b.dealDamage({ source: self, target: foe, label: 'one hit', slot: 'basic', tags: ['basic'], element: 'physical', scaling: 'atk', multiplier: 1, toughness: 10 });
-    expect(hit.killed).toBe(hp < 500);
-    expect([foe.alive, foe.broken]).toEqual([false, true]);
-    expect([trickshotNailed(self), b.sp - sp]).toEqual([2, 1]);
-    expect(self.energy - energy).toBeCloseTo(20 + 10, 9); // A6 twice, and 10 for the kill
   });
 
   it('the Talent: 180% + 20% per stack, capped at 160 Max Toughness, and uses up the Trickshot Nailed', () => {

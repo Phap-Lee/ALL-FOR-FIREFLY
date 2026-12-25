@@ -110,6 +110,21 @@ export function didCrit(api: BattleApi, r: DamageResult): boolean {
 }
 
 /**
+ * For "when the attack is over": returns a function that runs `fn` once the action going on right now is over (after its afterAttack and afterAction),
+ * whoever's action it is. With no action going on, e.g. DoT DMG at a turn start, it runs at once.
+ */
+export function whenActionEnds(ctx: KitContext): (fn: () => void) => void {
+  const open: (() => void)[][] = []; // one list for each action, the last one is the innermost
+  ctx.on('beforeAction', () => { open.push([]); });
+  ctx.on('afterAction', () => { for (const fn of open.pop() ?? []) fn(); });
+  return (fn) => {
+    const waiting = open[open.length - 1];
+    if (waiting) waiting.push(fn);
+    else fn();
+  };
+}
+
+/**
  * A buff that is on only while the wearer performs certain abilities ("When the wearer uses
  * their Skill, ATK +24% for this attack"). Added at beforeAction, removed at afterAction, so
  * ATK, Effect Hit Rate or Outgoing Healing read during that action include it.
