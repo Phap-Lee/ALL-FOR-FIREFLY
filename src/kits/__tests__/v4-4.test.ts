@@ -211,9 +211,13 @@ describe('Himeko • Nova: the Assist Skill', () => {
     }
   });
 
+  /** Himeko • Nova's next turn is far away, so no teammate helps out right before it. */
+  const later = (b: Battle, self: UnitState) => (b as unknown as { timeline: { delay(id: string, by: number): void } }).timeline.delay(self.id, 1e6);
+
   it('auto-play: a picked teammate is the only user; without a Companion everybody helps; at E2 the last use is for a Companion', () => {
     const who = (team: TeamMemberInput[], uses = 1) => {
       const { b, self, units } = setup(team);
+      later(b, self);
       return units.slice(1).filter((u) => {
         self.resources[ASSIST_USES] = uses;
         turn(b, u);
@@ -233,6 +237,7 @@ describe('Himeko • Nova: the Assist Skill', () => {
       const { b, self, units } = setup([
         { ...member(himekoNova, { eidolon, traces: only('a4') }), buffTarget, secondTarget }, ally('danheng'), ally('x'), ally('y'),
       ]);
+      later(b, self);
       return units.slice(1).filter((u) => {
         self.resources[ASSIST_USES] = 1;
         turn(b, u);
@@ -246,11 +251,43 @@ describe('Himeko • Nova: the Assist Skill', () => {
     expect(users(0, undefined, 3)).toEqual(['danheng']);
   });
 
-  it('two picks: whoever has a turn first takes a use, so the faster one may take both', () => {
+  it('two picks: 1 use each until she recovers uses; a single pick at E2 may take both', () => {
     const { b, self, units, actions } = setup([{ ...member(himekoNova, { eidolon: 2 }), buffTarget: 1, secondTarget: 2 }, ally('x'), ally('y')]);
+    const [x, y] = [units[1]!, units[2]!];
     self.resources[ASSIST_USES] = 2;
-    for (const u of [units[1]!, units[1]!, units[2]!]) turn(b, u);
-    expect(assists(actions)).toEqual([`${ASSIST} (used by x)`, `${ASSIST} (used by x)`]);
+    for (const u of [x, x, y]) turn(b, u);
+    expect(assists(actions)).toEqual([`${ASSIST} (used by x)`, `${ASSIST} (used by y)`]);
+    use(b, self, 'skill');
+    turn(b, x);
+    expect(assists(actions)).toHaveLength(3);
+
+    const one = setup([{ ...member(himekoNova, { eidolon: 2 }), buffTarget: 1 }, ally('x'), ally('y')]);
+    one.self.resources[ASSIST_USES] = 2;
+    for (let i = 0; i < 3; i++) turn(one.b, one.mate);
+    expect(assists(one.actions)).toHaveLength(2);
+  });
+
+  it('a teammate who is not picked takes a use that is left, only when Himeko • Nova is the next character (lee 2026-12-25)', () => {
+    for (const eidolon of [0, 2] as const) {
+      const helps = (before: (b: Battle, self: UnitState) => void) => {
+        const { b, self, units, actions } = setup([{ ...member(himekoNova, { eidolon }), buffTarget: 1 }, ally('x'), ally('y')]);
+        before(b, self);
+        turn(b, units[2]!);
+        return assists(actions).length === 1;
+      };
+      expect(helps(() => {})).toBe(true);
+      expect(helps(later)).toBe(false);
+      expect(helps((_, self) => { self.resources[ASSIST_USES] = 0; })).toBe(false);
+    }
+  });
+
+  it('Robin • Summeretto only takes a use that is left when she gets the turn back', () => {
+    for (const [eidolon, n] of [[0, 0], [2, 1]] as const) {
+      const { b, self, units, actions } = setup([{ ...member(himekoNova, { eidolon, traces: only('a4') }), buffTarget: 1 }, ally('x'), member(CHARACTERS['robinsummeretto']!)]);
+      b.advanceAction(self, 0.5); // else Robin is faster and has the next turn again
+      turn(b, units[2]!);
+      expect(assists(actions), `E${eidolon}`).toHaveLength(n);
+    }
   });
 
   it('characters who act by themselves never use it: Gilgamesh, Mydei in Vendetta', () => {
