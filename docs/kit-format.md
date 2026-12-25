@@ -55,6 +55,7 @@ healed; the amount already includes Outgoing Healing and overheal), `hpConsumed`
 as a cost; `by` is who made it pay, `amount` can be 0 at 1 HP), `hpReduced` (an ally's HP went down:
 hit, distributed DMG or cost), `dotDamage` (a DoT dealt damage, Break DoTs and detonations included),
 `punchlineChanged`, `ahaInstantStart` and `ahaInstantEnd` (the Path of Elation, 3y).
+`finalityEnergyChanged`, `finalityChorusStart`, `finalityChorusEnd` and `contraBreak` (the Path of Finality, 3zh).
 
 Most kits only need four: `battleStart` (opening buffs), `afterAttack`
 ("after an ally attacks..."), `unitDefeated` ("after defeating an enemy...")
@@ -996,6 +997,24 @@ Things to play with: `ahaPolicy` (when to use the Skill), `emanatorPick` (who be
 
 Things to play with: `ellenPolicy` (from how many points she dives), `astraPolicy`, the lists in `zonedInOnZero.ts`, and `markedTarget` (who the chain aims at).
 
+## 3zh. The Path of Finality (added with the 5.0 beta)
+
+`trailblazer-finality.ts` and the helpers in `src/kits/finality.ts`:
+
+- **A Finality character** has `path: 'finality'`, `finality: { countdownSpd: 80 }` and an ability in the slot `finalitySkill`. Its level comes from `DEFAULT_LEVELS`.
+- **The Leader's rule for Finality Energy** is a normal listener that first asks `api.finalityLeader === self`. "A fixed 100" = `{ fixed: true }`.
+- **"During Finality Chorus"**: an aura whose value asks `api.finalityChorus`. So it needs no cleaning up, and enemies that arrive later have it too.
+- **States**: `setFinalityState(ctx, 'contraBreak' | 'contraTime' | undefined)` in `finalityChorusStart` / `finalityChorusEnd`, `finalityState(unit)` to read one.
+  "While in any Finality state" = it is not undefined.
+- **"Deals 200% Contra-Break DMG instead"**: ask the state in one function for all attacks (`strike`), then `dealContraBreak(ctx, target, 2, { label, slot,
+  toughness })`. The DMG grows with `toughness`, so a hit without it deals 0.
+- **"Deals Contra-Time DMG"**: the tag `contraTime` next to `basic`, `ult` or `followUp`.
+- **"Applies Contra-Toughness"**: `api.setContraToughness(enemy, { stacks: Infinity, sourceId: self.id })`, also in `unitSpawned` for enemies that arrive later.
+- **A counter that is paid from any side** (Charge): one function `useCharge` that is called after every gain and when a state begins.
+
+Things to play with in `trailblazer-finality.ts`: `trailblazerPolicy` (when to use the Skill and the Finality Skill), `harbingerTarget` (who becomes the Harbinger without a
+pick in the team planner), the numbers in `params`. The Lv80 base of Contra-Break DMG is `CONTRA_BREAK_LEVEL_MULTIPLIER` in `src/core/constants.ts`.
+
 ## 4. Stats and buffs
 
 All percentages are fractions (`0.28` = 28%). Stat keys are in `StatKey`:
@@ -1087,6 +1106,7 @@ declared once: `3: { ..., levelBoosts: { skill: 2, talent: 2 } }`.
    From the 4.3 batch: `mortenaxblade.ts` (a Zone on a countdown, two Ultimates on one bar, an extra Skill paid with Charge).
    From the 4.7 batch: `aeonaha.ts` (a state that switches on Traces in other kits, True DMG from a team total).
    From the 4.8 batch: `ellen.ts` and `astrayao.ts` (two characters with one joint effect, see 3zg).
+   From the 5.0 beta: `trailblazer-finality.ts` (the Path of Finality, see 3zh).
    From the 4.4 batch: `himekonova.ts` (Assist Skill), `rintohsaka.ts` (a resource that switches the Skill), `gilgamesh.ts` (SPD per ally action).
 2. Fill the data: base stats at Lv80, `ultResource`, each ability's text,
    `tags`, `target`, `energy`, `toughness` and `params`.

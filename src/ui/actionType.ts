@@ -39,6 +39,7 @@ const SLOT_NAMES: Record<string, string> = {
   memoTalent: "Memosprite Talent",
   elationSkill: "Elation Skill",
   assistSkill: "Assist Skill",
+  finalitySkill: "Finality Skill",
   linkBasic: "Basic ATK",
   eidolon: "Eidolon",
 };
@@ -95,6 +96,7 @@ export function turnLabel(m: TurnMark): string {
   if (m.kind === "soloElation") return `${m.name} uses an Elation Skill without Aha`;
   const verb = m.phase === "start" ? "starts" : "ends";
   if (m.kind === "ahaInstant") return `Aha Instant ${verb}`;
+  if (m.kind === "chorus") return `Finality Chorus ${verb}`;
   const whose = `${m.name}${m.name.endsWith("s") ? "'" : "'s"}`; // "Summer Songbirds' turn"
   return `${whose} ${m.kind === "extraTurn" ? "extra turn" : "turn"} ${verb}`;
 }

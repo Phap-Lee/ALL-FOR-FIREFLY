@@ -95,7 +95,7 @@ export interface HpEvent {
  */
 export interface TurnMark {
   av: number;
-  kind: "turn" | "extraTurn" | "ahaInstant" | "summon" | "countdown" | "soloElation";
+  kind: "turn" | "extraTurn" | "ahaInstant" | "summon" | "countdown" | "chorus" | "soloElation";
   phase: "start" | "end" | "once";
   /** The unit, the memomaster of a memosprite, who a summon acts for, or Aha (not one of the units). */
   actorId: string;

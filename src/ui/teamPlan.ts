@@ -17,6 +17,11 @@ export type Lineup = (CatalogCharacter | undefined)[];
 /** The slots with a character in them. */
 export const filledSlots = (team: Lineup): number[] => team.flatMap((c, i) => (c ? [i] : []));
 
+/** The slot of the Finality Leader (5.0 beta): the first Finality character in the lineup, as in the engine. */
+export function finalityLeaderSlot(team: Lineup): number | undefined {
+  return filledSlots(team).find((i) => team[i]!.path === "Finality");
+}
+
 /** The slots a support can buff: every other slot with a character in it. */
 export function buffTargetSlots(team: Lineup, self: number): number[] {
   return filledSlots(team).filter((i) => i !== self);

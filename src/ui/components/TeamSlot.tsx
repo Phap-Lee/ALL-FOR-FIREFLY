@@ -11,7 +11,7 @@ import { Picker, type PickerOption } from "./Picker";
 import { ElementTag, PathTag, Stars, Thumb } from "./Badges";
 import { PresetBar } from "./PresetBar";
 import { switchCharacter, switchLightCone, type PresetStore } from "../presets";
-import { activeBuffTarget, buffTargetSlots, type Lineup } from "../teamPlan";
+import { activeBuffTarget, buffTargetSlots, finalityLeaderSlot, type Lineup } from "../teamPlan";
 import {
   formatStat,
   MAIN_STAT_OPTIONS,
@@ -72,6 +72,7 @@ export function TeamSlot({ index, color, slot, catalog, team, onChange, presets,
                 <Stars rarity={char.rarity} />
                 <ElementTag element={char.element} />
                 <PathTag path={char.path} />
+                {finalityLeaderSlot(team) === index && <span className="leader-tag">Finality Leader</span>}
               </div>
               <div className="slot-stats">
                 <Stat label="HP" value={stats.hp.toFixed(0)} />
