@@ -576,6 +576,17 @@ describe('Himeko • Nova: the Ultimate', () => {
     const { b } = setup([member(himekoNova, { technique: true }), member(hearthlorn, { technique: true, traces: only('a2') })]);
     expect(b.log.filter((l) => l.type === 'action').map((l) => l.unitId)).toEqual(['himekonova', 'hearthlorn']);
   });
+
+  it("Her Assist Skill counts as a Skill: whoever uses it, it triggers Hearthlorn's The Course Through Fog", () => {
+    for (const own of [true, false]) {
+      const { b, self, mate } = setup([member(himekoNova, { technique: true, traces: only('a2') }), member(hearthlorn, { technique: true, traces: only('a2') })]);
+      const n = b.log.length;
+      b.queueAssistSkill(self, { user: own ? self : mate });
+      internals(b).resolveQueue();
+      const played = b.log.slice(n).filter((l) => l.type === 'action');
+      expect(played.map((l) => [l.unitId, l.label.includes('The Course Through Fog')]), String(own)).toEqual([['himekonova', false], ['hearthlorn', true]]);
+    }
+  });
 });
 
 describe('Rin Tohsaka', () => {
