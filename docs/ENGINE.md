@@ -832,8 +832,11 @@ Everything here comes from the beta (nanoka build 4.8.51) and can change until r
 
 - It fills only while the enemy is Broken, with the Toughness Reduction it takes, but not with the hit that Breaks it. At the size of the current bar the Leader deals
   Contra-Break DMG (its own event, `contraBreak`) and the bar starts again at 0. No delay, no Break debuff, no `weaknessBreak`.
+- What is more than a full bar is lost, one hit triggers Contra-Break at most once. Only Toughness Reduction that would count on a normal bar fills it: a Type the enemy is
+  weak to, or an attack that ignores Weakness Types (lee 2026-12-25).
 - **`recoveredToughness`** (a stat of the enemy, -0.5 = "recoverable Max Toughness -50%") makes the bar smaller that the enemy gets back when it recovers
   (`UnitState.toughnessBar`). `maxToughness` never changes, and damage formulas use that one.
+  The first time an enemy is Broken, Contra-Toughness still fills up to the full Max Toughness, the smaller bar counts from the first recovery on (lee 2026-12-25).
 - `reduceToughness` (Toughness without DMG) fills the bar of a Broken enemy too.
 
 **Toughness Reduction as a number** (Firefly • Afterflare): `DamageResult.toughnessReduction` is what the hit itself has, after Weakness Break Efficiency, whatever the enemy's
@@ -843,12 +846,8 @@ Weaknesses and what was left of its bar. `toughnessDealt` stays the part that re
 
 ## 6. Things to verify (search the code for `GUESS`)
 
-Open, the 5.0 beta: the guesses in `meta.guesses` of `trailblazer-finality.ts` and `firefly-afterflare.ts`, and these about the engine. lee's answers to the first 31 questions (2026-12-25) are
-built in already and listed in its `meta.notes`, and so are the ones to the 11 next questions. Tests are in `src/kits/__tests__/v5-0.test.ts`, `v5-0-firefly.test.ts` and `src/core/damage.test.ts`.
-
-- The first time an enemy is Broken, Contra-Toughness fills up to its full Max Toughness. The smaller bar counts from the first recovery on.
-- What is more than a full Contra-Toughness bar is lost, and one hit triggers Contra-Break at most once.
-- Contra-Toughness only takes Toughness Reduction that would count on a normal bar: from a Type the enemy is weak to, or an attack that ignores Weakness Types.
+Open, the 5.0 beta: the guesses in `meta.guesses` of `trailblazer-finality.ts` and `firefly-afterflare.ts`. lee's answers so far (2026-12-25) are
+built in already and listed in their `meta.notes`. Tests are in `src/kits/__tests__/v5-0.test.ts`, `v5-0-firefly.test.ts` and `src/core/damage.test.ts`.
 
 Confirmed by lee on 2026-12-23 (the 4.8 batch): all 48 guesses of Ellen, Astra Yao, Zoned In on Zero and the two light cones, now in their `meta.notes`. Tests
 are in `src/kits/__tests__/v4-8.test.ts`. Changed in the review: Ellen's Technique does nothing when a teammate starts the fight, Astra Yao's Skill and A2

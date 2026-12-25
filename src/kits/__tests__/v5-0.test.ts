@@ -344,9 +344,9 @@ describe('Trailblazer (Finality)', () => {
     expect(self.data[CHARGE]).toBe(11);
     expect(actions.some((a) => a.kind === 'followUp')).toBe(false);
     startChorus(b, self); // the Finality Skill is an action: 12
-    // 12 Charge = 2 Follow-Up ATKs, and each of them is an action again.
+    // 12 Charge = 2 Follow-Up ATKs.
     expect(actions.filter((a) => a.kind === 'followUp').length).toBe(2);
-    expect(self.data[CHARGE]).toBe(2);
+    expect(self.data[CHARGE]).toBe(0); // the Follow-Up ATKs give none (lee 2026-12-25)
   });
 
   it('state: Contra-Time in Finality Chorus, Contra-Break as soon as the Harbinger is in it, nothing outside', () => {

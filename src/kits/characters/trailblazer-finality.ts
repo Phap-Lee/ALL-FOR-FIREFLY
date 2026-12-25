@@ -137,13 +137,6 @@ export const trailblazerFinality: CharacterKit = {
       'https://static.nanoka.cc/hsr/4.8.51/en/character/8011.json',
     ],
     guesses: [
-      'The state is checked all the time, not only when Finality Chorus begins: if the Harbinger changes, or enters Contra-Break later, the Trailblazer follows at once.',
-      'Skill: "Contra-Break" and "other Finality states" mean the Trailblazer\'s own state. The +40% come and go with it, the CRIT Rate always stays. There is no time limit, and only characters can be the Harbinger, not memosprites.',
-      'Talent: Charge has no maximum and is saved up outside Finality Chorus. Entering a state with 12 Charge launches two Follow-Up ATKs.',
-      'Talent: "takes action" = every action of the Trailblazer: Basic ATK, Skill, Ultimate, the Follow-Up ATK itself and the Finality Skill, 1 Charge each.',
-      'Talent: the Weakness comes before the first hit of the attack, so this hit already counts as hitting a Weakness. Basic ATK, Ultimate and Follow-Up ATK give 1 to every enemy they hit, without a chance to miss.',
-      'Talent: Types the enemy does not have go first: team Types, then any other. With all 7 a random one is refreshed. Every Type is a debuff of its own with its own 3 turns, and the enemy\'s RES stays the same.',
-      'Talent: the extra 100% is a second hit with 5 Toughness, after the first hit has landed on every enemy.',
       'Finality Energy rule: 100 per attack, also with several enemies or hits. Attacks of memosprites and the Trailblazer count as well, Additional DMG and DoTs do not. Only works while the Trailblazer is the Leader.',
       'Finality Skill: +10% SPD and the extra Contra-Time DMG taken last exactly as long as Finality Chorus, also for enemies that arrive later and for a new Harbinger. The number of Weaknesses is read at every hit.',
       'A4: 25 per attack, Basic ATK, Ultimate and Follow-Up ATK alike.',
@@ -173,6 +166,13 @@ export const trailblazerFinality: CharacterKit = {
       'Confirmed by lee 2026-12-25: Contra-Time DMG is still Basic ATK, Ultimate or Follow-Up ATK DMG and keeps every normal bonus.',
       'Confirmed by lee 2026-12-25: Outside Finality Chorus the Trailblazer\'s abilities already deal Contra-Time DMG, because their text says so. The base Contra-Time DMG bonus counts there too.',
       'Confirmed by lee 2026-12-25: for now Phainon\'s Territory does not stop the Finality Countdown.',
+      'Confirmed by lee 2026-12-25: The state is checked all the time, not only when Finality Chorus begins: if the Harbinger changes, or enters Contra-Break later, the Trailblazer follows at once.',
+      'Confirmed by lee 2026-12-25: Skill: "Contra-Break" and "other Finality states" mean the Trailblazer\'s own state. The +40% come and go with it, the CRIT Rate always stays. There is no time limit, and only characters can be the Harbinger, not memosprites.',
+      'Confirmed by lee 2026-12-25: Talent: Charge has no maximum and is saved up outside Finality Chorus. Entering a state with 12 Charge launches two Follow-Up ATKs.',
+      'Confirmed by lee 2026-12-25: Talent: "takes action" = Basic ATK, Skill, Ultimate and Finality Skill, 1 Charge each. Follow-Up ATKs give none.',
+      'Confirmed by lee 2026-12-25: Talent: the Weakness comes before the first hit of the attack, so this hit already counts as hitting a Weakness. Basic ATK, Ultimate and Follow-Up ATK give 1 to every enemy they hit, without a chance to miss.',
+      'Confirmed by lee 2026-12-25: Talent: Types the enemy does not have go first: team Types, then any other. With all 7 a random one is refreshed. Every Type is a debuff of its own with its own 3 turns, and the enemy\'s RES stays the same.',
+      'Confirmed by lee 2026-12-25: Talent: the extra 100% is a second hit with 5 Toughness, after the first hit has landed on every enemy.',
       'Confirmed by lee 2026-12-25: Skill: +20% CRIT Rate.',
     ],
   },
@@ -243,7 +243,7 @@ export const trailblazerFinality: CharacterKit = {
     talent: {
       name: 'Frozen Time, Flow Anew!',
       text:
-        "The Trailblazer's attacks give their targets 1 random Weakness for 3 turns, Types of characters in the team first. Taking action gives 1 Charge. In any Finality state, 6 Charge are consumed for a " +
+        "The Trailblazer's attacks give their targets 1 random Weakness for 3 turns, Types of characters in the team first. Taking action gives 1 Charge (not for Follow-Up ATKs). In any Finality state, 6 Charge are consumed for a " +
         "Follow-Up ATK on all enemies: Wind Contra-Time DMG equal to 200% of the Trailblazer's ATK, and 100% more to enemies with at least 3 Weaknesses. Finality: Contra-Break: 300% Wind Contra-Break DMG, and 100% more to them.",
       tags: ['followUp', 'contraTime'],
       target: 'none',
@@ -322,8 +322,8 @@ export const trailblazerFinality: CharacterKit = {
     ctx.on('afterAttack', ({ unit }) => { if (me(unit)) given.clear(); });
 
     // Talent: Charge.
-    ctx.on('afterAction', ({ unit, slot }) => {
-      if (!me(unit)) return;
+    ctx.on('afterAction', ({ unit, slot, kind }) => {
+      if (!me(unit) || kind === 'followUp') return; // Follow-Up ATKs give no Charge (lee 2026-12-25)
       self.data[CHARGE] = count(self, CHARGE) + 1 + (ctx.traces.a6 && slot === 'basic' ? 1 : 0);
       useCharge(ctx);
     });
