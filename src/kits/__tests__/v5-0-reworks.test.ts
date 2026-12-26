@@ -510,8 +510,8 @@ describe('Rappa (5.0)', () => {
     const inChorus = echoes();
     expect(inChorus).toHaveLength(4);
     expect(inChorus.every((h) => h.request.tags.includes('contraBreak') && h.isCrit === 'expected')).toBe(true);
-    // 1600 x 60% x the Toughness the hit took, with Weakness Break Efficiency only once.
-    expect(inChorus.map((h) => h.breakdown!.base)).toEqual(inChorus.map((h) => expect.closeTo((1600 * 0.6 * h.request.toughness!) / 10, 6)));
+    // 1600 x the Toughness the hit took / 10: no 60%, and Weakness Break Efficiency only once.
+    expect(inChorus.map((h) => h.breakdown!.base)).toEqual(inChorus.map((h) => expect.closeTo((1600 * h.request.toughness!) / 10, 6)));
     internals(b).endChorus();
     expect(echoes().every((h) => !h.request.tags.includes('contraBreak') && h.request.tags.includes('superBreak'))).toBe(true);
   });

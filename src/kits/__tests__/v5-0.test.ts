@@ -242,7 +242,7 @@ describe('Contra-Time and Contra-Break DMG in the engine', () => {
     expect(boothill.path).toBe('hunt'); // the kit this rule is for
   });
 
-  it('Super Break of a character in Finality: Contra-Break is Contra-Break DMG with the same multiplier and Toughness', () => {
+  it('Super Break of a character in Finality: Contra-Break is Contra-Break DMG with the same Toughness, without the Super Break multiplier', () => {
     const { b, self, foe, ctx } = setup([ally('a', 'physical')]);
     foe.broken = true;
     b.addBuff(self, { id: 'eff', name: 'eff', kind: 'buff', modifiers: [{ stat: 'breakEfficiency', value: 0.5 }, { stat: 'breakEffect', value: 1 }] }, { source: self });
@@ -255,7 +255,7 @@ describe('Contra-Time and Contra-Break DMG in the engine', () => {
     setFinalityState(ctx, 'contraBreak');
     const after = deal();
     // 15 already has the Break Efficiency in it, so it is not multiplied by 1.5 again.
-    expect(after.damage).toBeCloseTo(1600 * 1.6 * 1.5 * 2 * 1.025 * NEUTRAL, 6);
+    expect(after.damage).toBeCloseTo(1600 * 1.5 * 2 * 1.025 * NEUTRAL, 6);
     expect(after).toMatchObject({ toughnessDealt: 0, causedBreak: false, isCrit: 'expected' });
     expect(seen[1]!.tags).toEqual(['superBreak', 'break', 'contraTime', 'contraBreak']);
     expect(tags).toEqual(['superBreak']); // the kit's own array stays as it is

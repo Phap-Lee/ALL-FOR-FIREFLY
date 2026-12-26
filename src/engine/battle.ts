@@ -17,6 +17,7 @@ import {
   AHA_BASE_SPD,
   AHA_SPD_SHARES,
   BREAK_DEBUFF_BASE_CHANCE,
+  CONVERTED_SUPER_BREAK_BASE,
   BREAK_DELAY,
   BREAK_EFFECT_DURATION,
   BREAK_EFFICIENCY_MULT_CAP,
@@ -2058,14 +2059,15 @@ export class Battle implements BattleApi {
   /**
    * The Finality states: Break DMG "upgraded to Contra-Break DMG", Direct DMG "upgraded to Contra-Time DMG". New arrays: kits share theirs.
    * Super Break DMG becomes Contra-Break DMG for characters whose own kit put them in Finality: Contra-Break (lee 2026-12-26), whoever's effect it comes from. It
-   * keeps its multiplier and its Toughness Reduction. A teammate who only has the upgrade from Firefly • Afterflare still deals normal Super Break DMG.
+   * loses its Super Break multiplier: CONVERTED_SUPER_BREAK_BASE says which formula it uses. A teammate who only has the upgrade from Firefly • Afterflare still deals normal Super Break DMG.
    */
   private upgradeToContra(req: DamageRequest): void {
     if (req.tags.includes('contraTime')) return;
     if (req.tags.includes('superBreak')) {
       if (!hasFlag(req.source, CONTRA_BREAK_STATE_FLAG)) return;
       req.tags = [...req.tags, 'break', 'contraTime', 'contraBreak'];
-      req.contraBase = 'toughness';
+      req.contraBase = CONVERTED_SUPER_BREAK_BASE;
+      req.multiplier = 1;
     } else if (req.tags.includes('break')) {
       if (!this.upgradesBreak(req.source)) return;
       req.tags = [...req.tags, 'contraTime', 'contraBreak'];

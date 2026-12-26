@@ -140,6 +140,13 @@ export const AHA_SPD_SHARES = [1 / 5, 1 / 10, 1 / 20, 1 / 40] as const;
  */
 export const CONTRA_BREAK_LEVEL_MULTIPLIER: Record<number, number> = { 80: 1600 };
 
+/**
+ * Which of the two Contra-Break formulas a converted Super Break uses (lee 2026-12-26: the normal formula, without the Super Break multiplier):
+ *  - 'toughness': the one of abilities with a multiplier of 100%, so 1600 x Toughness Reduction / 10;
+ *  - 'maxToughness': the one of a triggered Contra-Break, so 1600 x (0.5 + Max Toughness / 40), like an upgraded Weakness Break.
+ */
+export const CONVERTED_SUPER_BREAK_BASE: 'toughness' | 'maxToughness' = 'toughness';
+
 /** Finality Energy the team can hold. A full bar pays for one Finality Skill. */
 export const FINALITY_ENERGY_MAX = 1000;
 
