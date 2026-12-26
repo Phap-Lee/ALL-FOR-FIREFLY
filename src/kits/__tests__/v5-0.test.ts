@@ -230,7 +230,7 @@ describe('Contra-Time and Contra-Break DMG in the engine', () => {
     expect(b.getBuff(foe, 'break.burn')).toBeDefined();
   });
 
-  it("upgraded \"X% of Break DMG\" keeps its percentage and its Max Toughness cap (Boothill's Talent); Super Break is not upgraded", () => {
+  it("upgraded \"X% of Break DMG\" keeps its percentage and its Max Toughness cap (Boothill's Talent); the upgrade alone leaves Super Break as it is", () => {
     const { b, self, foe } = setup([ally('a', 'physical')], line(1, { toughness: 400 }));
     foe.broken = true;
     const deal = (tags: DamageTag[]) => b.dealDamage({ source: self, target: foe, label: 'x', tags, element: 'physical', scaling: 'atk', multiplier: 1.7, maxToughnessCap: 160, toughness: 10 }).damage;
@@ -240,6 +240,43 @@ describe('Contra-Time and Contra-Break DMG in the engine', () => {
     expect(deal(['break'])).toBeCloseTo(1600 * 4.5 * 1.7 * 1.025 * NEUTRAL, 6);
     expect(deal(['superBreak'])).toBeCloseTo(sup, 9);
     expect(boothill.path).toBe('hunt'); // the kit this rule is for
+  });
+
+  it('Super Break of a character in Finality: Contra-Break is Contra-Break DMG with the same multiplier and Toughness', () => {
+    const { b, self, foe, ctx } = setup([ally('a', 'physical')]);
+    foe.broken = true;
+    b.addBuff(self, { id: 'eff', name: 'eff', kind: 'buff', modifiers: [{ stat: 'breakEfficiency', value: 0.5 }, { stat: 'breakEffect', value: 1 }] }, { source: self });
+    const seen: DamageRequest[] = [];
+    b.on('damageDealt', ({ result }) => { seen.push(result.request); });
+    const tags: DamageTag[] = ['superBreak'];
+    const deal = () => b.dealDamage({ source: self, target: foe, label: 'x', tags, element: 'physical', scaling: 'atk', multiplier: 1.6, toughness: 15 });
+    const before = deal();
+    expect(before.damage).toBeCloseTo(3767.5533 * 1.5 * 2 * 1.6 * NEUTRAL, 2);
+    setFinalityState(ctx, 'contraBreak');
+    const after = deal();
+    // 15 already has the Break Efficiency in it, so it is not multiplied by 1.5 again.
+    expect(after.damage).toBeCloseTo(1600 * 1.6 * 1.5 * 2 * 1.025 * NEUTRAL, 6);
+    expect(after).toMatchObject({ toughnessDealt: 0, causedBreak: false, isCrit: 'expected' });
+    expect(seen[1]!.tags).toEqual(['superBreak', 'break', 'contraTime', 'contraBreak']);
+    expect(tags).toEqual(['superBreak']); // the kit's own array stays as it is
+    setFinalityState(ctx, 'contraTime');
+    expect(deal().damage).toBeCloseTo(before.damage, 9);
+    setFinalityState(ctx, undefined);
+    expect(deal().damage).toBeCloseTo(before.damage, 9);
+  });
+
+  it('converted Super Break gets bonuses for Contra-Break and Break DMG, not those for Super Break DMG alone', () => {
+    const { b, self, foe, ctx } = setup([ally('a', 'physical')]);
+    foe.broken = true;
+    setFinalityState(ctx, 'contraBreak');
+    const deal = () => b.dealDamage({ source: self, target: foe, label: 'x', tags: ['superBreak'], element: 'physical', scaling: 'atk', multiplier: 1, toughness: 10 }).damage;
+    const plain = deal();
+    const bonus = (value: number, ...tags: DamageTag[]) => b.addBuff(foe, { id: tags.join(), name: 'v', kind: 'debuff', modifiers: [{ stat: 'vulnerability', value, when: { tags } }] }, { source: self });
+    bonus(0.5, 'superBreak');
+    expect(deal()).toBeCloseTo(plain, 6);
+    bonus(0.2, 'break', 'superBreak');
+    bonus(0.3, 'contraTime');
+    expect(deal()).toBeCloseTo(plain * 1.5, 6);
   });
 
   it('works with a real Super Break support: Fugue adds Super Break to Contra-Break hits', () => {

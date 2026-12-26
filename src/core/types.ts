@@ -894,12 +894,15 @@ export const CERTIFIED_BANGER_FLAG = 'certifiedBanger';
 /**
  * Finality states (5.0): a character is in one of them during Finality Chorus, when its Innate Trace says so. Each is a buff with one of these flags. "Any
  * Finality state" = any of them. Read them with `finalityState(unit)`, enter them with `setFinalityState` (src/kits/finality.ts).
+ * Finality: Contra-Break also converts the Super Break DMG of the character in it to Contra-Break DMG (lee 2026-12-26): the engine adds the tags 'break',
+ * 'contraTime' and 'contraBreak' next to 'superBreak'.
  */
 export const CONTRA_BREAK_STATE_FLAG = 'finality.contraBreak';
 export const CONTRA_TIME_STATE_FLAG = 'finality.contraTime';
 /**
  * "Break DMG dealt is upgraded to Contra-Break DMG" (5.0): while a unit has a buff with this flag, its Weakness Breaks and its hits tagged 'break' use the Max
- * Toughness formula of Contra-Break DMG instead: no Type multiplier, but they can CRIT. Super Break DMG stays as it is (lee 2026-12-25).
+ * Toughness formula of Contra-Break DMG instead: no Type multiplier, but they can CRIT. It does
+ * nothing for Super Break DMG: CONTRA_BREAK_STATE_FLAG does that (lee 2026-12-26).
  */
 export const BREAK_UPGRADE_FLAG = 'finality.breakUpgrade';
 /** "Direct DMG dealt is upgraded to Contra-Time DMG" (5.0): Basic ATK, Skill, Ultimate, Follow-Up ATK and Assist Skill DMG also get the tag 'contraTime'. */

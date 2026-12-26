@@ -11,6 +11,7 @@ import { DAWNLIGHT } from '../lightcones/finality';
 import { RELIC_SETS, PLANAR_SETS } from '../relics';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { DREAMWARD, EMBERGLOW, fireflyAfterflare, STARWISH } from '../characters/firefly-afterflare';
+import { fugue } from '../characters/fugue';
 import { CHARGE, trailblazerFinality } from '../characters/trailblazer-finality';
 import { finalityState } from '../finality';
 import { CHARACTERS } from '../index';
@@ -390,6 +391,28 @@ describe('Firefly • Afterflare: Technique, Weakness Protected and Eidolons', (
     expect(triggers).toBeGreaterThan(0);
     expect(real).toBeCloseTo(0.2 * sum, 4);
     expect(hitsSince(b, n, 'Until I Become Light')[0]!.breakdown!.finalAmpMult).toBeCloseTo(1.25, 9);
+  });
+
+  it.each([['before', 0], ['after', 1]])('E6 and Fugue %s her in the lineup: converted Super Break counts for the True DMG, Fugue keeps normal Super Break', (_, at) => {
+    const team = [ff({ eidolon: 6 })];
+    team.splice(at, 0, member(fugue));
+    const { b, units, foe } = setup(team);
+    const [self, other] = at ? [units[0]!, units[1]!] : [units[1]!, units[0]!];
+    startChorus(b);
+    foe.toughness = 0;
+    foe.broken = true;
+    let sum = 0;
+    let real = 0;
+    const supers: { by: UnitState; contra: boolean }[] = [];
+    b.on('damageDealt', ({ result: { request: r, damage } }) => {
+      if (r.tags.includes('superBreak')) supers.push({ by: r.source, contra: r.tags.includes('contraBreak') });
+      if (r.tags.includes('trueDmg')) real += damage;
+      else if (r.source === self && r.tags.includes('contraBreak')) sum += damage;
+    });
+    use(b, self, 'enhancedSkill', foe);
+    expect(real).toBeCloseTo(0.2 * sum, 4);
+    use(b, other, 'basic', foe);
+    expect(supers).toEqual([{ by: self, contra: true }, { by: other, contra: false }]);
   });
 
   it('E6: when the Trailblazer leads, full bars are not hers, and their half of the joint attack never counts', () => {

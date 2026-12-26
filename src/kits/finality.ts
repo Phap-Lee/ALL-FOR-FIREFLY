@@ -50,6 +50,15 @@ export function setFinalityState(ctx: Pick<KitContext, 'api' | 'self'>, state: F
   if (state) api.addBuff(self, { id: stateId(state), name: STATES[state].name, kind: 'neutral', dispellable: false, flags: [...STATES[state].flags] }, { source: self });
 }
 
+/** For `meta` of every kit that can be in Finality: Contra-Break: what happens to its Super Break DMG. The engine does it (`upgradeToContra` in battle.ts). */
+export const SUPER_BREAK_NOTE =
+  'Decided by lee 2026-12-26: in Finality: Contra-Break all Super Break DMG this character deals is converted to Contra-Break DMG and uses that formula, also when the Super Break comes from a teammate (Fugue, The Dahlia, Trailblazer (Harmony)).';
+export const SUPER_BREAK_GUESSES = [
+  'Converted Super Break DMG keeps its multiplier (100% Super Break DMG = 100% Contra-Break DMG) and its Toughness Reduction, with Weakness Break Efficiency counted once.',
+  'Only a character in Finality: Contra-Break converts. A teammate whose Break DMG is upgraded by Firefly • Afterflare still deals normal Super Break DMG.',
+  'Converted Super Break DMG is no Super Break DMG any more: it can CRIT and gets every bonus for Contra-Break, Contra-Time and Break DMG, but none that is only for Super Break DMG (the extra 15% DEF ignore of Iron Cavalry).',
+];
+
 const CONTRA_BREAK_TAGS: DamageTag[] = ['break', 'contraTime', 'contraBreak'];
 
 /**

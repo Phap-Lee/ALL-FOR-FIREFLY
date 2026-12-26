@@ -99,7 +99,7 @@ import type {
   AssistOffer,
   AssistUse,
 } from '../core/types';
-import { BREAK_UPGRADE_FLAG, CANNOT_ACT_FLAG, CANNOT_BE_ADVANCED_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, DIRECT_UPGRADE_FLAG, isDeparted, NO_ALLY_ADVANCE_FLAG, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, WEAKNESS_PROTECTED_FLAG, ZERO_DEF_FLAG } from '../core/types';
+import { BREAK_UPGRADE_FLAG, CONTRA_BREAK_STATE_FLAG, CANNOT_ACT_FLAG, CANNOT_BE_ADVANCED_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, DIRECT_UPGRADE_FLAG, isDeparted, NO_ALLY_ADVANCE_FLAG, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, WEAKNESS_PROTECTED_FLAG, ZERO_DEF_FLAG } from '../core/types';
 import { isAttackDamage } from '../kits/helpers';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
@@ -1866,7 +1866,11 @@ export class Battle implements BattleApi {
     const prevReq = this.currentRequest;
     this.currentRequest = req;
 
-    const hit: HitInfo = { attacker: source, target, tags: req.tags, element: req.element, slot: req.slot, ...(req.bySummon ? { bySummon: true } : {}) };
+    // Super Break DMG that was converted is Contra-Break DMG and no Super Break DMG any more, so bonuses for Super Break DMG do not see it. The request keeps
+    // the tag 'superBreak': kits use it to tell what comes with an attack from the hits of the attack.
+    const converted = req.tags.includes('superBreak') && req.tags.includes('contraBreak');
+    const hitTags = converted ? req.tags.filter((t) => t !== 'superBreak') : req.tags;
+    const hit: HitInfo = { attacker: source, target, tags: hitTags, element: req.element, slot: req.slot, ...(req.bySummon ? { bySummon: true } : {}) };
     const zones = this.defenderZones(source, target, req.element, hit, req.statsFrom);
     // "Not affected by other buffs": drop the attacker's side, keep the target's.
     if (req.noAttackerBuffs) Object.assign(zones, { defIgnore: 0, resPen: 0 });
@@ -1877,9 +1881,10 @@ export class Battle implements BattleApi {
     if (req.fixedDamage !== undefined) {
       result.damage = req.fixedDamage;
     } else if (req.tags.includes('contraBreak')) {
-      // 5.0. An ability deals it in full whatever the enemy is weak to, Broken or not (lee 2026-12-25).
+      // 5.0. An ability deals it in full whatever the enemy is weak to, Broken or not (lee 2026-12-25). The Toughness of a converted Super Break already has
+      // the Weakness Break Efficiency in it: the kits pass on what the attack's hits took.
       const maxToughness = Math.min(target.maxToughness, req.maxToughnessCap ?? Infinity);
-      Object.assign(result, this.contraBreak(req, hit, zones, req.contraBase === 'maxToughness' ? { maxToughness } : { toughnessReduced: toughness * breakEfficiency }));
+      Object.assign(result, this.contraBreak(req, hit, zones, req.contraBase === 'maxToughness' ? { maxToughness } : { toughnessReduced: toughness * (converted ? 1 : breakEfficiency) }));
     } else if (req.tags.includes('superBreak')) {
       // multiplier = the Super Break multiplier; toughness = the Toughness the triggering hit carried.
       result.damage =
@@ -2050,10 +2055,18 @@ export class Battle implements BattleApi {
   // Contra-Break DMG and Contra-Toughness (5.0, the Path of Finality)
   // =====================================================================
 
-  /** The Finality states: Break DMG "upgraded to Contra-Break DMG", Direct DMG "upgraded to Contra-Time DMG". New arrays: kits share theirs. */
+  /**
+   * The Finality states: Break DMG "upgraded to Contra-Break DMG", Direct DMG "upgraded to Contra-Time DMG". New arrays: kits share theirs.
+   * Super Break DMG becomes Contra-Break DMG for characters whose own kit put them in Finality: Contra-Break (lee 2026-12-26), whoever's effect it comes from. It
+   * keeps its multiplier and its Toughness Reduction. A teammate who only has the upgrade from Firefly • Afterflare still deals normal Super Break DMG.
+   */
   private upgradeToContra(req: DamageRequest): void {
     if (req.tags.includes('contraTime')) return;
-    if (req.tags.includes('break')) {
+    if (req.tags.includes('superBreak')) {
+      if (!hasFlag(req.source, CONTRA_BREAK_STATE_FLAG)) return;
+      req.tags = [...req.tags, 'break', 'contraTime', 'contraBreak'];
+      req.contraBase = 'toughness';
+    } else if (req.tags.includes('break')) {
       if (!this.upgradesBreak(req.source)) return;
       req.tags = [...req.tags, 'contraTime', 'contraBreak'];
       req.contraBase = 'maxToughness';

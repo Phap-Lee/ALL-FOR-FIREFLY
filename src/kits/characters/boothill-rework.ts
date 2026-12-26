@@ -13,7 +13,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { CharacterKit, KitContext, RotationPolicy, StatQuery, UnitState } from '../../core/types';
-import { dealContraBreak, finalityState, FINALITY_TRACE, setFinalityState } from '../finality';
+import { dealContraBreak, finalityState, FINALITY_TRACE, setFinalityState, SUPER_BREAK_GUESSES, SUPER_BREAK_NOTE } from '../finality';
 import { whenActionEnds } from '../helpers';
 import { autoTargetEnemy, multiHit, oncePerTurn } from '../runtime';
 import { addFieldWeakness, dropFieldWeakness } from '../weakness';
@@ -89,8 +89,9 @@ export const boothillRework: CharacterKit = {
     releasedIn: '2.2',
     status: 'beta',
     sources: ['https://hsr.nanoka.cc/character/1315', 'https://static.nanoka.cc/hsr/4.8.51/en/character/1315.json'],
-    guesses: [],
+    guesses: [...SUPER_BREAK_GUESSES],
     notes: [
+      SUPER_BREAK_NOTE,
       'Confirmed by lee 2026-12-25: the Standoff ends when the whole attack is over, not at the Break. One attack that Breaks and defeats the enemy gives 2 Pocket Trickshot with A6 for both (3 with Fugue\'s second bar), also when a later hit or the Talent defeats it, and E2 once. The 30% more DMG (E4: 42%) counts for all of its hits and the Talent.',
       'Confirmed by lee 2026-12-25: the stack of a Break counts at once for the Talent and E6 of the same attack, the stack of a defeat arrives after the attack and is kept for the next one.',
       'Confirmed by lee 2026-12-25: an attack of a teammate works the same way. Super Break and Additional DMG still belong to the attack. A defeat outside any attack (DoT at a turn start) ends the Standoff at once.',
