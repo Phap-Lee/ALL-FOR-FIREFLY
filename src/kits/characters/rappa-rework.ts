@@ -12,7 +12,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { CharacterKit, DamageResult, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
-import { dealContraBreak, finalityState, FINALITY_TRACE, setFinalityState } from '../finality';
+import { dealContraBreak, finalityState, FINALITY_TRACE, setFinalityState, SUPER_BREAK_NOTES } from '../finality';
 import { superBreakToughness } from '../helpers';
 import { autoTargetEnemy } from '../runtime';
 
@@ -129,16 +129,17 @@ export const rappaRework: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1317', 'https://static.nanoka.cc/hsr/4.8.51/en/character/1317.json'],
     guesses: [],
     notes: [
+      ...SUPER_BREAK_NOTES,
       'Without Imaginary Weakness the Talent and the Technique still count in full, for DMG and Toughness. Her normal Basic ATK and Skill reduce no Toughness there.',
       'BETA: the 5.0 rework ("enhanced" kit on nanoka, build 4.8.51 of 2026-12-25). Everything the rework does not change follows the live kit and its confirmed rules.',
       'Confirmed by lee 2026-12-25: with E6 she has up to 25 Charge, and Charge above the maximum still gives the Break Effect.',
-      'Confirmed by lee 2026-12-25: Break DMG that is upgraded to Contra-Break DMG uses the Max Toughness formula, Super Break DMG is not upgraded.',
+      'Confirmed by lee 2026-12-25: Break DMG that is upgraded to Contra-Break DMG uses the Max Toughness formula.',
       'Confirmed by lee 2026-12-25: The Break Effect and Contra-Break DMG Boost of the Talent stay for the whole battle. The 5 Charge of E6 at the start of the battle and those of E2 count for them too.',
       'Confirmed by lee 2026-12-25: The 3 Charge of the first hit come before the hit, so all 3 hits have their Break Effect and the Talent\'s DMG of the same attack uses them.',
       'Confirmed by lee 2026-12-25: Enemies without Imaginary Weakness: the Contra-Break DMG of the Enhanced Basic ATK counts the full Toughness Reduction, only their bar loses 50% of it (also Contra-Toughness). To be checked with clips, the switch is OFF_WEAKNESS_CONTRA_BREAK.',
       'Confirmed by lee 2026-12-25: E2 (Toughness Reduction +50% on hits 1 and 2) also makes their Contra-Break DMG 50% higher, because it grows with the Toughness Reduction.',
       'Confirmed by lee 2026-12-25: The CRIT DMG +60% of "this ability" is only for the 3 hits of the Enhanced Basic ATK. The Talent\'s DMG has only the 60% of A4.',
-      'Confirmed by lee 2026-12-25: A4: the 60% Super Break DMG also comes in Finality: Contra-Break, and stays Super Break DMG (no CRIT). Without Imaginary Weakness it uses 50% of the Toughness Reduction of the 3 hits, but all of the Talent\'s.',
+      'Confirmed by lee 2026-12-25: A4: the 60% Super Break DMG also comes in Finality: Contra-Break (since 2026-12-26 as Contra-Break DMG). Without Imaginary Weakness it uses 50% of the Toughness Reduction of the 3 hits, but all of the Talent\'s.',
       'Confirmed by lee 2026-12-25: A2: a boss or elite enemy gives 3 Charge in total. Contra-Break from a full Contra-Toughness bar gives none.',
       'Confirmed by lee 2026-12-25: A6: the Contra-Break or Weakness Break that sets it off does not have the 10% itself. A new one starts the 2 turns again.',
       'Confirmed by lee 2026-12-25: Auto-play: like the live kit, but with a Finality Leader in the team she only uses her Ultimate during Finality Chorus. Without one, as soon as it is ready.',

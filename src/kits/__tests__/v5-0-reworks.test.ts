@@ -497,6 +497,25 @@ describe('Rappa (5.0)', () => {
     expect(echo.every((h) => !h.request.tags.includes('contraBreak'))).toBe(true);
   });
 
+  it('Sea Echo in Finality: Contra-Break is Contra-Break DMG, and Super Break DMG again when Finality Chorus is over', () => {
+    const { b, self, foe, hits } = setup([member(rappaRework, { traces: only('a4') }), leader()]);
+    const echoes = () => {
+      foe.broken = true;
+      use(b, self, 'ult', self);
+      hits.length = 0;
+      use(b, self, 'enhancedBasic', foe);
+      return hits.filter((h) => h.request.label.includes('Sea Echo'));
+    };
+    startChorus(b);
+    const inChorus = echoes();
+    expect(inChorus).toHaveLength(4);
+    expect(inChorus.every((h) => h.request.tags.includes('contraBreak') && h.isCrit === 'expected')).toBe(true);
+    // 1600 x the Toughness the hit took / 10: no 60%, and Weakness Break Efficiency only once.
+    expect(inChorus.map((h) => h.breakdown!.base)).toEqual(inChorus.map((h) => expect.closeTo((1600 * h.request.toughness!) / 10, 6)));
+    internals(b).endChorus();
+    expect(echoes().every((h) => !h.request.tags.includes('contraBreak') && h.request.tags.includes('superBreak'))).toBe(true);
+  });
+
   it('A6: 10% more Break DMG taken after a Weakness Break and after Contra-Break of Contra-Toughness', () => {
     const { b, self, units, foe } = setup([member(rappaRework, { traces: only('a6') }), leader()], 1, { toughness: 100 });
     breakFoe(b, self, foe);

@@ -9,7 +9,7 @@
  */
 import { basic, flat, skill, table, ult } from '../../core/scaling';
 import type { BuffDef, CharacterKit, KitContext, StatModifier, UnitState } from '../../core/types';
-import { dealContraBreak, finalityState, FINALITY_TRACE, setFinalityState } from '../finality';
+import { dealContraBreak, finalityState, FINALITY_TRACE, setFinalityState, SUPER_BREAK_NOTES } from '../finality';
 import { attackedEnemies, attackerOf, isTeamUnit, pickRandom } from '../helpers';
 import { autoTargetEnemy, hpPct } from '../runtime';
 
@@ -160,6 +160,7 @@ export const lingshaRework: CharacterKit = {
     sources: ['https://hsr.nanoka.cc/character/1222', 'https://static.nanoka.cc/hsr/4.8.51/en/character/1222.json'],
     guesses: [],
     notes: [
+      ...SUPER_BREAK_NOTES,
       'BETA: the 5.0 rework ("enhanced" kit on nanoka, build 4.8.51 of 2026-12-25). Everything the rework does not change follows the live kit and its confirmed rules.',
       'Befog raises Break DMG taken, so it works for Contra-Break DMG too.',
       'Confirmed by lee 2026-12-25: In Finality: Contra-Break her Basic ATK and the 4 extra hits of E6 stay normal Fire DMG, because no text changes them.',

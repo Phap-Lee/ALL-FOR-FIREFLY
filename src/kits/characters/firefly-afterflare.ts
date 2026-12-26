@@ -13,7 +13,7 @@
 import { basic, flat, skill } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { BREAK_UPGRADE_FLAG, isDeparted, WEAKNESS_PROTECTED_FLAG } from '../../core/types';
-import { dealContraBreak, finalityState, FINALITY_TRACE, JOINT_CHARGE_FLAG, setFinalityState, TRAILBLAZER_FINALITY } from '../finality';
+import { dealContraBreak, finalityState, FINALITY_TRACE, JOINT_CHARGE_FLAG, setFinalityState, SUPER_BREAK_NOTES, TRAILBLAZER_FINALITY } from '../finality';
 import { isAttackDamage } from '../helpers';
 import { autoTargetEnemy, oncePerTurn, openingToughness, randomEnemy } from '../runtime';
 
@@ -114,6 +114,8 @@ export const fireflyAfterflare: CharacterKit = {
       'E2: the fixed Toughness Reduction comes right after the Ultimate\'s hit on all enemies and before the single hits. It gives no Finality Energy. To be checked with a clip.',
     ],
     notes: [
+      ...SUPER_BREAK_NOTES,
+      'Confirmed by lee 2026-12-26: E6: converted Super Break DMG of her attack counts for the 20% True DMG, also when it lands after the attack\'s last hit.',
       'BETA: numbers from nanoka build 4.8.51 (2026-12-25), they can change until release. The damage formulas come from a leak lee found (SeeleLeaks).',
       'She has no Energy. Her Ultimate costs 100 Emberglow.',
       'Toughness (nanoka): Basic 10, Skill 20 to all and 5 per single hit, Ultimate 30 to all and 5 per single hit.',
@@ -389,9 +391,17 @@ export const fireflyAfterflare: CharacterKit = {
       api.addAura(self, 'firefly-afterflare.e6', foe, [{ stat: 'recoveredToughness', value: () => (onField() ? -0.2 : 0) }]);
       api.addAura(self, 'firefly-afterflare.e6amp', me, [{ stat: 'finalAmplification', value: whileIn(0.25), when: { tags: ['contraTime'] } }]);
       const dealt = new Map<UnitState, number>();
-      ctx.on('beforeAction', () => dealt.clear());
+      /** The enemies of her last attack, once their True DMG is dealt. Converted Super Break DMG can still come after that, so it gets its 20% at once. */
+      const paid = new Set<UnitState>();
+      const trueDmg = (target: UnitState, total: number) => {
+        if (!target.alive) return;
+        api.dealDamage({ source: self, target, label: `${NAME} The Fervent Wish, Once More (True DMG)`, tags: ['trueDmg'], element: 'fire', scaling: 'atk', multiplier: 0, fixedDamage: 0.2 * total });
+      };
+      ctx.on('beforeAction', () => { dealt.clear(); paid.clear(); });
       ctx.on('damageDealt', ({ result: { request: r, damage } }) => {
-        if (me(r.source) && r.tags.includes('contraBreak')) dealt.set(r.target, (dealt.get(r.target) ?? 0) + damage);
+        if (!me(r.source) || !r.tags.includes('contraBreak')) return;
+        if (r.tags.includes('superBreak') && paid.has(r.target)) trueDmg(r.target, damage);
+        else dealt.set(r.target, (dealt.get(r.target) ?? 0) + damage);
       });
       ctx.on('afterAttack', ({ unit, targets }) => {
         const totals = new Map(dealt);
@@ -399,9 +409,8 @@ export const fireflyAfterflare: CharacterKit = {
         if (!me(unit) || !inState(self)) return;
         for (const target of targets) {
           const total = totals.get(target);
-          if (total && target.alive) {
-            api.dealDamage({ source: self, target, label: `${NAME} The Fervent Wish, Once More (True DMG)`, tags: ['trueDmg'], element: 'fire', scaling: 'atk', multiplier: 0, fixedDamage: 0.2 * total });
-          }
+          if (total) trueDmg(target, total);
+          paid.add(target);
         }
       });
     }

@@ -1036,6 +1036,7 @@ Things to play with in `firefly-afterflare.ts`: `fireflyPolicy`, `highestHpEnemy
 - **An ability that changes its DMG with the state** (Lingsha): one function (`strike`) with both multipliers that asks the state for every hit.
 - **"X% of Break DMG" that is upgraded** (the Talents of Boothill and Rappa): nothing to do. The kit deals its hit with the tag `break`, the state's
   `BREAK_UPGRADE_FLAG` does the rest, `maxToughnessCap` counts as well.
+- **Super Break DMG in Finality: Contra-Break**: nothing to do either. Deal it with the tag `superBreak` as always, `setFinalityState` is enough for the engine to convert it.
 - **A Contra-Break attack with several hits** (Boothill): every hit has the full multiplier and only its part of the Toughness. Splitting both would lose DMG.
 - **50% Toughness without the right Weakness** (Rappa): the hit has the full `toughness` and `{ stat: 'weaknessIgnoreToughness', value: 0.5 }` in `extraModifiers`.
   So the DMG counts all of it and the enemy's bar half.

@@ -834,8 +834,14 @@ Everything here comes from the beta (nanoka build 4.8.51) and can change until r
 - **Final Amplification** (stat `finalAmplification`) is one more multiplier, 1 + the sum of all of it, for both kinds. It is no DMG Boost and no "X% of the original DMG"
   (lee 2026-12-25), so both of those multiply with it.
 - "Takes X% more Contra-Time DMG" is `vulnerability` with `when: { tags: ['contraTime'] }`. Contra-Break DMG has that tag too.
-- **"Upgraded"**: a buff with `BREAK_UPGRADE_FLAG` turns the holder's Break DMG (Weakness Breaks, and Talents like Boothill's) into Contra-Break DMG. Super Break DMG stays
-  as it is. `DIRECT_UPGRADE_FLAG` gives Basic ATK, Skill, Ultimate and Follow-Up ATK DMG the tag `contraTime`.
+- **"Upgraded"**: a buff with `BREAK_UPGRADE_FLAG` turns the holder's Break DMG (Weakness Breaks, and Talents like Boothill's) into Contra-Break DMG. It does nothing for
+  Super Break DMG. `DIRECT_UPGRADE_FLAG` gives Basic ATK, Skill, Ultimate and Follow-Up ATK DMG the tag `contraTime`.
+- **Converted Super Break** (lee 2026-12-26): all Super Break DMG of a character in Finality: Contra-Break (`CONTRA_BREAK_STATE_FLAG`, so its own kit put it there)
+  becomes Contra-Break DMG, whoever's effect it comes from. The Super Break multiplier is dropped (lee): it is 1600 x Toughness Reduction / 10 x the zones above.
+  `CONVERTED_SUPER_BREAK_BASE` in `core/constants.ts` switches to the Max Toughness formula. The kits do nothing for
+  it: `upgradeToContra` in `battle.ts` adds the tags `break`, `contraTime` and `contraBreak`. The request keeps `superBreak`, because kits use that tag to skip damage that
+  is no hit of the attack; stat filters do not see it any more. Level 80 bases: Super Break 3767.55, Contra-Break 1600. So a character with little CRIT and few
+  Contra bonuses deals less DMG than before: a 100% Super Break needs a factor of 2.35 from those zones to break even.
 - An ability's Contra-Break DMG has the tag `break`, but it is a hit of an attack. Effects that look for hits ask `isAttackDamage(req)` or
   `isBareBreakDmg(req)` (`src/kits/helpers.ts`) instead of the tag.
 

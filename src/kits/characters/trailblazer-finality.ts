@@ -13,7 +13,7 @@
 import { basic, flat, skill, ult } from '../../core/scaling';
 import { ELEMENTS } from '../../core/types';
 import type { BuffDef, CharacterKit, Element, KitContext, RotationPolicy, UnitState } from '../../core/types';
-import { dealContraBreak, finalityState, FINALITY_TRACE, FIREFLY_AFTERFLARE, isFinalityStateBuff, setFinalityState } from '../finality';
+import { dealContraBreak, finalityState, FINALITY_TRACE, FIREFLY_AFTERFLARE, isFinalityStateBuff, setFinalityState, SUPER_BREAK_NOTES } from '../finality';
 import { isAttackDamage } from '../helpers';
 import { pickRandom } from '../runtime';
 import { implantWeakness, trackImplants, weaknessCount } from '../weakness';
@@ -144,6 +144,7 @@ export const trailblazerFinality: CharacterKit = {
     ],
     guesses: [],
     notes: [
+      ...SUPER_BREAK_NOTES,
       'BETA: numbers from nanoka build 4.8.51 (2026-12-25), they can change until release. The damage formulas come from a leak lee found (SeeleLeaks).',
       'Male Trailblazer, nanoka id 8011. The female one (8012) has the same kit.',
       'Energy (nanoka sp_base): Basic 20, Skill 30, Ultimate 5, Follow-Up ATK 5. Max Energy 110.',
@@ -153,7 +154,7 @@ export const trailblazerFinality: CharacterKit = {
       'Confirmed by lee 2026-12-25: the Finality Skill is used like an Ultimate and takes no turn. At SPD 80 Finality Chorus lasts 125 AV.',
       'Confirmed by lee 2026-12-25: base Contra-Time DMG bonuses of several characters add up and are a multiplier of their own.',
       'Confirmed by lee 2026-12-25: Contra-Break DMG of an ability is dealt in full to enemies without the Weakness, with the normal 0.9 while they are not Broken. Weakness Break Efficiency raises it.',
-      'Confirmed by lee 2026-12-25: Break DMG that is "upgraded" uses the Contra-Break formula with Max Toughness and no Type multiplier. Super Break DMG stays as it is.',
+      'Confirmed by lee 2026-12-25: Break DMG that is "upgraded" uses the Contra-Break formula with Max Toughness and no Type multiplier.',
       'Confirmed by lee 2026-12-25: Finality Leader: with no Finality character in slot 1, the first one in the lineup is the Leader.',
       'Confirmed by lee 2026-12-25: The Finality Skill cannot be used during Finality Chorus: a bar that fills up again waits until it is over.',
       'Confirmed by lee 2026-12-25: Finality Energy starts at 0 and is empty after the Finality Skill. Only the "Finality Energy Acquisition Rate" speeds it up, not Energy Regeneration Rate. "Fixed" amounts ignore it.',
