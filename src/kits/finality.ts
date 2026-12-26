@@ -51,11 +51,11 @@ export function setFinalityState(ctx: Pick<KitContext, 'api' | 'self'>, state: F
 }
 
 /** For `meta` of every kit that can be in Finality: Contra-Break: what happens to its Super Break DMG. The engine does it (`upgradeToContra` in battle.ts). */
-export const SUPER_BREAK_NOTE =
-  'Decided by lee 2026-12-26: in Finality: Contra-Break all Super Break DMG this character deals is converted to Contra-Break DMG and uses that formula, without the Super Break multiplier, also when the Super Break comes from a teammate (Fugue, The Dahlia, Trailblazer (Harmony)). The formula is 1600 x Toughness Reduction / 10, with Weakness Break Efficiency counted once.';
-export const SUPER_BREAK_GUESSES = [
-  'Only a character in Finality: Contra-Break converts. A teammate whose Break DMG is upgraded by Firefly • Afterflare still deals normal Super Break DMG.',
-  'Converted Super Break DMG is no Super Break DMG any more: it can CRIT and gets every bonus for Contra-Break, Contra-Time and Break DMG, but none that is only for Super Break DMG (the extra 15% DEF ignore of Iron Cavalry).',
+export const SUPER_BREAK_NOTES = [
+  'Confirmed by lee 2026-12-26: in Finality: Contra-Break all Super Break DMG this character deals is converted to Contra-Break DMG, also when the Super Break comes from a teammate (Fugue, The Dahlia, Trailblazer (Harmony)). It is 1600 x Toughness Reduction / 10, without the Super Break multiplier and with Weakness Break Efficiency counted once.',
+  'Confirmed by lee 2026-12-26: only a character in Finality: Contra-Break converts, at the moment the Super Break lands. A teammate whose Break DMG is upgraded by Firefly • Afterflare still deals normal Super Break DMG.',
+  'Confirmed by lee 2026-12-26: converted Super Break DMG can CRIT, gets every bonus for Contra-Break, Contra-Time and Break DMG and triggers "after dealing Contra-Break DMG" effects. Bonuses only for Super Break DMG do not count (the extra 15% DEF ignore of Iron Cavalry).',
+  'Confirmed by lee 2026-12-26: it is no hit of its own: it takes no Toughness and gives no Contra-Toughness, Emberglow or Finality Energy.',
 ];
 
 const CONTRA_BREAK_TAGS: DamageTag[] = ['break', 'contraTime', 'contraBreak'];

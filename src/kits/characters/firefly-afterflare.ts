@@ -13,7 +13,7 @@
 import { basic, flat, skill } from '../../core/scaling';
 import type { BuffDef, CharacterKit, DamageResult, KitContext, RotationPolicy, UnitState } from '../../core/types';
 import { BREAK_UPGRADE_FLAG, isDeparted, WEAKNESS_PROTECTED_FLAG } from '../../core/types';
-import { dealContraBreak, finalityState, FINALITY_TRACE, JOINT_CHARGE_FLAG, setFinalityState, SUPER_BREAK_GUESSES, SUPER_BREAK_NOTE, TRAILBLAZER_FINALITY } from '../finality';
+import { dealContraBreak, finalityState, FINALITY_TRACE, JOINT_CHARGE_FLAG, setFinalityState, SUPER_BREAK_NOTES, TRAILBLAZER_FINALITY } from '../finality';
 import { isAttackDamage } from '../helpers';
 import { autoTargetEnemy, oncePerTurn, openingToughness, randomEnemy } from '../runtime';
 
@@ -110,13 +110,12 @@ export const fireflyAfterflare: CharacterKit = {
       'https://static.nanoka.cc/hsr/4.8.51/en/character/1601.json',
     ],
     guesses: [
-      ...SUPER_BREAK_GUESSES,
-      'E6: converted Super Break DMG of her attack counts for the 20% True DMG, also when it lands after the attack\'s last hit.',
       'Emberglow and Finality Energy count the Toughness Reduction of an attack in full when the enemy has no matching Weakness. For Super Break DMG it would be 0. No test yet (lee 2026-12-25: to be checked).',
       'E2: the fixed Toughness Reduction comes right after the Ultimate\'s hit on all enemies and before the single hits. It gives no Finality Energy. To be checked with a clip.',
     ],
     notes: [
-      SUPER_BREAK_NOTE,
+      ...SUPER_BREAK_NOTES,
+      'Confirmed by lee 2026-12-26: E6: converted Super Break DMG of her attack counts for the 20% True DMG, also when it lands after the attack\'s last hit.',
       'BETA: numbers from nanoka build 4.8.51 (2026-12-25), they can change until release. The damage formulas come from a leak lee found (SeeleLeaks).',
       'She has no Energy. Her Ultimate costs 100 Emberglow.',
       'Toughness (nanoka): Basic 10, Skill 20 to all and 5 per single hit, Ultimate 30 to all and 5 per single hit.',

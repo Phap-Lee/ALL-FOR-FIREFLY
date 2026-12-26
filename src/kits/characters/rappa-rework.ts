@@ -12,7 +12,7 @@
  */
 import { basic, flat, skill, table } from '../../core/scaling';
 import type { CharacterKit, DamageResult, KitContext, RotationPolicy, StatModifier, UnitState } from '../../core/types';
-import { dealContraBreak, finalityState, FINALITY_TRACE, setFinalityState, SUPER_BREAK_GUESSES, SUPER_BREAK_NOTE } from '../finality';
+import { dealContraBreak, finalityState, FINALITY_TRACE, setFinalityState, SUPER_BREAK_NOTES } from '../finality';
 import { superBreakToughness } from '../helpers';
 import { autoTargetEnemy } from '../runtime';
 
@@ -127,9 +127,9 @@ export const rappaRework: CharacterKit = {
     releasedIn: '2.6',
     status: 'beta',
     sources: ['https://hsr.nanoka.cc/character/1317', 'https://static.nanoka.cc/hsr/4.8.51/en/character/1317.json'],
-    guesses: [...SUPER_BREAK_GUESSES],
+    guesses: [],
     notes: [
-      SUPER_BREAK_NOTE,
+      ...SUPER_BREAK_NOTES,
       'Without Imaginary Weakness the Talent and the Technique still count in full, for DMG and Toughness. Her normal Basic ATK and Skill reduce no Toughness there.',
       'BETA: the 5.0 rework ("enhanced" kit on nanoka, build 4.8.51 of 2026-12-25). Everything the rework does not change follows the live kit and its confirmed rules.',
       'Confirmed by lee 2026-12-25: with E6 she has up to 25 Charge, and Charge above the maximum still gives the Break Effect.',

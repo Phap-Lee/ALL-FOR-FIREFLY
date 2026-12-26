@@ -13,7 +13,7 @@
 import { basic, flat, skill, ult } from '../../core/scaling';
 import { ELEMENTS } from '../../core/types';
 import type { BuffDef, CharacterKit, Element, KitContext, RotationPolicy, UnitState } from '../../core/types';
-import { dealContraBreak, finalityState, FINALITY_TRACE, FIREFLY_AFTERFLARE, isFinalityStateBuff, setFinalityState, SUPER_BREAK_GUESSES, SUPER_BREAK_NOTE } from '../finality';
+import { dealContraBreak, finalityState, FINALITY_TRACE, FIREFLY_AFTERFLARE, isFinalityStateBuff, setFinalityState, SUPER_BREAK_NOTES } from '../finality';
 import { isAttackDamage } from '../helpers';
 import { pickRandom } from '../runtime';
 import { implantWeakness, trackImplants, weaknessCount } from '../weakness';
@@ -142,9 +142,9 @@ export const trailblazerFinality: CharacterKit = {
       'https://hsr.nanoka.cc/character/8011',
       'https://static.nanoka.cc/hsr/4.8.51/en/character/8011.json',
     ],
-    guesses: [...SUPER_BREAK_GUESSES],
+    guesses: [],
     notes: [
-      SUPER_BREAK_NOTE,
+      ...SUPER_BREAK_NOTES,
       'BETA: numbers from nanoka build 4.8.51 (2026-12-25), they can change until release. The damage formulas come from a leak lee found (SeeleLeaks).',
       'Male Trailblazer, nanoka id 8011. The female one (8012) has the same kit.',
       'Energy (nanoka sp_base): Basic 20, Skill 30, Ultimate 5, Follow-Up ATK 5. Max Energy 110.',
