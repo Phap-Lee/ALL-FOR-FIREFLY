@@ -16,6 +16,22 @@
   --series-3: #00b894;
   --series-4: #a81488; /* berry magenta: was amber #f2a600, too close to slot 2's orange */
   --aha: #ff1010; /* Aha in the timeline: bright red (lee 2026-12-24) */
+  /* Damage types (damageTypes.ts). Picked so any two of the 14 stay apart; check changes with a palette validator. */
+  --type-basic: #016900;
+  --type-skill: #ff65eb;
+  --type-ult: #0dda06;
+  --type-followUp: #41a8ff;
+  --type-memosprite: #a560ff;
+  --type-elation: #8d4a02;
+  --type-technique: #00759d;
+  --type-dot: #c78807;
+  --type-break: #002de7;
+  --type-superBreak: #c80203;
+  --type-contraTime: #7e00aa;
+  --type-contraBreak: #0ccfc3;
+  --type-additional: #990065;
+  --type-trueDmg: #ff8f8b;
+  --type-other: #8a8a8a;
   --thumb-bg: linear-gradient(160deg, #6b6f7a, #a3a8b3);
   --path-icon-filter: brightness(0) opacity(0.7); /* Path icons are white: darken them on light backgrounds */
 }
@@ -37,6 +53,22 @@
     --series-3: #00a888;
     --series-4: #bc0c9c; /* lighter magenta so it still reads on the dark surface */
     --aha: #ff1010; /* Aha in the timeline: bright red (lee 2026-12-24) */
+    /* Damage types (damageTypes.ts). Picked so any two of the 14 stay apart; check changes with a palette validator. */
+    --type-basic: #047603;
+    --type-skill: #f63fe2;
+    --type-ult: #04be00;
+    --type-followUp: #29a2ff;
+    --type-memosprite: #9f51fe;
+    --type-elation: #995100;
+    --type-technique: #0978a1;
+    --type-dot: #b77d04;
+    --type-break: #073ff5;
+    --type-superBreak: #d20204;
+    --type-contraTime: #8e00bf;
+    --type-contraBreak: #00b5aa;
+    --type-additional: #ab0272;
+    --type-trueDmg: #ff5f61;
+    --type-other: #8a8a8a;
     --thumb-bg: linear-gradient(160deg, #3a3d45, #5d626d);
     --path-icon-filter: none;
   }
@@ -137,6 +169,17 @@ tr.total td { font-weight: 600; border-bottom: none; }
 .timeline :is(.turn-start, .turn-end, .turn-once) td { color: var(--text-secondary); background: var(--page); font-size: 12px; padding-block: 3px; }
 .timeline :is(.turn-start, .turn-once) td { border-top: 1px solid var(--axis); }
 .timeline .turn-end td { border-bottom: 1px solid var(--axis); }
+
+/* Damage charts: the "Split damage by" row stays in view while you scroll through them. */
+.damage-charts { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.view-bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.view-bar .chips { align-items: center; gap: 6px; }
+.type-sources { max-height: 420px; overflow-y: auto; }
+.type-sources td { white-space: normal; }
+.type-row td { font-weight: 600; background: var(--page); }
+.source-row td { color: var(--text-secondary); padding-block: 4px; }
+.source-row td:first-child { padding-left: 26px; }
+.cell-share { color: var(--text-secondary); font-size: 11px; font-weight: 400; }
 
 /* ---- charts ---- */
 .viz-frame { position: relative; width: 100%; }

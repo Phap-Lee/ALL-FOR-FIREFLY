@@ -101,6 +101,7 @@ import type {
   AssistUse,
 } from '../core/types';
 import { BREAK_UPGRADE_FLAG, CONTRA_BREAK_STATE_FLAG, CANNOT_ACT_FLAG, CANNOT_BE_ADVANCED_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, DIRECT_UPGRADE_FLAG, isDeparted, NO_ALLY_ADVANCE_FLAG, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, WEAKNESS_PROTECTED_FLAG, ZERO_DEF_FLAG } from '../core/types';
+import { damageTypeOf } from '../core/damageType';
 import { isAttackDamage } from '../kits/helpers';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
@@ -2237,7 +2238,7 @@ export class Battle implements BattleApi {
     const hpLost = wasAlive ? Math.min(target.hp, damage) : 0;
     if (wasAlive) this.applyDamage(source, target, damage, tags);
     const result: DamageResult = { request, damage, ...detail, toughnessDealt: 0, causedBreak: !!opts.causedBreak, killed: wasAlive && !target.alive, hpLost };
-    this.recordHit(result);
+    this.recordHit(result, name);
     if (opts.causedBreak) this.current.event.brokeIds = [target.id];
     this.emit('damageDealt', { result });
     this.finishRecord();
@@ -3324,12 +3325,21 @@ export class Battle implements BattleApi {
     };
   }
 
-  private recordHit(r: DamageResult): void {
+  /** `label`: what the damage is called in the results, normally the name of the ability in the request. */
+  private recordHit(r: DamageResult, label = r.request.label): void {
     const rec = this.current;
     if (!rec) return;
     rec.hits.push(r);
     rec.attack?.hits.push(r);
     rec.event.damage += r.damage;
+    if (r.damage > 0) {
+      const type = damageTypeOf(r.request, rec.event.action === 'followup');
+      const parts = (rec.event.parts ??= []);
+      const slot = r.request.slot;
+      const part = parts.find((p) => p.type === type && p.label === label && p.slot === slot);
+      if (part) part.damage += r.damage;
+      else parts.push({ type, label, damage: r.damage, ...(slot ? { slot } : {}) });
+    }
     if (r.request.target.side !== r.request.source.side) rec.hitTargets.add(r.request.target);
     if (!rec.event.targetIds.includes(r.request.target.id)) rec.event.targetIds.push(r.request.target.id);
   }

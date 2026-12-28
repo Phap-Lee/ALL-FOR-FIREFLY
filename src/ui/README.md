@@ -26,10 +26,11 @@ npm test         # unit tests for the DPAV math and the turn loop
    ├─ metrics.ts   ── summarize() ──►  FightSummary (DPAV, per cycle, per action...)
    │
    └─ components/Results.tsx
-        ├─ charts/BarChart.tsx        DPAV by character
-        ├─ charts/PieChart.tsx        share of team damage by character
-        ├─ charts/LineChart.tsx       cumulative damage by AV, cycle lines
-        ├─ charts/StackedColumns.tsx  damage per cycle
+        ├─ DamageCharts.tsx           the four damage charts, split by character or by damage type
+        │    ├─ charts/BarChart.tsx        DPAV by character (stacked in the damage type view)
+        │    ├─ charts/PieChart.tsx        share of team damage, or damage types
+        │    ├─ charts/LineChart.tsx       cumulative damage by AV, cycle lines
+        │    └─ charts/StackedColumns.tsx  damage per cycle
         └─ tables                     breakdown + action timeline
                                       (actionType.ts adds "(Skill)", "(Follow-up)"...)
 ```
@@ -265,6 +266,26 @@ signature isn't in the sim yet, the slot keeps whatever cone it had.
   and checks the cone's Path and rarity once it exists.
 - **Don't want it for one character**: save a preset for them. A preset always wins.
 
+## Damage types
+
+"Split damage by: Damage type" above the charts shows what kind of damage it was (Skill, Ultimate, Break, Contra-Time,
+Contra-Break, DoT...) instead of who dealt it, for the whole team or one character. How it works, step by step:
+
+1. **The engine sorts every hit.** `recordHit()` in `src/engine/battle.ts` asks `damageTypeOf()` (`src/core/damageType.ts`) for
+   the type and adds the damage to `SimEvent.parts`: `{ type, label, slot, damage }`. One Skill can have three parts: Skill,
+   Super Break and True DMG. The parts of an event add up to its `damage`.
+2. **One type per hit**, so the shares add up to 100%. Damage with its own formula or rules comes first (Contra-Break, True DMG,
+   Super Break, Break, Elation, DoT, Additional, Contra-Time, Technique), then the ability (Follow-up, Basic ATK, Skill, Ultimate,
+   Memosprite). A Contra-Break Ultimate is therefore Contra-Break, and the list "Where each type comes from" names the ability.
+3. **`damageTypes.ts` adds up** (`byDamageType()`): damage, share, cycles, the line and the abilities of each type. Give it one
+   character's events and you get that character.
+4. **`components/DamageCharts.tsx` draws it** with the same four charts as the character view.
+
+- **File a hit under another type:** change the order in `src/core/damageType.ts`. The fight itself does not change.
+- **Rename or reorder types:** `TYPE_LABEL` in `damageTypes.ts`. **Colours:** `--type-...` in `styles.css` (light and dark).
+- **Add a type:** add it to `DamageType` and `damageTypeOf()`, then give it a name in `TYPE_LABEL` (TypeScript complains until you
+  do) and a colour in `styles.css`.
+
 ## Common tweaks
 
 - **Add a filter row to the character picker** (say, "unreleased only"): add
@@ -280,7 +301,7 @@ signature isn't in the sim yet, the slot keeps whatever cone it had.
   Slot 1 is always the first colour, whatever character is in it.
 - **Change the pie chart:** `charts/PieChart.tsx`. `RADIUS` is its size and
   `MIN_LABEL_SHARE` the thinnest slice that still gets a number on the pie (4%).
-  What goes into it is the `parts` list in `Results.tsx`: swap `a.totalDamage` for
+  What goes into it is the `parts` list in `DamageCharts.tsx`: swap `a.totalDamage` for
   another number of `UnitSummary` (say `a.kills`) and the pie shows that instead.
 - **Add a stat to a slot's panel:** add a `<Stat>` in `TeamSlot.tsx`. The numbers
   come from `realStats()` in `realData.ts`; a stat it doesn't return yet also needs a

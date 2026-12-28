@@ -13,6 +13,10 @@
  * When src/core/types.ts lands, these can become re-exports of the shared types.
  */
 
+import type { DamageType } from "../core/damageType";
+
+export type { DamageType };
+
 export type ActionKind =
   | "basic"
   | "skill"
@@ -29,6 +33,15 @@ export type ActionKind =
   | "enemy"
   | "other";
 
+/** Damage of one type and one ability inside an event (same shape as the engine's DamagePart, sim-types.ts). */
+export interface DamagePart {
+  type: DamageType;
+  label: string;
+  /** Ability slot it belongs to, if any, e.g. "enhancedSkill". */
+  slot?: string;
+  damage: number;
+}
+
 export interface SimEvent {
   /** Action Value timestamp at which this happened (0 = battle start). */
   av: number;
@@ -38,6 +51,8 @@ export interface SimEvent {
   targetIds: string[];
   /** Total damage of this event, summed over all targets. 0 for non-damaging actions. */
   damage: number;
+  /** `damage` split by damage type. The parts add up to `damage`. Missing = it all counts as "other". */
+  parts?: DamagePart[];
   /** Ability name, e.g. "Seele Sheathed Blade". Shown in the timeline. */
   label?: string;
   /** Ability slot used, e.g. "basic", "enhancedBasic", "skill", "ult", "talent", "technique". */

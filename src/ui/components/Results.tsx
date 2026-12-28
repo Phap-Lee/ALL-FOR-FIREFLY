@@ -1,33 +1,16 @@
 /**
- * Results: headline numbers, four charts, and the tables behind them.
+ * Results: headline numbers, the damage charts (DamageCharts.tsx), and the tables behind them.
  * Everything here is computed from the FightSummary built in metrics.ts.
  */
 import { useState } from "react";
-import type { ActionKind } from "../contract";
 import { timelineLabel, turnLabel } from "../actionType";
-import { compact, cycleOf, cycleStarts, type FightSummary } from "../metrics";
-import { BarChart } from "../charts/BarChart";
-import { LineChart } from "../charts/LineChart";
-import { PieChart } from "../charts/PieChart";
-import { StackedColumns } from "../charts/StackedColumns";
+import type { SimEvent } from "../contract";
+import { percent, typeColor, TYPE_LABEL, TYPE_ORDER } from "../damageTypes";
+import { compact, cycleOf, partsOf, type FightSummary } from "../metrics";
 import type { DataNote } from "../realData";
 import type { SurvivalSummary } from "../survival";
+import { DamageCharts } from "./DamageCharts";
 import { SurvivalResults } from "./SurvivalResults";
-
-const KIND_LABEL: Partial<Record<ActionKind, string>> = {
-  basic: "Basic",
-  skill: "Skill",
-  ult: "Ultimate",
-  followup: "Follow-up",
-  dot: "DoT",
-  break: "Break",
-  superbreak: "Super Break",
-  additional: "Additional",
-  memosprite: "Memosprite",
-  elation: "Elation Skill",
-  other: "Other",
-};
-const KIND_ORDER = Object.keys(KIND_LABEL) as ActionKind[];
 
 export interface Baseline {
   name: string;
@@ -52,8 +35,8 @@ export function Results({
   const allies = summary.allies;
   if (allies.length === 0) return <p className="empty">Pick at least one character to run the fight.</p>;
 
-  // Only show action-type columns that actually dealt damage in this fight.
-  const kinds = KIND_ORDER.filter((k) => allies.some((a) => (a.damageByKind[k] ?? 0) > 0));
+  // Only show damage types that actually dealt damage in this fight.
+  const types = TYPE_ORDER.filter((t) => allies.some((a) => (a.damageByType[t] ?? 0) > 0));
   const showKills = summary.kills > 0;
   const nameOf = (id: string) => allies.find((a) => a.id === id)?.name ?? id;
   const delta = baseline ? summary.teamDpav - baseline.summary.teamDpav : null;
@@ -82,57 +65,7 @@ export function Results({
         </div>
       </div>
 
-      <section className="panel">
-        <h2>Damage per AV by character</h2>
-        <BarChart
-          format={compact}
-          rows={allies.map((a) => ({
-            key: a.id,
-            label: a.name,
-            value: a.dpav,
-            color: colorOf(a.id),
-            detail: [
-              `${(a.share * 100).toFixed(1)}% of team damage`,
-              `${compact(a.totalDamage)} total, ${a.actions} actions`,
-            ],
-          }))}
-        />
-      </section>
-
-      <section className="panel">
-        <h2>Share of team damage</h2>
-        <PieChart
-          label="Share of team damage"
-          totalLabel="Team"
-          format={compact}
-          parts={allies.map((a) => ({
-            key: a.id,
-            label: a.name,
-            value: a.totalDamage,
-            color: colorOf(a.id),
-            detail: [`${compact(a.totalDamage)} of ${compact(summary.teamDamage)} damage`, `${compact(a.dpav)} per AV`],
-          }))}
-        />
-      </section>
-
-      <section className="panel">
-        <h2>Cumulative damage by Action Value</h2>
-        <LineChart
-          maxX={summary.maxAv}
-          markers={cycleStarts(summary.maxAv).slice(1).map((av, i) => ({ x: av, label: `C${i + 1}` }))}
-          series={allies
-            .filter((a) => a.totalDamage > 0)
-            .map((a) => ({ key: a.id, label: a.name, color: colorOf(a.id), points: a.cumulative }))}
-        />
-      </section>
-
-      <section className="panel">
-        <h2>Damage per cycle</h2>
-        <StackedColumns
-          columns={summary.teamByCycle.map((_, i) => `C${i}`)}
-          series={allies.map((a) => ({ key: a.id, label: a.name, color: colorOf(a.id), values: a.damageByCycle }))}
-        />
-      </section>
+      <DamageCharts summary={summary} colorOf={colorOf} />
 
       <section className="panel">
         <h2>Breakdown</h2>
@@ -147,7 +80,6 @@ export function Results({
                 <th className="num">Share</th>
                 <th className="num">Actions</th>
                 {showKills && <th className="num">Kills</th>}
-                {kinds.map((k) => <th key={k} className="num">{KIND_LABEL[k]}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -166,7 +98,6 @@ export function Results({
                     <td className="num">{(a.share * 100).toFixed(1)}%</td>
                     <td className="num">{a.actions}</td>
                     {showKills && <td className="num">{a.kills}</td>}
-                    {kinds.map((k) => <td key={k} className="num">{compact(a.damageByKind[k] ?? 0)}</td>)}
                   </tr>
                 );
               })}
@@ -178,14 +109,48 @@ export function Results({
                 <td className="num">100%</td>
                 <td className="num">{allies.reduce((s, a) => s + a.actions, 0)}</td>
                 {showKills && <td className="num">{summary.kills}</td>}
-                {kinds.map((k) => (
-                  <td key={k} className="num">{compact(allies.reduce((s, a) => s + (a.damageByKind[k] ?? 0), 0))}</td>
-                ))}
               </tr>
             </tbody>
           </table>
         </div>
       </section>
+
+      {types.length > 0 && (
+        <section className="panel">
+          <h2>Damage types by character</h2>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Character</th>
+                  {types.map((t) => (
+                    <th key={t} className="num">
+                      <span className="viz-swatch" style={{ background: typeColor(t) }} /> {TYPE_LABEL[t]}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {allies.map((a) => (
+                  <tr key={a.id}>
+                    <td>
+                      <span className="viz-swatch" style={{ background: colorOf(a.id) }} /> {a.name}
+                    </td>
+                    {types.map((t) => <TypeCell key={t} damage={a.damageByType[t] ?? 0} of={a.totalDamage} />)}
+                  </tr>
+                ))}
+                <tr className="total">
+                  <td>Team</td>
+                  {types.map((t) => (
+                    <TypeCell key={t} damage={allies.reduce((s, a) => s + (a.damageByType[t] ?? 0), 0)} of={summary.teamDamage} />
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="note">The percentage is the share of that row's own damage. Pick "Damage type" above the charts to see the abilities behind each type.</p>
+        </section>
+      )}
 
       <SurvivalResults survival={survival} maxAv={summary.maxAv} colorOf={colorOf} baseline={baseline} />
 
@@ -259,7 +224,7 @@ export function Results({
                       </td>
                       <td>{row.type === "action" ? timelineLabel(row.event) : turnLabel(row.mark)}</td>
                       <td className="num">{e?.targetIds.length || ""}</td>
-                      <td className="num">{e && e.damage > 0 ? compact(e.damage) : ""}</td>
+                      <td className="num" title={e && partsTitle(e)}>{e && e.damage > 0 ? compact(e.damage) : ""}</td>
                     </tr>
                   );
                 })}
@@ -297,3 +262,20 @@ export function Results({
 }
 
 const signed = (v: number) => `${v >= 0 ? "+" : "−"}${compact(Math.abs(v))}`;
+
+/** Damage of one type, with its share of the row's total underneath. */
+function TypeCell({ damage, of }: { damage: number; of: number }) {
+  return (
+    <td className="num">
+      {damage > 0 ? compact(damage) : "–"}
+      {damage > 0 && <div className="cell-share">{percent(damage / of)}</div>}
+    </td>
+  );
+}
+
+/** Hover text of a damage number in the timeline: what the action's damage was made of. */
+function partsTitle(e: SimEvent): string {
+  return partsOf(e)
+    .map((p) => `${TYPE_LABEL[p.type]}: ${compact(p.damage)} (${p.label})`)
+    .join("\n");
+}

@@ -30,7 +30,7 @@ describe("summarize", () => {
       { av: 50, actorId: "a", action: "skill", targetIds: ["e"], damage: 1000 },
       { av: 60, actorId: "e", action: "enemy", targetIds: ["a"], damage: 9999 },
       { av: 100, actorId: "b", action: "skill", targetIds: ["a"], damage: 0 },
-      { av: 200, actorId: "a", action: "ult", targetIds: ["e"], damage: 3000 },
+      { av: 200, actorId: "a", action: "ult", targetIds: ["e"], damage: 3000, parts: [{ type: "ult", label: "A Boom", damage: 2000 }, { type: "superBreak", label: "B Super Break", damage: 1000 }] },
       { av: 200, actorId: "a", action: "followup", targetIds: ["e"], damage: 1000 },
       { av: 300, actorId: "a", action: "basic", targetIds: ["e"], damage: 5000 }, // after the fight, ignored
     ],
@@ -47,9 +47,9 @@ describe("summarize", () => {
     expect(s.allies[1]!.actions).toBe(1);
     expect(s.allies[1]!.totalDamage).toBe(0);
   });
-  it("splits damage by cycle and by action", () => {
+  it("splits damage by cycle and by damage type", () => {
     expect(s.allies[0]!.damageByCycle).toEqual([1000, 4000]);
-    expect(s.allies[0]!.damageByKind).toEqual({ skill: 1000, ult: 3000, followup: 1000 });
+    expect(s.allies[0]!.damageByType).toEqual({ ult: 2000, superBreak: 1000, other: 2000 }); // no `parts` = other
     expect(s.allies[0]!.share).toBe(1);
   });
 

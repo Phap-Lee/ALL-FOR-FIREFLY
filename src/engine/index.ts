@@ -8,7 +8,7 @@ import type { SimInput, SimResult, SimUnitInfo } from './sim-types';
 
 export { Battle } from './battle';
 export type { BattleOptions, EnemyInput, EnemySpawnInfo, TeamMemberInput } from './battle';
-export type { HpEvent, SimAction, SimEvent, SimInput, SimResult, SimUnitInfo, TurnMark } from './sim-types';
+export type { DamagePart, HpEvent, SimAction, SimEvent, SimInput, SimResult, SimUnitInfo, TurnMark } from './sim-types';
 export { Timeline } from './timeline';
 
 export function simulate(input: SimInput): SimResult {
