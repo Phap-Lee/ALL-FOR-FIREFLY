@@ -14,6 +14,8 @@ export const TYPE_LABEL: Record<DamageType, string> = {
   skill: "Skill",
   ult: "Ultimate",
   followUp: "Follow-up",
+  counter: "Counter",
+  summon: "Summon",
   memosprite: "Memosprite",
   elation: "Elation DMG",
   technique: "Technique",

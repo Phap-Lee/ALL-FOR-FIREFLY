@@ -51,3 +51,22 @@ describe("every character's damage has a type", () => {
     }
   });
 });
+
+describe("summons and Counters have their own type", () => {
+  const typesOf = (id: string, mates: string[] = []) => {
+    const slots = [id, ...mates].map((characterId) => ({ ...emptySlot(), characterId, eidolon: 0 }));
+    const { result } = runFight(slots, DEFAULT_SETTINGS);
+    return summarize(result).allies.find((a) => a.id === id)!.damageByType;
+  };
+  // Dan Heng's Souldragon belongs to the Bondmate, but its attack is his.
+  it.each([["jingyuan", []], ["topaz", []], ["lingsha", []], ["ellen", []], ["permansorterrae", ["seele"]]] as [string, string[]][])("%s: Summon", (id, mates) => {
+    const types = typesOf(id, mates);
+    expect(types.summon).toBeGreaterThan(0);
+    expect(types.followUp ?? 0).toBe(0);
+  });
+  it.each(["clara", "march7th", "yunli"])("%s: Counter", (id) => {
+    const types = typesOf(id);
+    expect(types.counter).toBeGreaterThan(0);
+    expect(types.followUp ?? 0).toBe(0);
+  });
+});

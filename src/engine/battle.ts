@@ -220,6 +220,8 @@ interface ActionRecord {
   mainTarget?: UnitState;
   hits: DamageResult[];
   hitTargets: Set<UnitState>;
+  /** The action of a summon on its own turn (Lightning-Lord, the Souldragon). Only for the damage type in the results. */
+  bySummon?: boolean;
   /**
    * The attack going on inside an ability: what beforeAttack / afterAttack report, and its hits so far. A joint attack
    * is two of these in one action (see memospriteHalf).
@@ -2774,6 +2776,7 @@ export class Battle implements BattleApi {
       const info: ActionInfo = { unit: actor, kind: 'followUp', slot, label: s.def.label, targets: foes };
       const prev = this.current;
       this.current = this.newRecord(actor, 'followup', s.def.label, [], this.meta(actor).kit, slot, undefined, { tags });
+      this.current.bySummon = !unit.countdown;
       this.logAction(actor, 'followUp', slot, s.def.label);
       this.emit('beforeAction', info);
       if (s.def.isAttack?.(unit) !== false) this.emit('beforeAttack', info);
@@ -3333,9 +3336,9 @@ export class Battle implements BattleApi {
     rec.attack?.hits.push(r);
     rec.event.damage += r.damage;
     if (r.damage > 0) {
-      const type = damageTypeOf(r.request, rec.event.action === 'followup');
+      const { tags, slot, bySummon } = r.request;
+      const type = damageTypeOf({ tags, slot, bySummon: bySummon || rec.bySummon }, rec.event.action === 'followup');
       const parts = (rec.event.parts ??= []);
-      const slot = r.request.slot;
       const part = parts.find((p) => p.type === type && p.label === label && p.slot === slot);
       if (part) part.damage += r.damage;
       else parts.push({ type, label, damage: r.damage, ...(slot ? { slot } : {}) });

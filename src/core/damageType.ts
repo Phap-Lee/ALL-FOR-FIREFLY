@@ -6,6 +6,7 @@
  *
  *   1. Damage with its own formula or its own rules: Contra-Break, True, Super Break, Break, Elation, DoT, Additional, Contra-Time.
  *   2. Everything else is a normal hit and goes by the ability it comes from: Technique, Follow-up, Basic ATK, Skill, Ultimate, Memosprite.
+ *      Follow-up attacks of a summon (Lightning-Lord, Numby) are 'summon' and Counters (Clara) are 'counter', apart from the rest (lee 2026-12-29).
  *
  * To file something differently, change the order here. Nothing in the fight reads this: it only sorts damage that was already dealt.
  */
@@ -16,6 +17,8 @@ export type DamageType =
   | 'skill'
   | 'ult'
   | 'followUp'
+  | 'counter'
+  | 'summon'
   | 'memosprite'
   | 'elation'
   | 'technique'
@@ -44,14 +47,17 @@ const BY_SLOT: Partial<Record<AbilitySlot, DamageType>> = {
   ult: 'ult',
 };
 
-/** `inFollowUp`: the hit is part of an action that is a follow-up attack (SimEvent.action is 'followup'). */
-export function damageTypeOf(hit: { tags: readonly DamageTag[]; slot?: AbilitySlot }, inFollowUp: boolean): DamageType {
-  const { tags, slot } = hit;
+/**
+ * `inFollowUp`: the hit is part of an action that is a follow-up attack (SimEvent.action is 'followup').
+ * `hit.bySummon`: a summon dealt it. Its part of its owner's Skill (Numby) still counts as Skill.
+ */
+export function damageTypeOf(hit: { tags: readonly DamageTag[]; slot?: AbilitySlot; bySummon?: boolean }, inFollowUp: boolean): DamageType {
+  const { tags, slot, bySummon } = hit;
   const special = BY_FORMULA.find((t) => tags.includes(t));
   if (special) return special;
   const ability = ABILITY_TAGS.find((t) => tags.includes(t));
-  // An Ultimate that "counts as a Follow-Up ATK" (Feixiao) stays an Ultimate. A follow-up that counts as Ultimate DMG (Yunli's Cull) stays a follow-up.
-  if (tags.includes('followUp') && (inFollowUp || !ability)) return 'followUp';
+  // An Ultimate that "counts as a Follow-Up ATK" (Feixiao) stays an Ultimate. A Counter that counts as Ultimate DMG (Yunli's Cull) stays a Counter.
+  if (tags.includes('followUp') && (inFollowUp || !ability)) return bySummon ? 'summon' : tags.includes('counter') ? 'counter' : 'followUp';
   if (ability) return (slot && BY_SLOT[slot]) ?? ability;
   if (tags.includes('memosprite')) return 'memosprite';
   return 'other';

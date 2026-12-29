@@ -275,8 +275,8 @@ Contra-Break, DoT...) instead of who dealt it, for the whole team or one charact
    the type and adds the damage to `SimEvent.parts`: `{ type, label, slot, damage }`. One Skill can have three parts: Skill,
    Super Break and True DMG. The parts of an event add up to its `damage`.
 2. **One type per hit**, so the shares add up to 100%. Damage with its own formula or rules comes first (Contra-Break, True DMG,
-   Super Break, Break, Elation, DoT, Additional, Contra-Time, Technique), then the ability (Follow-up, Basic ATK, Skill, Ultimate,
-   Memosprite). A Contra-Break Ultimate is therefore Contra-Break, and the list "Where each type comes from" names the ability.
+   Super Break, Break, Elation, DoT, Additional, Contra-Time, Technique), then the ability (Follow-up, Counter, Summon, Basic ATK,
+   Skill, Ultimate, Memosprite). A Contra-Break Ultimate is therefore Contra-Break, and the list "Where each type comes from" names the ability.
 3. **`damageTypes.ts` adds up** (`byDamageType()`): damage, share, cycles, the line and the abilities of each type. Give it one
    character's events and you get that character.
 4. **`components/DamageCharts.tsx` draws it** with the same four charts as the character view.

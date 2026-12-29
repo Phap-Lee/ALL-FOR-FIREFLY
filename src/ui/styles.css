@@ -16,11 +16,13 @@
   --series-3: #00b894;
   --series-4: #a81488; /* berry magenta: was amber #f2a600, too close to slot 2's orange */
   --aha: #ff1010; /* Aha in the timeline: bright red (lee 2026-12-24) */
-  /* Damage types (damageTypes.ts). Picked so any two of the 14 stay apart; check changes with a palette validator. */
+  /* Damage types (damageTypes.ts). Picked so any two of the 16 stay apart; check changes with a palette validator. */
   --type-basic: #016900;
   --type-skill: #ff65eb;
   --type-ult: #0dda06;
   --type-followUp: #41a8ff;
+  --type-counter: #e60489;
+  --type-summon: #609303;
   --type-memosprite: #a560ff;
   --type-elation: #8d4a02;
   --type-technique: #00759d;
@@ -53,11 +55,13 @@
     --series-3: #00a888;
     --series-4: #bc0c9c; /* lighter magenta so it still reads on the dark surface */
     --aha: #ff1010; /* Aha in the timeline: bright red (lee 2026-12-24) */
-    /* Damage types (damageTypes.ts). Picked so any two of the 14 stay apart; check changes with a palette validator. */
+    /* Damage types (damageTypes.ts). Picked so any two of the 16 stay apart; check changes with a palette validator. */
     --type-basic: #047603;
     --type-skill: #f63fe2;
     --type-ult: #04be00;
     --type-followUp: #29a2ff;
+    --type-counter: #fc0b87;
+    --type-summon: #709401;
     --type-memosprite: #9f51fe;
     --type-elation: #995100;
     --type-technique: #0978a1;
