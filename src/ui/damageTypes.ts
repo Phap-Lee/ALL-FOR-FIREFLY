@@ -4,7 +4,7 @@
  *
  * Which type a hit belongs to is decided in the engine (src/core/damageType.ts). This file only adds up and names.
  */
-import type { DamageType, SimEvent } from "./contract";
+import type { DamagePart, DamageType, SimEvent } from "./contract";
 import { SLOT_NAMES } from "./actionType";
 import { cycleOf, partsOf } from "./metrics";
 
@@ -91,6 +91,78 @@ export function sourceName(source: Pick<DamageSource, "label" | "slot">, type: D
   const name = label.startsWith(`${characterName} `) ? label.slice(characterName.length + 1) : label;
   const slotName = slot && SLOT_NAMES[slot];
   return slotName && slotName !== TYPE_LABEL[type] && slotName !== name ? `${name} (${slotName})` : name;
+}
+
+/** One piece of a bar in the damage summary: a damage type, split further by the kind of ability it came from. */
+export interface DamagePiece {
+  key: string;
+  label: string;
+  damage: number;
+  color: string;
+}
+
+/**
+ * Order of the pieces inside one type, and how strong their colour is (100 = the type's own colour, less = mixed with the background).
+ * Neighbours differ clearly, so that two pieces next to each other can be told apart. "" = no ability slot. A slot that is not listed looks like "".
+ */
+const SLOT_SHADE: [slot: string, strength: number][] = [
+  ["", 100],
+  ["basic", 45],
+  ["enhancedBasic", 75],
+  ["skill", 50],
+  ["enhancedSkill", 85],
+  ["assistSkill", 40],
+  ["ult", 70],
+  ["elationSkill", 45],
+  ["memoSkill", 80],
+  ["memoTalent", 55],
+  ["talent", 45],
+  ["technique", 75],
+];
+
+/** Types that say only half of it: a Contra-Break Skill and a Contra-Break Ultimate get their own pieces. */
+const SPLIT_BY_ABILITY = new Set<DamageType>(["elation", "break", "contraTime", "contraBreak"]);
+/** Types named after an ability. Only these slots of theirs get their own piece. */
+const OWN_SLOTS: Partial<Record<DamageType, string[]>> = {
+  basic: ["enhancedBasic"],
+  skill: ["enhancedSkill", "assistSkill"],
+  memosprite: ["memoSkill", "memoTalent"],
+};
+
+function pieceOf(p: DamagePart): { slot: string; label: string } {
+  const name = TYPE_LABEL[p.type];
+  if (p.breakDot) return { slot: "skill", label: "Break DoT" }; // "skill" only for its paler shade
+  const slotName = p.slot && SLOT_NAMES[p.slot];
+  if (!p.slot || !slotName) return { slot: "", label: name };
+  if (OWN_SLOTS[p.type]?.includes(p.slot)) return { slot: p.slot, label: slotName };
+  // "Elation Skill" says it all, "Contra-Break: Enhanced Skill" needs both halves.
+  if (SPLIT_BY_ABILITY.has(p.type)) return { slot: p.slot === "linkBasic" ? "basic" : p.slot, label: p.slot === "elationSkill" ? slotName : `${name}: ${slotName}` };
+  return { slot: "", label: name };
+}
+
+/** The pieces of one character's bar in the damage summary, in the order of TYPE_ORDER and SLOT_SHADE. Pieces without damage are left out. */
+export function damagePieces(events: SimEvent[]): DamagePiece[] {
+  const found = new Map<string, DamagePiece & { order: number }>();
+  for (const e of events) {
+    for (const p of partsOf(e)) {
+      const { slot, label } = pieceOf(p);
+      let piece = found.get(label);
+      if (!piece) {
+        const at = Math.max(0, SLOT_SHADE.findIndex(([s]) => s === slot));
+        const strength = SLOT_SHADE[at]![1];
+        piece = {
+          key: label,
+          label,
+          damage: 0,
+          color: strength === 100 ? typeColor(p.type) : `color-mix(in oklab, ${typeColor(p.type)} ${strength}%, var(--surface-1))`,
+          order: TYPE_ORDER.indexOf(p.type) * 100 + at,
+        };
+        found.set(label, piece);
+      }
+      piece.damage += p.damage;
+    }
+  }
+  return [...found.values()].sort((a, b) => a.order - b.order).map(({ order: _order, ...piece }) => piece);
 }
 
 export const percent = (share: number) => `${(share * 100).toFixed(1)}%`;

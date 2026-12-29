@@ -176,6 +176,8 @@ tr.total td { font-weight: 600; border-bottom: none; }
 
 /* Damage charts: the "Split damage by" row stays in view while you scroll through them. */
 .damage-charts { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.summary-totals { margin: -4px 0 10px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.summary-totals strong { color: var(--text-primary); }
 .view-bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .view-bar .chips { align-items: center; gap: 6px; }
 .type-sources { max-height: 420px; overflow-y: auto; }

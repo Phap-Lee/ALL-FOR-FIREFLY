@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SimEvent } from "../contract";
 import { DEFAULT_SETTINGS, getCatalog, runFight } from "../adapter";
-import { byDamageType, sourceName } from "../damageTypes";
+import { byDamageType, damagePieces, sourceName } from "../damageTypes";
 import { emptySlot } from "../gear";
 import { summarize } from "../metrics";
 
@@ -68,5 +68,38 @@ describe("summons and Counters have their own type", () => {
     const types = typesOf(id);
     expect(types.counter).toBeGreaterThan(0);
     expect(types.followUp ?? 0).toBe(0);
+  });
+});
+
+describe("damagePieces: the bars of the damage summary", () => {
+  const pieces = (parts: SimEvent["parts"]) =>
+    damagePieces([{ av: 1, actorId: "a", action: "skill", targetIds: [], damage: 0, parts }]).map((p) => [p.label, p.damage]);
+
+  it("cuts a type by ability where that says more, and adds up the rest", () => {
+    expect(
+      pieces([
+        { type: "contraBreak", label: "A Ult", slot: "ult", damage: 1 },
+        { type: "contraBreak", label: "A Skill", slot: "enhancedSkill", damage: 2 },
+        { type: "contraBreak", label: "Fire Weakness Break", damage: 4 },
+        { type: "additional", label: "A Extra", slot: "talent", damage: 8 },
+        { type: "additional", label: "B Extra", damage: 16 },
+        { type: "skill", label: "A Skill", slot: "enhancedSkill", damage: 32 },
+        { type: "skill", label: "A Plain Skill", slot: "skill", damage: 64 },
+        { type: "dot", label: "Burn", breakDot: true, damage: 128 },
+        { type: "dot", label: "Burn (A)", damage: 256 },
+      ]),
+    ).toEqual([
+      ["Skill", 64], ["Enhanced Skill", 32], ["DoT", 256], ["Break DoT", 128],
+      ["Contra-Break", 4], ["Contra-Break: Enhanced Skill", 2], ["Contra-Break: Ultimate", 1], ["Additional DMG", 24],
+    ]);
+  });
+
+  it("knows the DoTs of a Weakness Break from the DoTs of a kit", () => {
+    const { result } = runFight([{ ...emptySlot(), characterId: "kafka" }, { ...emptySlot(), characterId: "firefly-afterflare" }], DEFAULT_SETTINGS);
+    const dots = result.events.flatMap((e) => e.parts ?? []).filter((p) => p.type === "dot");
+    expect(dots.some((p) => p.breakDot)).toBe(true);
+    expect(dots.some((p) => !p.breakDot)).toBe(true);
+    const total = damagePieces(result.events.filter((e) => e.actorId === "firefly-afterflare")).reduce((s, p) => s + p.damage, 0);
+    expect(total).toBeCloseTo(summarize(result).allies.find((a) => a.id === "firefly-afterflare")!.totalDamage, 3);
   });
 });

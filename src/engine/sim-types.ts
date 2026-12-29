@@ -37,6 +37,8 @@ export interface DamagePart {
   label: string;
   /** The ability slot it belongs to, if any: tells a Contra-Break Skill from a Contra-Break Ultimate. */
   slot?: AbilitySlot;
+  /** DoT only: it comes from a Weakness Break (Burn, Bleed, Shock, Wind Shear), not from a kit. */
+  breakDot?: boolean;
   damage: number;
 }
 

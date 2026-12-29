@@ -1,9 +1,9 @@
 /**
  * Horizontal bar chart: one row per character, value at the bar tip.
- * Used for "damage per AV by character". Horizontal bars keep long names readable.
- * With `segments` the bar is stacked: one piece per damage type, 2px apart, and a legend on top.
+ * Used for "damage per AV by character" and the damage summary. Horizontal bars keep long names readable.
+ * With `segments` the bar is stacked, the pieces 2px apart. `tall` makes thick bars with room for a picture next to the name.
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { barPath, Legend, linear, niceTicks, Tooltip, useWidth, type TooltipState } from "./common";
 
 export interface BarSegment {
@@ -20,20 +20,40 @@ export interface BarRow {
   color: string;
   /** Extra lines for the tooltip. */
   detail?: string[];
-  /** Splits the bar into pieces that add up to `value`. Every row lists the same pieces in the same order (0 = none). */
+  /** Splits the bar into pieces that add up to `value`. */
   segments?: BarSegment[];
+  /** Picture in front of the name (PICTURE px square), only with `tall`. Left out on a narrow page. */
+  picture?: ReactNode;
 }
 
 const GAP = 2; // between two pieces of a stacked bar
+export const PICTURE = 40;
 
-export function BarChart({ rows, format }: { rows: BarRow[]; format: (v: number) => string }) {
+export function BarChart({
+  rows,
+  format,
+  axisFormat = format,
+  legend,
+  tall = false,
+  label = "Bar chart",
+}: {
+  rows: BarRow[];
+  format: (v: number) => string;
+  /** How the numbers under the chart are written. Default: like the values. */
+  axisFormat?: (v: number) => string;
+  legend?: { label: string; color: string }[];
+  tall?: boolean;
+  /** Screen-reader name of the chart. */
+  label?: string;
+}) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<TooltipState | null>(null);
 
-  const labelW = Math.min(180, width * 0.32);
-  const valueW = 64; // room for the tip label
-  const rowH = 36;
-  const barH = 20; // ≤ 24px thick, the rest of the row is air
+  const pictures = tall && width >= 520 && rows.some((r) => r.picture);
+  const labelW = Math.min(180, width * 0.32) + (pictures ? PICTURE + 8 : 0);
+  const valueW = Math.max(64, ...rows.map((r) => format(r.value).length * 7.5 + 10)); // room for the tip label
+  const rowH = tall ? 56 : 36;
+  const barH = tall ? 32 : 20;
   const top = 4;
   const axisH = 22;
   const height = top + rows.length * rowH + axisH;
@@ -43,13 +63,13 @@ export function BarChart({ rows, format }: { rows: BarRow[]; format: (v: number)
 
   return (
     <div ref={ref} className="viz-frame">
-      {rows[0]?.segments && <Legend items={rows[0].segments} />}
-      <svg width={width} height={height} role="img" aria-label="Bar chart">
+      {legend && <Legend items={legend} />}
+      <svg width={width} height={height} role="img" aria-label={label}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={x(t)} x2={x(t)} y1={top} y2={height - axisH} className="viz-grid" />
             <text x={x(t)} y={height - 6} textAnchor="middle" className="viz-tick">
-              {format(t)}
+              {axisFormat(t)}
             </text>
           </g>
         ))}
@@ -79,7 +99,7 @@ export function BarChart({ rows, format }: { rows: BarRow[]; format: (v: number)
                           <span className="viz-swatch" style={{ background: s.color }} />
                           <span>{s.label}</span>
                           <span className="viz-tip-num">
-                            {format(s.value)} · {((s.value / r.value) * 100).toFixed(1)}%
+                            {format(s.value)} ({((s.value / r.value) * 100).toFixed(2)}%)
                           </span>
                         </div>
                       ))}
@@ -91,6 +111,11 @@ export function BarChart({ rows, format }: { rows: BarRow[]; format: (v: number)
             >
               {/* full-row hit area, bigger than the bar */}
               <rect x={0} y={top + i * rowH} width={width} height={rowH} fill="transparent" />
+              {pictures && (
+                <foreignObject x={0} y={top + i * rowH + (rowH - PICTURE) / 2} width={PICTURE} height={PICTURE}>
+                  {r.picture}
+                </foreignObject>
+              )}
               <text x={labelW - 8} y={y + barH / 2} dy="0.35em" textAnchor="end" className="viz-label">
                 {r.label}
               </text>

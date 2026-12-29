@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { timelineLabel, turnLabel } from "../actionType";
-import type { SimEvent } from "../contract";
+import type { CatalogCharacter, SimEvent } from "../contract";
 import { percent, typeColor, TYPE_LABEL, TYPE_ORDER } from "../damageTypes";
 import { compact, cycleOf, partsOf, type FightSummary } from "../metrics";
 import type { DataNote } from "../realData";
@@ -22,12 +22,14 @@ export function Results({
   summary,
   survival,
   colorOf,
+  characterOf,
   baseline,
   notes,
 }: {
   summary: FightSummary;
   survival: SurvivalSummary;
   colorOf: (unitId: string) => string;
+  characterOf: (unitId: string) => CatalogCharacter | undefined;
   baseline: Baseline | null;
   notes: DataNote[];
 }) {
@@ -65,7 +67,7 @@ export function Results({
         </div>
       </div>
 
-      <DamageCharts summary={summary} colorOf={colorOf} />
+      <DamageCharts summary={summary} colorOf={colorOf} characterOf={characterOf} />
 
       <section className="panel">
         <h2>Breakdown</h2>

@@ -1,18 +1,30 @@
 /**
- * The damage charts, in two views:
+ * The damage summary (one bar per character, cut into what kind of damage it was, like Asagi's simulator shows it), and the
+ * damage charts under it, in two views:
  *   Character    who dealt how much (one colour per team slot)
  *   Damage type  what kind of damage it was: Skill, Ultimate, Break, Contra-Break, DoT... (one colour per type), for the team or one character
- * Both views use the same four charts. Only the parts they are given differ.
+ * Both views use the same charts. Only the parts they are given differ. (The type view has no DPAV bars: the summary says the same.)
  */
 import { useState } from "react";
-import { byDamageType, percent, sourceName, typeColor, TYPE_LABEL, TYPE_ORDER } from "../damageTypes";
-import { compact, cycleStarts, type FightSummary } from "../metrics";
-import { BarChart } from "../charts/BarChart";
+import type { CatalogCharacter } from "../contract";
+import { byDamageType, damagePieces, percent, sourceName, typeColor, TYPE_LABEL, TYPE_ORDER } from "../damageTypes";
+import { compact, cycleStarts, full, type FightSummary } from "../metrics";
+import { BarChart, PICTURE } from "../charts/BarChart";
 import { LineChart } from "../charts/LineChart";
 import { PieChart } from "../charts/PieChart";
 import { StackedColumns } from "../charts/StackedColumns";
+import { Thumb } from "./Badges";
 
-export function DamageCharts({ summary, colorOf }: { summary: FightSummary; colorOf: (unitId: string) => string }) {
+export function DamageCharts({
+  summary,
+  colorOf,
+  characterOf,
+}: {
+  summary: FightSummary;
+  colorOf: (unitId: string) => string;
+  /** The catalog entry of a unit, for its picture. */
+  characterOf: (unitId: string) => CatalogCharacter | undefined;
+}) {
   const [view, setView] = useState<"character" | "type">("character");
   const [pickedId, setPickedId] = useState<string | null>(null); // null = the whole team
   const { allies, maxAv } = summary;
@@ -33,6 +45,30 @@ export function DamageCharts({ summary, colorOf }: { summary: FightSummary; colo
 
   return (
     <div className="damage-charts">
+      <section className="panel">
+        <h2>Damage summary</h2>
+        <p className="summary-totals">
+          Team total <strong>{full(summary.teamDamage)}</strong> · per AV <strong>{full(summary.teamDpav)}</strong>
+        </p>
+        <BarChart
+          tall
+          label="Total damage by character, split by damage type"
+          format={full}
+          axisFormat={compact}
+          legend={typesInFight.map((t) => ({ label: TYPE_LABEL[t], color: typeColor(t) }))}
+          rows={allies.map((a) => ({
+            key: a.id,
+            label: a.name,
+            value: a.totalDamage,
+            color: colorOf(a.id),
+            detail: [`${percent(a.share)} of team damage`],
+            picture: <Thumb src={characterOf(a.id)?.image} alt={a.name} shape="portrait" rarity={characterOf(a.id)?.rarity} size={PICTURE} />,
+            segments: damagePieces(summary.timeline.filter((e) => e.actorId === a.id)).map((p) => ({ key: p.key, label: p.label, value: p.damage, color: p.color })),
+          }))}
+        />
+        <p className="note">Hover over a bar for every number. Lighter and darker pieces of one colour are the same damage type from different abilities.</p>
+      </section>
+
       <div className="view-bar panel">
         <div className="chips" role="group" aria-label="Split damage by">
           <span className="note-inline">Split damage by</span>
@@ -48,22 +84,21 @@ export function DamageCharts({ summary, colorOf }: { summary: FightSummary; colo
         )}
       </div>
 
-      <section className="panel">
-        <h2>{byType ? "Damage per AV by character and damage type" : "Damage per AV by character"}</h2>
-        <BarChart
-          format={compact}
-          rows={allies.map((a) => ({
-            key: a.id,
-            label: a.name,
-            value: a.dpav,
-            color: colorOf(a.id),
-            detail: [`${percent(a.share)} of team damage`, `${compact(a.totalDamage)} total, ${a.actions} actions`],
-            segments: byType
-              ? typesInFight.map((t) => ({ key: t, label: TYPE_LABEL[t], value: maxAv > 0 ? (a.damageByType[t] ?? 0) / maxAv : 0, color: typeColor(t) }))
-              : undefined,
-          }))}
-        />
-      </section>
+      {!byType && (
+        <section className="panel">
+          <h2>Damage per AV by character</h2>
+          <BarChart
+            format={compact}
+            rows={allies.map((a) => ({
+              key: a.id,
+              label: a.name,
+              value: a.dpav,
+              color: colorOf(a.id),
+              detail: [`${percent(a.share)} of team damage`, `${compact(a.totalDamage)} total, ${a.actions} actions`],
+            }))}
+          />
+        </section>
+      )}
 
       <section className="panel">
         <h2>{byType ? `Damage types: ${who}` : "Share of team damage"}</h2>

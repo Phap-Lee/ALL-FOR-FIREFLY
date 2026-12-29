@@ -279,7 +279,20 @@ Contra-Break, DoT...) instead of who dealt it, for the whole team or one charact
    Skill, Ultimate, Memosprite). A Contra-Break Ultimate is therefore Contra-Break, and the list "Where each type comes from" names the ability.
 3. **`damageTypes.ts` adds up** (`byDamageType()`): damage, share, cycles, the line and the abilities of each type. Give it one
    character's events and you get that character.
-4. **`components/DamageCharts.tsx` draws it** with the same four charts as the character view.
+4. **`components/DamageCharts.tsx` draws it** with the same charts as the character view.
+
+### Damage summary (the thick bars on top)
+
+One bar per character, as long as their total damage, cut into what kind of damage it was. The idea is from
+honkai.asagi-game.com. Hover over a bar for every number and its share of that character's damage.
+
+- **What the pieces are:** `damagePieces()` in `damageTypes.ts` splits the damage types further by ability slot: Enhanced
+  Skill next to Skill, "Contra-Break: Ultimate" next to "Contra-Break", Break DoT next to DoT. Which types are split:
+  `SPLIT_BY_ABILITY` (every slot) and `OWN_SLOTS` (only the slots listed there).
+- **Shades and order inside one colour:** `SLOT_SHADE`. 100 is the full colour of the type, a lower number is paler.
+- **Bar thickness and pictures:** `rowH`, `barH` and `PICTURE` in `charts/BarChart.tsx` (used with `tall`).
+
+### Tweaks
 
 - **File a hit under another type:** change the order in `src/core/damageType.ts`. The fight itself does not change.
 - **Rename or reorder types:** `TYPE_LABEL` in `damageTypes.ts`. **Colours:** `--type-...` in `styles.css` (light and dark).

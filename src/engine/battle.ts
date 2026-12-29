@@ -256,6 +256,8 @@ const BREAK_BUFF = {
   quantum: 'break.entanglement',
   imaginary: 'break.imprisonment',
 } as const satisfies Record<Element, string>;
+/** The Break debuffs that are DoTs: Bleed, Burn, Shock and Wind Shear. */
+const BREAK_DOTS = new Set<string>([BREAK_BUFF.physical, BREAK_BUFF.fire, BREAK_BUFF.lightning, BREAK_BUFF.wind]);
 
 const hasFlag = (u: UnitState, flag: string): boolean => u.buffs.some((b) => b.def.flags?.includes(flag));
 
@@ -1631,13 +1633,12 @@ export class Battle implements BattleApi {
   /** BattleApi.detonateDots: see types.ts. Break DoTs and kit DoTs, in the order they were applied. */
   detonateDots(target: UnitState, fraction: number, opts: { by: UnitState; label?: string; filter?: (b: BuffInstance) => boolean }): number {
     let total = 0;
-    const breakDots = new Set<string>([BREAK_BUFF.physical, BREAK_BUFF.fire, BREAK_BUFF.lightning, BREAK_BUFF.wind]);
     for (const b of [...target.buffs]) {
       if (!target.alive || fraction <= 0) break;
       if (!target.buffs.includes(b)) continue;
       if (opts.filter && !opts.filter(b)) continue;
       const label = `${b.def.name} (${opts.label ?? `detonated by ${opts.by.name}`})`;
-      if (breakDots.has(b.def.id)) total += this.breakTick(target, b, 'dot', fraction, label, true);
+      if (BREAK_DOTS.has(b.def.id)) total += this.breakTick(target, b, 'dot', fraction, label, true);
       else if (b.def.dot) total += this.kitDotOnce(target, b, fraction, label, true);
     }
     return total;
@@ -3336,12 +3337,13 @@ export class Battle implements BattleApi {
     rec.attack?.hits.push(r);
     rec.event.damage += r.damage;
     if (r.damage > 0) {
-      const { tags, slot, bySummon } = r.request;
+      const { tags, slot, bySummon, dotId } = r.request;
       const type = damageTypeOf({ tags, slot, bySummon: bySummon || rec.bySummon }, rec.event.action === 'followup');
       const parts = (rec.event.parts ??= []);
-      const part = parts.find((p) => p.type === type && p.label === label && p.slot === slot);
+      const breakDot = type === 'dot' && dotId !== undefined && BREAK_DOTS.has(dotId);
+      const part = parts.find((p) => p.type === type && p.label === label && p.slot === slot && !!p.breakDot === breakDot);
       if (part) part.damage += r.damage;
-      else parts.push({ type, label, damage: r.damage, ...(slot ? { slot } : {}) });
+      else parts.push({ type, label, damage: r.damage, ...(slot ? { slot } : {}), ...(breakDot ? { breakDot } : {}) });
     }
     if (r.request.target.side !== r.request.source.side) rec.hitTargets.add(r.request.target);
     if (!rec.event.targetIds.includes(r.request.target.id)) rec.event.targetIds.push(r.request.target.id);

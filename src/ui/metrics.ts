@@ -190,6 +190,9 @@ export function summarize(result: SimResult): FightSummary {
   };
 }
 
+/** 66297240.07 → "66,297,240". */
+export const full = (n: number): string => Math.round(n).toLocaleString("en-US");
+
 /** 1284 → "1,284"; 12_900 → "12.9K"; 4_200_000 → "4.2M". */
 export function compact(n: number): string {
   const abs = Math.abs(n);

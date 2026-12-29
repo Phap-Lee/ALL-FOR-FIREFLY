@@ -39,6 +39,8 @@ export interface DamagePart {
   label: string;
   /** Ability slot it belongs to, if any, e.g. "enhancedSkill". */
   slot?: string;
+  /** DoT only: it comes from a Weakness Break, not from a kit. */
+  breakDot?: boolean;
   damage: number;
 }
 
