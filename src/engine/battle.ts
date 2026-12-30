@@ -101,6 +101,7 @@ import type {
   AssistUse,
 } from '../core/types';
 import { BREAK_UPGRADE_FLAG, CONTRA_BREAK_STATE_FLAG, CANNOT_ACT_FLAG, CANNOT_BE_ADVANCED_FLAG, cannotAct, CERTIFIED_BANGER_FLAG, COUP_DE_MAIN_FLAG, DEPARTED_FLAG, DIRECT_UPGRADE_FLAG, isDeparted, NO_ALLY_ADVANCE_FLAG, PATH_TAUNT, ULT_AS_FOLLOW_UP_FLAG, WEAKNESS_PROTECTED_FLAG, ZERO_DEF_FLAG } from '../core/types';
+import { damageTypeOf } from '../core/damageType';
 import { isAttackDamage } from '../kits/helpers';
 import { createAbilityContext, createKitContext, createLightConeContext, defaultPolicy } from '../kits/runtime';
 import { Timeline } from './timeline';
@@ -219,6 +220,8 @@ interface ActionRecord {
   mainTarget?: UnitState;
   hits: DamageResult[];
   hitTargets: Set<UnitState>;
+  /** The action of a summon on its own turn (Lightning-Lord, the Souldragon). Only for the damage type in the results. */
+  bySummon?: boolean;
   /**
    * The attack going on inside an ability: what beforeAttack / afterAttack report, and its hits so far. A joint attack
    * is two of these in one action (see memospriteHalf).
@@ -253,6 +256,8 @@ const BREAK_BUFF = {
   quantum: 'break.entanglement',
   imaginary: 'break.imprisonment',
 } as const satisfies Record<Element, string>;
+/** The Break debuffs that are DoTs: Bleed, Burn, Shock and Wind Shear. */
+const BREAK_DOTS = new Set<string>([BREAK_BUFF.physical, BREAK_BUFF.fire, BREAK_BUFF.lightning, BREAK_BUFF.wind]);
 
 const hasFlag = (u: UnitState, flag: string): boolean => u.buffs.some((b) => b.def.flags?.includes(flag));
 
@@ -1628,13 +1633,12 @@ export class Battle implements BattleApi {
   /** BattleApi.detonateDots: see types.ts. Break DoTs and kit DoTs, in the order they were applied. */
   detonateDots(target: UnitState, fraction: number, opts: { by: UnitState; label?: string; filter?: (b: BuffInstance) => boolean }): number {
     let total = 0;
-    const breakDots = new Set<string>([BREAK_BUFF.physical, BREAK_BUFF.fire, BREAK_BUFF.lightning, BREAK_BUFF.wind]);
     for (const b of [...target.buffs]) {
       if (!target.alive || fraction <= 0) break;
       if (!target.buffs.includes(b)) continue;
       if (opts.filter && !opts.filter(b)) continue;
       const label = `${b.def.name} (${opts.label ?? `detonated by ${opts.by.name}`})`;
-      if (breakDots.has(b.def.id)) total += this.breakTick(target, b, 'dot', fraction, label, true);
+      if (BREAK_DOTS.has(b.def.id)) total += this.breakTick(target, b, 'dot', fraction, label, true);
       else if (b.def.dot) total += this.kitDotOnce(target, b, fraction, label, true);
     }
     return total;
@@ -2237,7 +2241,7 @@ export class Battle implements BattleApi {
     const hpLost = wasAlive ? Math.min(target.hp, damage) : 0;
     if (wasAlive) this.applyDamage(source, target, damage, tags);
     const result: DamageResult = { request, damage, ...detail, toughnessDealt: 0, causedBreak: !!opts.causedBreak, killed: wasAlive && !target.alive, hpLost };
-    this.recordHit(result);
+    this.recordHit(result, name);
     if (opts.causedBreak) this.current.event.brokeIds = [target.id];
     this.emit('damageDealt', { result });
     this.finishRecord();
@@ -2773,6 +2777,7 @@ export class Battle implements BattleApi {
       const info: ActionInfo = { unit: actor, kind: 'followUp', slot, label: s.def.label, targets: foes };
       const prev = this.current;
       this.current = this.newRecord(actor, 'followup', s.def.label, [], this.meta(actor).kit, slot, undefined, { tags });
+      this.current.bySummon = !unit.countdown;
       this.logAction(actor, 'followUp', slot, s.def.label);
       this.emit('beforeAction', info);
       if (s.def.isAttack?.(unit) !== false) this.emit('beforeAttack', info);
@@ -3324,12 +3329,22 @@ export class Battle implements BattleApi {
     };
   }
 
-  private recordHit(r: DamageResult): void {
+  /** `label`: what the damage is called in the results, normally the name of the ability in the request. */
+  private recordHit(r: DamageResult, label = r.request.label): void {
     const rec = this.current;
     if (!rec) return;
     rec.hits.push(r);
     rec.attack?.hits.push(r);
     rec.event.damage += r.damage;
+    if (r.damage > 0) {
+      const { tags, slot, bySummon, dotId } = r.request;
+      const type = damageTypeOf({ tags, slot, bySummon: bySummon || rec.bySummon }, rec.event.action === 'followup');
+      const parts = (rec.event.parts ??= []);
+      const breakDot = type === 'dot' && dotId !== undefined && BREAK_DOTS.has(dotId);
+      const part = parts.find((p) => p.type === type && p.label === label && p.slot === slot && !!p.breakDot === breakDot);
+      if (part) part.damage += r.damage;
+      else parts.push({ type, label, damage: r.damage, ...(slot ? { slot } : {}), ...(breakDot ? { breakDot } : {}) });
+    }
     if (r.request.target.side !== r.request.source.side) rec.hitTargets.add(r.request.target);
     if (!rec.event.targetIds.includes(r.request.target.id)) rec.event.targetIds.push(r.request.target.id);
   }

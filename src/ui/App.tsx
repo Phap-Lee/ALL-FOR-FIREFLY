@@ -95,6 +95,7 @@ export function App() {
 
   // Who stands in each slot, for the choices about teammates (buff target, Ultimate order).
   const lineup: Lineup = slots.map((s) => catalog.characters.find((c) => c.id === s.characterId));
+  const characterOf = (unitId: string) => lineup[(run.ok ? run.slotOf[unitId] : undefined) ?? -1];
   const buffTargets = slots.map((s, i) => (lineup[i]?.buffTarget ? activeBuffTarget(lineup, i, s.buffTarget) : undefined));
 
   const updateSlot = (i: number) => (next: SlotConfig) => setSlots(slots.map((s, j) => (j === i ? next : s)));
@@ -145,7 +146,7 @@ export function App() {
         </aside>
 
         {summary && survival ? (
-          <Results summary={summary} survival={survival} colorOf={colorOf} baseline={baseline} notes={notes} />
+          <Results summary={summary} survival={survival} colorOf={colorOf} characterOf={characterOf} baseline={baseline} notes={notes} />
         ) : (
           <p className="banner error" role="alert">
             The simulation failed: {run.ok ? "unknown error" : run.error}

@@ -27,7 +27,7 @@ const TAG_NAMES: [tag: string, name: string][] = [
 ];
 
 /** In-game names for each ability slot. */
-const SLOT_NAMES: Record<string, string> = {
+export const SLOT_NAMES: Record<string, string> = {
   basic: "Basic ATK",
   enhancedBasic: "Enhanced Basic ATK",
   skill: "Skill",

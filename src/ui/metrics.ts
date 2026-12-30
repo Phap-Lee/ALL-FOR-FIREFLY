@@ -8,7 +8,7 @@
  * Memory of Chaos cycles: cycle 0 lasts 150 AV, every later cycle 100 AV.
  * An event exactly on a boundary (e.g. AV 150) counts in the earlier cycle.
  */
-import type { ActionKind, SimEvent, SimResult, TurnMark } from "./contract";
+import type { ActionKind, DamagePart, DamageType, SimEvent, SimResult, TurnMark } from "./contract";
 
 export const FIRST_CYCLE_AV = 150;
 export const LATER_CYCLE_AV = 100;
@@ -40,7 +40,8 @@ export interface UnitSummary {
   /** Fraction of team damage, 0–1. */
   share: number;
   actions: number;
-  damageByKind: Partial<Record<ActionKind, number>>;
+  /** Damage per damage type (Skill, Break, DoT...). Adds up to totalDamage. */
+  damageByType: Partial<Record<DamageType, number>>;
   countByKind: Partial<Record<ActionKind, number>>;
   /** Damage dealt in each cycle, index = cycle number. */
   damageByCycle: number[];
@@ -104,6 +105,12 @@ export function timelineRows(result: SimResult, shown: SimEvent[]): TimelineRow[
   return rows;
 }
 
+/** The event's damage split by type. An event that has no split counts as "other". */
+export function partsOf(e: SimEvent): DamagePart[] {
+  if (e.parts) return e.parts;
+  return e.damage > 0 ? [{ type: "other", label: e.label ?? e.action, damage: e.damage }] : [];
+}
+
 export function summarize(result: SimResult): FightSummary {
   const maxAv = result.maxAv;
   const cycles = cycleOf(maxAv) + 1;
@@ -122,7 +129,7 @@ export function summarize(result: SimResult): FightSummary {
       dpav: 0,
       share: 0,
       actions: 0,
-      damageByKind: {},
+      damageByType: {},
       countByKind: {},
       damageByCycle: new Array(cycles).fill(0),
       cumulative: [[0, 0]],
@@ -151,7 +158,7 @@ export function summarize(result: SimResult): FightSummary {
   for (const e of events) {
     const u = byId.get(e.actorId)!;
     u.totalDamage += e.damage;
-    u.damageByKind[e.action] = (u.damageByKind[e.action] ?? 0) + e.damage;
+    for (const p of partsOf(e)) u.damageByType[p.type] = (u.damageByType[p.type] ?? 0) + p.damage;
     u.countByKind[e.action] = (u.countByKind[e.action] ?? 0) + 1;
     if (TURN_KINDS.has(e.action)) u.actions += 1;
     const c = cycleOf(e.av);
@@ -182,6 +189,9 @@ export function summarize(result: SimResult): FightSummary {
     kills: enemies.reduce((t, e) => t + e.defeated, 0),
   };
 }
+
+/** 66297240.07 → "66,297,240". */
+export const full = (n: number): string => Math.round(n).toLocaleString("en-US");
 
 /** 1284 → "1,284"; 12_900 → "12.9K"; 4_200_000 → "4.2M". */
 export function compact(n: number): string {

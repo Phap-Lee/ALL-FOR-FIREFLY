@@ -1006,6 +1006,9 @@ then update the matching test.
   (follow-ups, Ultimates, extra turns). `departTeammates` ends the open turn early.
 - **Whom an ability for one ally was aimed at** ("Skill, on Seele"): `newRecord` writes `SimEvent.allyTarget` for every ability or
   memosprite action with target `'singleAlly'`, so a new kit gets it for free.
+- **Damage by type** (Skill, Break, Contra-Break...): `recordHit` files every hit under one type with `damageTypeOf`
+  (`core/damageType.ts`) and adds it to `SimEvent.parts`. It reads the hit's `tags` and `slot`, so a new kit gets it for free. A new
+  damage tag needs a place in that file.
 - **Debugging a run**: `battle.log` has every action, hit (with the full zone breakdown)
   and note; `battle.timeline.snapshot()` shows everyone's AV to their next turn.
 

@@ -3,6 +3,7 @@
  * do not rename or remove fields; adding optional fields is fine.
  */
 
+import type { DamageType } from '../core/damageType';
 import type { AbilitySlot, DamageTag, TargetPriority } from '../core/types';
 import type { EnemyInput, TeamMemberInput } from './battle';
 
@@ -29,6 +30,18 @@ export interface SimInput {
  */
 export type SimAction = 'basic' | 'skill' | 'ult' | 'followup' | 'dot' | 'break' | 'superbreak' | 'memosprite' | 'elation' | 'enemy' | 'other';
 
+/** Damage of one type and one ability inside an event, e.g. the Super Break DMG that came with a Skill. */
+export interface DamagePart {
+  type: DamageType;
+  /** What dealt it, e.g. "Firefly Fyrefly Type-IV: Deathstar Overload" or "Fire Weakness Break". */
+  label: string;
+  /** The ability slot it belongs to, if any: tells a Contra-Break Skill from a Contra-Break Ultimate. */
+  slot?: AbilitySlot;
+  /** DoT only: it comes from a Weakness Break (Burn, Bleed, Shock, Wind Shear), not from a kit. */
+  breakDot?: boolean;
+  damage: number;
+}
+
 export interface SimEvent {
   av: number;
   actorId: string;
@@ -37,6 +50,8 @@ export interface SimEvent {
   damage: number;
   label?: string;
   // Optional extras, safe to ignore:
+  /** `damage` split by damage type (core/damageType.ts). The parts add up to `damage`. Missing = no damage. */
+  parts?: DamagePart[];
   cycle?: number;
   sp?: number;
   energyAfter?: number;
