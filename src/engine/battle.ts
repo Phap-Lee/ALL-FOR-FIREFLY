@@ -2127,8 +2127,13 @@ export class Battle implements BattleApi {
 
   setContraToughness(target: UnitState, layer: Omit<ContraToughness, 'amount'> | undefined): void {
     if (target.side !== 'enemy') return;
-    if (layer) target.contraToughness = { ...layer, amount: target.contraToughness?.amount ?? 0 };
-    else delete target.contraToughness;
+    if (!layer) {
+      delete target.contraToughness;
+      return;
+    }
+    target.contraToughness = { ...layer, amount: target.contraToughness?.amount ?? 0 };
+    const by = this.unit(layer.sourceId);
+    if (by) this.emit('contraToughnessApplied', { target, by, layer: target.contraToughness });
   }
 
   /** Toughness Reduction a Broken enemy took goes into its Contra-Toughness. True = the bar is full now; it starts again at 0, what was too much is lost. */

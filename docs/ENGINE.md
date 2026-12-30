@@ -855,6 +855,8 @@ Everything here comes from the beta (nanoka build 4.8.51) and can change until r
   (`UnitState.toughnessBar`). `maxToughness` never changes, and damage formulas use that one.
   The first time an enemy is Broken, Contra-Toughness still fills up to the full Max Toughness, the smaller bar counts from the first recovery on (lee 2026-12-25).
 - `reduceToughness` (Toughness without DMG) fills the bar of a Broken enemy too.
+- Every `setContraToughness` with a layer fires `contraToughnessApplied`. A layer with `countsAsWeakness: true` counts as an added Weakness for The Dahlia's A6 (SPD +30%),
+  although the enemy gets no Weakness. Firefly • Afterflare sets it only for the enemies that are there when Finality Chorus starts (leak of 2026-12-30).
 
 **Toughness Reduction as a number** (Firefly • Afterflare): `DamageResult.toughnessReduction` is what the hit itself has, after Weakness Break Efficiency, whatever the enemy's
 Weaknesses and what was left of its bar. `toughnessDealt` stays the part that really counted.
