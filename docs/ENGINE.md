@@ -855,14 +855,16 @@ Everything here comes from the beta (nanoka build 4.8.51) and can change until r
   (`UnitState.toughnessBar`). `maxToughness` never changes, and damage formulas use that one.
   The first time an enemy is Broken, Contra-Toughness still fills up to the full Max Toughness, the smaller bar counts from the first recovery on (lee 2026-12-25).
 - `reduceToughness` (Toughness without DMG) fills the bar of a Broken enemy too.
+- Every `setContraToughness` with a layer fires `contraToughnessApplied`. A layer with `countsAsWeakness: true` counts as an added Weakness for The Dahlia's A6 (SPD +30%),
+  although the enemy gets no Weakness. Firefly • Afterflare sets it only as the Leader, for the enemies that are there when Finality Chorus starts (leak of 2026-12-30, rules confirmed by lee).
 
 **Toughness Reduction as a number** (Firefly • Afterflare): `DamageResult.toughnessReduction` is what the hit itself has, after Weakness Break Efficiency, whatever the enemy's
 Weaknesses and what was left of its bar. `toughnessDealt` stays the part that really counted.
 
 **Joint Follow-Up ATK**: its hits have the tag `jointFollowUp`, so a light cone can boost only them (`when: { tags: ['jointFollowUp'] }`, see `lightcones/finality.ts`).
 
-**Cannot be advanced** (Hearthlorn's Voyage): while a unit has a buff with `CANNOT_BE_ADVANCED_FLAG`, `advanceAction` does nothing for it, its own effects included (lee
-2026-12-25: not even Eagle of Twilight Line or Dance! Dance! Dance!). Delays still work.
+**Cannot be advanced** (Hearthlorn's Voyage): while a unit has a buff with `CANNOT_BE_ADVANCED_FLAG`, `advanceAction` only works for it when the unit itself is the
+`source`, so his own Eagle of Twilight Line or Dance! Dance! Dance! do advance him and a teammate's Dance! Dance! Dance! does not (lee 2026-12-30, a beta change). Delays still work.
 
 **Weakness Protected**: a buff with `WEAKNESS_PROTECTED_FLAG` locks an enemy's Toughness. No enemy has one yet.
 

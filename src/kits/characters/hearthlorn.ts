@@ -3,7 +3,7 @@
  * depends on the "Filmset": buffs for Skill DMG without a Finality character in the team, for Contra-Time and Contra-Break DMG with one.
  *
  * Shows (5.0 engine additions, see docs/ENGINE.md 5zh):
- *  - A unit that nothing can advance (`CANNOT_BE_ADVANCED_FLAG`, Voyage).
+ *  - A unit that only its own effects can advance (`CANNOT_BE_ADVANCED_FLAG`, Voyage).
  *  - A character outside the Path of Finality with a Finality state and a "Contra-Time Overture" (`finalityChorusStart`).
  * And, with tools that were already there:
  *  - An Enhanced Skill that also comes as a Follow-Up ATK (`queueFollowUp` with `uses`), one function for both (`joinMyVoyage`).
@@ -109,7 +109,10 @@ export const hearthlorn: CharacterKit = {
     releasedIn: '5.0',
     status: 'beta',
     sources: ['https://hsr.nanoka.cc/character/1602', 'https://static.nanoka.cc/hsr/4.8.51/en/character/1602.json'],
-    guesses: [],
+    guesses: [
+      'Voyage: "his own sources" = every effect he wears or has himself, not only the two lee named: also Shine Bright Like Her and Sprightly Vonwacq (with his Technique he is already in Voyage when the battle starts).',
+      'Voyage: the Dance! Dance! Dance! or Shine Bright Like Her of a teammate still does nothing for him, the other allies get it. His own one advances him and them.',
+    ],
     notes: [
       'BETA: numbers from nanoka build 4.8.51 (2026-12-25), they can change until release.',
       'Confirmed by lee 2026-12-25: the Skill\'s 350 Finality Energy are fixed and always count, whoever leads.',
@@ -118,7 +121,7 @@ export const hearthlorn: CharacterKit = {
       'Confirmed by lee 2026-12-25: Course comes when an attack of the First Mate begins, so it already counts for that attack. Every attack of the First Mate counts, Follow-Up ATKs too, attacks of their memosprite do not.',
       'Confirmed by lee 2026-12-25: Voyage lasts 3 of his turns and loses 1 at the start of each: Skill, Enhanced Skill, Enhanced Skill, and at the start of the third turn it ends, so he can use the Skill again. With E1 it is Skill, Enhanced Skill, Skill.',
       'Confirmed by lee 2026-12-25: The end of Voyage deducts 75% of Course, rounded down: 20 becomes 5, 10 becomes 3.',
-      'Confirmed by lee 2026-12-25: In Voyage nothing can advance him, not even his own effects (Eagle of Twilight Line, Dance! Dance! Dance!).',
+      'From lee 2026-12-30 (beta change, replaces "nothing can advance him"): in Voyage teammates cannot advance him, but his own sources can: his own Dance! Dance! Dance! and Eagle of Twilight Line. nanoka 4.8.52 says it the same way: no advance "from ally targets".',
       'Confirmed by lee 2026-12-25: Enhanced Skill as a Follow-Up ATK: counts as using a Skill and as a Follow-Up ATK, its DMG is both, and it gives 30 Energy. It gives 1 Course and has E1 and E6 like the normal one. It can be used outside Voyage.',
       'Confirmed by lee 2026-12-25: Trailblaze Filmset: "outside of their turn" = not between the start and the end of a turn or extra turn of the First Mate. The 30% come on top of the 60%.',
       'Confirmed by lee 2026-12-25: Trailblaze Filmset: the Follow-Up ATK comes after the First Mate\'s Ultimate is over.',

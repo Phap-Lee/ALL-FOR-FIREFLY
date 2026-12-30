@@ -12,6 +12,7 @@ import { RELIC_SETS, PLANAR_SETS } from '../relics';
 import { dummyEnemy, simpleBuild, simpleKit } from '../../engine/fixtures';
 import { DREAMWARD, EMBERGLOW, fireflyAfterflare, STARWISH } from '../characters/firefly-afterflare';
 import { fugue } from '../characters/fugue';
+import { A6_SPD, theDahlia } from '../characters/thedahlia';
 import { CHARGE, trailblazerFinality } from '../characters/trailblazer-finality';
 import { finalityState } from '../finality';
 import { CHARACTERS } from '../index';
@@ -612,5 +613,77 @@ describe('4-star light cones and sets of 5.0', () => {
       return stat(two.b, two.self, 'critDmg', 'contraTime') - stat(two.b, two.self, 'critDmg', 'basic');
     };
     expect([1999, 2000, 2999, 3000].map(cd)).toEqual([0, 0.24, 0.24, 0.4].map((x) => expect.closeTo(x, 9)));
+  });
+});
+
+describe("Firefly • Afterflare: The Dahlia's A6 (leak of 2026-12-30)", () => {
+  const dahlia = (extra: Partial<CharacterBuild> = {}) => member(theDahlia, { traces: only('a6'), ...extra });
+  const buffOf = (b: Battle, u: UnitState) => b.getBuff(u, A6_SPD);
+
+  it.each([['before', true], ['behind', false]])('SPD +30% for 2 turns when Finality Chorus starts, The Dahlia %s her in the lineup', (_, first) => {
+    const { b, units, foe } = setup(first ? [dahlia(), ff()] : [ff(), dahlia()]);
+    const [self, support] = first ? [units[1]!, units[0]!] : [units[0]!, units[1]!];
+    expect(buffOf(b, self)).toBeUndefined();
+    const [energy, toughness, weaknesses] = [support.energy, foe.toughness, [...foe.weaknesses]];
+    const spd = b.total(self, 'spd');
+    startChorus(b);
+    expect(buffOf(b, self)!.remaining).toBe(2);
+    expect(b.total(self, 'spd')).toBeCloseTo(spd + 60 + 0.3 * 105, 6);
+    // Only the SPD, only for her: no attack, no real Weakness.
+    expect(buffOf(b, support)).toBeUndefined();
+    expect([support.energy, foe.toughness, foe.weaknesses]).toEqual([energy, toughness, weaknesses]);
+    turn(b, self);
+    expect(buffOf(b, self)!.remaining).toBe(1);
+    turn(b, self);
+    expect(buffOf(b, self)).toBeUndefined();
+  });
+
+  it('is there before the 100% advance of her own A6', () => {
+    const { b, self } = setup([ff({ traces: only('a6') }), dahlia()]);
+    const seen: boolean[] = [];
+    b.on('actionAdvanced', ({ unit }) => { if (unit === self) seen.push(!!buffOf(b, self)); });
+    startChorus(b);
+    expect(seen).toEqual([true]);
+  });
+
+  it('comes again with the next Finality Chorus, and not without the Trace', () => {
+    const { b, self } = setup([ff(), dahlia()]);
+    startChorus(b);
+    turn(b, self);
+    (b as unknown as { endChorus(): void }).endChorus();
+    expect(buffOf(b, self)!.remaining).toBe(1); // it does not end with Finality Chorus
+    startChorus(b);
+    expect(buffOf(b, self)!.remaining).toBe(2);
+    const without = setup([ff(), dahlia({ traces: NO_TRACES })]);
+    startChorus(without.b);
+    expect(buffOf(without.b, without.self)).toBeUndefined();
+  });
+
+  it('enemies that arrive during Finality Chorus do not renew it', () => {
+    const { b, self } = setup([ff(), dahlia()]);
+    startChorus(b);
+    turn(b, self);
+    const late = b.addEnemy(line(1).map((e) => ({ ...e, id: 'late' }))[0]!);
+    (b as unknown as { emit(e: 'unitSpawned', p: { unit: UnitState }): void }).emit('unitSpawned', { unit: late });
+    expect(late.contraToughness).toBeDefined();
+    expect(buffOf(b, self)!.remaining).toBe(1);
+  });
+
+  it('needs an enemy on the field, but not a living Dahlia', () => {
+    const down = setup([ff(), dahlia()]);
+    down.mate.alive = false;
+    startChorus(down.b);
+    expect(buffOf(down.b, down.self)).toBeDefined();
+    const empty = setup([ff(), dahlia()]);
+    empty.foe.alive = false;
+    startChorus(empty.b);
+    expect(buffOf(empty.b, empty.self)).toBeUndefined();
+  });
+
+  it('only when she is the Leader: with the Trailblazer in the lead nobody gets it', () => {
+    const { b, units, foe } = setup([tb(), ff(), dahlia()]);
+    startChorus(b);
+    expect(foe.contraToughness).toBeDefined();
+    expect(units.map((u) => !!buffOf(b, u))).toEqual([false, false, false]);
   });
 });

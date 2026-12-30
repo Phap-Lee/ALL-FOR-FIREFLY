@@ -115,8 +115,13 @@ export const fireflyAfterflare: CharacterKit = {
     ],
     notes: [
       ...SUPER_BREAK_NOTES,
+      'Confirmed by lee 2026-12-30: The Dahlia\'s A6: applying Contra-Toughness at the start of Finality Chorus counts as adding a Weakness, so Firefly • Afterflare gets SPD +30% for 2 turns. From a leak with a screenshot (Ty Leaks, Hamz, 2026-12-30); nanoka 4.8.52 does not mention it.',
+      'Confirmed by lee 2026-12-30: The Dahlia\'s A6: enemies that arrive later in the same Finality Chorus get Contra-Toughness too, but do not give or renew the SPD buff.',
+      'Confirmed by lee 2026-12-30: The Dahlia\'s A6: the SPD buff only comes when Firefly • Afterflare is the Finality Leader herself, although she applies Contra-Toughness under another Leader too.',
+      'Confirmed by lee 2026-12-30: The Dahlia\'s A6: the SPD buff comes before the 100% advance of her own A6, so the turn she gets at once uses up 1 of its 2 turns. It stays when Finality Chorus ends, and a new Finality Chorus sets it back to 2 turns instead of adding a second one.',
+      'Confirmed by lee 2026-12-30: The Dahlia\'s A6: the SPD buff comes even if The Dahlia is defeated, like for every other added Weakness in the simulator, and it does not come if no enemy is on the field when Finality Chorus starts.',
       'Confirmed by lee 2026-12-26: E6: converted Super Break DMG of her attack counts for the 20% True DMG, also when it lands after the attack\'s last hit.',
-      'BETA: numbers from nanoka build 4.8.51 (2026-12-25), they can change until release. The damage formulas come from a leak lee found (SeeleLeaks).',
+      'BETA: numbers from nanoka build 4.8.51 (2026-12-25), they can change until release. Build 4.8.52 (read 2026-12-30) has the same numbers and only small text edits. The damage formulas come from a leak lee found (SeeleLeaks).',
       'She has no Energy. Her Ultimate costs 100 Emberglow.',
       'Toughness (nanoka): Basic 10, Skill 20 to all and 5 per single hit, Ultimate 30 to all and 5 per single hit.',
       'A4 and the "Weakness Protected" parts do nothing in the simulator yet: none of its enemies can lock their Toughness.',
@@ -283,14 +288,15 @@ export const fireflyAfterflare: CharacterKit = {
 
     // Innate Trace: the state, the team's Break DMG and Contra-Toughness, for as long as Finality Chorus lasts, whoever leads it.
     const upgrade: BuffDef = { id: BREAK_UPGRADE, name: "Finality's Chronocosm: Noctilucence", kind: 'neutral', dispellable: false, flags: [BREAK_UPGRADE_FLAG] };
-    const reach = (u: UnitState) => {
+    const reach = (u: UnitState, atStart = false) => {
       if (ally(u)) api.addBuff(u, upgrade, { source: self });
-      else api.setContraToughness(u, { stacks: Infinity, sourceId: self.id, ...(ctx.eidolon >= 1 ? { multiplierBonus: 0.5 } : {}) });
+      // At the start of her own Finality Chorus (as the Leader, lee 2026-12-30) it counts as adding a Weakness: The Dahlia's A6 gives her SPD +30%.
+      else api.setContraToughness(u, { stacks: Infinity, sourceId: self.id, countsAsWeakness: atStart && leads(), ...(ctx.eidolon >= 1 ? { multiplierBonus: 0.5 } : {}) });
     };
     const everyone = () => [...api.allies(self, { includeDeparted: true }), ...api.enemies(self)];
     ctx.on('finalityChorusStart', () => {
       self.data[E1_GAINED] = 0;
-      for (const u of everyone()) reach(u);
+      for (const u of everyone()) reach(u, true);
       setFinalityState(ctx, 'contraBreak');
       if (ctx.traces.a6) api.advanceAction(self, 1, self);
       useStarwish(ctx);

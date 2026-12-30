@@ -10,6 +10,7 @@ import { trailblazerFinality } from '../characters/trailblazer-finality';
 import { finalityState } from '../finality';
 import { CHARACTERS } from '../index';
 import { LIGHT_CONES } from '../lightcones';
+import { RELIC_SETS } from '../relics';
 import { VORTEX } from '../lightcones/harmony';
 
 const NO_TRACES = { a2: false, a4: false, a6: false };
@@ -87,7 +88,7 @@ describe('Hearthlorn: numbers and Voyage', () => {
     expect(course(self)).toBe(5);
   });
 
-  it('Voyage: nothing can advance him, not even himself; delays still work', () => {
+  it('Voyage: only his own effects advance him, no teammate; delays still work', () => {
     const { b, self, mate } = setup([hl(), ally('a')]);
     const left = () => internals(b).timeline.distanceOf(self.id);
     use(b, self, 'skill', mate);
@@ -95,13 +96,37 @@ describe('Hearthlorn: numbers and Voyage', () => {
     b.advanceAction(self, 0.5, mate);
     expect(left()).toBe(before);
     b.advanceAction(self, 0.5, self);
-    expect(left()).toBe(before);
+    const own = left();
+    expect(own).toBeLessThan(before);
     b.delayAction(self, 0.1, mate);
-    expect(left()).toBeGreaterThan(before);
+    expect(left()).toBeGreaterThan(own);
     b.removeBuff(self, VOYAGE);
     const free = left();
     b.advanceAction(self, 0.2, mate);
     expect(left()).toBeLessThan(free);
+  });
+
+  it("Voyage: his own Dance! Dance! Dance! and Eagle of Twilight Line work, a teammate's Dance! Dance! Dance! does not", () => {
+    const DDD = LIGHT_CONES['dance-dance-dance']!;
+    /** How much of a full gauge (10000) `user`'s Ultimate advances him and his teammate. */
+    const advanced = (him: Partial<TeamMemberInput>, other: Partial<TeamMemberInput>, user: 0 | 1) => {
+      const { b, units, self, mate } = setup([{ ...hl(), ...him }, { ...ally('a'), ...other }]);
+      use(b, self, 'skill', mate);
+      expect(b.getBuff(self, VOYAGE)).toBeDefined();
+      const left = () => units.map((u) => internals(b).timeline.distanceOf(u.id));
+      const before = left();
+      use(b, units[user]!, 'ult');
+      return left().map((x, i) => (before[i]! - x) / 10000);
+    };
+    const near = (...xs: number[]) => xs.map((x) => expect.closeTo(x, 6));
+    const cone = { lightCone: DDD };
+    const wearer = { ...cone, build: build('hearthlorn', { lightCone: { id: DDD.id, superimposition: 5 } }) };
+    const mateWears = { ...cone, build: build('a', { lightCone: { id: DDD.id, superimposition: 5 } }) };
+    expect(advanced(wearer, {}, 0)).toEqual(near(0.24, 0.24));
+    const mateKit = { ...ally('a').kit, path: 'harmony' as const };
+    expect(advanced({}, { ...mateWears, kit: mateKit }, 1)).toEqual(near(0, 0.24));
+    const eagle = { relicSets: [RELIC_SETS['eagle-of-twilight-line']!], build: build('hearthlorn', { relicSets: [{ id: 'eagle-of-twilight-line', pieces: 4 }] }) };
+    expect(advanced(eagle, {}, 0)).toEqual(near(0.25, 0));
   });
 
   it('First Mate: only the newest, Course for each of their attacks, CRIT DMG for both', () => {

@@ -139,6 +139,7 @@ export const theDahlia: CharacterKit = {
       'Confirmed by lee 2026-12-23: Technique: the attack that starts the fight takes 20 Toughness (Rappa 30) with that character\'s Weakness Break Efficiency. Because the Zone is already up, what it takes converts on enemies that are not Broken: 60% from the Technique, the Talent\'s share for a Dance Partner (E1: for anyone) and Fugue\'s Talent. Without an attack Technique in the team there is only the Zone.',
       'Confirmed by lee 2026-12-23: Basic ATK, Skill and Ultimate are one hit per enemy (no hit split listed).',
       'Confirmed by lee 2026-12-23: The attack that starts the fight never triggers the Follow-Up ATK and never uses E1\'s 25%, and it converts only what it really took off the bar. Known differences to the live game, kept on purpose: Firefly\'s Technique does use E1\'s 25% there, and a breaking hit on an enemy with a very small bar converts its full Toughness.',
+      'Confirmed by lee 2026-12-30: A6 with Firefly • Afterflare (5.0 beta): her Contra-Toughness only gives the SPD. The 20 Toughness Reduction and the 10% Max Energy need an attack, and Finality Chorus starts without one. It is no real Weakness, so nothing else that asks for an added Weakness reacts to it.',
     ],
     guesses: [],
   },
@@ -343,9 +344,15 @@ export const theDahlia: CharacterKit = {
       const implanted = new Map<string, Set<UnitState>>();
       ctx.on('beforeAction', ({ unit }) => implanted.set(unit.id, new Set()));
       ctx.on('afterAction', ({ unit }) => implanted.delete(unit.id));
-      onWeaknessAdded(ctx, (by, enemy) => {
+      const speedUp = (by: UnitState) =>
         api.addBuff(by, { id: A6_SPD, name: 'Outgrow the Old, Espouse the New', kind: 'buff', duration: 2, modifiers: [{ stat: 'spdPct', value: 0.3 }] }, { source: self });
+      onWeaknessAdded(ctx, (by, enemy) => {
+        speedUp(by);
         implanted.get(by.id)?.add(enemy);
+      });
+      // 5.0 beta: Contra-Toughness that counts as a Weakness. No attack applied it, so only the SPD, no Toughness Reduction and no Energy.
+      ctx.on('contraToughnessApplied', ({ by, layer }) => {
+        if (ally(by) && layer.countsAsWeakness) speedUp(by);
       });
       ctx.on('afterAttack', ({ unit }) => {
         const enemies = implanted.get(unit.id);

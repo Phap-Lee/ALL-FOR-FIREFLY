@@ -372,6 +372,8 @@ export interface ContraToughness {
   sourceId: string;
   /** "Increases the multiplier of this Contra-Break DMG by X%" (Firefly • Afterflare E1): 0.5 = 150%. */
   multiplierBonus?: number;
+  /** Applying it counts as adding a Weakness for The Dahlia's A6 (Firefly • Afterflare at the start of Finality Chorus, a leak of 2026-12-30). The enemy gets no Weakness. */
+  countsAsWeakness?: boolean;
 }
 
 // ───────────────────────────── Buffs / debuffs ─────────────────────────────
@@ -788,6 +790,8 @@ export interface BattleEvents {
   finalityChorusEnd: { leader: UnitState };
   /** 5.0: a full Contra-Toughness bar triggered Contra-Break (see ContraToughness). `by` landed the hit, `leader` dealt `result`. */
   contraBreak: { target: UnitState; by: UnitState; leader: UnitState; result: DamageResult };
+  /** 5.0: `by` applied Contra-Toughness to `target` (BattleApi.setContraToughness), also when the enemy already had some. */
+  contraToughnessApplied: { target: UnitState; by: UnitState; layer: ContraToughness };
   ultUsed: { unit: UnitState };
   /**
    * `unit` paid HP as a cost (BattleApi.consumeHp), caused by `by` (itself, or an ally).
@@ -1099,8 +1103,8 @@ export const ULT_AS_FOLLOW_UP_FLAG = 'ultAsFollowUp';
 export const NO_ALLY_ADVANCE_FLAG = 'noAllyAdvance';
 
 /**
- * Buff flag (5.0, Hearthlorn's Voyage): while a unit has a buff with it, `advanceAction` does nothing for it, whoever the `source` is, itself included
- * (lee 2026-12-25). Delays still work.
+ * Buff flag (5.0, Hearthlorn's Voyage): while a unit has a buff with it, `advanceAction` only works for it when the unit itself is the `source`: its
+ * Traces, light cone and relics, but no teammate's (lee 2026-12-30). Delays still work.
  */
 export const CANNOT_BE_ADVANCED_FLAG = 'cannotBeAdvanced';
 
