@@ -2485,7 +2485,8 @@ export class Battle implements BattleApi {
 
   advanceAction(unit: UnitState, pct: number, source?: UnitState): void {
     const id = this.gaugeOf(unit);
-    if (!id || unit.buffs.some((b) => b.def.flags?.includes(CANNOT_BE_ADVANCED_FLAG)) || (source && this.mayNotAdvance(source, unit))) return;
+    const locked = source?.id !== unit.id && unit.buffs.some((b) => b.def.flags?.includes(CANNOT_BE_ADVANCED_FLAG));
+    if (!id || locked || (source && this.mayNotAdvance(source, unit))) return;
     this.timeline.advance(id, pct);
     this.emit('actionAdvanced', { unit, pct, source });
   }

@@ -863,8 +863,8 @@ Weaknesses and what was left of its bar. `toughnessDealt` stays the part that re
 
 **Joint Follow-Up ATK**: its hits have the tag `jointFollowUp`, so a light cone can boost only them (`when: { tags: ['jointFollowUp'] }`, see `lightcones/finality.ts`).
 
-**Cannot be advanced** (Hearthlorn's Voyage): while a unit has a buff with `CANNOT_BE_ADVANCED_FLAG`, `advanceAction` does nothing for it, its own effects included (lee
-2026-12-25: not even Eagle of Twilight Line or Dance! Dance! Dance!). Delays still work.
+**Cannot be advanced** (Hearthlorn's Voyage): while a unit has a buff with `CANNOT_BE_ADVANCED_FLAG`, `advanceAction` only works for it when the unit itself is the
+`source`, so his own Eagle of Twilight Line or Dance! Dance! Dance! do advance him and a teammate's Dance! Dance! Dance! does not (lee 2026-12-30, a beta change). Delays still work.
 
 **Weakness Protected**: a buff with `WEAKNESS_PROTECTED_FLAG` locks an enemy's Toughness. No enemy has one yet.
 

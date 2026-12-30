@@ -1103,8 +1103,8 @@ export const ULT_AS_FOLLOW_UP_FLAG = 'ultAsFollowUp';
 export const NO_ALLY_ADVANCE_FLAG = 'noAllyAdvance';
 
 /**
- * Buff flag (5.0, Hearthlorn's Voyage): while a unit has a buff with it, `advanceAction` does nothing for it, whoever the `source` is, itself included
- * (lee 2026-12-25). Delays still work.
+ * Buff flag (5.0, Hearthlorn's Voyage): while a unit has a buff with it, `advanceAction` only works for it when the unit itself is the `source`: its
+ * Traces, light cone and relics, but no teammate's (lee 2026-12-30). Delays still work.
  */
 export const CANNOT_BE_ADVANCED_FLAG = 'cannotBeAdvanced';
 
