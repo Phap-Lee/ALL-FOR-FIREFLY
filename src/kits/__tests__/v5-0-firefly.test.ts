@@ -680,9 +680,10 @@ describe("Firefly • Afterflare: The Dahlia's A6 (leak of 2026-12-30)", () => {
     expect(buffOf(empty.b, empty.self)).toBeUndefined();
   });
 
-  it('works with the Trailblazer in the lead, and the buff goes to Firefly • Afterflare', () => {
-    const { b, units } = setup([tb(), ff(), dahlia()]);
+  it('only when she is the Leader: with the Trailblazer in the lead nobody gets it', () => {
+    const { b, units, foe } = setup([tb(), ff(), dahlia()]);
     startChorus(b);
-    expect(units.map((u) => !!buffOf(b, u))).toEqual([false, true, false]);
+    expect(foe.contraToughness).toBeDefined();
+    expect(units.map((u) => !!buffOf(b, u))).toEqual([false, false, false]);
   });
 });

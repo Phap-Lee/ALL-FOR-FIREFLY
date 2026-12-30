@@ -139,10 +139,9 @@ export const theDahlia: CharacterKit = {
       'Confirmed by lee 2026-12-23: Technique: the attack that starts the fight takes 20 Toughness (Rappa 30) with that character\'s Weakness Break Efficiency. Because the Zone is already up, what it takes converts on enemies that are not Broken: 60% from the Technique, the Talent\'s share for a Dance Partner (E1: for anyone) and Fugue\'s Talent. Without an attack Technique in the team there is only the Zone.',
       'Confirmed by lee 2026-12-23: Basic ATK, Skill and Ultimate are one hit per enemy (no hit split listed).',
       'Confirmed by lee 2026-12-23: The attack that starts the fight never triggers the Follow-Up ATK and never uses E1\'s 25%, and it converts only what it really took off the bar. Known differences to the live game, kept on purpose: Firefly\'s Technique does use E1\'s 25% there, and a breaking hit on an enemy with a very small bar converts its full Toughness.',
+      'Confirmed by lee 2026-12-30: A6 with Firefly • Afterflare (5.0 beta): her Contra-Toughness only gives the SPD. The 20 Toughness Reduction and the 10% Max Energy need an attack, and Finality Chorus starts without one. It is no real Weakness, so nothing else that asks for an added Weakness reacts to it.',
     ],
-    guesses: [
-      'A6 with Firefly • Afterflare (5.0 beta): her Contra-Toughness only gives the SPD. The 20 Toughness Reduction and the 10% Max Energy need an attack, and Finality Chorus starts without one. It is no real Weakness, so nothing else that asks for an added Weakness reacts to it.',
-    ],
+    guesses: [],
   },
   // Lv80 base stats (nanoka: base + add x 79).
   baseStats: { hp: 1086.624, atk: 679.14, def: 606.375, spd: 96 },
